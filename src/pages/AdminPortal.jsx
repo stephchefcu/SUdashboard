@@ -13,8 +13,7 @@ import MemberProfile from './MemberProfile';
 import { useData } from '../context/DataContext';
 
 export default function AdminPortal() {
-  const { members = [], saveMember } = useData();
-  const { applications = [], suggestions = [] } = useData();
+  const { members = [], saveMember, applications = [], suggestions = [] } = useData();
 
   // Notification States
   const [showNotifications, setShowNotifications] = useState(false);
