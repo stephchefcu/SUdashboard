@@ -31,6 +31,10 @@ export default function Events() {
   const [editingEventType, setEditingEventType] = useState(null);
   const [eventTypeNameForm, setEventTypeNameForm] = useState('');
 
+  // Conflict warning state hooks
+  const [conflictModalOpen, setConflictModalOpen] = useState(false);
+  const [conflictingEvents, setConflictingEvents] = useState([]);
+
   const categories = useMemo(() => {
     const list = Array.isArray(eventTypes) ? eventTypes.map((et) => et.name) : [];
     return ['All', ...list];
@@ -63,9 +67,49 @@ export default function Events() {
       maxAttendees: parseInt(eventForm.maxAttendees) || 100,
       category: eventForm.category || 'General',
     };
+
+    // Conflict Check
+    const newDate = event.date;
+    const newStart = event.time;
+    const newEnd = event.endTime;
+
+    if (newDate && newStart && newEnd) {
+      const overlaps = events.filter(e => {
+        if (editingEvent && e.id === editingEvent.id) return false;
+        if (e.date !== newDate) return false;
+        const existingStart = e.time;
+        const existingEnd = e.endTime;
+        if (existingStart && existingEnd) {
+          return (newStart < existingEnd) && (newEnd > existingStart);
+        }
+        return false;
+      });
+
+      if (overlaps.length > 0) {
+        setConflictingEvents(overlaps);
+        setConflictModalOpen(true);
+        return; // Intercept & halt save
+      }
+    }
+
     saveEventCtx(event);
     setEventModalOpen(false);
     setEventForm({});
+  };
+
+  const forceSaveEvent = () => {
+    const event = {
+      ...eventForm,
+      id: editingEvent ? editingEvent.id : generateId('event'),
+      attendees: parseInt(eventForm.attendees) || 0,
+      maxAttendees: parseInt(eventForm.maxAttendees) || 100,
+      category: eventForm.category || 'General',
+    };
+    saveEventCtx(event);
+    setConflictModalOpen(false);
+    setEventModalOpen(false);
+    setEventForm({});
+    setConflictingEvents([]);
   };
 
   const handleDeleteEvent = () => {
@@ -439,6 +483,61 @@ export default function Events() {
             {eventTypes.length === 0 && (
               <p style={{ fontSize: '0.8rem', color: '#94a3b8', textAlign: 'center', padding: '12px' }}>No event types found.</p>
             )}
+          </div>
+        </div>
+      </Modal>
+
+      {/* Conflict Warning Modal */}
+      <Modal
+        isOpen={conflictModalOpen}
+        onClose={() => setConflictModalOpen(false)}
+        title="Scheduling Conflict Warning"
+      >
+        <div className="modal-body" style={{ minWidth: '320px', maxWidth: '440px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', textAlign: 'center', padding: '10px 0' }}>
+            <div style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: '50%',
+              background: 'rgba(156, 27, 47, 0.1)',
+              color: 'var(--accent-start)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto',
+              fontSize: '1.5rem',
+              fontWeight: 700
+            }}>
+              ⚠️
+            </div>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Overlapping Event Detected</h3>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
+              The selected time overlaps with one or more existing events on <strong>{eventForm.date}</strong>.
+            </p>
+            <div style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '12px', fontSize: '0.82rem', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {conflictingEvents.map(e => (
+                <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', marginBottom: '2px' }}>
+                  <span style={{ fontWeight: 650, color: 'var(--text-primary)' }}>{e.title}</span>
+                  <span style={{ color: 'var(--accent-start)', fontWeight: 600 }}>{e.time} - {e.endTime || 'N/A'}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', marginTop: '16px' }}>
+            <button
+              className="btn-secondary"
+              onClick={() => setConflictModalOpen(false)}
+              style={{ flex: 1 }}
+            >
+              Change Time
+            </button>
+            <button
+              className="btn-primary"
+              onClick={forceSaveEvent}
+              style={{ flex: 1, background: 'var(--accent-start)', color: 'white', border: 'none' }}
+            >
+              Submit Anyway
+            </button>
           </div>
         </div>
       </Modal>

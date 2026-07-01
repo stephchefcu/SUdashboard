@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { LuBell } from 'react-icons/lu';
 import Sidebar from '../components/Sidebar';
 import Dashboard from './Dashboard';
 import Team from './Team';
@@ -13,6 +14,69 @@ import { useData } from '../context/DataContext';
 
 export default function AdminPortal() {
   const { admins = [], saveAdmin, members = [], saveMember } = useData();
+  const { applications = [], suggestions = [] } = useData();
+
+  // Notification States
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [readIds, setReadIds] = useState([]);
+
+  const derivedNotifications = useMemo(() => {
+    const list = [];
+    
+    // Unresolved applications
+    (applications || []).filter(a => a.status === 'pending').forEach(a => {
+      list.push({
+        id: `app-${a.id}`,
+        title: 'Pending Registration',
+        message: `${a.name} applied for ${a.department}.`,
+        read: readIds.includes(`app-${a.id}`),
+        time: 'Pending'
+      });
+    });
+
+    // Unresolved suggestions
+    (suggestions || []).forEach(s => {
+      list.push({
+        id: `sug-${s.id}`,
+        title: `Feedback: ${s.topic}`,
+        message: `${s.name}: "${s.message.substring(0, 45)}${s.message.length > 45 ? '...' : ''}"`,
+        read: readIds.includes(`sug-${s.id}`),
+        time: 'Feedback'
+      });
+    });
+
+    // Default status alert
+    list.push({
+      id: 'alert-db',
+      title: 'Database Synced',
+      message: 'Connection to Firestore cloud is active.',
+      read: readIds.includes('alert-db'),
+      time: 'System'
+    });
+
+    return list;
+  }, [applications, suggestions, readIds]);
+
+  const unreadCount = useMemo(() => derivedNotifications.filter(n => !n.read).length, [derivedNotifications]);
+
+  const markAsRead = (id) => {
+    if (!readIds.includes(id)) {
+      setReadIds(prev => [...prev, id]);
+    }
+  };
+
+  // Close notifications on click outside
+  useEffect(() => {
+    if (!showNotifications) return;
+    const handleOutsideClick = (e) => {
+      if (!e.target.closest('#notification-wrapper')) {
+        setShowNotifications(false);
+      }
+    };
+    document.addEventListener('click', handleOutsideClick);
+    return () => document.removeEventListener('click', handleOutsideClick);
+  }, [showNotifications]);
+
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     return window.sessionStorage.getItem('su-admin-auth') === 'true';
   });
@@ -169,6 +233,109 @@ export default function AdminPortal() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '16px', marginBottom: '24px', borderBottom: '1px solid #f1f5f9' }}>
           <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
             Student Union Admin Console
+          </div>
+          
+          {/* Notification Button and dropdown */}
+          <div id="notification-wrapper" style={{ position: 'relative' }}>
+            <button
+              onClick={() => setShowNotifications(!showNotifications)}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '36px',
+                height: '36px',
+                borderRadius: '50%',
+                transition: 'background-color 0.2s',
+                color: 'var(--text-primary)'
+              }}
+              className="hover-card-bg"
+            >
+              <LuBell size={20} />
+              {unreadCount > 0 && (
+                <span style={{
+                  position: 'absolute',
+                  top: '2px',
+                  right: '2px',
+                  background: 'var(--accent-start)',
+                  color: 'white',
+                  borderRadius: '50%',
+                  width: '16px',
+                  height: '16px',
+                  fontSize: '0.65rem',
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            {showNotifications && (
+              <div style={{
+                position: 'absolute',
+                top: '42px',
+                right: 0,
+                width: '320px',
+                background: '#ffffff',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: '12px',
+                boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+                zIndex: 1000,
+                padding: '12px 0',
+                display: 'flex',
+                flexDirection: 'column'
+              }}>
+                <div style={{ padding: '0 16px 8px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>Notifications</span>
+                  {unreadCount > 0 && (
+                    <button
+                      onClick={() => setReadIds(derivedNotifications.map(n => n.id))}
+                      style={{ background: 'none', border: 'none', color: 'var(--accent-start)', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer' }}
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+
+                <div style={{ maxHeight: '280px', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+                  {derivedNotifications.length === 0 ? (
+                    <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                      No notifications at the moment.
+                    </div>
+                  ) : (
+                    derivedNotifications.map((n) => (
+                      <div
+                        key={n.id}
+                        onClick={() => markAsRead(n.id)}
+                        style={{
+                          padding: '10px 16px',
+                          borderBottom: '1px solid var(--border-subtle)',
+                          cursor: 'pointer',
+                          background: n.read ? 'transparent' : 'rgba(156, 27, 47, 0.03)',
+                          transition: 'background-color 0.2s',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '2px'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '0.8rem', fontWeight: n.read ? 600 : 750, color: n.read ? 'var(--text-secondary)' : 'var(--text-primary)' }}>{n.title}</span>
+                          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{n.time}</span>
+                        </div>
+                        <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{n.message}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
