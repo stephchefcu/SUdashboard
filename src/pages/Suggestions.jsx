@@ -1,0 +1,293 @@
+import { useState, useMemo } from 'react';
+import { LuTrash2, LuSearch, LuCalendarDays, LuMessageSquare, LuTag } from 'react-icons/lu';
+import Modal from '../components/Modal';
+import { useData } from '../context/DataContext';
+
+export default function Suggestions() {
+  const { suggestions = [], deleteSuggestion } = useData();
+  const [search, setSearch] = useState('');
+  const [topicFilter, setTopicFilter] = useState('All');
+  const [selectedSuggestion, setSelectedSuggestion] = useState(null);
+
+  const topics = useMemo(() => {
+    const list = Array.isArray(suggestions) ? suggestions.map(s => s.topic).filter(Boolean) : [];
+    return ['All', ...Array.from(new Set(list))];
+  }, [suggestions]);
+
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
+
+  const handleDelete = (sugId, e) => {
+    e.stopPropagation();
+    setDeleteConfirm(sugId);
+  };
+
+  const filtered = useMemo(() => {
+    const list = Array.isArray(suggestions) ? suggestions : [];
+    return list.filter((sug) => {
+      if (!sug) return false;
+      const matchesTopic = topicFilter === 'All' || sug.topic === topicFilter;
+      const matchesSearch =
+        (sug.name || '').toLowerCase().includes(search.toLowerCase()) ||
+        (sug.email || '').toLowerCase().includes(search.toLowerCase()) ||
+        (sug.message || '').toLowerCase().includes(search.toLowerCase());
+      return matchesTopic && matchesSearch;
+    }).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+  }, [suggestions, topicFilter, search]);
+
+  const formatDateTime = (dateStr) => {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return '';
+    
+    const dateFormatted = d.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+    const timeFormatted = d.toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    
+    // Check if dateStr is just a date without a time component
+    if (dateStr.length <= 10) {
+      return dateFormatted;
+    }
+    return `${dateFormatted} at ${timeFormatted}`;
+  };
+
+  return (
+    <div style={{ animation: 'fadeIn 0.3s ease' }}>
+      {/* Page Header */}
+      <div className="page-header" style={{ marginBottom: 'var(--space-lg)' }}>
+        <h1>Student Voice Suggestions</h1>
+        <p>Review suggestions and feedback sent in by students from the public Landing Page.</p>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
+          {/* Topic Filters */}
+          <div className="team-filters" style={{ margin: 0 }}>
+            {topics.map((t) => (
+              <button
+                key={t}
+                className={`filter-btn ${topicFilter === t ? 'active' : ''}`}
+                onClick={() => setTopicFilter(t)}
+                style={{
+                  background: topicFilter === t ? 'var(--accent-start)' : 'white',
+                  borderColor: topicFilter === t ? 'var(--accent-start)' : 'var(--border-subtle)',
+                  color: topicFilter === t ? 'white' : 'var(--text-secondary)'
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          {/* Search bar */}
+          <div className="search-input">
+            <LuSearch />
+            <input
+              type="text"
+              placeholder="Search suggestions..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {filtered.map((sug) => (
+          <div
+            key={sug.id}
+            onClick={() => setSelectedSuggestion(sug)}
+            style={{
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: '10px',
+              padding: '18px 24px',
+              cursor: 'pointer',
+              transition: 'border-color 0.2s',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+              position: 'relative'
+            }}
+            className="hover-card-border"
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  background: 'rgba(156, 27, 47, 0.08)',
+                  color: 'var(--accent-start)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  <LuMessageSquare size={16} />
+                </div>
+                <div>
+                  <span style={{ fontWeight: 650, fontSize: '0.9rem', color: 'var(--text-primary)' }}>{sug.name}</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: '8px' }}>({sug.email})</span>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 650,
+                  textTransform: 'uppercase',
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-secondary)',
+                  padding: '2px 8px',
+                  borderRadius: '4px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px'
+                }}>
+                  <LuTag size={10} /> {sug.topic}
+                </span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <LuCalendarDays size={12} /> {formatDateTime(sug.date)}
+                </span>
+                <button
+                  onClick={(e) => handleDelete(sug.id, e)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--text-muted)',
+                    cursor: 'pointer',
+                    padding: '4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    transition: 'color 0.2s'
+                  }}
+                  className="hover-danger"
+                  title="Delete suggestion"
+                >
+                  <LuTrash2 size={15} />
+                </button>
+              </div>
+            </div>
+
+            <p style={{
+              margin: 0,
+              fontSize: '0.86rem',
+              color: 'var(--text-secondary)',
+              lineHeight: 1.5,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              maxWidth: '90%'
+            }}>
+              {sug.message}
+            </p>
+          </div>
+        ))}
+
+        {filtered.length === 0 && (
+          <div style={{ padding: '48px', textAlign: 'center', background: 'var(--bg-card)', border: '1px dashed var(--border-subtle)', borderRadius: '12px' }}>
+            <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '0.88rem' }}>No suggestions found in this queue.</p>
+          </div>
+        )}
+      </div>
+
+      {/* View Suggestion Detail Modal */}
+      <Modal
+        isOpen={!!selectedSuggestion}
+        onClose={() => setSelectedSuggestion(null)}
+        title="Student Suggestion"
+      >
+        {selectedSuggestion && (
+          <div className="modal-body" style={{ minWidth: '320px', maxWidth: '480px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+              <div style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                background: 'rgba(156, 27, 47, 0.08)',
+                color: 'var(--accent-start)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                <LuMessageSquare size={20} />
+              </div>
+              <div>
+                <h3 style={{ fontSize: '1.05rem', margin: 0, fontWeight: 650, color: 'var(--text-primary)' }}>{selectedSuggestion.name}</h3>
+                <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{selectedSuggestion.email}</p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '16px', background: 'var(--bg-secondary)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '18px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div><strong>Topic:</strong> {selectedSuggestion.topic}</div>
+              <div><strong>Submitted:</strong> {formatDateTime(selectedSuggestion.date)}</div>
+            </div>
+
+            <div style={{ marginBottom: '24px' }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '6px', letterSpacing: '0.5px' }}>
+                Feedback Message
+              </label>
+              <div style={{
+                fontSize: '0.88rem',
+                color: 'var(--text-secondary)',
+                background: 'var(--bg-primary)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: '6px',
+                padding: '16px',
+                lineHeight: '1.6',
+                minHeight: '120px',
+                whiteSpace: 'pre-wrap'
+              }}>
+                {selectedSuggestion.message}
+              </div>
+            </div>
+
+            <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
+              <button
+                className="btn-primary"
+                onClick={(e) => handleDelete(selectedSuggestion.id, e)}
+                style={{ background: 'var(--accent-start)', color: 'white', border: 'none' }}
+              >
+                Delete
+              </button>
+              <button className="btn-secondary" onClick={() => setSelectedSuggestion(null)}>Close</button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        isOpen={!!deleteConfirm}
+        onClose={() => setDeleteConfirm(null)}
+        title="Confirm Delete"
+      >
+        <div style={{ padding: '10px 0', textAlign: 'center' }}>
+          <p style={{ fontSize: '0.92rem', color: 'var(--text-secondary)', marginBottom: '24px' }}>
+            Are you sure you want to permanently delete this suggestion?
+          </p>
+          <div className="form-actions" style={{ justifyContent: 'center', gap: '12px' }}>
+            <button className="btn-secondary" onClick={() => setDeleteConfirm(null)}>Cancel</button>
+            <button
+              className="btn-primary"
+              onClick={() => {
+                deleteSuggestion(deleteConfirm);
+                setDeleteConfirm(null);
+                setSelectedSuggestion(null);
+              }}
+              style={{ background: 'var(--accent-start)', color: 'white', border: 'none' }}
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}

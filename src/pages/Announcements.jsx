@@ -1,0 +1,231 @@
+import { useState, useMemo } from 'react';
+import { LuPin, LuPlus, LuTriangleAlert, LuPencil, LuTrash2 } from 'react-icons/lu';
+import Modal from '../components/Modal';
+import { useData } from '../context/DataContext';
+
+export default function Announcements() {
+  const {
+    announcements,
+    members = [],
+    saveAnnouncement: saveAnnouncementCtx,
+    deleteAnnouncement: delAnnouncementCtx,
+  } = useData();
+
+  // Announcement Modal & Form State
+  const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
+  const [editingAnnouncement, setEditingAnnouncement] = useState(null);
+  const [deleteAnnouncementConfirm, setDeleteAnnouncementConfirm] = useState(null);
+  const [announcementForm, setAnnouncementForm] = useState({});
+
+  const generateId = (prefix) => `${prefix}-${Date.now()}`;
+
+  // ANNOUNCEMENT CRUD HANDLERS
+  const openAddAnnouncement = () => {
+    setEditingAnnouncement(null);
+    setAnnouncementForm({});
+    setAnnouncementModalOpen(true);
+  };
+
+  const openEditAnnouncement = (ann) => {
+    setEditingAnnouncement(ann);
+    setAnnouncementForm({ ...ann });
+    setAnnouncementModalOpen(true);
+  };
+
+  const handleAnnouncementFormChange = (field, val) => {
+    setAnnouncementForm((prev) => ({ ...prev, [field]: val }));
+  };
+
+  const handleSaveAnnouncement = () => {
+    const announcement = {
+      ...announcementForm,
+      id: editingAnnouncement ? editingAnnouncement.id : generateId('announcement'),
+      pinned: announcementForm.pinned === true || announcementForm.pinned === 'true',
+      date: announcementForm.date || new Date().toISOString().split('T')[0],
+      priority: announcementForm.priority || 'normal',
+    };
+    saveAnnouncementCtx(announcement);
+    setAnnouncementModalOpen(false);
+    setAnnouncementForm({});
+  };
+
+  const handleDeleteAnnouncement = () => {
+    if (!deleteAnnouncementConfirm) return;
+    delAnnouncementCtx(deleteAnnouncementConfirm);
+    setDeleteAnnouncementConfirm(null);
+  };
+
+  const sortedAnnouncements = useMemo(() => {
+    const safeAnnouncements = Array.isArray(announcements) ? announcements : [];
+    return [...safeAnnouncements].filter(Boolean).sort((a, b) => {
+      if (a.pinned !== b.pinned) return b.pinned ? 1 : -1;
+      return new Date(b.date) - new Date(a.date);
+    });
+  }, [announcements]);
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
+  const getAuthorName = (authorId) => {
+    const member = members.find((m) => m.id === authorId);
+    return member ? member.name : 'Student Union Team';
+  };
+
+  return (
+    <div>
+      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <h1>Announcements</h1>
+          <p>Important updates and official notices from the Student Union Team.</p>
+        </div>
+        <button
+          onClick={openAddAnnouncement}
+          style={{
+            background: 'var(--accent-start)',
+            color: '#ffffff',
+            padding: '8px 16px',
+            borderRadius: '6px',
+            fontWeight: 500,
+            fontSize: '0.85rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            border: 'none',
+            cursor: 'pointer'
+          }}
+        >
+          <LuPlus /> Add Announcement
+        </button>
+      </div>
+
+      <div className="announcements-list" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
+        {sortedAnnouncements.map((a) => (
+          <div
+            key={a.id}
+            className={`announcement-card ${a.pinned ? 'pinned' : ''} ${a.priority === 'urgent' ? 'urgent' : ''}`}
+            style={{ position: 'relative' }}
+          >
+            <div className="announcement-header" style={{ paddingRight: '60px' }}>
+              <div className="announcement-title">
+                {a.pinned && <LuPin style={{ fontSize: '0.85rem', color: 'var(--accent-start)' }} />}
+                {a.title}
+                {a.priority === 'urgent' && (
+                  <span
+                    style={{
+                      fontSize: '0.6rem',
+                      padding: '1px 6px',
+                      borderRadius: 'var(--radius-full)',
+                      background: 'rgba(239,68,68,0.15)',
+                      color: 'var(--color-urgent)',
+                      fontWeight: 600,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Urgent
+                  </span>
+                )}
+              </div>
+              <span className="announcement-date">
+                {formatDate(a.date)} · By {getAuthorName(a.author)}
+              </span>
+
+              <div className="card-actions" style={{ position: 'absolute', top: '16px', right: '16px', display: 'flex', gap: '4px', zIndex: 10 }}>
+                <button
+                  onClick={() => openEditAnnouncement(a)}
+                  className="card-action-btn"
+                  title="Edit"
+                >
+                  <LuPencil style={{ fontSize: '0.8rem' }} />
+                </button>
+                <button
+                  onClick={() => setDeleteAnnouncementConfirm(a)}
+                  className="card-action-btn hover-danger"
+                  title="Delete"
+                >
+                  <LuTrash2 style={{ fontSize: '0.8rem' }} />
+                </button>
+              </div>
+            </div>
+            <p className="announcement-content">{a.content}</p>
+          </div>
+        ))}
+        {sortedAnnouncements.length === 0 && (
+          <div className="empty-state">
+            <h3>No announcements found</h3>
+            <p>Write an announcement to keep the SU team updated.</p>
+          </div>
+        )}
+      </div>
+
+      {/* Add / Edit Announcement Modal */}
+      <Modal
+        isOpen={announcementModalOpen}
+        onClose={() => setAnnouncementModalOpen(false)}
+        title={`${editingAnnouncement ? 'Edit' : 'Add'} Announcement`}
+      >
+        <div className="modal-body">
+          <div className="form-group">
+            <label>Title</label>
+            <input className="form-input" value={announcementForm.title || ''} onChange={(e) => handleAnnouncementFormChange('title', e.target.value)} placeholder="Announcement title" />
+          </div>
+          <div className="form-group">
+            <label>Content</label>
+            <textarea className="form-textarea" value={announcementForm.content || ''} onChange={(e) => handleAnnouncementFormChange('content', e.target.value)} placeholder="Announcement content..." style={{ minHeight: '120px' }} />
+          </div>
+          <div className="form-row">
+            <div className="form-group">
+              <label>Priority</label>
+              <select className="form-select" value={announcementForm.priority || 'normal'} onChange={(e) => handleAnnouncementFormChange('priority', e.target.value)}>
+                <option value="normal">Normal</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Pinned</label>
+              <select className="form-select" value={announcementForm.pinned ? 'true' : 'false'} onChange={(e) => handleAnnouncementFormChange('pinned', e.target.value === 'true')}>
+                <option value="false">No</option>
+                <option value="true">Yes</option>
+              </select>
+            </div>
+          </div>
+          <div className="form-group">
+            <label>Author</label>
+            <select className="form-select" value={announcementForm.author || ''} onChange={(e) => handleAnnouncementFormChange('author', e.target.value)}>
+              <option value="">Select author</option>
+              {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </div>
+          <div className="form-actions">
+            <button className="btn-secondary" onClick={() => setAnnouncementModalOpen(false)}>Cancel</button>
+            <button className="btn-primary" onClick={handleSaveAnnouncement}>
+              {editingAnnouncement ? 'Save Changes' : 'Add Announcement'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Delete Announcement Confirmation Modal */}
+      <Modal
+        isOpen={!!deleteAnnouncementConfirm}
+        onClose={() => setDeleteAnnouncementConfirm(null)}
+        title="Confirm Delete"
+      >
+        <div className="confirm-dialog">
+          <div className="confirm-dialog-icon"><LuTriangleAlert /></div>
+          <h3>Are you sure?</h3>
+          <p>
+            This will permanently delete <strong>{deleteAnnouncementConfirm?.title || 'this announcement'}</strong>.
+            This action cannot be undone.
+          </p>
+          <div className="form-actions" style={{ justifyContent: 'center' }}>
+            <button className="btn-secondary" onClick={() => setDeleteAnnouncementConfirm(null)}>Cancel</button>
+            <button className="btn-danger" onClick={handleDeleteAnnouncement}>Delete</button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}
