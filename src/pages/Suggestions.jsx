@@ -224,9 +224,12 @@ export default function Suggestions() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '16px', background: 'var(--bg-secondary)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '18px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <div style={{ display: 'flex', gap: '16px', background: 'var(--bg-secondary)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '18px', fontSize: '0.8rem', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
               <div><strong>Topic:</strong> {selectedSuggestion.topic}</div>
               <div><strong>Submitted:</strong> {formatDateTime(selectedSuggestion.date)}</div>
+              {selectedSuggestion.ip && (
+                <div><strong>IP:</strong> <span style={{ fontFamily: 'monospace' }}>{selectedSuggestion.ip}</span></div>
+              )}
             </div>
 
             <div style={{ marginBottom: '24px' }}>

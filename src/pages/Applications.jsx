@@ -318,6 +318,12 @@ export default function Applications() {
                 <span style={{ fontWeight: 600, color: 'var(--text-primary)', width: '90px' }}>Submitted:</span>
                 <span style={{ color: 'var(--text-secondary)' }}>{formatDate(selectedApp.date)}</span>
               </div>
+              {selectedApp.ip && (
+                <div style={{ display: 'flex', gap: '8px', fontSize: '0.82rem' }}>
+                  <span style={{ fontWeight: 600, color: 'var(--text-primary)', width: '90px' }}>IP Address:</span>
+                  <span style={{ color: 'var(--text-secondary)', fontFamily: 'monospace' }}>{selectedApp.ip}</span>
+                </div>
+              )}
               <div style={{ display: 'flex', gap: '8px', fontSize: '0.82rem' }}>
                 <span style={{ fontWeight: 600, color: 'var(--text-primary)', width: '90px' }}>Status:</span>
                 <span style={{

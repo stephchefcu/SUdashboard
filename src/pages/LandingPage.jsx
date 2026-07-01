@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   LuMegaphone,
@@ -61,6 +61,16 @@ export default function LandingPage() {
 
   // Navigation menu state
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Client IP tracking state
+  const [clientIp, setClientIp] = useState('Unknown');
+
+  useEffect(() => {
+    fetch('https://api.ipify.org?format=json')
+      .then((res) => res.json())
+      .then((data) => setClientIp(data.ip || 'Unknown'))
+      .catch((err) => console.warn('Error fetching client IP:', err));
+  }, []);
 
   // --- Real-time statistics counters derived from db context ---
   const dynamicStats = useMemo(() => {
@@ -181,7 +191,8 @@ export default function LandingPage() {
       department: signUpForm.department || 'Events',
       reason: signUpForm.reason.trim() || 'No reason provided',
       status: 'pending',
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      ip: clientIp
     };
 
     setTimeout(() => {
@@ -204,7 +215,8 @@ export default function LandingPage() {
       email: suggestionForm.email.trim() || 'No email provided',
       topic: suggestionForm.topic || 'General',
       message: suggestionForm.message.trim(),
-      date: new Date().toISOString()
+      date: new Date().toISOString(),
+      ip: clientIp
     };
 
     setTimeout(async () => {
