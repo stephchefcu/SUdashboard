@@ -27,11 +27,11 @@ const getInitials = (name) => {
 export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
-  const { members, projects, events, admins = [] } = useData();
+  const { members, projects, events } = useData();
 
   const isMyProfile = !memberId || memberId === 'profile';
   const currentUserUsername = window.sessionStorage.getItem('su-admin-user') || 'suadmin';
-  const currentAdmin = admins.find(a => a && a.username === currentUserUsername) || {
+  const currentAdmin = members.find(m => m && m.username === currentUserUsername) || {
     id: 'admin-suadmin',
     name: 'SU Administrator',
     role: 'Administrator',
@@ -47,8 +47,8 @@ export default function MemberProfile() {
 
   const member = useMemo(() => {
     if (isMyProfile) return currentAdmin;
-    return members.find((m) => m && m.id === memberId) || admins.find((a) => a && (a.id === memberId || a.username === memberId)) || currentAdmin;
-  }, [members, admins, memberId, isMyProfile, currentAdmin]);
+    return members.find((m) => m && (m.id === memberId || m.username === memberId)) || currentAdmin;
+  }, [members, memberId, isMyProfile, currentAdmin]);
 
   const assignedProjects = useMemo(() => {
     if (!member) return [];

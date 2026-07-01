@@ -13,7 +13,7 @@ import MemberProfile from './MemberProfile';
 import { useData } from '../context/DataContext';
 
 export default function AdminPortal() {
-  const { admins = [], saveAdmin, members = [], saveMember } = useData();
+  const { members = [], saveMember } = useData();
   const { applications = [], suggestions = [] } = useData();
 
   // Notification States
@@ -86,19 +86,23 @@ export default function AdminPortal() {
   const [authError, setAuthError] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
-  // Ensure suadmin exists in Firestore admins collection on mount
+  // Ensure suadmin exists in Firestore members collection on mount
   useEffect(() => {
-    if (admins && !admins.some((a) => a.username === 'suadmin')) {
-      saveAdmin({
-        id: 'admin-suadmin',
+    if (members && !members.some((m) => m.username === 'suadmin')) {
+      saveMember({
+        id: 'member-suadmin',
         username: 'suadmin',
         password: 'suadmin123',
         name: 'SU Administrator',
         email: 'admin@studentunion.edu',
-        role: 'Administrator'
+        role: 'Administrator',
+        department: 'Executive',
+        isAdmin: true,
+        level: 0,
+        reportsTo: null
       });
     }
-  }, [admins, saveAdmin]);
+  }, [members, saveMember]);
 
   // Ensure Behruz Botirov exists in members collection as Administrator on mount
   useEffect(() => {
@@ -140,14 +144,11 @@ export default function AdminPortal() {
   const handleLogin = (e) => {
     e.preventDefault();
     const masterAdmin = username.trim().toLowerCase() === 'suadmin' && password === 'suadmin123';
-    const dbAdmin = admins.some(
-      (a) => a && a.username && a.username.toLowerCase() === username.trim().toLowerCase() && a.password === password
-    );
     const memberAdmin = members.some(
       (m) => m && m.username && m.username.toLowerCase() === username.trim().toLowerCase() && m.password === password && m.isAdmin === true
     );
 
-    if (masterAdmin || dbAdmin || memberAdmin) {
+    if (masterAdmin || memberAdmin) {
       window.sessionStorage.setItem('su-admin-auth', 'true');
       window.sessionStorage.setItem('su-admin-user', username.trim().toLowerCase());
       setIsAuthenticated(true);

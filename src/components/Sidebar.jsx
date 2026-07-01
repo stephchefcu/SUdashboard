@@ -25,7 +25,7 @@ const navItems = [
 export default function Sidebar({ collapsed, onToggle, onSignOut }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { applications = [], admins = [] } = useData();
+  const { applications = [], members = [] } = useData();
 
   const pendingCount = applications.filter((app) => app.status === 'pending').length;
 
@@ -44,7 +44,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
   };
 
   const currentUserUsername = window.sessionStorage.getItem('su-admin-user') || 'suadmin';
-  const currentAdmin = admins.find(a => a.username === currentUserUsername) || {
+  const currentAdmin = members.find(m => m.username === currentUserUsername) || {
     name: 'SU Administrator',
     role: 'Administrator',
   };

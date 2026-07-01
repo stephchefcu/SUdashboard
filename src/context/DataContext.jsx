@@ -58,7 +58,6 @@ export function DataProvider({ children }) {
         window.localStorage.removeItem('su-event-types');
         window.localStorage.removeItem('su-applications');
         window.localStorage.removeItem('su-suggestions');
-        window.localStorage.removeItem('su-admins');
         window.localStorage.setItem('su-storage-purged-v8', 'true');
         return def;
       }
@@ -92,7 +91,6 @@ export function DataProvider({ children }) {
   const [eventTypes, setEventTypes] = useState(() => isFirebaseConfigured ? [] : getLocal('su-event-types', []));
   const [applications, setApplications] = useState(() => isFirebaseConfigured ? [] : getLocal('su-applications', []));
   const [suggestions, setSuggestions] = useState(() => isFirebaseConfigured ? [] : getLocal('su-suggestions', []));
-  const [admins, setAdmins] = useState(() => isFirebaseConfigured ? [] : getLocal('su-admins', []));
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -145,12 +143,6 @@ export function DataProvider({ children }) {
       setLocal('su-suggestions', suggestions);
     }
   }, [suggestions]);
-
-  useEffect(() => {
-    if (!isFirebaseConfigured) {
-      setLocal('su-admins', admins);
-    }
-  }, [admins]);
 
   // Firebase Firestore real-time subscriptions
   useEffect(() => {
@@ -234,15 +226,6 @@ export function DataProvider({ children }) {
       console.error('Firestore subscription error (suggestions):', err);
     });
 
-    const unsubAdmins = onSnapshot(collection(db, 'admins'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      setAdmins(list);
-      setLocal('su-admins', list);
-    }, (err) => {
-      setError(err.message);
-      console.error('Firestore subscription error (admins):', err);
-    });
-
     return () => {
       unsubMembers();
       unsubProjects();
@@ -252,7 +235,6 @@ export function DataProvider({ children }) {
       unsubEventTypes();
       unsubApplications();
       unsubSuggestions();
-      unsubAdmins();
     };
   }, []);
 
@@ -323,9 +305,6 @@ export function DataProvider({ children }) {
 
   const saveSuggestion = (sug) => saveItem('suggestions', sug, setSuggestions, suggestions);
   const deleteSuggestion = (sug) => deleteItem('suggestions', sug, setSuggestions, suggestions);
-
-  const saveAdmin = (adm) => saveItem('admins', adm, setAdmins, admins);
-  const deleteAdmin = (adm) => deleteItem('admins', adm, setAdmins, admins);
 
   // Auto-archive done projects after 1 hour
   useEffect(() => {
@@ -418,9 +397,6 @@ export function DataProvider({ children }) {
         suggestions,
         saveSuggestion,
         deleteSuggestion,
-        admins,
-        saveAdmin,
-        deleteAdmin,
         seedDatabase,
       }}
     >
