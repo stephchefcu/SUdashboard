@@ -547,6 +547,23 @@ export default function Team() {
               <input className="form-input" type="text" value={form.password || ''} onChange={(e) => handleChange('password', e.target.value)} placeholder="Login password" />
             </div>
           </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '8px 0 16px' }}>
+            <input
+              type="checkbox"
+              id="isAdmin"
+              checked={form.isAdmin || false}
+              onChange={(e) => handleChange('isAdmin', e.target.checked)}
+              style={{
+                width: '18px',
+                height: '18px',
+                cursor: 'pointer',
+                accentColor: '#9c1b2f'
+              }}
+            />
+            <label htmlFor="isAdmin" style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer' }}>
+              Assign Administrator Privileges (Allows Admin Portal login)
+            </label>
+          </div>
           <div className="form-group">
             <label>Bio</label>
             <textarea className="form-textarea" value={form.bio || ''} onChange={(e) => handleChange('bio', e.target.value)} placeholder="Brief description..." />

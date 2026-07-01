@@ -284,6 +284,29 @@ const teamData = [
     },
     level: 3,
     reportsTo: 'member-8'
+  },
+  {
+    id: 'member-behruz',
+    name: 'Behruz Botirov',
+    role: 'Administrator',
+    department: 'Executive',
+    email: 'behruz.botirov@university.ac.uk',
+    phone: '+44 7700 100300',
+    bio: 'Lead System Administrator for the Student Union Team, managing core IT infrastructures and database workflows.',
+    skills: ['Database Management', 'Security Protocols', 'React', 'Firebase'],
+    avatar: '',
+    joinDate: '2025-09-01',
+    year: '3rd Year',
+    faculty: 'Computer Science',
+    socialLinks: {
+      linkedin: 'https://linkedin.com/in/behruz-botirov',
+      instagram: 'https://instagram.com/behruz.admin'
+    },
+    level: 0,
+    reportsTo: null,
+    username: 'behruz',
+    password: '123',
+    isAdmin: true
   }
 ];
 

@@ -12,7 +12,7 @@ import MemberProfile from './MemberProfile';
 import { useData } from '../context/DataContext';
 
 export default function AdminPortal() {
-  const { admins = [], saveAdmin } = useData();
+  const { admins = [], saveAdmin, members = [], saveMember } = useData();
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     return window.sessionStorage.getItem('su-admin-auth') === 'true';
   });
@@ -36,14 +36,46 @@ export default function AdminPortal() {
     }
   }, [admins, saveAdmin]);
 
+  // Ensure Behruz Botirov exists in members collection as Administrator on mount
+  useEffect(() => {
+    if (members && !members.some((m) => m.name === 'Behruz Botirov')) {
+      saveMember({
+        id: 'member-behruz',
+        name: 'Behruz Botirov',
+        role: 'Administrator',
+        department: 'Executive',
+        email: 'behruz.botirov@university.ac.uk',
+        phone: '+44 7700 100300',
+        bio: 'Lead System Administrator for the Student Union Team, managing core IT infrastructures and database workflows.',
+        skills: ['Database Management', 'Security Protocols', 'React', 'Firebase'],
+        avatar: '',
+        joinDate: '2025-09-01',
+        year: '3rd Year',
+        faculty: 'Computer Science',
+        socialLinks: {
+          linkedin: 'https://linkedin.com/in/behruz-botirov',
+          instagram: 'https://instagram.com/behruz.admin'
+        },
+        level: 0,
+        reportsTo: null,
+        username: 'behruz',
+        password: '123',
+        isAdmin: true
+      });
+    }
+  }, [members, saveMember]);
+
   const handleLogin = (e) => {
     e.preventDefault();
     const masterAdmin = username.trim().toLowerCase() === 'suadmin' && password === 'suadmin123';
     const dbAdmin = admins.some(
       (a) => a && a.username && a.username.toLowerCase() === username.trim().toLowerCase() && a.password === password
     );
+    const memberAdmin = members.some(
+      (m) => m && m.username && m.username.toLowerCase() === username.trim().toLowerCase() && m.password === password && m.isAdmin === true
+    );
 
-    if (masterAdmin || dbAdmin) {
+    if (masterAdmin || dbAdmin || memberAdmin) {
       window.sessionStorage.setItem('su-admin-auth', 'true');
       window.sessionStorage.setItem('su-admin-user', username.trim().toLowerCase());
       setIsAuthenticated(true);
