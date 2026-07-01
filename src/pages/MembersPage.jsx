@@ -198,7 +198,15 @@ export default function MembersPage() {
       year: currentMember.year || '',
       faculty: currentMember.faculty || '',
       linkedin: currentMember.socialLinks?.linkedin || '',
-      instagram: currentMember.socialLinks?.instagram || ''
+      instagram: currentMember.socialLinks?.instagram || '',
+      birthDate: currentMember.birthDate || '',
+      telegram: currentMember.telegram || '',
+      city: currentMember.city || '',
+      branch: currentMember.branch || '',
+      currentSchool: currentMember.currentSchool || '',
+      dreamUniversity: currentMember.dreamUniversity || '',
+      major: currentMember.major || '',
+      interests: currentMember.interests || ''
     });
     setEditModalOpen(true);
   };
@@ -217,7 +225,15 @@ export default function MembersPage() {
       socialLinks: {
         linkedin: editForm.linkedin,
         instagram: editForm.instagram
-      }
+      },
+      birthDate: editForm.birthDate,
+      telegram: editForm.telegram,
+      city: editForm.city,
+      branch: editForm.branch,
+      currentSchool: editForm.currentSchool,
+      dreamUniversity: editForm.dreamUniversity,
+      major: editForm.major,
+      interests: editForm.interests
     };
     saveMember(updatedMember);
     window.sessionStorage.setItem('su-member-user', JSON.stringify(updatedMember));
@@ -658,11 +674,11 @@ export default function MembersPage() {
                 {/* Left Panel: Profile Control details */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                   
-                  {/* Biography & Contacts Card */}
+                  {/* Biography & C                  {/* Card 1: Biography & General Info */}
                   <div className="profile-section" style={{ background: '#ffffff', borderRadius: '14px', padding: '24px', border: '1px solid #e2e8f0', boxShadow: 'var(--shadow-sm)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                       <h3 className="profile-section-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1rem', fontWeight: 700 }}>
-                        <LuUser /> Biography
+                        <LuUser /> Biography & Contact
                       </h3>
                       <button
                         onClick={handleOpenEdit}
@@ -684,61 +700,137 @@ export default function MembersPage() {
                         <LuPencil size={12} /> Edit Profile
                       </button>
                     </div>
-                    <p style={{ fontSize: '0.88rem', color: '#475569', lineHeight: '1.6', margin: 0 }}>
+                    <p style={{ fontSize: '0.88rem', color: '#475569', lineHeight: '1.6', margin: '0 0 20px' }}>
                       {currentMember.bio || "No biography added yet. Click 'Edit Profile' to add yours."}
                     </p>
 
-                    {/* Contact details */}
-                    <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid #f1f5f9' }}>
-                      <h4 style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.5px', marginBottom: '12px', fontWeight: 700 }}>
-                        Contact Details
-                      </h4>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.85rem', color: '#475569' }}>
-                          <LuMail style={{ color: '#64748b' }} />
-                          <span>{currentMember.email}</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
+                      {currentMember.username && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>Username:</span>
+                          <span style={{ color: '#475569', fontWeight: 600 }}>{currentMember.username}</span>
                         </div>
-                        {currentMember.phone && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.85rem', color: '#475569' }}>
-                            <LuPhone style={{ color: '#64748b' }} />
-                            <span>{currentMember.phone}</span>
-                          </div>
-                        )}
-                        {currentMember.socialLinks?.linkedin && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.85rem', color: '#475569' }}>
-                            <LuLinkedin style={{ color: '#0077b5' }} />
-                            <a href={currentMember.socialLinks.linkedin} target="_blank" rel="noopener noreferrer" style={{ color: '#0077b5', textDecoration: 'none', fontWeight: 500 }}>
-                              LinkedIn Profile
-                            </a>
-                          </div>
-                        )}
-                        {currentMember.socialLinks?.instagram && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.85rem', color: '#475569' }}>
-                            <LuInstagram style={{ color: '#e1306c' }} />
-                            <a href={currentMember.socialLinks.instagram} target="_blank" rel="noopener noreferrer" style={{ color: '#e1306c', textDecoration: 'none', fontWeight: 500 }}>
-                              Instagram Profile
-                            </a>
-                          </div>
-                        )}
+                      )}
+                      {currentMember.birthDate && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>Birth Date:</span>
+                          <span style={{ color: '#475569', fontWeight: 600 }}>{currentMember.birthDate}</span>
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                        <span style={{ color: '#94a3b8', fontWeight: 500 }}>Email:</span>
+                        <span style={{ color: '#475569', fontWeight: 600, wordBreak: 'break-all' }}>{currentMember.email}</span>
                       </div>
+                      {currentMember.phone && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>Phone:</span>
+                          <span style={{ color: '#475569', fontWeight: 600 }}>{currentMember.phone}</span>
+                        </div>
+                      )}
+                      {currentMember.telegram && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>Telegram:</span>
+                          <span style={{ color: '#475569', fontWeight: 600 }}>{currentMember.telegram.startsWith('@') ? currentMember.telegram : `@${currentMember.telegram}`}</span>
+                        </div>
+                      )}
+                      {currentMember.socialLinks?.linkedin && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>LinkedIn:</span>
+                          <a href={currentMember.socialLinks.linkedin} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-start)', textDecoration: 'none', fontWeight: 600 }}>Profile</a>
+                        </div>
+                      )}
+                      {currentMember.socialLinks?.instagram && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>Instagram:</span>
+                          <a href={currentMember.socialLinks.instagram} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-start)', textDecoration: 'none', fontWeight: 600 }}>Profile</a>
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Skills Card */}
+                  {/* Card 2: Job Info */}
                   <div className="profile-section" style={{ background: '#ffffff', borderRadius: '14px', padding: '24px', border: '1px solid #e2e8f0', boxShadow: 'var(--shadow-sm)' }}>
-                    <h3 className="profile-section-title" style={{ marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1rem', fontWeight: 700 }}>
-                      <LuBriefcase /> Skills & Expertise
+                    <h3 className="profile-section-title" style={{ margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1rem', fontWeight: 700 }}>
+                      <LuBriefcase /> Job & Location Info
                     </h3>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                      {currentMember.skills && currentMember.skills.length > 0 ? (
-                        currentMember.skills.map((skill, idx) => (
-                          <span key={idx} className="skill-tag" style={{ background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', padding: '4px 10px', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 500 }}>
-                            {skill}
-                          </span>
-                        ))
-                      ) : (
-                        <span style={{ fontSize: '0.82rem', color: '#94a3b8' }}>No skills configured. Click 'Edit Profile' to add them.</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                        <span style={{ color: '#94a3b8', fontWeight: 500 }}>Role:</span>
+                        <span style={{ color: '#475569', fontWeight: 600 }}>{currentMember.role}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                        <span style={{ color: '#94a3b8', fontWeight: 500 }}>Department:</span>
+                        <span style={{ color: '#475569', fontWeight: 600 }}>{currentMember.department || 'General'}</span>
+                      </div>
+                      {currentMember.branch && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>Branch:</span>
+                          <span style={{ color: '#475569', fontWeight: 600 }}>{currentMember.branch}</span>
+                        </div>
                       )}
+                      {currentMember.city && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>City:</span>
+                          <span style={{ color: '#475569', fontWeight: 600 }}>{currentMember.city}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Card 3: Academic & Personal Info */}
+                  <div className="profile-section" style={{ background: '#ffffff', borderRadius: '14px', padding: '24px', border: '1px solid #e2e8f0', boxShadow: 'var(--shadow-sm)' }}>
+                    <h3 className="profile-section-title" style={{ margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1rem', fontWeight: 700 }}>
+                      <LuGraduationCap /> Academic & Personal
+                    </h3>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px' }}>
+                      {currentMember.currentSchool && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>Current School:</span>
+                          <span style={{ color: '#475569', fontWeight: 600, textAlign: 'right' }}>{currentMember.currentSchool}</span>
+                        </div>
+                      )}
+                      {currentMember.dreamUniversity && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>Dream University:</span>
+                          <span style={{ color: '#475569', fontWeight: 600, textAlign: 'right' }}>{currentMember.dreamUniversity}</span>
+                        </div>
+                      )}
+                      {currentMember.major && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span style={{ color: '#94a3b8', fontWeight: 500 }}>Major / Field:</span>
+                          <span style={{ color: '#475569', fontWeight: 600, textAlign: 'right' }}>{currentMember.major}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Interests tags */}
+                    {currentMember.interests && (
+                      <div style={{ marginTop: '16px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
+                        <h4 style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.5px', marginBottom: '8px', fontWeight: 700 }}>Interests</h4>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                          {currentMember.interests.split(',').map((s) => s.trim()).filter(Boolean).map((interest, idx) => (
+                            <span key={idx} style={{ background: '#f8fafc', color: '#64748b', border: '1px solid #e2e8f0', padding: '3px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 500 }}>
+                              {interest}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Skills tags */}
+                    <div style={{ marginTop: '16px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
+                      <h4 style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.5px', marginBottom: '8px', fontWeight: 700 }}>Skills & Expertise</h4>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                        {currentMember.skills && currentMember.skills.length > 0 ? (
+                          currentMember.skills.map((skill, idx) => (
+                            <span key={idx} className="skill-tag" style={{ background: 'rgba(156,27,47,0.05)', color: 'var(--accent-start)', border: '1px solid rgba(156,27,47,0.15)', padding: '4px 10px', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 500 }}>
+                              {skill}
+                            </span>
+                          ))
+                        ) : (
+                          <span style={{ fontSize: '0.82rem', color: '#94a3b8' }}>No skills configured.</span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -1183,7 +1275,9 @@ export default function MembersPage() {
         onClose={() => setEditModalOpen(false)}
         title="Edit Profile Information"
       >
-        <div className="modal-body">
+        <div className="modal-body" style={{ maxHeight: '70vh', overflowY: 'auto', paddingRight: '6px' }}>
+          {/* Section: General Info */}
+          <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: '#64748b', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px', margin: '0 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>General Information</h4>
           <div className="form-row">
             <div className="form-group">
               <label>Phone Number</label>
@@ -1194,6 +1288,71 @@ export default function MembersPage() {
                 placeholder="+44 7700 ..."
               />
             </div>
+            <div className="form-group">
+              <label>Birth Date</label>
+              <input
+                className="form-input"
+                type="date"
+                value={editForm.birthDate || ''}
+                onChange={(e) => handleFormChange('birthDate', e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="form-row">
+            <div className="form-group">
+              <label>Telegram Username</label>
+              <input
+                className="form-input"
+                value={editForm.telegram || ''}
+                onChange={(e) => handleFormChange('telegram', e.target.value)}
+                placeholder="@username"
+              />
+            </div>
+            <div className="form-group" style={{ display: 'flex', gap: '8px', flex: 1 }}>
+              <div style={{ flex: 1 }}>
+                <label>LinkedIn Link</label>
+                <input
+                  className="form-input"
+                  value={editForm.linkedin || ''}
+                  onChange={(e) => handleFormChange('linkedin', e.target.value)}
+                  placeholder="https://linkedin.com/in/..."
+                />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label>Instagram Link</label>
+                <input
+                  className="form-input"
+                  value={editForm.instagram || ''}
+                  onChange={(e) => handleFormChange('instagram', e.target.value)}
+                  placeholder="https://instagram.com/..."
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Section: Job Info */}
+          <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: '#64748b', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Job & Location Information</h4>
+          <div className="form-row">
+            <div className="form-group">
+              <label>City</label>
+              <input
+                className="form-input"
+                value={editForm.city || ''}
+                onChange={(e) => handleFormChange('city', e.target.value)}
+                placeholder="e.g. Tashkent"
+              />
+            </div>
+            <div className="form-group">
+              <label>Branch</label>
+              <input
+                className="form-input"
+                value={editForm.branch || ''}
+                onChange={(e) => handleFormChange('branch', e.target.value)}
+                placeholder="e.g. Main Campus"
+              />
+            </div>
+          </div>
+          <div className="form-row">
             <div className="form-group">
               <label>Academic Year</label>
               <select
@@ -1208,9 +1367,6 @@ export default function MembersPage() {
                 <option value="4th Year">4th Year</option>
               </select>
             </div>
-          </div>
-
-          <div className="form-row">
             <div className="form-group">
               <label>Faculty</label>
               <input
@@ -1220,25 +1376,48 @@ export default function MembersPage() {
                 placeholder="e.g. Computer Science"
               />
             </div>
-            <div style={{ display: 'flex', gap: '12px', flex: 1 }}>
-              <div className="form-group" style={{ flex: 1 }}>
-                <label>LinkedIn Link</label>
-                <input
-                  className="form-input"
-                  value={editForm.linkedin || ''}
-                  onChange={(e) => handleFormChange('linkedin', e.target.value)}
-                  placeholder="https://linkedin.com/in/username"
-                />
-              </div>
-              <div className="form-group" style={{ flex: 1 }}>
-                <label>Instagram Link</label>
-                <input
-                  className="form-input"
-                  value={editForm.instagram || ''}
-                  onChange={(e) => handleFormChange('instagram', e.target.value)}
-                  placeholder="https://instagram.com/username"
-                />
-              </div>
+          </div>
+
+          {/* Section: Personal Info */}
+          <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: '#64748b', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Academic & Personal Background</h4>
+          <div className="form-row">
+            <div className="form-group">
+              <label>Current School</label>
+              <input
+                className="form-input"
+                value={editForm.currentSchool || ''}
+                onChange={(e) => handleFormChange('currentSchool', e.target.value)}
+                placeholder="High school or college"
+              />
+            </div>
+            <div className="form-group">
+              <label>Dream University</label>
+              <input
+                className="form-input"
+                value={editForm.dreamUniversity || ''}
+                onChange={(e) => handleFormChange('dreamUniversity', e.target.value)}
+                placeholder="Target higher education"
+              />
+            </div>
+          </div>
+          <div className="form-row">
+            <div className="form-group">
+              <label>Major / Field of Study</label>
+              <input
+                className="form-input"
+                value={editForm.major || ''}
+                onChange={(e) => handleFormChange('major', e.target.value)}
+                placeholder="e.g. Economics"
+              />
+            </div>
+            <div className="form-group">
+              <label>Interests (comma-separated)</label>
+              <input
+                className="form-input"
+                value={editForm.interests || ''}
+                onChange={(e) => handleFormChange('interests', e.target.value)}
+                placeholder="e.g. Coding, Football"
+              />
             </div>
           </div>
 
@@ -1259,11 +1438,11 @@ export default function MembersPage() {
               value={editForm.bio || ''}
               onChange={(e) => handleFormChange('bio', e.target.value)}
               placeholder="Tell other members about yourself..."
-              rows={4}
+              rows={3}
             />
           </div>
 
-          <div className="form-actions">
+          <div className="form-actions" style={{ position: 'sticky', bottom: 0, background: '#ffffff', paddingTop: '12px', marginTop: '12px', borderTop: '1px solid #e2e8f0' }}>
             <button className="btn-secondary" onClick={() => setEditModalOpen(false)}>Cancel</button>
             <button className="btn-primary" onClick={handleSaveProfile}>Save Changes</button>
           </div>

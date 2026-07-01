@@ -226,17 +226,34 @@ export default function MemberProfile() {
           )}
         </div>
 
-        {/* Contact */}
+        {/* Contact & General Info */}
         <div className="profile-section">
           <h3 className="profile-section-title">
-            <LuMail /> Contact
+            <LuMail /> Contact & General
           </h3>
           <div className="profile-detail-row">
             <LuMail /> {member.email}
           </div>
-          <div className="profile-detail-row">
-            <LuPhone /> {member.phone}
-          </div>
+          {member.phone && (
+            <div className="profile-detail-row">
+              <LuPhone /> {member.phone}
+            </div>
+          )}
+          {member.birthDate && (
+            <div className="profile-detail-row">
+              <strong>Birth Date:</strong> {member.birthDate}
+            </div>
+          )}
+          {member.telegram && (
+            <div className="profile-detail-row">
+              <strong>Telegram:</strong> {member.telegram.startsWith('@') ? member.telegram : `@${member.telegram}`}
+            </div>
+          )}
+          {member.username && (
+            <div className="profile-detail-row">
+              <strong>Username:</strong> {member.username}
+            </div>
+          )}
           {member.socialLinks?.linkedin && (
             <div className="profile-detail-row">
               <LuLink />{' '}
@@ -249,7 +266,7 @@ export default function MemberProfile() {
             <div className="profile-detail-row">
               <LuLink />{' '}
               <a href={member.socialLinks.instagram} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-accent)' }}>
-                Instagram
+                Instagram Profile
               </a>
             </div>
           )}
@@ -262,6 +279,52 @@ export default function MemberProfile() {
             </a>
           </div>
         </div>
+
+        {/* Location & Academic Info */}
+        {(member.city || member.branch || member.currentSchool || member.dreamUniversity || member.major || member.interests) && (
+          <div className="profile-section">
+            <h3 className="profile-section-title">
+              <LuGraduationCap /> Background & Location
+            </h3>
+            {member.city && (
+              <div className="profile-detail-row">
+                <strong>City:</strong> {member.city}
+              </div>
+            )}
+            {member.branch && (
+              <div className="profile-detail-row">
+                <strong>Branch:</strong> {member.branch}
+              </div>
+            )}
+            {member.currentSchool && (
+              <div className="profile-detail-row">
+                <strong>Current School:</strong> {member.currentSchool}
+              </div>
+            )}
+            {member.dreamUniversity && (
+              <div className="profile-detail-row">
+                <strong>Dream University:</strong> {member.dreamUniversity}
+              </div>
+            )}
+            {member.major && (
+              <div className="profile-detail-row">
+                <strong>Major:</strong> {member.major}
+              </div>
+            )}
+            {member.interests && (
+              <div className="profile-detail-row" style={{ display: 'block' }}>
+                <strong style={{ display: 'block', marginBottom: '6px' }}>Interests:</strong>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {member.interests.split(',').map((s) => s.trim()).filter(Boolean).map((interest, idx) => (
+                    <span key={idx} className="skill-tag" style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', padding: '2px 8px', borderRadius: '4px', fontSize: '0.72rem' }}>
+                      {interest}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Skills */}
         <div className="profile-section">

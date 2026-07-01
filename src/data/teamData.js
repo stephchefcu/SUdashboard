@@ -306,7 +306,15 @@ const teamData = [
     reportsTo: null,
     username: 'behruz',
     password: '123',
-    isAdmin: true
+    isAdmin: true,
+    birthDate: '2004-05-15',
+    telegram: '@behruz_botirov',
+    city: 'Tashkent',
+    branch: 'Main Campus',
+    currentSchool: 'Academic Lyceum of WIUT',
+    dreamUniversity: 'Westminster International University in Tashkent',
+    major: 'Business Information Systems',
+    interests: 'Coding, Cybersecurity, Databases, Table Tennis'
   }
 ];
 

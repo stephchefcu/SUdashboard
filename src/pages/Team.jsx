@@ -142,7 +142,9 @@ export default function Team() {
     setEditingItem(item);
     setForm({
       ...item,
-      skills: Array.isArray(item.skills) ? item.skills.join(', ') : item.skills || ''
+      skills: Array.isArray(item.skills) ? item.skills.join(', ') : item.skills || '',
+      linkedin: item.socialLinks?.linkedin || '',
+      instagram: item.socialLinks?.instagram || ''
     });
     setModalOpen(true);
   };
@@ -564,9 +566,63 @@ export default function Team() {
               Assign Administrator Privileges (Allows Admin Portal login)
             </label>
           </div>
-          <div className="form-group">
-            <label>Bio</label>
-            <textarea className="form-textarea" value={form.bio || ''} onChange={(e) => handleChange('bio', e.target.value)} placeholder="Brief description..." />
+          {/* Section: General Info */}
+          <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>General Information</h4>
+          <div className="form-row">
+            <div className="form-group">
+              <label>Birth Date</label>
+              <input className="form-input" type="date" value={form.birthDate || ''} onChange={(e) => handleChange('birthDate', e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label>Telegram Username</label>
+              <input className="form-input" value={form.telegram || ''} onChange={(e) => handleChange('telegram', e.target.value)} placeholder="@username" />
+            </div>
+          </div>
+          <div className="form-row">
+            <div className="form-group">
+              <label>LinkedIn URL</label>
+              <input className="form-input" value={form.linkedin || ''} onChange={(e) => handleChange('linkedin', e.target.value)} placeholder="https://linkedin.com/in/..." />
+            </div>
+            <div className="form-group">
+              <label>Instagram URL</label>
+              <input className="form-input" value={form.instagram || ''} onChange={(e) => handleChange('instagram', e.target.value)} placeholder="https://instagram.com/..." />
+            </div>
+          </div>
+
+          {/* Section: Job Info */}
+          <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Job & Assignment Details</h4>
+          <div className="form-row">
+            <div className="form-group">
+              <label>City</label>
+              <input className="form-input" value={form.city || ''} onChange={(e) => handleChange('city', e.target.value)} placeholder="e.g. Tashkent" />
+            </div>
+            <div className="form-group">
+              <label>Branch</label>
+              <input className="form-input" value={form.branch || ''} onChange={(e) => handleChange('branch', e.target.value)} placeholder="e.g. Main Campus" />
+            </div>
+          </div>
+
+          {/* Section: Personal Info */}
+          <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Academic & Personal Background</h4>
+          <div className="form-row">
+            <div className="form-group">
+              <label>Current School</label>
+              <input className="form-input" value={form.currentSchool || ''} onChange={(e) => handleChange('currentSchool', e.target.value)} placeholder="High school or college" />
+            </div>
+            <div className="form-group">
+              <label>Dream University</label>
+              <input className="form-input" value={form.dreamUniversity || ''} onChange={(e) => handleChange('dreamUniversity', e.target.value)} placeholder="Target higher education" />
+            </div>
+          </div>
+          <div className="form-row">
+            <div className="form-group">
+              <label>Major / Field of Study</label>
+              <input className="form-input" value={form.major || ''} onChange={(e) => handleChange('major', e.target.value)} placeholder="e.g. Economics" />
+            </div>
+            <div className="form-group">
+              <label>Interests (comma-separated)</label>
+              <input className="form-input" value={form.interests || ''} onChange={(e) => handleChange('interests', e.target.value)} placeholder="e.g. Coding, Football" />
+            </div>
           </div>
           <div className="form-group">
             <label>Skills (comma-separated)</label>
@@ -594,6 +650,10 @@ export default function Team() {
               <option value="">None (Top level)</option>
               {members.filter((m) => m.id !== form.id).map((m) => <option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
             </select>
+          </div>
+          <div className="form-group">
+            <label>Bio</label>
+            <textarea className="form-textarea" value={form.bio || ''} onChange={(e) => handleChange('bio', e.target.value)} placeholder="Brief description..." />
           </div>
           <div className="form-actions">
             <button className="btn-secondary" onClick={() => { setModalOpen(false); resetForm(); }}>Cancel</button>
