@@ -84,15 +84,15 @@ export function DataProvider({ children }) {
     }
   };
 
-  const [members, setMembers] = useState(() => getLocal('su-members', []));
-  const [projects, setProjects] = useState(() => getLocal('su-projects', []));
-  const [events, setEvents] = useState(() => getLocal('su-events', []));
-  const [announcements, setAnnouncements] = useState(() => getLocal('su-announcements', []));
-  const [departments, setDepartments] = useState(() => getLocal('su-departments', []));
-  const [eventTypes, setEventTypes] = useState(() => getLocal('su-event-types', []));
-  const [applications, setApplications] = useState(() => getLocal('su-applications', defaultApplications));
-  const [suggestions, setSuggestions] = useState(() => getLocal('su-suggestions', defaultSuggestions));
-  const [admins, setAdmins] = useState(() => getLocal('su-admins', []));
+  const [members, setMembers] = useState(() => isFirebaseConfigured ? [] : getLocal('su-members', []));
+  const [projects, setProjects] = useState(() => isFirebaseConfigured ? [] : getLocal('su-projects', []));
+  const [events, setEvents] = useState(() => isFirebaseConfigured ? [] : getLocal('su-events', []));
+  const [announcements, setAnnouncements] = useState(() => isFirebaseConfigured ? [] : getLocal('su-announcements', []));
+  const [departments, setDepartments] = useState(() => isFirebaseConfigured ? [] : getLocal('su-departments', []));
+  const [eventTypes, setEventTypes] = useState(() => isFirebaseConfigured ? [] : getLocal('su-event-types', []));
+  const [applications, setApplications] = useState(() => isFirebaseConfigured ? [] : getLocal('su-applications', []));
+  const [suggestions, setSuggestions] = useState(() => isFirebaseConfigured ? [] : getLocal('su-suggestions', []));
+  const [admins, setAdmins] = useState(() => isFirebaseConfigured ? [] : getLocal('su-admins', []));
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
