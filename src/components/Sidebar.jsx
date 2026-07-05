@@ -15,14 +15,14 @@ import {
 import { useData } from '../context/DataContext';
 
 const navItems = [
-  { label: 'Overview', icon: <LuLayoutDashboard />, route: '/admin' },
-  { label: 'Team', icon: <LuUsers />, route: '/admin/team' },
-  { label: 'Projects', icon: <LuKanban />, route: '/admin/projects' },
-  { label: 'Events', icon: <LuCalendarDays />, route: '/admin/events' },
-  { label: 'Meetings', icon: <LuClock />, route: '/admin/meetings' },
-  { label: 'Announcements', icon: <LuMegaphone />, route: '/admin/announcements' },
-  { label: 'Applications', icon: <LuUserCheck />, route: '/admin/applications' },
-  { label: 'Suggestions', icon: <LuMessageSquare />, route: '/admin/suggestions' },
+  { label: 'Overview', icon: <LuLayoutDashboard />, route: '/app' },
+  { label: 'Team', icon: <LuUsers />, route: '/app/team' },
+  { label: 'Projects', icon: <LuKanban />, route: '/app/projects' },
+  { label: 'Events', icon: <LuCalendarDays />, route: '/app/events' },
+  { label: 'Meetings', icon: <LuClock />, route: '/app/meetings' },
+  { label: 'Announcements', icon: <LuMegaphone />, route: '/app/announcements' },
+  { label: 'Applications', icon: <LuUserCheck />, route: '/app/applications', adminOnly: true },
+  { label: 'Suggestions', icon: <LuMessageSquare />, route: '/app/suggestions', adminOnly: true },
 ];
 
 export default function Sidebar({ collapsed, onToggle, onSignOut }) {
@@ -33,11 +33,11 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
   const pendingCount = applications.filter((app) => app.status === 'pending').length;
 
   const isActive = (route) => {
-    if (route === '/admin') return location.pathname === '/admin' || location.pathname === '/admin/';
+    if (route === '/app') return location.pathname === '/app' || location.pathname === '/app/';
     return location.pathname.startsWith(route);
   };
 
-  const isProfileActive = location.pathname === '/admin/profile';
+  const isProfileActive = location.pathname === '/app/profile';
 
   const getInitials = (name) => {
     if (!name) return 'SU';
@@ -46,9 +46,9 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   };
 
-  const currentAdmin = currentUser || {
-    name: 'SU Administrator',
-    role: 'Administrator',
+  const currentMember = currentUser || {
+    name: 'SU Member',
+    role: 'Member',
   };
 
   return (
@@ -76,7 +76,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
             flex: collapsed ? 'none' : 1,
             minWidth: 0
           }} 
-          onClick={collapsed ? onToggle : () => navigate('/admin')}
+          onClick={collapsed ? onToggle : () => navigate('/app')}
           title={collapsed ? 'Click logo to expand sidebar' : undefined}
         >
           <img src="/logo.png" alt="Logo" style={{ width: '32px', height: '32px', minWidth: '32px', borderRadius: '6px', flexShrink: 0 }} />
@@ -152,7 +152,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
       </div>
 
       <nav className="sidebar-nav">
-        {navItems.map((item) => (
+        {navItems.filter(item => !item.adminOnly || currentUser?.isAdmin).map((item) => (
           <button
             key={item.route}
             className={`sidebar-item${isActive(item.route) ? ' active' : ''}`}
@@ -206,7 +206,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
         <div style={{ height: '1px', background: 'var(--border-subtle)', marginBottom: '16px' }} />
         
         <div 
-          onClick={() => navigate('/admin/profile')}
+          onClick={() => navigate('/app/profile')}
           style={{ 
             display: 'flex', 
             alignItems: 'center', 
@@ -243,7 +243,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
               background: 'var(--text-primary)'
             }} />
           )}
-          {/* Admin Avatar */}
+          {/* Member Avatar */}
           <div style={{
             width: '32px',
             height: '32px',
@@ -258,7 +258,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
             fontWeight: 700,
             flexShrink: 0
           }}>
-            {getInitials(currentAdmin.name)}
+            {getInitials(currentMember.name)}
           </div>
           
           <div style={{ 
@@ -270,10 +270,10 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
             transition: 'opacity 0.2s ease'
           }}>
             <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.2 }}>
-              {currentAdmin.name}
+              {currentMember.name}
             </div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-              {currentAdmin.role}
+              {currentMember.role}
             </div>
           </div>
         </div>

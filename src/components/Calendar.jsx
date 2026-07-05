@@ -1,15 +1,8 @@
 import { useState } from 'react';
 import { LuChevronLeft, LuChevronRight } from 'react-icons/lu';
+import { categoryColors } from '../utils/helpers';
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-const categoryColors = {
-  Social: '#9c1b2f',
-  Academic: '#9c1b2f',
-  Sports: '#9c1b2f',
-  Welfare: '#9c1b2f',
-  General: '#9c1b2f',
-};
 
 function isSameDay(d1, d2) {
   return (

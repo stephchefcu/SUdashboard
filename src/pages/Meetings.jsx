@@ -141,13 +141,15 @@ export default function Meetings() {
             Schedule department syncs, record agendas, and maintain editable post-meeting notes.
           </p>
         </div>
-        <button
-          onClick={handleOpenNew}
-          className="btn-primary"
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)' }}
-        >
-          <LuPlus /> Schedule Meeting
-        </button>
+        {currentUser?.isAdmin && (
+          <button
+            onClick={handleOpenNew}
+            className="btn-primary"
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)' }}
+          >
+            <LuPlus /> Schedule Meeting
+          </button>
+        )}
       </div>
 
       {/* Filter Bar */}
@@ -282,9 +284,10 @@ export default function Meetings() {
                     <textarea
                       value={m.notes || ''}
                       onChange={(e) => handleQuickNoteUpdate(m, e.target.value)}
-                      placeholder="Type post-meeting notes or action points here..."
+                      readOnly={!isOrganizer}
+                      placeholder={isOrganizer ? "Type post-meeting notes or action points here..." : "No post-meeting notes recorded yet."}
                       rows={3}
-                      style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.85rem', resize: 'vertical', fontFamily: 'inherit' }}
+                      style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: isOrganizer ? 'var(--bg-primary)' : 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: '0.85rem', resize: 'vertical', fontFamily: 'inherit' }}
                     />
                   </div>
                 </div>

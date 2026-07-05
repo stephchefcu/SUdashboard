@@ -311,6 +311,25 @@ const teamData = [
     dreamUniversity: 'Westminster International University in Tashkent',
     major: 'Business Information Systems',
     interests: 'Coding, Cybersecurity, Databases, Table Tennis'
+  },
+  {
+    id: 'member-admin',
+    name: 'SU Admin',
+    role: 'System Administrator',
+    department: 'Executive',
+    email: 'admin@studentunion.edu',
+    phone: '+44 7700 999999',
+    bio: 'Default Student Union Administrator account for system management and testing.',
+    skills: ['Administration', 'Management', 'System Oversight'],
+    avatar: '',
+    joinDate: '2024-01-01',
+    year: 'Staff',
+    faculty: 'Administration',
+    socialLinks: {},
+    level: 0,
+    reportsTo: null,
+    username: 'admin',
+    isAdmin: true
   }
 ];
 

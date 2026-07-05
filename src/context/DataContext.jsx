@@ -5,6 +5,7 @@ import {
   doc,
   setDoc,
   deleteDoc,
+  getDocs,
   onSnapshot,
   writeBatch,
 } from 'firebase/firestore';
@@ -155,7 +156,6 @@ export function DataProvider({ children }) {
         isAdmin: false,
         role: 'Member',
         department: 'General',
-        level: 3,
         joinDate: new Date().toISOString().split('T')[0],
         skills: [],
         bio: 'New student union member.'
@@ -171,7 +171,6 @@ export function DataProvider({ children }) {
         isAdmin: false,
         role: 'Member',
         department: 'General',
-        level: 3,
         joinDate: new Date().toISOString().split('T')[0],
         skills: [],
         bio: 'New student union member.'
@@ -459,11 +458,39 @@ export function DataProvider({ children }) {
       const docRef = doc(db, 'projects', String(projectId), 'tasks', String(taskId));
       await deleteDoc(docRef);
     } else {
-      const currentTasks = getLocal(`su-tasks-${projectId}`, defaultTasksByProject[projectId] || []);
       const nextTasks = currentTasks.filter(t => t.id !== taskId);
       setLocal(`su-tasks-${projectId}`, nextTasks);
     }
   };
+
+  const batchUpdateItems = async (colName, itemsToUpdate, localSetter) => {
+    if (!itemsToUpdate || itemsToUpdate.length === 0) return;
+    if (isFirebaseConfigured && db) {
+      try {
+        const batch = writeBatch(db);
+        itemsToUpdate.forEach((item) => {
+          batch.set(doc(db, colName, String(item.id)), item);
+        });
+        await batch.commit();
+      } catch (err) {
+        console.error(`Error batch updating ${colName}:`, err);
+        localSetter((prev) => {
+          const map = new Map(itemsToUpdate.map((i) => [i.id, i]));
+          return prev.map((i) => map.get(i.id) || i);
+        });
+      }
+    } else {
+      localSetter((prev) => {
+        const map = new Map(itemsToUpdate.map((i) => [i.id, i]));
+        const updated = prev.map((i) => map.get(i.id) || i);
+        setLocal(`su-${colName}`, updated);
+        return updated;
+      });
+    }
+  };
+
+  const batchUpdateMembers = (items) => batchUpdateItems('members', items, setMembers);
+  const batchUpdateEvents = (items) => batchUpdateItems('events', items, setEvents);
 
   // Auto-archive done projects after 1 hour (CRIT-06 fix)
   const projectsRef = useRef(projects);
@@ -491,6 +518,51 @@ export function DataProvider({ children }) {
     return () => clearInterval(intervalId);
   }, []);
 
+  // ----- CLEAN DATABASE -----
+  const cleanDatabase = async () => {
+    if (!isFirebaseConfigured || !db) {
+      alert('Firebase is not configured yet. Add your VITE_FIREBASE_* keys to .env first.');
+      return;
+    }
+
+    if (!window.confirm('WARNING: This will completely wipe all documents from all collections in Firestore. Continue?')) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const colNames = ['members', 'projects', 'events', 'announcements', 'departments', 'eventTypes', 'applications', 'suggestions', 'meetings'];
+      for (const colName of colNames) {
+        const snap = await getDocs(collection(db, colName));
+        for (const d of snap.docs) {
+          if (colName === 'projects') {
+            const tasksSnap = await getDocs(collection(db, 'projects', d.id, 'tasks'));
+            for (const tDoc of tasksSnap.docs) {
+              await deleteDoc(tDoc.ref);
+            }
+          }
+          await deleteDoc(d.ref);
+        }
+      }
+
+      setMembers([]);
+      setProjects([]);
+      setEvents([]);
+      setAnnouncements([]);
+      setDepartments([]);
+      setEventTypes([]);
+      setApplications([]);
+      setSuggestions([]);
+      setMeetings([]);
+      alert('Database cleaned successfully! All collections are now completely empty.');
+    } catch (err) {
+      console.error('Error cleaning database:', err);
+      alert('Error cleaning database: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // ----- SEED DATABASE -----
   const seedDatabase = async () => {
     if (!isFirebaseConfigured || !db) {
@@ -498,8 +570,29 @@ export function DataProvider({ children }) {
       return;
     }
 
+    if (!window.confirm('This will clean up/delete existing database records and replace them with the default test data. Continue?')) {
+      return;
+    }
+
     try {
       setLoading(true);
+
+      // Step 1: Clean up existing database documents
+      const colNames = ['members', 'projects', 'events', 'announcements', 'departments', 'eventTypes', 'applications', 'suggestions', 'meetings'];
+      for (const colName of colNames) {
+        const snap = await getDocs(collection(db, colName));
+        for (const d of snap.docs) {
+          if (colName === 'projects') {
+            const tasksSnap = await getDocs(collection(db, 'projects', d.id, 'tasks'));
+            for (const tDoc of tasksSnap.docs) {
+              await deleteDoc(tDoc.ref);
+            }
+          }
+          await deleteDoc(d.ref);
+        }
+      }
+
+      // Step 2: Write default test data
       const batch = writeBatch(db);
 
       defaultTeamData.forEach((m) => batch.set(doc(db, 'members', String(m.id)), m));
@@ -516,7 +609,7 @@ export function DataProvider({ children }) {
       });
 
       await batch.commit();
-      alert('Successfully seeded default mock data to Firebase Firestore!');
+      alert('Successfully cleaned up and seeded default mock data to Firebase Firestore!');
       setLoading(false);
     } catch (err) {
       console.error('Seed error:', err);
@@ -561,6 +654,9 @@ export function DataProvider({ children }) {
         subscribeTasks,
         saveTask,
         deleteTask,
+        batchUpdateMembers,
+        batchUpdateEvents,
+        cleanDatabase,
         seedDatabase,
         currentUser,
         authLoading,

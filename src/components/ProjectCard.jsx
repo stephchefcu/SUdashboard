@@ -1,4 +1,5 @@
 import { LuCalendarDays, LuPencil, LuTrash2, LuArchive } from 'react-icons/lu';
+import { getInitials, formatDate } from '../utils/helpers';
 
 const priorityColors = {
   urgent: '#9c1b2f',
@@ -8,13 +9,6 @@ const priorityColors = {
 };
 
 const MAX_AVATARS = 3;
-
-const getInitials = (name) => {
-  if (!name) return '??';
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-};
 
 export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onClick }) {
   const assigneesList = project.assignedMembers || project.assignees || [];
@@ -26,14 +20,6 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
 
   const priorityColor =
     priorityColors[project.priority?.toLowerCase()] || '#6366f1';
-
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '';
-    return new Date(dateStr).toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-    });
-  };
 
 
 

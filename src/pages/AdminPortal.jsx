@@ -15,7 +15,7 @@ import ProjectDetail from './ProjectDetail';
 import { useData } from '../context/DataContext';
 
 export default function AdminPortal() {
-  const { applications = [], suggestions = [], currentUser, authLoading, login, register, logout } = useData();
+  const { applications = [], suggestions = [], currentUser, authLoading, login, register, logout, seedDatabase, cleanDatabase } = useData();
 
   // Notification States
   const [showNotifications, setShowNotifications] = useState(false);
@@ -116,33 +116,6 @@ export default function AdminPortal() {
     );
   }
 
-  if (currentUser && !currentUser.isAdmin) {
-    return (
-      <div className="admin-login-wrapper">
-        <div className="admin-login-card glass-panel" style={{ textAlign: 'center', padding: '36px 28px', maxWidth: '440px' }}>
-          <div className="admin-login-logo">
-            <img src="/logo.png" alt="Logo" />
-          </div>
-          <h2 className="admin-login-title" style={{ marginTop: '16px' }}>Access Restricted</h2>
-          <p className="admin-login-subtitle" style={{ margin: '12px 0 20px', color: 'var(--text-secondary)' }}>
-            You are signed in as <strong>{currentUser.email || currentUser.name}</strong>, but you don't have admin access yet.
-          </p>
-          <div style={{ padding: '12px', background: 'rgba(156, 27, 47, 0.06)', borderRadius: '8px', marginBottom: '24px', border: '1px solid rgba(156, 27, 47, 0.15)' }}>
-            <p style={{ fontSize: '0.82rem', color: 'var(--color-urgent)', margin: 0, fontWeight: 500 }}>
-              Everyone registers as a regular member by default. An existing administrator must flip <code>isAdmin: true</code> on your account before you can access the SU console.
-            </p>
-          </div>
-          <button
-            onClick={handleLogout}
-            className="btn-primary"
-            style={{ width: '100%', padding: '12px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
-          >
-            Sign Out
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   if (!currentUser) {
     return (
@@ -152,7 +125,7 @@ export default function AdminPortal() {
             <div className="admin-login-logo">
               <img src="/logo.png" alt="Logo" />
             </div>
-            <h2 className="admin-login-title">{isSignUp ? 'Member Registration' : 'Admin Sign In'}</h2>
+            <h2 className="admin-login-title">{isSignUp ? 'Member Registration' : 'Workspace Sign In'}</h2>
             <p className="admin-login-subtitle">Student Union Team Control Center</p>
           </div>
 
@@ -238,8 +211,54 @@ export default function AdminPortal() {
         
         {/* Clean Header Bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '16px', marginBottom: '24px', borderBottom: '1px solid #f1f5f9' }}>
-          <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-            Student Union Admin Console
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              Student Union Workspace
+            </div>
+            {currentUser?.isAdmin && (
+              <>
+                <button
+                  onClick={cleanDatabase}
+                  title="Completely wipe all collections in Firestore"
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '8px',
+                    background: 'rgba(239, 68, 68, 0.15)',
+                    color: '#dc2626',
+                    border: '1px solid rgba(239, 68, 68, 0.4)',
+                    fontWeight: 600,
+                    fontSize: '0.78rem',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    transition: 'all 0.2s'
+                  }}
+                >
+                  🗑️ Wipe Database
+                </button>
+                <button
+                  onClick={seedDatabase}
+                  title="Clean up database and seed default test data"
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '8px',
+                    background: 'rgba(239, 68, 68, 0.1)',
+                    color: '#ef4444',
+                    border: '1px solid rgba(239, 68, 68, 0.3)',
+                    fontWeight: 600,
+                    fontSize: '0.78rem',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    transition: 'all 0.2s'
+                  }}
+                >
+                  ⚡ Reset & Seed Database
+                </button>
+              </>
+            )}
           </div>
           
           {/* Notification Button and dropdown */}
@@ -356,8 +375,8 @@ export default function AdminPortal() {
           <Route path="events" element={<Events />} />
           <Route path="meetings" element={<Meetings />} />
           <Route path="announcements" element={<Announcements />} />
-          <Route path="applications" element={<Applications />} />
-          <Route path="suggestions" element={<Suggestions />} />
+          <Route path="applications" element={currentUser?.isAdmin ? <Applications /> : <Navigate to="" replace />} />
+          <Route path="suggestions" element={currentUser?.isAdmin ? <Suggestions /> : <Navigate to="" replace />} />
           <Route path="*" element={<Navigate to="" replace />} />
         </Routes>
       </main>

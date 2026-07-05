@@ -15,13 +15,20 @@ import {
   LuMapPin,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
+import { getInitials, formatDate } from '../utils/helpers';
 
-const getInitials = (name) => {
-  if (!name) return '??';
-  const clean = name.trim();
-  const parts = clean.split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+const DEFAULT_ADMIN_FALLBACK = {
+  id: 'admin-suadmin',
+  name: 'SU Administrator',
+  role: 'Administrator',
+  email: 'admin@studentunion.edu',
+  phone: '+44 20 7946 0921',
+  department: 'Executive',
+  year: 'Staff',
+  faculty: 'Student Union Board',
+  joinDate: '2025-01-01',
+  bio: 'Lead Administrator overseeing Student Union operations, team management, and campus initiatives.',
+  skills: ['Leadership', 'Event Management', 'Governance', 'Budgeting']
 };
 
 export default function MemberProfile() {
@@ -30,19 +37,7 @@ export default function MemberProfile() {
   const { members, projects, events, currentUser } = useData();
 
   const isMyProfile = !memberId || memberId === 'profile';
-  const currentAdmin = currentUser || {
-    id: 'admin-suadmin',
-    name: 'SU Administrator',
-    role: 'Administrator',
-    email: 'admin@studentunion.edu',
-    phone: '+44 20 7946 0921',
-    department: 'Executive',
-    year: 'Staff',
-    faculty: 'Student Union Board',
-    joinDate: '2025-01-01',
-    bio: 'Lead Administrator overseeing Student Union operations, team management, and campus initiatives.',
-    skills: ['Leadership', 'Event Management', 'Governance', 'Budgeting']
-  };
+  const currentAdmin = currentUser || DEFAULT_ADMIN_FALLBACK;
 
   const member = useMemo(() => {
     if (isMyProfile) return currentAdmin;
@@ -74,7 +69,7 @@ export default function MemberProfile() {
       <div className="empty-state">
         <h3>Member not found</h3>
         <p>The member you're looking for doesn't exist.</p>
-        <button className="btn-primary" onClick={() => navigate('/admin/team')} style={{ marginTop: '16px' }}>
+        <button className="btn-primary" onClick={() => navigate('/app/team')} style={{ marginTop: '16px' }}>
           Back to Team
         </button>
       </div>
@@ -88,9 +83,6 @@ export default function MemberProfile() {
     done: { bg: 'rgba(34,197,94,0.15)', color: 'var(--color-done)' },
   };
 
-  const formatDate = (dateStr) =>
-    new Date(dateStr).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-
   return (
     <div className="profile-page">
       <div className="profile-breadcrumb">
@@ -98,7 +90,7 @@ export default function MemberProfile() {
           <span>Account Profile</span>
         ) : (
           <>
-            <Link to="/admin/team">Team</Link>
+            <Link to="/app/team">Team</Link>
             <LuChevronRight />
             <span>{member.name}</span>
           </>
@@ -162,7 +154,7 @@ export default function MemberProfile() {
                   cursor: 'pointer',
                   padding: '6px 0',
                 }}
-                onClick={() => navigate(`/admin/team/${reportsTo.id}`)}
+                onClick={() => navigate(`/app/team/${reportsTo.id}`)}
               >
                 <div style={{
                   width: '28px',
@@ -201,7 +193,7 @@ export default function MemberProfile() {
                     cursor: 'pointer',
                     padding: '4px 0',
                   }}
-                  onClick={() => navigate(`/admin/team/${dr.id}`)}
+                  onClick={() => navigate(`/app/team/${dr.id}`)}
                 >
                     <div style={{
                       width: '24px',

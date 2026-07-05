@@ -17,18 +17,12 @@ import {
   LuKanban,
   LuAward,
   LuMessageSquare,
-  LuCircleCheck
+  LuCircleCheck,
+  LuLayoutDashboard
 } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
-
-const getInitials = (name) => {
-  if (!name) return '??';
-  const clean = name.trim();
-  const parts = clean.split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-};
+import { getInitials } from '../utils/helpers';
 
 export default function LandingPage() {
   const {
@@ -66,10 +60,16 @@ export default function LandingPage() {
   const [clientIp, setClientIp] = useState('Unknown');
 
   useEffect(() => {
-    fetch('https://api.ipify.org?format=json')
+    const controller = new AbortController();
+    fetch('https://api.ipify.org?format=json', { signal: controller.signal })
       .then((res) => res.json())
       .then((data) => setClientIp(data.ip || 'Unknown'))
-      .catch((err) => console.warn('Error fetching client IP:', err));
+      .catch((err) => {
+        if (err.name !== 'AbortError') {
+          console.warn('Error fetching client IP:', err);
+        }
+      });
+    return () => controller.abort();
   }, []);
 
   // --- Real-time statistics counters derived from db context ---
@@ -325,7 +325,7 @@ export default function LandingPage() {
                   gap: '4px'
                 }}>
                   <Link
-                    to="/members"
+                    to="/app"
                     onClick={() => setMenuOpen(false)}
                     style={{
                       display: 'flex',
@@ -340,25 +340,7 @@ export default function LandingPage() {
                     }}
                     className="dropdown-item"
                   >
-                    <LuUsers size={14} /> Member Control
-                  </Link>
-                  <Link
-                    to="/admin"
-                    onClick={() => setMenuOpen(false)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '8px 12px',
-                      color: '#334155',
-                      textDecoration: 'none',
-                      fontSize: '0.82rem',
-                      borderRadius: '6px',
-                      fontWeight: 500
-                    }}
-                    className="dropdown-item"
-                  >
-                    <LuLock size={14} /> Admin Portal
+                    <LuLayoutDashboard size={14} /> Workspace
                   </Link>
                 </div>
               </>
@@ -367,7 +349,7 @@ export default function LandingPage() {
 
           {/* Sign Up Button */}
           <button
-            onClick={() => setSignUpModalOpen(true)}
+            onClick={() => navigate('/app')}
             style={{
               background: '#9c1b2f',
               color: '#ffffff',

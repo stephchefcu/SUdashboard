@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { LuPin, LuPlus, LuTriangleAlert, LuPencil, LuTrash2 } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
+import { generateId } from '../utils/helpers';
 
 export default function Announcements() {
   const {
@@ -9,6 +10,7 @@ export default function Announcements() {
     members = [],
     saveAnnouncement: saveAnnouncementCtx,
     deleteAnnouncement: delAnnouncementCtx,
+    currentUser,
   } = useData();
 
   // Announcement Modal & Form State
@@ -16,8 +18,6 @@ export default function Announcements() {
   const [editingAnnouncement, setEditingAnnouncement] = useState(null);
   const [deleteAnnouncementConfirm, setDeleteAnnouncementConfirm] = useState(null);
   const [announcementForm, setAnnouncementForm] = useState({});
-
-  const generateId = (prefix) => `${prefix}-${Date.now()}`;
 
   // ANNOUNCEMENT CRUD HANDLERS
   const openAddAnnouncement = () => {
@@ -81,24 +81,26 @@ export default function Announcements() {
           <h1>Announcements</h1>
           <p>Important updates and official notices from the Student Union Team.</p>
         </div>
-        <button
-          onClick={openAddAnnouncement}
-          style={{
-            background: 'var(--accent-start)',
-            color: '#ffffff',
-            padding: '8px 16px',
-            borderRadius: '6px',
-            fontWeight: 500,
-            fontSize: '0.85rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            border: 'none',
-            cursor: 'pointer'
-          }}
-        >
-          <LuPlus /> Add Announcement
-        </button>
+        {currentUser?.isAdmin && (
+          <button
+            onClick={openAddAnnouncement}
+            style={{
+              background: 'var(--accent-start)',
+              color: '#ffffff',
+              padding: '8px 16px',
+              borderRadius: '6px',
+              fontWeight: 500,
+              fontSize: '0.85rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              border: 'none',
+              cursor: 'pointer'
+            }}
+          >
+            <LuPlus /> Add Announcement
+          </button>
+        )}
       </div>
 
       <div className="announcements-list" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
@@ -132,22 +134,24 @@ export default function Announcements() {
                 {formatDate(a.date)} · By {getAuthorName(a.author)}
               </span>
 
-              <div className="card-actions" style={{ position: 'absolute', top: '16px', right: '16px', display: 'flex', gap: '4px', zIndex: 10 }}>
-                <button
-                  onClick={() => openEditAnnouncement(a)}
-                  className="card-action-btn"
-                  title="Edit"
-                >
-                  <LuPencil style={{ fontSize: '0.8rem' }} />
-                </button>
-                <button
-                  onClick={() => setDeleteAnnouncementConfirm(a)}
-                  className="card-action-btn hover-danger"
-                  title="Delete"
-                >
-                  <LuTrash2 style={{ fontSize: '0.8rem' }} />
-                </button>
-              </div>
+              {currentUser?.isAdmin && (
+                <div className="card-actions" style={{ position: 'absolute', top: '16px', right: '16px', display: 'flex', gap: '4px', zIndex: 10 }}>
+                  <button
+                    onClick={() => openEditAnnouncement(a)}
+                    className="card-action-btn"
+                    title="Edit"
+                  >
+                    <LuPencil style={{ fontSize: '0.8rem' }} />
+                  </button>
+                  <button
+                    onClick={() => setDeleteAnnouncementConfirm(a)}
+                    className="card-action-btn hover-danger"
+                    title="Delete"
+                  >
+                    <LuTrash2 style={{ fontSize: '0.8rem' }} />
+                  </button>
+                </div>
+              )}
             </div>
             <p className="announcement-content">{a.content}</p>
           </div>

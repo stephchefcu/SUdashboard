@@ -26,14 +26,7 @@ import {
 } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
-
-const getInitials = (name) => {
-  if (!name) return '??';
-  const clean = name.trim();
-  const parts = clean.split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-};
+import { getInitials } from '../utils/helpers';
 
 export default function MembersPage() {
   const {
@@ -46,12 +39,15 @@ export default function MembersPage() {
     currentUser,
     authLoading,
     login,
-    logout
+    logout,
+    register
   } = useData();
   const navigate = useNavigate();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [isSignUp, setIsSignUp] = useState(false);
   const [authError, setAuthError] = useState(false);
 
   // Layout states
@@ -135,10 +131,15 @@ export default function MembersPage() {
     e.preventDefault();
     try {
       setAuthError(false);
-      await login(username.trim(), password);
-      showToast('Welcome back!');
+      if (isSignUp) {
+        await register(username.trim(), password, name.trim());
+        showToast('Account created successfully!');
+      } else {
+        await login(username.trim(), password);
+        showToast('Welcome back!');
+      }
     } catch (err) {
-      console.error('Login error:', err);
+      console.error('Auth error:', err);
       setAuthError(true);
     }
   };
@@ -376,14 +377,38 @@ export default function MembersPage() {
               letterSpacing: '-0.02em',
               fontFamily: 'var(--font-heading)'
             }}>
-              Workspace Sign In
+              {isSignUp ? 'Member Registration' : 'Workspace Sign In'}
             </h2>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-              Access your personal control center.
+              {isSignUp ? 'Create your student union member account.' : 'Access your personal control center.'}
             </p>
           </div>
 
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+            {isSignUp && (
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Full Name</label>
+                <input
+                  type="text"
+                  placeholder="Enter your full name"
+                  value={name}
+                  onChange={(e) => { setName(e.target.value); setAuthError(false); }}
+                  style={{
+                    width: '100%',
+                    padding: '12px 16px',
+                    borderRadius: '10px',
+                    border: authError ? '1px solid #ef4444' : '1px solid var(--border-subtle)',
+                    background: '#ffffff',
+                    fontSize: '0.9rem',
+                    color: 'var(--text-primary)',
+                    outline: 'none',
+                    transition: 'all 0.2s'
+                  }}
+                  required={isSignUp}
+                />
+              </div>
+            )}
+
             <div>
               <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Email</label>
               <input
@@ -403,6 +428,7 @@ export default function MembersPage() {
                   transition: 'all 0.2s'
                 }}
                 autoFocus
+                required
               />
             </div>
 
@@ -424,12 +450,13 @@ export default function MembersPage() {
                   outline: 'none',
                   transition: 'all 0.2s'
                 }}
+                required
               />
             </div>
 
             {authError && (
               <p style={{ fontSize: '0.8rem', color: '#ef4444', margin: 0, textAlign: 'center', fontWeight: 500 }}>
-                Invalid credentials. Please verify database login.
+                {isSignUp ? 'Registration failed. Email might be in use or password too weak.' : 'Invalid credentials. Please verify database login.'}
               </p>
             )}
 
@@ -449,9 +476,22 @@ export default function MembersPage() {
                 transition: 'all 0.2s'
               }}
             >
-              Sign In
+              {isSignUp ? 'Sign Up as Member' : 'Sign In'}
             </button>
           </form>
+
+          <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-subtle)', textAlign: 'center' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
+              <button
+                type="button"
+                onClick={() => { setIsSignUp(!isSignUp); setAuthError(false); }}
+                style={{ background: 'none', border: 'none', color: 'var(--accent-start)', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
+              >
+                {isSignUp ? 'Sign In' : 'Register Here'}
+              </button>
+            </span>
+          </div>
         </div>
       </div>
     );

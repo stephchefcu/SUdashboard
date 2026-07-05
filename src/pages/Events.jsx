@@ -4,6 +4,7 @@ import Calendar from '../components/Calendar';
 import EventCard from '../components/EventCard';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
+import { generateId } from '../utils/helpers';
 
 export default function Events() {
   const {
@@ -11,9 +12,11 @@ export default function Events() {
     members = [],
     saveEvent: saveEventCtx,
     deleteEvent: delEventCtx,
+    batchUpdateEvents,
     eventTypes = [],
     saveEventType,
-    deleteEventType
+    deleteEventType,
+    currentUser
   } = useData();
 
   const [view, setView] = useState('calendar');
@@ -39,8 +42,6 @@ export default function Events() {
     const list = Array.isArray(eventTypes) ? eventTypes.map((et) => et.name) : [];
     return ['All', ...list];
   }, [eventTypes]);
-
-  const generateId = (prefix) => `${prefix}-${Date.now()}`;
 
   // EVENT CRUD HANDLERS
   const openAddEvent = () => {
@@ -124,16 +125,16 @@ export default function Events() {
     const newName = eventTypeNameForm.trim();
 
     if (editingEventType && editingEventType.name !== newName) {
-      // Cascade event category rename to all events
-      events.forEach((e) => {
-        if (e.category === editingEventType.name) {
-          saveEventCtx({ ...e, category: newName });
-        }
-      });
+      const affectedEvents = events
+        .filter((e) => e.category === editingEventType.name)
+        .map((e) => ({ ...e, category: newName }));
+      if (affectedEvents.length > 0) {
+        batchUpdateEvents(affectedEvents);
+      }
     }
 
     const et = {
-      id: editingEventType ? editingEventType.id : `et-${Date.now()}`,
+      id: editingEventType ? editingEventType.id : generateId('et'),
       name: newName
     };
     saveEventType(et);
@@ -149,12 +150,12 @@ export default function Events() {
   const handleDeleteEventType = (etId) => {
     const typeToDelete = eventTypes.find((et) => et.id === etId);
     if (typeToDelete) {
-      // Clear category and reset to 'General'
-      events.forEach((e) => {
-        if (e.category === typeToDelete.name) {
-          saveEventCtx({ ...e, category: 'General' });
-        }
-      });
+      const affectedEvents = events
+        .filter((e) => e.category === typeToDelete.name)
+        .map((e) => ({ ...e, category: 'General' }));
+      if (affectedEvents.length > 0) {
+        batchUpdateEvents(affectedEvents);
+      }
     }
     deleteEventType(etId);
   };
@@ -197,32 +198,34 @@ export default function Events() {
           <h1>Events</h1>
           <p>Stay up to date with Student Union Team events, socials, and calendar schedules.</p>
         </div>
-        <div style={{ display: 'flex', gap: 'var(--space-md)', alignItems: 'center' }}>
-          <button
-            onClick={() => setEventTypeModalOpen(true)}
-            className="btn-manage-depts"
-          >
-            Manage Event Types
-          </button>
-          <button
-            onClick={openAddEvent}
-            style={{
-              background: 'var(--accent-start)',
-              color: '#ffffff',
-              padding: '8px 16px',
-              borderRadius: '6px',
-              fontWeight: 500,
-              fontSize: '0.85rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              border: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <LuPlus /> Add Event
-          </button>
-        </div>
+        {currentUser?.isAdmin && (
+          <div style={{ display: 'flex', gap: 'var(--space-md)', alignItems: 'center' }}>
+            <button
+              onClick={() => setEventTypeModalOpen(true)}
+              className="btn-manage-depts"
+            >
+              Manage Event Types
+            </button>
+            <button
+              onClick={openAddEvent}
+              style={{
+                background: 'var(--accent-start)',
+                color: '#ffffff',
+                padding: '8px 16px',
+                borderRadius: '6px',
+                fontWeight: 500,
+                fontSize: '0.85rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                border: 'none',
+                cursor: 'pointer'
+              }}
+            >
+              <LuPlus /> Add Event
+            </button>
+          </div>
+        )}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
@@ -290,8 +293,8 @@ export default function Events() {
               <EventCard
                 key={event.id}
                 event={event}
-                onEdit={openEditEvent}
-                onDelete={setDeleteEventConfirm}
+                onEdit={currentUser?.isAdmin ? openEditEvent : undefined}
+                onDelete={currentUser?.isAdmin ? setDeleteEventConfirm : undefined}
                 style={{ animationDelay: `${i * 60}ms` }}
               />
             ))}
@@ -309,8 +312,8 @@ export default function Events() {
             <EventCard
               key={event.id}
               event={event}
-              onEdit={openEditEvent}
-              onDelete={setDeleteEventConfirm}
+              onEdit={currentUser?.isAdmin ? openEditEvent : undefined}
+              onDelete={currentUser?.isAdmin ? setDeleteEventConfirm : undefined}
               style={{ animationDelay: `${i * 60}ms` }}
             />
           ))}

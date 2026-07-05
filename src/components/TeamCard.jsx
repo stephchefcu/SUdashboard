@@ -1,12 +1,5 @@
 import { LuPencil, LuTrash2 } from 'react-icons/lu';
-
-const getInitials = (name) => {
-  if (!name) return '??';
-  const clean = name.trim();
-  const parts = clean.split(/\s+/);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-};
+import { getInitials } from '../utils/helpers';
 
 export default function TeamCard({ member, onClick, onEdit, onDelete, onDropMember }) {
   return (

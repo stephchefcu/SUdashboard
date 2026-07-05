@@ -1,28 +1,8 @@
 import { LuMapPin, LuPencil, LuTrash2 } from 'react-icons/lu';
-
-const categoryColors = {
-  Social: '#9c1b2f',
-  Academic: '#9c1b2f',
-  Sports: '#9c1b2f',
-  Welfare: '#9c1b2f',
-  General: '#9c1b2f',
-};
+import { categoryColors, formatDateTime } from '../utils/helpers';
 
 export default function EventCard({ event, onEdit, onDelete }) {
   const catColor = categoryColors[event.category] || '#6366f1';
-
-  const formatDateTime = (dateStr) => {
-    if (!dateStr) return '';
-    const d = new Date(dateStr);
-    return d.toLocaleDateString('en-GB', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
 
   const attendees = event.attendees ?? 0;
   const maxAttendees = event.maxAttendees ?? 1;

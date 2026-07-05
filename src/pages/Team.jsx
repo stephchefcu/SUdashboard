@@ -4,21 +4,19 @@ import { LuSearch, LuPlus, LuTriangleAlert, LuPencil, LuTrash2 } from 'react-ico
 import TeamCard from '../components/TeamCard';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
-
-const getInitials = (name) => {
-  if (!name) return 'SU';
-  return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
-};
+import { getInitials, generateId } from '../utils/helpers';
 
 export default function Team() {
   const {
     members,
     saveMember: saveMemberCtx,
     deleteMember: delMemberCtx,
+    batchUpdateMembers,
     departments = [],
     saveDepartment,
     deleteDepartment,
-    seedDatabase
+    seedDatabase,
+    currentUser
   } = useData();
 
   const [activeDept, setActiveDept] = useState('All');
@@ -70,9 +68,9 @@ export default function Team() {
         >
           <TeamCard
             member={node}
-            onEdit={openEdit}
-            onDelete={setDeleteConfirm}
-            onClick={(m) => navigate(`/admin/team/${m.id}`)}
+            onEdit={currentUser?.isAdmin ? openEdit : undefined}
+            onDelete={currentUser?.isAdmin ? setDeleteConfirm : undefined}
+            onClick={(m) => navigate(`/app/team/${m.id}`)}
           />
         </div>
 
@@ -153,8 +151,6 @@ export default function Team() {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const generateId = (prefix) => `${prefix}-${Date.now()}`;
-
   const handleSave = () => {
     const emailPrefix = form.email ? form.email.split('@')[0].trim().toLowerCase() : '';
     const cleanName = (form.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -203,16 +199,16 @@ export default function Team() {
     const newName = deptNameForm.trim();
 
     if (editingDept && editingDept.name !== newName) {
-      // Cascade department rename to all assigned members
-      members.forEach((m) => {
-        if (m.department === editingDept.name) {
-          saveMemberCtx({ ...m, department: newName });
-        }
-      });
+      const affectedMembers = members
+        .filter((m) => m.department === editingDept.name)
+        .map((m) => ({ ...m, department: newName }));
+      if (affectedMembers.length > 0) {
+        batchUpdateMembers(affectedMembers);
+      }
     }
 
     const dept = {
-      id: editingDept ? editingDept.id : `dept-${Date.now()}`,
+      id: editingDept ? editingDept.id : generateId('dept'),
       name: newName
     };
     saveDepartment(dept);
@@ -228,12 +224,12 @@ export default function Team() {
   const handleDeleteDept = (deptId) => {
     const deptToDelete = departments.find((d) => d.id === deptId);
     if (deptToDelete) {
-      // Clear department for assigned members
-      members.forEach((m) => {
-        if (m.department === deptToDelete.name) {
-          saveMemberCtx({ ...m, department: '' });
-        }
-      });
+      const affectedMembers = members
+        .filter((m) => m.department === deptToDelete.name)
+        .map((m) => ({ ...m, department: '' }));
+      if (affectedMembers.length > 0) {
+        batchUpdateMembers(affectedMembers);
+      }
     }
     deleteDepartment(deptId);
   };
@@ -290,31 +286,35 @@ export default function Team() {
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
           <div style={{ display: 'flex', gap: 'var(--space-md)', alignItems: 'center', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => setDeptModalOpen(true)}
-              className="btn-manage-depts"
-            >
-              Manage Departments
-            </button>
+            {currentUser?.isAdmin && (
+              <>
+                <button
+                  onClick={() => setDeptModalOpen(true)}
+                  className="btn-manage-depts"
+                >
+                  Manage Departments
+                </button>
 
-            <button
-              onClick={openAdd}
-              style={{
-                background: 'var(--accent-start)',
-                color: '#ffffff',
-                padding: '8px 16px',
-                borderRadius: '6px',
-                fontWeight: 500,
-                fontSize: '0.85rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                border: 'none',
-                cursor: 'pointer'
-              }}
-            >
-              <LuPlus /> Add Member
-            </button>
+                <button
+                  onClick={openAdd}
+                  style={{
+                    background: 'var(--accent-start)',
+                    color: '#ffffff',
+                    padding: '8px 16px',
+                    borderRadius: '6px',
+                    fontWeight: 500,
+                    fontSize: '0.85rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    border: 'none',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <LuPlus /> Add Member
+                </button>
+              </>
+            )}
 
             <div className="view-toggle">
               <button
@@ -357,19 +357,21 @@ export default function Team() {
           <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginBottom: '20px', lineHeight: 1.5 }}>
             Seed the default team members (President, VPs, Department Heads, and Coordinators) to test the organizational tree structure.
           </p>
-          <button
-            className="btn-primary"
-            onClick={async () => {
-              try {
-                await seedDatabase();
-              } catch (err) {
-                console.error(err);
-              }
-            }}
-            style={{ padding: '10px 24px', fontSize: '0.85rem' }}
-          >
-            Seed Default Team
-          </button>
+          {currentUser?.isAdmin && (
+            <button
+              className="btn-primary"
+              onClick={async () => {
+                try {
+                  await seedDatabase();
+                } catch (err) {
+                  console.error(err);
+                }
+              }}
+              style={{ padding: '10px 24px', fontSize: '0.85rem' }}
+            >
+              Seed Default Team
+            </button>
+          )}
         </div>
       ) : view === 'list' ? (
         <div className="glass-panel" style={{ padding: '0', overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
@@ -391,7 +393,7 @@ export default function Team() {
                   <tr 
                     key={member.id} 
                     style={{ borderBottom: '1px solid var(--border-subtle)', transition: 'background 0.15s ease', cursor: 'pointer' }}
-                    onClick={() => navigate(`/admin/team/${member.id}`)}
+                    onClick={() => navigate(`/app/team/${member.id}`)}
                     onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(15, 23, 42, 0.03)'}
                     onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                   >
@@ -424,24 +426,28 @@ export default function Team() {
                       {parent && <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Reports to {parent.name.split(' ')[0]}</div>}
                     </td>
                     <td style={{ padding: '14px 16px', textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                      <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                        <button
-                          onClick={() => openEdit(member)}
-                          className="btn-icon"
-                          title="Edit member"
-                          style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: 'var(--text-secondary)' }}
-                        >
-                          <LuPencil />
-                        </button>
-                        <button
-                          onClick={() => setDeleteConfirm(member)}
-                          className="btn-icon delete"
-                          title="Delete member"
-                          style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: '#ef4444' }}
-                        >
-                          <LuTrash2 />
-                        </button>
-                      </div>
+                      {currentUser?.isAdmin ? (
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                          <button
+                            onClick={() => openEdit(member)}
+                            className="btn-icon"
+                            title="Edit member"
+                            style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                          >
+                            <LuPencil />
+                          </button>
+                          <button
+                            onClick={() => setDeleteConfirm(member)}
+                            className="btn-icon delete"
+                            title="Delete member"
+                            style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: '#ef4444' }}
+                          >
+                            <LuTrash2 />
+                          </button>
+                        </div>
+                      ) : (
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>—</span>
+                      )}
                     </td>
                   </tr>
                 );
@@ -462,10 +468,10 @@ export default function Team() {
             <TeamCard
               key={member.id}
               member={member}
-              onEdit={openEdit}
-              onDelete={setDeleteConfirm}
-              onClick={(m) => navigate(`/admin/team/${m.id}`)}
-              onDropMember={handleDropMemberOnMember}
+              onEdit={currentUser?.isAdmin ? openEdit : undefined}
+              onDelete={currentUser?.isAdmin ? setDeleteConfirm : undefined}
+              onClick={(m) => navigate(`/app/team/${m.id}`)}
+              onDropMember={currentUser?.isAdmin ? handleDropMemberOnMember : undefined}
               style={{ animationDelay: `${i * 60}ms` }}
             />
           ))}

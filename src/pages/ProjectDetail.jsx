@@ -72,7 +72,7 @@ export default function ProjectDetail() {
             The project you are looking for does not exist or you do not have permission to view it.
           </p>
           <button
-            onClick={() => navigate('/admin/projects')}
+            onClick={() => navigate('/app/projects')}
             className="btn-primary"
             style={{ padding: '10px 20px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
           >
@@ -84,6 +84,7 @@ export default function ProjectDetail() {
   }
 
   const assignedMembers = members.filter((m) => (project.assignedMembers || []).includes(m.id));
+  const canEdit = currentUser?.isAdmin || (project.assignedMembers || []).includes(currentUser?.id);
 
   const handleOpenNewTask = (defaultStatus = 'todo') => {
     setEditingTask(null);
@@ -165,8 +166,8 @@ export default function ProjectDetail() {
     <div className="admin-page animate-fade-in" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
       {/* Top Nav */}
       <button
-        onClick={() => navigate('/admin/projects')}
-        style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem', marginBottom: '20px', padding: 0 }}
+        onClick={() => navigate('/app/projects')}
+        style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem', driving: '0', padding: 0 }}
       >
         <LuArrowLeft /> Back to Projects Board
       </button>
@@ -195,13 +196,15 @@ export default function ProjectDetail() {
               <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Overall Progress</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)' }}>{project.progress || 0}%</span>
-                <button
-                  onClick={() => { setManualProgress(project.progress || 0); setEditingProgress(!editingProgress); }}
-                  title="Override Progress Manually"
-                  style={{ background: 'none', border: 'none', color: 'var(--accent-start)', cursor: 'pointer', padding: '2px', fontSize: '0.85rem' }}
-                >
-                  <LuPencil />
-                </button>
+                {canEdit && (
+                  <button
+                    onClick={() => { setManualProgress(project.progress || 0); setEditingProgress(!editingProgress); }}
+                    title="Override Progress Manually"
+                    style={{ background: 'none', border: 'none', color: 'var(--accent-start)', cursor: 'pointer', padding: '2px', fontSize: '0.85rem' }}
+                  >
+                    <LuPencil />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -270,13 +273,15 @@ export default function ProjectDetail() {
             Drag and drop tasks between columns to update project progress in real time.
           </p>
         </div>
-        <button
-          onClick={() => handleOpenNewTask('todo')}
-          className="btn-primary"
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)' }}
-        >
-          <LuPlus /> Add Task
-        </button>
+        {canEdit && (
+          <button
+            onClick={() => handleOpenNewTask('todo')}
+            className="btn-primary"
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)' }}
+          >
+            <LuPlus /> Add Task
+          </button>
+        )}
       </div>
 
       {/* Task Kanban Columns */}
@@ -320,7 +325,7 @@ export default function ProjectDetail() {
                   return (
                     <div
                       key={t.id}
-                      draggable
+                      draggable={canEdit}
                       onDragStart={(e) => {
                         e.dataTransfer.setData('text/plain', t.id);
                         setDraggedTaskId(t.id);
@@ -339,22 +344,24 @@ export default function ProjectDetail() {
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
                         <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.4 }}>{t.title}</h4>
-                        <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleEditTask(t); }}
-                            title="Edit Task"
-                            style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '2px' }}
-                          >
-                            <LuPencil size={14} />
-                          </button>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleDeleteTask(t); }}
-                            title="Delete Task"
-                            style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '2px' }}
-                          >
-                            <LuTrash2 size={14} />
-                          </button>
-                        </div>
+                        {canEdit && (
+                          <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleEditTask(t); }}
+                              title="Edit Task"
+                              style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '2px' }}
+                            >
+                              <LuPencil size={14} />
+                            </button>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleDeleteTask(t); }}
+                              title="Delete Task"
+                              style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '2px' }}
+                            >
+                              <LuTrash2 size={14} />
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       {t.description && (

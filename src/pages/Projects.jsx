@@ -9,7 +9,7 @@ const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
 const statuses = ['All', 'todo', 'in-progress', 'review', 'done'];
 
 export default function Projects() {
-  const { members, projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx } = useData();
+  const { members, projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, currentUser } = useData();
   const navigate = useNavigate();
   const [filterPriority, setFilterPriority] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
@@ -129,7 +129,7 @@ export default function Projects() {
             </div>
           </div>
 
-          {viewMode === 'active' && (
+          {viewMode === 'active' && currentUser?.isAdmin && (
             <button
               onClick={openAdd}
               style={{
@@ -196,17 +196,19 @@ export default function Projects() {
               <ProjectCard
                 project={project}
                 members={members}
-                onDelete={setDeleteConfirm}
-                onClick={() => navigate(`/admin/projects/${project.id}`)}
+                onDelete={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? setDeleteConfirm : undefined}
+                onClick={() => navigate(`/app/projects/${project.id}`)}
               />
               <div style={{ padding: '10px 16px', background: 'var(--bg-secondary)', borderTop: '1px solid var(--border-subtle)', borderBottomLeftRadius: '10px', borderBottomRightRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '-8px' }}>
                 <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>Archived</span>
-                <button
-                  onClick={() => saveProjectCtx({ ...project, status: 'todo' })}
-                  style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: '6px', padding: '6px 12px', fontSize: '0.78rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-primary)' }}
-                >
-                  <LuRotateCcw size={14} /> Restore Project
-                </button>
+                {(currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id)) && (
+                  <button
+                    onClick={() => saveProjectCtx({ ...project, status: 'todo' })}
+                    style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: '6px', padding: '6px 12px', fontSize: '0.78rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-primary)' }}
+                  >
+                    <LuRotateCcw size={14} /> Restore Project
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -223,10 +225,10 @@ export default function Projects() {
               key={project.id}
               project={project}
               members={members}
-              onEdit={openEdit}
-              onDelete={setDeleteConfirm}
-              onArchive={(p) => saveProjectCtx({ ...p, status: 'archived' })}
-              onClick={() => navigate(`/admin/projects/${project.id}`)}
+              onEdit={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? openEdit : undefined}
+              onDelete={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? setDeleteConfirm : undefined}
+              onArchive={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? (p) => saveProjectCtx({ ...p, status: 'archived' }) : undefined}
+              onClick={() => navigate(`/app/projects/${project.id}`)}
             />
           ))}
           {filtered.length === 0 && (

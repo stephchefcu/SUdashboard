@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { LuCheck, LuX, LuSearch, LuUserCheck, LuMail, LuCalendarDays } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
+import { generateId } from '../utils/helpers';
 
 export default function Applications() {
   const {
@@ -19,8 +20,6 @@ export default function Applications() {
   // Approval Modal & Form State
   const [approvalModalOpen, setApprovalModalOpen] = useState(false);
   const [approvalForm, setApprovalForm] = useState({});
-
-  const generateId = (prefix) => `${prefix}-${Date.now()}`;
 
   const handleStatusChange = (app, status) => {
     saveApplication({ ...app, status });

@@ -214,7 +214,7 @@ export default function Dashboard() {
         <div className="widget" style={{ margin: 0 }}>
           <div className="widget-header">
             <div className="widget-title">Upcoming Events</div>
-            <button className="widget-link" onClick={() => navigate('/admin/events')}>
+            <button className="widget-link" onClick={() => navigate('/app/events')}>
               View All <LuArrowRight style={{ verticalAlign: 'middle' }} />
             </button>
           </div>
