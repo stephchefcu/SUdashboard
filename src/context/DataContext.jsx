@@ -147,6 +147,7 @@ export function DataProvider({ children }) {
     }
   };
 
+
   const register = async (emailOrData, passwordArg, nameArg, additionalData = {}) => {
     let email, password, name, data;
     if (typeof emailOrData === 'object' && emailOrData !== null) {
@@ -172,12 +173,22 @@ export function DataProvider({ children }) {
       email: email.trim().toLowerCase(),
       username: generatedUsername,
       isAdmin: false,
-      role: 'Member',
+      role: data.role || 'Member',
       department: data.department || 'General',
-      faculty: data.faculty || 'General',
+      branch: data.branch || 'Main Campus',
+      city: data.city || 'Tashkent',
       phone: data.phone || '',
-      bio: data.bio || 'New student union member.',
+      birthDate: data.birthDate || '',
+      telegram: data.telegram || '',
+      currentSchool: data.currentSchool || '',
+      dreamUniversity: data.dreamUniversity || '',
+      major: data.major || '',
+      faculty: data.faculty || 'General',
+      level: data.level || 'Undergraduate',
+      year: data.year || 'Year 1',
+      interests: Array.isArray(data.interests) ? data.interests : (data.interests ? data.interests.split(',').map(s => s.trim()).filter(Boolean) : []),
       skills: Array.isArray(data.skills) ? data.skills : (data.skills ? data.skills.split(',').map(s => s.trim()).filter(Boolean) : []),
+      bio: data.bio || 'Student Union member.',
       socialLinks: {
         linkedin: data.socialLinks?.linkedin || data.linkedin || '',
         instagram: data.socialLinks?.instagram || data.instagram || ''

@@ -221,206 +221,137 @@ export default function LandingPage() {
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontFamily: 'var(--font-body)' }}>
       
-      {/* Eccentric Sticky Header Navigation */}
-      <header className="glass-nav" style={{ padding: '14px 24px', display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center' }}>
-        {/* Left Section: Navigation tabs */}
-        <nav style={{ display: 'flex', gap: '20px', alignItems: 'center', justifyContent: 'flex-start' }}>
-          <a href="#announcements" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600, letterSpacing: '0.01em' }}>
-            Announcements
-          </a>
-          <a href="#events" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600, letterSpacing: '0.01em' }}>
-            Events
-          </a>
-          <a href="#initiatives" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600, letterSpacing: '0.01em' }}>
-            Initiatives
-          </a>
-          <a href="#team" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600, letterSpacing: '0.01em' }}>
-            Team
-          </a>
-        </nav>
+      {/* 50/50 Split Screen Hero Section (MilliyMock style) */}
+      <section className="split-hero-container">
+        {/* Left Side: Dark Charcoal */}
+        <div className="split-hero-left">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            <img src="/logo.png" alt="Logo" style={{ width: '40px', height: '40px', borderRadius: '8px', objectFit: 'contain' }} />
+            <span style={{ fontSize: '1.4rem', fontWeight: 800, letterSpacing: '-0.02em', color: '#ffffff' }}>Student Union Team</span>
+          </div>
 
-        {/* Center Section: Logo + Brand Name */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '10px',
-          fontFamily: 'var(--font-heading)',
-          fontSize: '1.25rem',
-          fontWeight: 800,
-          color: '#9c1b2f',
-          letterSpacing: '-0.02em',
-          cursor: 'pointer',
-          justifyContent: 'center'
-        }} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-          <img src="/logo.png" alt="Logo" style={{ width: '32px', height: '32px', borderRadius: '6px', boxShadow: '0 2px 8px rgba(156,27,47,0.2)' }} />
-          <span>Student Union Team</span>
+          <div style={{ my: 'auto', py: '40px' }}>
+            <div style={{ fontSize: '0.8rem', fontWeight: 700, letterSpacing: '2px', color: '#a8a29e', textTransform: 'uppercase', marginBottom: '16px' }}>
+              STUDENT UNION WORKSPACE
+            </div>
+            <h1 style={{ fontSize: '3.2rem', fontWeight: 800, lineHeight: 1.1, color: '#ffffff', marginBottom: '32px', letterSpacing: '-0.03em' }}>
+              Confident leadership & management for campus leaders
+            </h1>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '1.05rem', color: '#e7e5e4', fontWeight: 500 }}>
+                <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#ffffff', color: '#141312', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: 800, flexShrink: 0 }}>✓</div>
+                <span>Real-time task & project tracking across departments</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '1.05rem', color: '#e7e5e4', fontWeight: 500 }}>
+                <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#ffffff', color: '#141312', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: 800, flexShrink: 0 }}>✓</div>
+                <span>Comprehensive event planning, scheduling & budgeting</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '1.05rem', color: '#e7e5e4', fontWeight: 500 }}>
+                <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: '#ffffff', color: '#141312', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: 800, flexShrink: 0 }}>✓</div>
+                <span>Exclusive member directory & seamless leadership collaboration</span>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ fontSize: '0.85rem', color: '#78716c', fontWeight: 500 }}>
+            © 2026 STUDENT UNION TEAM
+          </div>
         </div>
 
-        {/* Right Section: Sign In dropdown + Sign Up button */}
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', justifyContent: 'flex-end' }}>
-          {/* Sign In Dropdown */}
-          <div style={{ position: 'relative' }}>
-            <button
-              onClick={() => setMenuOpen(!menuOpen)}
-              style={{
-                background: 'transparent',
-                color: 'var(--text-secondary)',
-                border: 'none',
-                padding: '8px 12px',
-                fontSize: '0.88rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px'
-              }}
-            >
-              Sign In <LuChevronDown size={12} />
-            </button>
+        {/* Right Side: Clean Cream / Light Portal Card */}
+        <div className="split-hero-right">
+          <a href="#feed-nav" style={{ position: 'absolute', top: '32px', left: '32px', display: 'flex', alignItems: 'center', gap: '6px', color: '#64748b', textDecoration: 'none', fontSize: '0.9rem', fontWeight: 600, transition: 'color 0.2s' }}>
+            <span>↓ Explore Campus Feed</span>
+          </a>
 
-            {menuOpen && (
-              <>
-                {/* Overlay to close menu */}
-                <div onClick={() => setMenuOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
-                
-                <div style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 8px)',
-                  right: 0,
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  boxShadow: 'var(--shadow-lg)',
-                  padding: '8px',
-                  width: '180px',
-                  zIndex: 70,
+          <div style={{ width: '100%', maxWidth: '420px', textAlign: 'center', margin: 'auto 0' }}>
+            <h2 style={{ fontSize: '2.1rem', fontWeight: 800, color: '#1c1917', marginBottom: '8px', letterSpacing: '-0.02em' }}>
+              Workspace Access
+            </h2>
+            <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '32px' }}>
+              Sign in to your team portal or register a new account
+            </p>
+
+            <div style={{ background: '#ffffff', borderRadius: '24px', padding: '36px 32px', boxShadow: '0 20px 50px rgba(0, 0, 0, 0.06)', border: '1px solid rgba(0, 0, 0, 0.04)', display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '24px' }}>
+              <button
+                onClick={() => navigate('/app')}
+                style={{
+                  background: '#0ea5e9',
+                  color: '#ffffff',
+                  padding: '16px 24px',
+                  borderRadius: '50px',
+                  fontWeight: 700,
+                  fontSize: '1rem',
+                  border: 'none',
+                  cursor: 'pointer',
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: '4px'
-                }}>
-                  <Link
-                    to="/app"
-                    onClick={() => setMenuOpen(false)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '8px 12px',
-                      color: '#334155',
-                      textDecoration: 'none',
-                      fontSize: '0.82rem',
-                      borderRadius: '6px',
-                      fontWeight: 500
-                    }}
-                    className="dropdown-item"
-                  >
-                    <LuLayoutDashboard size={14} /> Workspace
-                  </Link>
-                </div>
-              </>
-            )}
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '10px',
+                  boxShadow: '0 4px 16px rgba(14, 165, 233, 0.3)',
+                  transition: 'all 0.2s'
+                }}
+              >
+                <span style={{ fontSize: '1.2rem' }}>✈</span> Sign In to Workspace
+              </button>
+
+              <button
+                onClick={() => navigate('/register')}
+                style={{
+                  background: '#ffffff',
+                  color: '#1e293b',
+                  padding: '16px 24px',
+                  borderRadius: '50px',
+                  fontWeight: 700,
+                  fontSize: '1rem',
+                  border: '1px solid #e2e8f0',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '10px',
+                  transition: 'all 0.2s'
+                }}
+              >
+                <span style={{ fontSize: '1.2rem' }}>✨</span> Member Registration
+              </button>
+            </div>
+
+            <div style={{ fontSize: '0.9rem', color: '#64748b' }}>
+              Not a member yet?{' '}
+              <span onClick={() => navigate('/register')} style={{ color: '#0f172a', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>
+                Register to join team
+              </span>
+            </div>
           </div>
 
-          {/* Sign Up Button */}
-          <button
-            onClick={() => navigate('/register')}
-            style={{
-              background: '#9c1b2f',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '8px 16px',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              boxShadow: '0 2px 8px rgba(156,27,47,0.15)'
-            }}
-          >
-            Sign Up
-          </button>
-        </div>
-      </header>
-
-      {/* Hero Welcome Banner */}
-      <section className="hero-mesh-bg" style={{ color: 'var(--text-primary)', padding: '80px 24px 100px', textAlign: 'center' }}>
-        <div style={{ maxWidth: '800px', margin: '0 auto' }}>
-          <h1 style={{
-            fontFamily: 'var(--font-heading)',
-            fontSize: '3rem',
-            fontWeight: 800,
-            marginBottom: '16px',
-            letterSpacing: '-0.04em',
-            lineHeight: 1.1,
-            color: '#0f172a'
-          }}>
-            Your Voice, Your Campus Life
-          </h1>
-          <p style={{
-            fontSize: '1.15rem',
-            color: 'var(--text-secondary)',
-            maxWidth: '600px',
-            margin: '0 auto 40px',
-            lineHeight: 1.6
-          }}>
-            Welcome to the Student Union student page. Stay informed on important announcements, discover campus activities, and see upcoming events.
-          </p>
-          
-          <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button onClick={() => navigate('/register')} style={{
-              background: '#9c1b2f',
-              color: '#ffffff',
-              border: 'none',
-              padding: '12px 24px',
-              borderRadius: '8px',
-              fontWeight: 600,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-              boxShadow: '0 4px 12px rgba(156,27,47,0.25)'
-            }}>
-              Join Student Union
-            </button>
-            <a href="#announcements" style={{
-              background: 'transparent',
-              color: '#9c1b2f',
-              border: '1px solid #9c1b2f',
-              textDecoration: 'none',
-              padding: '12px 24px',
-              borderRadius: '8px',
-              fontWeight: 600,
-              fontSize: '0.9rem'
-            }}>
-              View Announcements
-            </a>
-            <a href="#events" style={{
-              background: 'transparent',
-              color: '#9c1b2f',
-              border: '1px solid #9c1b2f',
-              textDecoration: 'none',
-              padding: '12px 24px',
-              borderRadius: '8px',
-              fontWeight: 600,
-              fontSize: '0.9rem'
-            }}>
-              Explore Events
-            </a>
-            <a href="#feedback" style={{
-              background: 'transparent',
-              color: '#9c1b2f',
-              border: '1px solid #9c1b2f',
-              textDecoration: 'none',
-              padding: '12px 24px',
-              borderRadius: '8px',
-              fontWeight: 600,
-              fontSize: '0.9rem'
-            }}>
-              Submit Suggestion
-            </a>
-          </div>
+          <a href="#feedback" style={{ position: 'absolute', bottom: '32px', right: '32px', background: '#0f172a', color: '#ffffff', padding: '12px 24px', borderRadius: '50px', textDecoration: 'none', fontWeight: 700, fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 8px 24px rgba(0, 0, 0, 0.2)' }}>
+            <span>➤</span> Support & Help
+          </a>
         </div>
       </section>
 
-      {/* Dynamic Statistics Bar (Overlapping Hero) */}
-      <section style={{ maxWidth: '1000px', margin: '-40px auto 60px', padding: '0 24px', position: 'relative', zIndex: 10 }}>
+      {/* Campus Feed Sticky Navigation Strip */}
+      <nav id="feed-nav" style={{ background: '#ffffff', borderBottom: '1px solid var(--border-subtle)', padding: '16px 24px', position: 'sticky', top: 0, zIndex: 50, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 800, color: '#9c1b2f', fontSize: '1.1rem', cursor: 'pointer' }} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+          <img src="/logo.png" alt="Logo" style={{ width: '28px', height: '28px', borderRadius: '4px' }} />
+          <span>SU Campus Feed</span>
+        </div>
+        <div style={{ display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <a href="#announcements" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600 }}>Announcements</a>
+          <a href="#events" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600 }}>Events</a>
+          <a href="#initiatives" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600 }}>Initiatives</a>
+          <a href="#team" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600 }}>Team</a>
+          <a href="#feedback" style={{ color: 'var(--text-secondary)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600 }}>Suggestion Box</a>
+        </div>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button onClick={() => navigate('/app')} style={{ background: 'var(--bg-tertiary)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', padding: '6px 14px', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>Workspace</button>
+          <button onClick={() => navigate('/register')} style={{ background: '#9c1b2f', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>Sign Up</button>
+        </div>
+      </nav>
+
+      {/* Dynamic Statistics Bar */}
+      <section style={{ maxWidth: '1000px', margin: '40px auto 60px', padding: '0 24px', position: 'relative', zIndex: 10 }}>
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',

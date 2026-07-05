@@ -2301,4 +2301,44 @@ input, select, textarea {
   background: #fffdfd !important;
 }
 
+/* Split Hero Landing Page */
+.split-hero-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  width: 100%;
+}
 
+.split-hero-left {
+  background: #141312;
+  color: #ffffff;
+  padding: 50px 64px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.split-hero-right {
+  background: #faf9f6;
+  color: #1c1917;
+  padding: 50px 64px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+}
+
+@media (max-width: 900px) {
+  .split-hero-container {
+    grid-template-columns: 1fr;
+  }
+  .split-hero-left, .split-hero-right {
+    padding: 40px 24px;
+    min-height: 60vh;
+  }
+}

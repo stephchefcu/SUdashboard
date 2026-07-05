@@ -553,6 +553,10 @@ export default function Team() {
               <input className="form-input" value={form.instagram || ''} onChange={(e) => handleChange('instagram', e.target.value)} placeholder="https://instagram.com/..." />
             </div>
           </div>
+          <div className="form-group" style={{ marginBottom: '12px' }}>
+            <label>Profile Picture URL</label>
+            <input className="form-input" value={form.avatar || ''} onChange={(e) => handleChange('avatar', e.target.value)} placeholder="https://example.com/photo.jpg or data:image/..." />
+          </div>
 
           {/* Section: Job Info */}
           <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Job & Assignment Details</h4>
