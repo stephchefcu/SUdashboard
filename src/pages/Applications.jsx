@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { Navigate } from 'react-router-dom';
 import { LuCheck, LuX, LuSearch, LuUserCheck, LuMail, LuCalendarDays } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
@@ -10,8 +11,13 @@ export default function Applications() {
     saveApplication,
     members = [],
     saveMember,
-    departments = []
+    departments = [],
+    currentUser
   } = useData();
+
+  if (!currentUser?.isAdmin) {
+    return <Navigate to="/app" replace />;
+  }
 
   const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'approved' | 'rejected'
   const [search, setSearch] = useState('');

@@ -8,7 +8,7 @@ import {
 import { useData } from '../context/DataContext';
 
 export default function Dashboard() {
-  const { members = [], projects = [], events = [], announcements = [], departments = [] } = useData();
+  const { members = [], projects = [], events = [], announcements = [], departments = [], currentUser, applications = [], suggestions = [] } = useData();
   const navigate = useNavigate();
 
   const upcomingEventsSlice = useMemo(() => {
@@ -137,46 +137,68 @@ export default function Dashboard() {
       </div>
 
 
-      {/* Main Charts & Activity Row */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 'var(--space-lg)', marginBottom: 'var(--space-lg)' }}>
-        
-        {/* Staffing Allocation Progress Bars */}
-        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '24px', display: 'flex', flexDirection: 'column' }}>
-          <h3 style={{ fontSize: '0.98rem', fontWeight: 650, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-primary)', margin: '0 0 16px' }}>
-            <LuSparkles style={{ color: 'var(--accent-start)' }} />
-            Staff Distribution by Department
-          </h3>
-          {deptStaffing.data.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', flexGrow: 1, justifyContent: 'center' }}>
-              {deptStaffing.data.slice(0, 4).map((dept) => {
-                const widthPercent = (dept.count / deptStaffing.maxCount) * 100;
-                return (
-                  <div key={dept.name} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
-                      <span>{dept.name}</span>
-                      <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{dept.count} members</span>
-                    </div>
-                    <div style={{ height: '6px', background: 'var(--bg-tertiary)', borderRadius: '3px', overflow: 'hidden' }}>
-                      <div style={{
-                        height: '100%',
-                        width: `${widthPercent}%`,
-                        background: 'var(--gradient-primary)',
-                        borderRadius: '3px',
-                        transition: 'width 0.8s ease'
-                      }} />
-                    </div>
-                  </div>
-                );
-              })}
+      {/* Admin-Only Metrics & Staffing Allocation Row */}
+      {currentUser?.isAdmin && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-lg)', marginBottom: 'var(--space-lg)' }}>
+          {/* Admin Quick Stats */}
+          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '24px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '16px' }}>
+            <h3 style={{ fontSize: '0.98rem', fontWeight: 650, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-primary)', margin: 0 }}>
+              <LuSparkles style={{ color: 'var(--accent-start)' }} />
+              Admin Action Required
+            </h3>
+            <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+              <div onClick={() => navigate('/app/applications')} style={{ flex: 1, background: 'rgba(156, 27, 47, 0.05)', border: '1px solid rgba(156, 27, 47, 0.15)', borderRadius: '10px', padding: '16px', cursor: 'pointer', transition: 'all 0.2s' }}>
+                <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--accent-start)' }}>
+                  {applications.filter(a => a.status === 'pending').length}
+                </div>
+                <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Pending Applications</div>
+              </div>
+              <div onClick={() => navigate('/app/suggestions')} style={{ flex: 1, background: 'rgba(59, 130, 246, 0.05)', border: '1px solid rgba(59, 130, 246, 0.15)', borderRadius: '10px', padding: '16px', cursor: 'pointer', transition: 'all 0.2s' }}>
+                <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#3b82f6' }}>
+                  {suggestions.length}
+                </div>
+                <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Total Suggestions</div>
+              </div>
             </div>
-          ) : (
-            <div style={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '36px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-              No departments configured yet.
-            </div>
-          )}
-        </div>
+          </div>
 
-      </div>
+          {/* Staffing Allocation Progress Bars */}
+          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '24px', display: 'flex', flexDirection: 'column' }}>
+            <h3 style={{ fontSize: '0.98rem', fontWeight: 650, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-primary)', margin: '0 0 16px' }}>
+              <LuSparkles style={{ color: 'var(--accent-start)' }} />
+              Staff Distribution by Department
+            </h3>
+            {deptStaffing.data.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', flexGrow: 1, justifyContent: 'center' }}>
+                {deptStaffing.data.slice(0, 4).map((dept) => {
+                  const widthPercent = (dept.count / deptStaffing.maxCount) * 100;
+                  return (
+                    <div key={dept.name} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
+                        <span>{dept.name}</span>
+                        <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{dept.count} members</span>
+                      </div>
+                      <div style={{ height: '6px', background: 'var(--bg-tertiary)', borderRadius: '3px', overflow: 'hidden' }}>
+                        <div style={{
+                          height: '100%',
+                          width: `${widthPercent}%`,
+                          background: 'var(--gradient-primary)',
+                          borderRadius: '3px',
+                          transition: 'width 0.8s ease'
+                        }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div style={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '36px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                No departments configured yet.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="dashboard-widgets">
         {/* Recent Activities Panel */}

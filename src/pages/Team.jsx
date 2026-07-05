@@ -531,23 +531,6 @@ export default function Team() {
             <label>Login Username</label>
             <input className="form-input" value={form.username || ''} onChange={(e) => handleChange('username', e.target.value)} placeholder="Login username" />
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '8px 0 16px' }}>
-            <input
-              type="checkbox"
-              id="isAdmin"
-              checked={form.isAdmin || false}
-              onChange={(e) => handleChange('isAdmin', e.target.checked)}
-              style={{
-                width: '18px',
-                height: '18px',
-                cursor: 'pointer',
-                accentColor: '#9c1b2f'
-              }}
-            />
-            <label htmlFor="isAdmin" style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer' }}>
-              Assign Administrator Privileges (Allows Admin Portal login)
-            </label>
-          </div>
           {/* Section: General Info */}
           <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>General Information</h4>
           <div className="form-row">

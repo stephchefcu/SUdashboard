@@ -4,10 +4,29 @@ import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 
 export default function Suggestions() {
-  const { suggestions = [], deleteSuggestion } = useData();
+  const { suggestions = [], deleteSuggestion, saveSuggestion, currentUser } = useData();
   const [search, setSearch] = useState('');
   const [topicFilter, setTopicFilter] = useState('All');
   const [selectedSuggestion, setSelectedSuggestion] = useState(null);
+  const [submitModalOpen, setSubmitModalOpen] = useState(false);
+  const [sugForm, setSugForm] = useState({ topic: 'General', message: '' });
+
+  const handleCreateSuggestion = () => {
+    if (!sugForm.message.trim()) return;
+    const newSug = {
+      id: `sug-${Date.now()}`,
+      name: currentUser?.name || 'Member',
+      email: currentUser?.email || 'No email',
+      author: currentUser?.id,
+      topic: sugForm.topic || 'General',
+      message: sugForm.message.trim(),
+      date: new Date().toISOString(),
+      status: 'pending'
+    };
+    saveSuggestion(newSug);
+    setSubmitModalOpen(false);
+    setSugForm({ topic: 'General', message: '' });
+  };
 
   const topics = useMemo(() => {
     const list = Array.isArray(suggestions) ? suggestions.map(s => s.topic).filter(Boolean) : [];
@@ -25,6 +44,9 @@ export default function Suggestions() {
     const list = Array.isArray(suggestions) ? suggestions : [];
     return list.filter((sug) => {
       if (!sug) return false;
+      if (!currentUser?.isAdmin && sug.email !== currentUser?.email && sug.author !== currentUser?.id) {
+        return false;
+      }
       const matchesTopic = topicFilter === 'All' || sug.topic === topicFilter;
       const matchesSearch =
         (sug.name || '').toLowerCase().includes(search.toLowerCase()) ||
@@ -32,7 +54,7 @@ export default function Suggestions() {
         (sug.message || '').toLowerCase().includes(search.toLowerCase());
       return matchesTopic && matchesSearch;
     }).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-  }, [suggestions, topicFilter, search]);
+  }, [suggestions, topicFilter, search, currentUser]);
 
   const formatDateTime = (dateStr) => {
     if (!dateStr) return '';
@@ -59,9 +81,29 @@ export default function Suggestions() {
   return (
     <div style={{ animation: 'fadeIn 0.3s ease' }}>
       {/* Page Header */}
-      <div className="page-header" style={{ marginBottom: 'var(--space-lg)' }}>
-        <h1>Student Voice Suggestions</h1>
-        <p>Review suggestions and feedback sent in by students from the public Landing Page.</p>
+      <div className="page-header" style={{ marginBottom: 'var(--space-lg)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+        <div>
+          <h1>Student Voice Suggestions</h1>
+          <p>{currentUser?.isAdmin ? 'Review suggestions and feedback sent in by students and team members.' : 'Submit and track your feedback and suggestions for the Student Union.'}</p>
+        </div>
+        <button
+          onClick={() => setSubmitModalOpen(true)}
+          style={{
+            background: 'var(--accent-start)',
+            color: '#ffffff',
+            padding: '8px 16px',
+            borderRadius: '6px',
+            fontWeight: 500,
+            fontSize: '0.85rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            border: 'none',
+            cursor: 'pointer'
+          }}
+        >
+          + Submit Suggestion
+        </button>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
@@ -288,6 +330,40 @@ export default function Suggestions() {
             >
               Delete
             </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Submit Suggestion Modal */}
+      <Modal
+        isOpen={submitModalOpen}
+        onClose={() => setSubmitModalOpen(false)}
+        title="Submit Suggestion"
+      >
+        <div className="modal-body">
+          <div className="form-group">
+            <label>Topic Category</label>
+            <select className="form-select" value={sugForm.topic} onChange={(e) => setSugForm({ ...sugForm, topic: e.target.value })}>
+              <option value="General">General</option>
+              <option value="Events">Events</option>
+              <option value="Academic">Academic</option>
+              <option value="Facilities">Facilities</option>
+              <option value="Clubs">Clubs</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Message / Suggestion</label>
+            <textarea
+              className="form-textarea"
+              value={sugForm.message}
+              onChange={(e) => setSugForm({ ...sugForm, message: e.target.value })}
+              placeholder="Describe your idea or feedback..."
+              style={{ minHeight: '120px' }}
+            />
+          </div>
+          <div className="form-actions" style={{ justifyContent: 'flex-end', gap: '12px', marginTop: '16px' }}>
+            <button className="btn-secondary" onClick={() => setSubmitModalOpen(false)}>Cancel</button>
+            <button className="btn-primary" onClick={handleCreateSuggestion} style={{ background: 'var(--accent-start)', color: 'white', border: 'none' }}>Submit</button>
           </div>
         </div>
       </Modal>

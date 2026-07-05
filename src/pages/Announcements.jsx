@@ -40,6 +40,7 @@ export default function Announcements() {
     const announcement = {
       ...announcementForm,
       id: editingAnnouncement ? editingAnnouncement.id : generateId('announcement'),
+      author: announcementForm.author || currentUser?.id || 'admin',
       pinned: announcementForm.pinned === true || announcementForm.pinned === 'true',
       date: announcementForm.date || new Date().toISOString().split('T')[0],
       priority: announcementForm.priority || 'normal',

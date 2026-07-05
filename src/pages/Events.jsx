@@ -64,6 +64,7 @@ export default function Events() {
     const event = {
       ...eventForm,
       id: editingEvent ? editingEvent.id : generateId('event'),
+      organizer: editingEvent ? editingEvent.organizer : (currentUser?.id || 'admin'),
       attendees: parseInt(eventForm.attendees) || 0,
       maxAttendees: parseInt(eventForm.maxAttendees) || 100,
       category: eventForm.category || 'General',
@@ -198,14 +199,16 @@ export default function Events() {
           <h1>Events</h1>
           <p>Stay up to date with Student Union Team events, socials, and calendar schedules.</p>
         </div>
-        {currentUser?.isAdmin && (
-          <div style={{ display: 'flex', gap: 'var(--space-md)', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 'var(--space-md)', alignItems: 'center' }}>
+          {currentUser?.isAdmin && (
             <button
               onClick={() => setEventTypeModalOpen(true)}
               className="btn-manage-depts"
             >
               Manage Event Types
             </button>
+          )}
+          {currentUser && (
             <button
               onClick={openAddEvent}
               style={{
@@ -224,8 +227,8 @@ export default function Events() {
             >
               <LuPlus /> Add Event
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
@@ -293,8 +296,8 @@ export default function Events() {
               <EventCard
                 key={event.id}
                 event={event}
-                onEdit={currentUser?.isAdmin ? openEditEvent : undefined}
-                onDelete={currentUser?.isAdmin ? setDeleteEventConfirm : undefined}
+                onEdit={currentUser?.isAdmin || event.organizer === currentUser?.id ? openEditEvent : undefined}
+                onDelete={currentUser?.isAdmin || event.organizer === currentUser?.id ? setDeleteEventConfirm : undefined}
                 style={{ animationDelay: `${i * 60}ms` }}
               />
             ))}
@@ -312,8 +315,8 @@ export default function Events() {
             <EventCard
               key={event.id}
               event={event}
-              onEdit={currentUser?.isAdmin ? openEditEvent : undefined}
-              onDelete={currentUser?.isAdmin ? setDeleteEventConfirm : undefined}
+              onEdit={currentUser?.isAdmin || event.organizer === currentUser?.id ? openEditEvent : undefined}
+              onDelete={currentUser?.isAdmin || event.organizer === currentUser?.id ? setDeleteEventConfirm : undefined}
               style={{ animationDelay: `${i * 60}ms` }}
             />
           ))}

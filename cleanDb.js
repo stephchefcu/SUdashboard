@@ -1,17 +1,14 @@
 /**
  * Database & Auth Cleaning Script
  * Completely deletes all documents across all Firestore collections and all Firebase Authentication users.
- * 
- * Prerequisites:
- * 1. Install firebase-admin: npm install firebase-admin
- * 2. Download your Firebase Service Account JSON key from the Firebase Console
- *    (Project Settings > Service Accounts > Generate New Private Key) and save it as serviceAccountKey.json in the current working directory.
- * 
- * Run with: node cleanDb.js
  */
 
-const admin = require('firebase-admin');
-const fs = require('fs');
+import { initializeApp, cert } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getAuth } from 'firebase-admin/auth';
+import fs from 'fs';
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
 
 if (!fs.existsSync('./serviceAccountKey.json')) {
   console.error('Error: ./serviceAccountKey.json not found. Please place your serviceAccountKey.json in this directory.');
@@ -20,12 +17,12 @@ if (!fs.existsSync('./serviceAccountKey.json')) {
 
 const serviceAccount = require('./serviceAccountKey.json');
 
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount)
+initializeApp({
+  credential: cert(serviceAccount)
 });
 
-const auth = admin.auth();
-const db = admin.firestore();
+const auth = getAuth();
+const db = getFirestore();
 
 async function cleanFirestore() {
   console.log('--- Starting Firestore Cleanup ---');
@@ -46,6 +43,7 @@ async function cleanFirestore() {
     console.log(`Checking collection: ${colName} (${snapshot.size} documents found)`);
     
     for (const doc of snapshot.docs) {
+      // If collection is projects, delete subcollection tasks first
       if (colName === 'projects') {
         const tasksSnap = await db.collection('projects').doc(doc.id).collection('tasks').get();
         for (const taskDoc of tasksSnap.docs) {
