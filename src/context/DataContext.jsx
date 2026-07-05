@@ -128,7 +128,8 @@ export function DataProvider({ children }) {
     }
     const foundMember = members.find((m) => {
       return (m.email && m.email.toLowerCase() === firebaseUser.email?.toLowerCase()) ||
-             (m.uid && m.uid === firebaseUser.uid);
+             (m.uid && m.uid === firebaseUser.uid) ||
+             (m.id && m.id === firebaseUser.uid);
     });
     return {
       uid: firebaseUser.uid,
@@ -146,35 +147,55 @@ export function DataProvider({ children }) {
     }
   };
 
-  const register = async (email, password, name) => {
+  const register = async (emailOrData, passwordArg, nameArg, additionalData = {}) => {
+    let email, password, name, data;
+    if (typeof emailOrData === 'object' && emailOrData !== null) {
+      email = emailOrData.email;
+      password = emailOrData.password;
+      name = emailOrData.name;
+      data = emailOrData;
+    } else {
+      email = emailOrData;
+      password = passwordArg;
+      name = nameArg;
+      data = additionalData;
+    }
+
+    const emailPrefix = email ? email.split('@')[0].trim().toLowerCase() : '';
+    const cleanName = (name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const generatedUsername = emailPrefix || cleanName || 'member';
+
+    const newMember = {
+      id: '',
+      uid: '',
+      name: (name || emailPrefix || 'Member').trim(),
+      email: email.trim().toLowerCase(),
+      username: generatedUsername,
+      isAdmin: false,
+      role: 'Member',
+      department: data.department || 'General',
+      faculty: data.faculty || 'General',
+      phone: data.phone || '',
+      bio: data.bio || 'New student union member.',
+      skills: Array.isArray(data.skills) ? data.skills : (data.skills ? data.skills.split(',').map(s => s.trim()).filter(Boolean) : []),
+      socialLinks: {
+        linkedin: data.socialLinks?.linkedin || data.linkedin || '',
+        instagram: data.socialLinks?.instagram || data.instagram || ''
+      },
+      avatar: data.avatar || '',
+      joinDate: new Date().toISOString().split('T')[0]
+    };
+
     if (isFirebaseConfigured && auth && db) {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
-      const newMember = {
-        id: cred.user.uid,
-        name: name || email.split('@')[0],
-        email: email,
-        isAdmin: false,
-        role: 'Member',
-        department: 'General',
-        joinDate: new Date().toISOString().split('T')[0],
-        skills: [],
-        bio: 'New student union member.'
-      };
+      newMember.id = cred.user.uid;
+      newMember.uid = cred.user.uid;
       await setDoc(doc(db, 'members', cred.user.uid), newMember);
       return cred;
     } else {
       const mockId = 'user-' + Date.now();
-      const newMember = {
-        id: mockId,
-        name: name || email.split('@')[0],
-        email: email,
-        isAdmin: false,
-        role: 'Member',
-        department: 'General',
-        joinDate: new Date().toISOString().split('T')[0],
-        skills: [],
-        bio: 'New student union member.'
-      };
+      newMember.id = mockId;
+      newMember.uid = mockId;
       saveMember(newMember);
       setFirebaseUser({ uid: mockId, email, displayName: name });
       return { user: { uid: mockId, email } };

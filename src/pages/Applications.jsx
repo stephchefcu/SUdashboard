@@ -36,18 +36,20 @@ export default function Applications() {
     const cleanName = (app.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const generatedUsername = emailPrefix || cleanName || 'member';
 
+    const existingMember = members.find(m => m.email?.toLowerCase() === app.email?.toLowerCase());
+
     setApprovalForm({
       appId: app.id,
       name: app.name,
       email: app.email,
       department: app.department,
-      role: 'Officer',
-      username: generatedUsername,
-      phone: '',
-      bio: `Joined via public Student Union application. Interest: ${app.reason || 'None provided'}`,
-      skills: '',
-      faculty: '',
-      reportsTo: ''
+      role: existingMember ? 'Officer' : 'Member',
+      username: existingMember?.username || generatedUsername,
+      phone: existingMember?.phone || '',
+      bio: existingMember?.bio || `Leadership application. Interest: ${app.reason || 'None provided'}`,
+      skills: existingMember?.skills?.join(', ') || '',
+      faculty: existingMember?.faculty || '',
+      reportsTo: existingMember?.reportsTo || ''
     });
     setApprovalModalOpen(true);
   };
@@ -57,29 +59,46 @@ export default function Applications() {
   };
 
   const handleConfirmApproval = () => {
-    // 1. Create and save new member
-    const newMember = {
-      id: generateId('member'),
-      name: approvalForm.name,
-      role: approvalForm.role,
-      department: approvalForm.department,
-      email: approvalForm.email,
-      phone: approvalForm.phone,
-      username: approvalForm.username.trim() || 'member',
-      bio: approvalForm.bio,
-      skills: approvalForm.skills
-        ? approvalForm.skills.split(',').map((s) => s.trim()).filter(Boolean)
-        : [],
-      faculty: approvalForm.faculty,
-      reportsTo: approvalForm.reportsTo || null,
-      avatar: '',
-      socialLinks: { linkedin: '', instagram: '' },
-      joinDate: new Date().toISOString().split('T')[0]
-    };
+    const existingMember = members.find(m => m.email?.toLowerCase() === approvalForm.email?.toLowerCase());
 
-    saveMember(newMember);
+    if (existingMember) {
+      saveMember({
+        ...existingMember,
+        role: approvalForm.role,
+        department: approvalForm.department,
+        bio: approvalForm.bio || existingMember.bio,
+        skills: approvalForm.skills
+          ? approvalForm.skills.split(',').map((s) => s.trim()).filter(Boolean)
+          : existingMember.skills,
+        faculty: approvalForm.faculty || existingMember.faculty,
+        reportsTo: approvalForm.reportsTo || existingMember.reportsTo
+      });
+      alert(`Successfully promoted ${existingMember.name} to ${approvalForm.role} in ${approvalForm.department}!`);
+    } else {
+      const newMember = {
+        id: generateId('member'),
+        name: approvalForm.name,
+        role: approvalForm.role,
+        department: approvalForm.department,
+        email: approvalForm.email,
+        phone: approvalForm.phone,
+        username: approvalForm.username.trim() || 'member',
+        bio: approvalForm.bio,
+        skills: approvalForm.skills
+          ? approvalForm.skills.split(',').map((s) => s.trim()).filter(Boolean)
+          : [],
+        faculty: approvalForm.faculty,
+        reportsTo: approvalForm.reportsTo || null,
+        avatar: '',
+        socialLinks: { linkedin: '', instagram: '' },
+        joinDate: new Date().toISOString().split('T')[0],
+        isAdmin: false
+      };
+      saveMember(newMember);
+      alert(`Successfully approved application! ${newMember.name} has been added to the team list as ${newMember.role}.`);
+    }
 
-    // 2. Mark application as approved
+    // Mark application as approved
     const originalApp = applications.find((a) => a.id === approvalForm.appId);
     if (originalApp) {
       saveApplication({ ...originalApp, status: 'approved' });
@@ -87,7 +106,6 @@ export default function Applications() {
 
     setApprovalModalOpen(false);
     setSelectedApp(null);
-    alert(`Successfully approved application! ${newMember.name} has been added to the team list.`);
   };
 
   const filtered = useMemo(() => {
@@ -112,8 +130,8 @@ export default function Applications() {
   return (
     <div style={{ animation: 'fadeIn 0.3s ease' }}>
       <div className="page-header" style={{ marginBottom: 'var(--space-lg)' }}>
-        <h1>Registration Requests</h1>
-        <p>Review and manage student applications to join the Student Union Team organization.</p>
+        <h1>Leadership & Officer Applications</h1>
+        <p>Review internal committee and leadership applications submitted by student union members.</p>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>

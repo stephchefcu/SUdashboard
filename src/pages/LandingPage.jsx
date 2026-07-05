@@ -38,10 +38,7 @@ export default function LandingPage() {
   // Selected event modal
   const [selectedEvent, setSelectedEvent] = useState(null);
   
-  // Sign up modal state
-  const [signUpModalOpen, setSignUpModalOpen] = useState(false);
-  const [signUpForm, setSignUpForm] = useState({ name: '', email: '', department: 'Events', reason: '' });
-  const [signUpSubmitted, setSignUpSubmitted] = useState(false);
+  // Search & filter states
 
   // Search & filter states
   const [announcementSearch, setAnnouncementSearch] = useState('');
@@ -179,30 +176,6 @@ export default function LandingPage() {
     return `${minutes} min read`;
   };
 
-  const handleSignUpSubmit = (e) => {
-    e.preventDefault();
-    if (!signUpForm.name.trim() || !signUpForm.email.trim()) return;
-    setSignUpSubmitted(true);
-    
-    const newApplication = {
-      id: `app-${Date.now()}`,
-      name: signUpForm.name.trim(),
-      email: signUpForm.email.trim(),
-      department: signUpForm.department || 'Events',
-      reason: signUpForm.reason.trim() || 'No reason provided',
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-      ip: clientIp
-    };
-
-    setTimeout(() => {
-      if (saveApplication) saveApplication(newApplication);
-      setSignUpModalOpen(false);
-      setSignUpForm({ name: '', email: '', department: 'Events', reason: '' });
-      setSignUpSubmitted(false);
-      alert('Application Submitted! The Student Union Team administration will review your application details.');
-    }, 1200);
-  };
 
   const handleSuggestionSubmit = (e) => {
     e.preventDefault();
@@ -349,7 +322,7 @@ export default function LandingPage() {
 
           {/* Sign Up Button */}
           <button
-            onClick={() => navigate('/app')}
+            onClick={() => navigate('/register')}
             style={{
               background: '#9c1b2f',
               color: '#ffffff',
@@ -392,9 +365,23 @@ export default function LandingPage() {
           </p>
           
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <a href="#announcements" style={{
+            <button onClick={() => navigate('/register')} style={{
               background: '#9c1b2f',
               color: '#ffffff',
+              border: 'none',
+              padding: '12px 24px',
+              borderRadius: '8px',
+              fontWeight: 600,
+              fontSize: '0.9rem',
+              cursor: 'pointer',
+              boxShadow: '0 4px 12px rgba(156,27,47,0.25)'
+            }}>
+              Join Student Union
+            </button>
+            <a href="#announcements" style={{
+              background: 'transparent',
+              color: '#9c1b2f',
+              border: '1px solid #9c1b2f',
               textDecoration: 'none',
               padding: '12px 24px',
               borderRadius: '8px',
@@ -1061,96 +1048,6 @@ export default function LandingPage() {
             </div>
           </div>
         )}
-      </Modal>
-
-      {/* Sign Up Request Modal */}
-      <Modal
-        isOpen={signUpModalOpen}
-        onClose={() => setSignUpModalOpen(false)}
-        title="Student Union Team Application"
-      >
-        <form onSubmit={handleSignUpSubmit} className="modal-body" style={{ maxWidth: '440px' }}>
-          <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '16px', lineHeight: '1.5' }}>
-            Interested in joining the Student Union Team? Submit your request below, and our administration will review and set up your login credentials.
-          </p>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
-            <div className="form-group">
-              <label>Full Name</label>
-              <input
-                required
-                className="form-input"
-                type="text"
-                placeholder="Enter your full name"
-                value={signUpForm.name}
-                onChange={(e) => setSignUpForm(prev => ({ ...prev, name: e.target.value }))}
-              />
-            </div>
-            
-            <div className="form-group">
-              <label>University Email</label>
-              <input
-                required
-                className="form-input"
-                type="email"
-                placeholder="username@university.ac.uk"
-                value={signUpForm.email}
-                onChange={(e) => setSignUpForm(prev => ({ ...prev, email: e.target.value }))}
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Department of Interest</label>
-              <select
-                className="form-select"
-                value={signUpForm.department}
-                onChange={(e) => setSignUpForm(prev => ({ ...prev, department: e.target.value }))}
-              >
-                <option value="Executive">Executive</option>
-                <option value="Events">Events</option>
-                <option value="Marketing">Marketing</option>
-                <option value="Finance">Finance</option>
-                <option value="Welfare">Welfare</option>
-                <option value="Academic Affairs">Academic Affairs</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>Briefly, why do you want to join?</label>
-              <textarea
-                className="form-textarea"
-                rows={3}
-                placeholder="Tell us about your motivation..."
-                value={signUpForm.reason}
-                onChange={(e) => setSignUpForm(prev => ({ ...prev, reason: e.target.value }))}
-              />
-            </div>
-          </div>
-
-          <div className="form-actions">
-            <button type="button" className="btn-secondary" onClick={() => setSignUpModalOpen(false)}>Cancel</button>
-            <button
-              type="submit"
-              disabled={signUpSubmitted}
-              className="btn-primary"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                background: '#9c1b2f',
-                color: '#ffffff'
-              }}
-            >
-              {signUpSubmitted ? (
-                <>Sending...</>
-              ) : (
-                <>
-                  <LuSend size={14} /> Submit Application
-                </>
-              )}
-            </button>
-          </div>
-        </form>
       </Modal>
 
     </div>

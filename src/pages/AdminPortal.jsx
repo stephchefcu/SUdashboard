@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Link } from 'react-router-dom';
 import { LuBell } from 'react-icons/lu';
 import Sidebar from '../components/Sidebar';
 import Dashboard from './Dashboard';
@@ -80,8 +80,6 @@ export default function AdminPortal() {
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [isSignUp, setIsSignUp] = useState(false);
   const [authError, setAuthError] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
@@ -89,11 +87,7 @@ export default function AdminPortal() {
     e.preventDefault();
     try {
       setAuthError(false);
-      if (isSignUp) {
-        await register(username.trim(), password, name.trim());
-      } else {
-        await login(username.trim(), password);
-      }
+      await login(username.trim(), password);
     } catch (err) {
       console.error('Auth error:', err);
       setAuthError(true);
@@ -125,26 +119,11 @@ export default function AdminPortal() {
             <div className="admin-login-logo">
               <img src="/logo.png" alt="Logo" />
             </div>
-            <h2 className="admin-login-title">{isSignUp ? 'Member Registration' : 'Workspace Sign In'}</h2>
+            <h2 className="admin-login-title">Workspace Sign In</h2>
             <p className="admin-login-subtitle">Student Union Team Control Center</p>
           </div>
 
           <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {isSignUp && (
-              <div className="form-group" style={{ margin: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Full Name</label>
-                <input
-                  type="text"
-                  placeholder="Enter your full name"
-                  value={name}
-                  onChange={(e) => { setName(e.target.value); setAuthError(false); }}
-                  style={{ margin: 0 }}
-                  className={`form-input ${authError ? 'input-error' : ''}`}
-                  required={isSignUp}
-                />
-              </div>
-            )}
-
             <div className="form-group" style={{ margin: 0 }}>
               <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Email</label>
               <input
@@ -174,7 +153,7 @@ export default function AdminPortal() {
 
             {authError && (
               <p style={{ fontSize: '0.78rem', color: 'var(--color-urgent)', margin: 0, fontWeight: 500, textAlign: 'center', animation: 'shake 0.3s' }}>
-                {isSignUp ? 'Registration failed. Email might be in use or password too weak.' : 'Invalid email or password. Please try again.'}
+                Invalid email or password. Please try again.
               </p>
             )}
 
@@ -183,20 +162,16 @@ export default function AdminPortal() {
               className="btn-primary admin-login-btn"
               style={{ width: '100%', padding: '12px', background: 'var(--accent-start)', color: '#ffffff', fontWeight: 600, fontSize: '0.9rem', border: 'none', cursor: 'pointer', marginTop: '4px', borderRadius: '8px' }}
             >
-              {isSignUp ? 'Sign Up as Member' : 'Sign In'}
+              Sign In
             </button>
           </form>
 
           <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-subtle)', textAlign: 'center' }}>
             <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
-              <button
-                type="button"
-                onClick={() => { setIsSignUp(!isSignUp); setAuthError(false); }}
-                style={{ background: 'none', border: 'none', color: 'var(--accent-start)', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
-              >
-                {isSignUp ? 'Sign In' : 'Register Here'}
-              </button>
+              Don't have an account?{' '}
+              <Link to="/register" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'underline' }}>
+                Register Here
+              </Link>
             </span>
           </div>
         </div>
