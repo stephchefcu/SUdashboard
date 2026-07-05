@@ -1,0 +1,9 @@
+{
+  "name": "su-dashboard",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
