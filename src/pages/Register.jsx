@@ -3,28 +3,31 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 
 export default function Register() {
-  const { departments = [], members = [], register } = useData();
+  const { departments = [], members = [], settings = {}, register } = useData();
   const navigate = useNavigate();
 
-  // Dynamically get unique departments, cities, and branches from database
+  // Dynamically get unique departments, cities, and branches from database (settings collection + existing docs)
   const availableDepartments = useMemo(() => {
+    const fromSettings = settings.registration?.departments || [];
     const fromDepts = departments.map(d => d.name).filter(Boolean);
     const fromMembers = members.map(m => m.department).filter(Boolean);
     const defaults = ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General'];
-    return Array.from(new Set([...fromDepts, ...fromMembers, ...defaults]));
-  }, [departments, members]);
+    return Array.from(new Set([...fromSettings, ...fromDepts, ...fromMembers, ...defaults]));
+  }, [settings, departments, members]);
 
   const availableCities = useMemo(() => {
+    const fromSettings = settings.registration?.cities || [];
     const fromMembers = members.map(m => m.city).filter(Boolean);
     const defaults = ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
-    return Array.from(new Set([...fromMembers, ...defaults]));
-  }, [members]);
+    return Array.from(new Set([...fromSettings, ...fromMembers, ...defaults]));
+  }, [settings, members]);
 
   const availableBranches = useMemo(() => {
+    const fromSettings = settings.registration?.branches || [];
     const fromMembers = members.map(m => m.branch).filter(Boolean);
     const defaults = ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
-    return Array.from(new Set([...fromMembers, ...defaults]));
-  }, [members]);
+    return Array.from(new Set([...fromSettings, ...fromMembers, ...defaults]));
+  }, [settings, members]);
 
   const [form, setForm] = useState({
     name: '',

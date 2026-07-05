@@ -12,6 +12,7 @@ import Suggestions from './Suggestions';
 import MemberProfile from './MemberProfile';
 import Meetings from './Meetings';
 import ProjectDetail from './ProjectDetail';
+import Settings from './Settings';
 import { useData } from '../context/DataContext';
 
 export default function AdminPortal() {
@@ -352,6 +353,7 @@ export default function AdminPortal() {
           <Route path="announcements" element={<Announcements />} />
           <Route path="applications" element={currentUser?.isAdmin ? <Applications /> : <Navigate to="" replace />} />
           <Route path="suggestions" element={currentUser?.isAdmin ? <Suggestions /> : <Navigate to="" replace />} />
+          <Route path="settings" element={currentUser?.isAdmin ? <Settings /> : <Navigate to="" replace />} />
           <Route path="*" element={<Navigate to="" replace />} />
         </Routes>
       </main>

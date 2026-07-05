@@ -1,0 +1,302 @@
+import { useState, useEffect } from 'react';
+import { useData } from '../context/DataContext';
+import { LuPlus, LuTrash2, LuSave, LuCheck, LuSettings, LuMapPin, LuBuilding2, LuBriefcase } from 'react-icons/lu';
+
+export default function Settings() {
+  const { settings = {}, saveSetting, isCloudConnected } = useData();
+
+  const regSettings = settings.registration || {
+    cities: ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'],
+    branches: ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'],
+    departments: ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General']
+  };
+
+  const [cities, setCities] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [departments, setDepartments] = useState([]);
+
+  const [newCity, setNewCity] = useState('');
+  const [newBranch, setNewBranch] = useState('');
+  const [newDepartment, setNewDepartment] = useState('');
+
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (regSettings) {
+      setCities(regSettings.cities || []);
+      setBranches(regSettings.branches || []);
+      setDepartments(regSettings.departments || []);
+    }
+  }, [settings]);
+
+  const handleSaveAll = async () => {
+    setSaving(true);
+    setSaved(false);
+    try {
+      await saveSetting('registration', {
+        cities: cities.filter(Boolean),
+        branches: branches.filter(Boolean),
+        departments: departments.filter(Boolean)
+      });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    } catch (err) {
+      console.error('Failed to save settings:', err);
+      alert('Error saving settings: ' + err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addItem = (type) => {
+    if (type === 'city' && newCity.trim()) {
+      if (!cities.includes(newCity.trim())) {
+        const updated = [...cities, newCity.trim()];
+        setCities(updated);
+        saveSetting('registration', { cities: updated });
+      }
+      setNewCity('');
+    } else if (type === 'branch' && newBranch.trim()) {
+      if (!branches.includes(newBranch.trim())) {
+        const updated = [...branches, newBranch.trim()];
+        setBranches(updated);
+        saveSetting('registration', { branches: updated });
+      }
+      setNewBranch('');
+    } else if (type === 'dept' && newDepartment.trim()) {
+      if (!departments.includes(newDepartment.trim())) {
+        const updated = [...departments, newDepartment.trim()];
+        setDepartments(updated);
+        saveSetting('registration', { departments: updated });
+      }
+      setNewDepartment('');
+    }
+  };
+
+  const removeItem = (type, item) => {
+    if (type === 'city') {
+      const updated = cities.filter(c => c !== item);
+      setCities(updated);
+      saveSetting('registration', { cities: updated });
+    } else if (type === 'branch') {
+      const updated = branches.filter(b => b !== item);
+      setBranches(updated);
+      saveSetting('registration', { branches: updated });
+    } else if (type === 'dept') {
+      const updated = departments.filter(d => d !== item);
+      setDepartments(updated);
+      saveSetting('registration', { departments: updated });
+    }
+  };
+
+  return (
+    <div className="page-container" style={{ padding: '24px', maxWidth: '1100px', margin: '0 auto' }}>
+      
+      {/* Page Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', flexWrap: 'wrap', gap: '16px' }}>
+        <div>
+          <h1 style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a', margin: '0 0 6px 0', fontFamily: 'var(--font-heading)' }}>
+            System Settings &amp; Dropdown Options
+          </h1>
+          <p style={{ color: '#64748b', fontSize: '0.95rem', margin: 0 }}>
+            Manage database options for registration dropdowns and general portal settings.
+          </p>
+        </div>
+
+        <button
+          onClick={handleSaveAll}
+          disabled={saving}
+          style={{
+            background: saved ? '#10b981' : '#9c1b2f',
+            color: '#ffffff',
+            padding: '12px 24px',
+            borderRadius: '12px',
+            fontWeight: 700,
+            fontSize: '0.95rem',
+            border: 'none',
+            cursor: saving ? 'not-allowed' : 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)',
+            transition: 'all 0.2s'
+          }}
+        >
+          {saved ? <LuCheck /> : <LuSave />}
+          {saving ? 'Saving to Database...' : saved ? 'All Saved!' : 'Save Options to Database'}
+        </button>
+      </div>
+
+      {!isCloudConnected && (
+        <div style={{ background: '#fef3c7', border: '1px solid #fde68a', color: '#92400e', padding: '14px 18px', borderRadius: '12px', fontSize: '0.9rem', fontWeight: 600, marginBottom: '24px' }}>
+          ⚠️ Cloud Database not connected. Changes will be saved to browser storage until Firebase keys are configured.
+        </div>
+      )}
+
+      {/* 3 Grid Column Layout for Options */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
+        
+        {/* 1. Cities Collection */}
+        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '24px', boxShadow: '0 4px 16px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
+            <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: '#9c1b2f', padding: '10px', borderRadius: '10px', display: 'flex' }}>
+              <LuMapPin size={20} />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: '#0f172a' }}>Allowed Cities</h3>
+              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Registration City Dropdown</span>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+            <input
+              type="text"
+              placeholder="Add new city (e.g. Karshi)..."
+              value={newCity}
+              onChange={(e) => setNewCity(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && addItem('city')}
+              className="form-input"
+              style={{ margin: 0, flex: 1, fontSize: '0.88rem' }}
+            />
+            <button
+              type="button"
+              onClick={() => addItem('city')}
+              style={{ background: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '0 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <LuPlus size={18} />
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
+            {cities.map((c) => (
+              <div key={c} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
+                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>{c}</span>
+                <button
+                  type="button"
+                  onClick={() => removeItem('city', c)}
+                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
+                  onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
+                  onMouseLeave={(e) => e.currentTarget.style.opacity = 0.7}
+                  title="Remove City"
+                >
+                  <LuTrash2 size={16} />
+                </button>
+              </div>
+            ))}
+            {cities.length === 0 && (
+              <div style={{ textAlign: 'center', padding: '24px', color: '#94a3b8', fontSize: '0.85rem' }}>No cities added yet.</div>
+            )}
+          </div>
+        </div>
+
+        {/* 2. Branches / Campuses Collection */}
+        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '24px', boxShadow: '0 4px 16px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
+            <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: '#9c1b2f', padding: '10px', borderRadius: '10px', display: 'flex' }}>
+              <LuBuilding2 size={20} />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: '#0f172a' }}>Branches &amp; Campuses</h3>
+              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Registration Branch Dropdown</span>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+            <input
+              type="text"
+              placeholder="Add campus (e.g. East Wing)..."
+              value={newBranch}
+              onChange={(e) => setNewBranch(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && addItem('branch')}
+              className="form-input"
+              style={{ margin: 0, flex: 1, fontSize: '0.88rem' }}
+            />
+            <button
+              type="button"
+              onClick={() => addItem('branch')}
+              style={{ background: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '0 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <LuPlus size={18} />
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
+            {branches.map((b) => (
+              <div key={b} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
+                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>{b}</span>
+                <button
+                  type="button"
+                  onClick={() => removeItem('branch', b)}
+                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
+                  onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
+                  onMouseLeave={(e) => e.currentTarget.style.opacity = 0.7}
+                  title="Remove Branch"
+                >
+                  <LuTrash2 size={16} />
+                </button>
+              </div>
+            ))}
+            {branches.length === 0 && (
+              <div style={{ textAlign: 'center', padding: '24px', color: '#94a3b8', fontSize: '0.85rem' }}>No branches added yet.</div>
+            )}
+          </div>
+        </div>
+
+        {/* 3. Departments Option List */}
+        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '24px', boxShadow: '0 4px 16px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
+            <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: '#9c1b2f', padding: '10px', borderRadius: '10px', display: 'flex' }}>
+              <LuBriefcase size={20} />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: '#0f172a' }}>Departments Option List</h3>
+              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Registration Department Dropdown</span>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+            <input
+              type="text"
+              placeholder="Add department (e.g. Tech)..."
+              value={newDepartment}
+              onChange={(e) => setNewDepartment(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && addItem('dept')}
+              className="form-input"
+              style={{ margin: 0, flex: 1, fontSize: '0.88rem' }}
+            />
+            <button
+              type="button"
+              onClick={() => addItem('dept')}
+              style={{ background: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '0 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <LuPlus size={18} />
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
+            {departments.map((d) => (
+              <div key={d} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
+                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>{d}</span>
+                <button
+                  type="button"
+                  onClick={() => removeItem('dept', d)}
+                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
+                  onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
+                  onMouseLeave={(e) => e.currentTarget.style.opacity = 0.7}
+                  title="Remove Department"
+                >
+                  <LuTrash2 size={16} />
+                </button>
+              </div>
+            ))}
+            {departments.length === 0 && (
+              <div style={{ textAlign: 'center', padding: '24px', color: '#94a3b8', fontSize: '0.85rem' }}>No departments added yet.</div>
+            )}
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}

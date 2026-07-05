@@ -97,6 +97,13 @@ export function DataProvider({ children }) {
   const [applications, setApplications] = useState(() => isFirebaseConfigured ? [] : getLocal('su-applications', []));
   const [suggestions, setSuggestions] = useState(() => isFirebaseConfigured ? [] : getLocal('su-suggestions', []));
   const [meetings, setMeetings] = useState(() => isFirebaseConfigured ? [] : getLocal('su-meetings', defaultMeetings));
+  const [settings, setSettings] = useState(() => isFirebaseConfigured ? {} : getLocal('su-settings', {
+    registration: {
+      cities: ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'],
+      branches: ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'],
+      departments: ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General']
+    }
+  }));
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -365,6 +372,26 @@ export function DataProvider({ children }) {
       console.error('Firestore subscription error (meetings):', err);
     });
 
+    const unsubSettings = onSnapshot(collection(db, 'settings'), (snap) => {
+      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      const map = list.reduce((acc, curr) => ({ ...acc, [curr.id]: curr }), {});
+      
+      if (!map.registration) {
+        map.registration = {
+          cities: ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'],
+          branches: ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'],
+          departments: ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General']
+        };
+        if (db) {
+          setDoc(doc(db, 'settings', 'registration'), map.registration, { merge: true }).catch(console.error);
+        }
+      }
+      setSettings(map);
+      setLocal('su-settings', map);
+    }, (err) => {
+      console.error('Firestore subscription error (settings):', err);
+    });
+
     return () => {
       unsubMembers();
       unsubProjects();
@@ -375,6 +402,7 @@ export function DataProvider({ children }) {
       unsubApplications();
       unsubSuggestions();
       unsubMeetings();
+      unsubSettings();
     };
   }, []);
 
@@ -449,6 +477,23 @@ export function DataProvider({ children }) {
   const deleteSuggestion = (sug) => deleteItem('suggestions', sug, setSuggestions);
 
   const saveMeeting = (m) => saveItem('meetings', m, setMeetings);
+
+  const saveSetting = async (docId, data) => {
+    if (!isFirebaseConfigured || !db) {
+      setSettings(prev => {
+        const updated = { ...prev, [docId]: { ...(prev[docId] || {}), ...data } };
+        setLocal('su-settings', updated);
+        return updated;
+      });
+      return;
+    }
+    try {
+      await setDoc(doc(db, 'settings', docId), data, { merge: true });
+    } catch (err) {
+      console.error('Error saving setting:', err);
+      throw err;
+    }
+  };
   const deleteMeeting = (m) => deleteItem('meetings', m, setMeetings);
 
   const subscribeTasks = (projectId, callback) => {
@@ -636,6 +681,11 @@ export function DataProvider({ children }) {
       defaultApplications.forEach((app) => batch.set(doc(db, 'applications', String(app.id)), app));
       defaultSuggestions.forEach((sug) => batch.set(doc(db, 'suggestions', String(sug.id)), sug));
       defaultMeetings.forEach((m) => batch.set(doc(db, 'meetings', String(m.id)), m));
+      batch.set(doc(db, 'settings', 'registration'), {
+        cities: ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'],
+        branches: ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'],
+        departments: ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General']
+      });
       Object.entries(defaultTasksByProject).forEach(([projId, tasks]) => {
         tasks.forEach((t) => batch.set(doc(db, 'projects', String(projId), 'tasks', String(t.id)), t));
       });
@@ -683,6 +733,8 @@ export function DataProvider({ children }) {
         meetings,
         saveMeeting,
         deleteMeeting,
+        settings,
+        saveSetting,
         subscribeTasks,
         saveTask,
         deleteTask,
