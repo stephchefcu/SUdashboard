@@ -296,8 +296,8 @@ export default function Register() {
                 <input
                   type="url"
                   placeholder="https://linkedin.com/in/..."
-                  value={form.linkedin}
-                  onChange={(e) => handleChange('linkedin', e.target.value)}
+                  value={form.socialLinkedin}
+                  onChange={(e) => handleChange('socialLinkedin', e.target.value)}
                   className="form-input"
                   style={{ margin: 0 }}
                 />
@@ -308,8 +308,8 @@ export default function Register() {
                 <input
                   type="url"
                   placeholder="https://instagram.com/..."
-                  value={form.instagram}
-                  onChange={(e) => handleChange('instagram', e.target.value)}
+                  value={form.socialInstagram}
+                  onChange={(e) => handleChange('socialInstagram', e.target.value)}
                   className="form-input"
                   style={{ margin: 0 }}
                 />
@@ -319,7 +319,7 @@ export default function Register() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={submitting}
             style={{
               background: 'var(--gradient-primary)',
               color: '#ffffff',
@@ -328,8 +328,8 @@ export default function Register() {
               fontWeight: 650,
               fontSize: '1rem',
               border: 'none',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              opacity: loading ? 0.7 : 1,
+              cursor: submitting ? 'not-allowed' : 'pointer',
+              opacity: submitting ? 0.7 : 1,
               marginTop: '12px',
               boxShadow: '0 4px 12px rgba(156, 27, 47, 0.3)',
               transition: 'all 0.2s',
@@ -339,7 +339,7 @@ export default function Register() {
               gap: '8px'
             }}
           >
-            {loading ? 'Creating Account...' : 'Complete Registration & Join'}
+            {submitting ? 'Creating Account...' : 'Complete Registration & Join'}
           </button>
         </form>
 
