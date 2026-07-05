@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   LuMegaphone,
   LuCalendarDays,
@@ -25,6 +25,7 @@ import { useData } from '../context/DataContext';
 import { getInitials } from '../utils/helpers';
 
 export default function LandingPage() {
+  const navigate = useNavigate();
   const {
     announcements = [],
     events = [],

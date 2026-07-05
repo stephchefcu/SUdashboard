@@ -15,10 +15,6 @@ export default function Applications() {
     currentUser
   } = useData();
 
-  if (!currentUser?.isAdmin) {
-    return <Navigate to="/app" replace />;
-  }
-
   const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'approved' | 'rejected'
   const [search, setSearch] = useState('');
   const [selectedApp, setSelectedApp] = useState(null);
@@ -33,77 +29,68 @@ export default function Applications() {
 
   const openApproveModal = (app) => {
     const emailPrefix = app.email ? app.email.split('@')[0].trim().toLowerCase() : '';
-    const cleanName = (app.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const generatedUsername = emailPrefix || cleanName || 'member';
-
-    const existingMember = members.find(m => m.email?.toLowerCase() === app.email?.toLowerCase());
+    const cleanName = app.name ? app.name.trim().toLowerCase().replace(/\s+/g, '.') : '';
+    const autoUsername = emailPrefix || cleanName || `user.${generateId().substring(0, 5)}`;
 
     setApprovalForm({
-      appId: app.id,
-      name: app.name,
-      email: app.email,
-      department: app.department,
-      role: existingMember ? 'Officer' : 'Member',
-      username: existingMember?.username || generatedUsername,
-      phone: existingMember?.phone || '',
-      bio: existingMember?.bio || `Leadership application. Interest: ${app.reason || 'None provided'}`,
-      skills: existingMember?.skills?.join(', ') || '',
-      faculty: existingMember?.faculty || '',
-      reportsTo: existingMember?.reportsTo || ''
+      name: app.name || '',
+      email: app.email || '',
+      username: autoUsername,
+      department: app.department || (departments[0] ? departments[0].name : 'Events'),
+      role: 'Officer',
+      phone: app.phone || '',
+      faculty: app.faculty || '',
+      bio: app.reason || app.experience || 'Active student union member.',
+      skills: app.skills || ''
     });
+    setSelectedApp(app);
     setApprovalModalOpen(true);
   };
 
-  const handleApprovalChange = (field, val) => {
-    setApprovalForm((prev) => ({ ...prev, [field]: val }));
-  };
+  const handleConfirmApproval = async (e) => {
+    e.preventDefault();
+    if (!selectedApp) return;
 
-  const handleConfirmApproval = () => {
-    const existingMember = members.find(m => m.email?.toLowerCase() === approvalForm.email?.toLowerCase());
+    // Check if member already exists by email
+    const existingMember = (members || []).find(m => 
+      m.email && approvalForm.email && m.email.trim().toLowerCase() === approvalForm.email.trim().toLowerCase()
+    );
 
     if (existingMember) {
-      saveMember({
+      // Promote existing member
+      const updatedMember = {
         ...existingMember,
-        role: approvalForm.role,
-        department: approvalForm.department,
-        bio: approvalForm.bio || existingMember.bio,
-        skills: approvalForm.skills
-          ? approvalForm.skills.split(',').map((s) => s.trim()).filter(Boolean)
-          : existingMember.skills,
-        faculty: approvalForm.faculty || existingMember.faculty,
-        reportsTo: approvalForm.reportsTo || existingMember.reportsTo
-      });
-      alert(`Successfully promoted ${existingMember.name} to ${approvalForm.role} in ${approvalForm.department}!`);
+        name: approvalForm.name.trim() || existingMember.name,
+        department: approvalForm.department || existingMember.department,
+        role: approvalForm.role || 'Officer',
+        phone: approvalForm.phone.trim() || existingMember.phone || '',
+        faculty: approvalForm.faculty.trim() || existingMember.faculty || '',
+        bio: approvalForm.bio.trim() || existingMember.bio || '',
+        skills: approvalForm.skills ? approvalForm.skills.split(',').map(s => s.trim()).filter(Boolean) : existingMember.skills || []
+      };
+      await saveMember(updatedMember);
     } else {
+      // Create new member record
       const newMember = {
-        id: generateId('member'),
-        name: approvalForm.name,
-        role: approvalForm.role,
+        id: generateId(),
+        name: approvalForm.name.trim(),
+        email: approvalForm.email.trim(),
+        username: approvalForm.username.trim(),
         department: approvalForm.department,
-        email: approvalForm.email,
-        phone: approvalForm.phone,
-        username: approvalForm.username.trim() || 'member',
-        bio: approvalForm.bio,
-        skills: approvalForm.skills
-          ? approvalForm.skills.split(',').map((s) => s.trim()).filter(Boolean)
-          : [],
-        faculty: approvalForm.faculty,
-        reportsTo: approvalForm.reportsTo || null,
-        avatar: '',
+        role: approvalForm.role || 'Officer',
+        phone: approvalForm.phone.trim(),
+        faculty: approvalForm.faculty.trim(),
+        bio: approvalForm.bio.trim(),
+        skills: approvalForm.skills ? approvalForm.skills.split(',').map(s => s.trim()).filter(Boolean) : [],
         socialLinks: { linkedin: '', instagram: '' },
-        joinDate: new Date().toISOString().split('T')[0],
+        avatar: '',
         isAdmin: false
       };
-      saveMember(newMember);
-      alert(`Successfully approved application! ${newMember.name} has been added to the team list as ${newMember.role}.`);
+      await saveMember(newMember);
     }
 
     // Mark application as approved
-    const originalApp = applications.find((a) => a.id === approvalForm.appId);
-    if (originalApp) {
-      saveApplication({ ...originalApp, status: 'approved' });
-    }
-
+    await saveApplication({ ...selectedApp, status: 'approved' });
     setApprovalModalOpen(false);
     setSelectedApp(null);
   };
@@ -126,6 +113,10 @@ export default function Applications() {
     const d = new Date(dateStr);
     return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   };
+
+  if (!currentUser?.isAdmin) {
+    return <Navigate to="/app" replace />;
+  }
 
   return (
     <div style={{ animation: 'fadeIn 0.3s ease' }}>
