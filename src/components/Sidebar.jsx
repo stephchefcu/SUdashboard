@@ -6,9 +6,11 @@ import {
   LuCalendarDays,
   LuMegaphone,
   LuChevronsLeft,
+  LuChevronsRight,
   LuUserCheck,
   LuMessageSquare,
   LuLogOut,
+  LuClock,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 
@@ -17,6 +19,7 @@ const navItems = [
   { label: 'Team', icon: <LuUsers />, route: '/admin/team' },
   { label: 'Projects', icon: <LuKanban />, route: '/admin/projects' },
   { label: 'Events', icon: <LuCalendarDays />, route: '/admin/events' },
+  { label: 'Meetings', icon: <LuClock />, route: '/admin/meetings' },
   { label: 'Announcements', icon: <LuMegaphone />, route: '/admin/announcements' },
   { label: 'Applications', icon: <LuUserCheck />, route: '/admin/applications' },
   { label: 'Suggestions', icon: <LuMessageSquare />, route: '/admin/suggestions' },
@@ -25,7 +28,7 @@ const navItems = [
 export default function Sidebar({ collapsed, onToggle, onSignOut }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { applications = [], members = [] } = useData();
+  const { applications = [], currentUser } = useData();
 
   const pendingCount = applications.filter((app) => app.status === 'pending').length;
 
@@ -43,8 +46,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   };
 
-  const currentUserUsername = window.sessionStorage.getItem('su-admin-user') || 'suadmin';
-  const currentAdmin = members.find(m => m.username === currentUserUsername) || {
+  const currentAdmin = currentUser || {
     name: 'SU Administrator',
     role: 'Administrator',
   };
@@ -53,20 +55,31 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
     <aside className={`sidebar${collapsed ? ' sidebar-collapsed' : ''}`}>
       <div className="sidebar-brand" style={{ 
         display: 'flex', 
+        flexDirection: collapsed ? 'column' : 'row',
         alignItems: 'center', 
         justifyContent: collapsed ? 'center' : 'space-between', 
-        padding: collapsed ? '16px 0' : '16px 16px', 
+        padding: collapsed ? '12px 0' : '16px 16px', 
         marginBottom: '12px',
-        height: '60px',
+        minHeight: '60px',
         whiteSpace: 'nowrap',
-        overflow: 'hidden'
+        overflow: 'hidden',
+        transition: 'all 0.25s ease'
       }}>
         <div 
-          style={{ display: 'flex', alignItems: 'center', gap: collapsed ? '0px' : '10px', cursor: 'pointer', overflow: 'hidden' }} 
+          style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            gap: collapsed ? '0px' : '10px', 
+            cursor: 'pointer', 
+            overflow: 'hidden',
+            transition: 'gap 0.25s ease',
+            flex: collapsed ? 'none' : 1,
+            minWidth: 0
+          }} 
           onClick={collapsed ? onToggle : () => navigate('/admin')}
           title={collapsed ? 'Click logo to expand sidebar' : undefined}
         >
-          <img src="/logo.png" alt="Logo" style={{ width: '32px', height: '32px', minWidth: '32px', borderRadius: '6px' }} />
+          <img src="/logo.png" alt="Logo" style={{ width: '32px', height: '32px', minWidth: '32px', borderRadius: '6px', flexShrink: 0 }} />
           <span className="sidebar-brand-text" style={{ 
             fontSize: '1.05rem', 
             fontWeight: 600, 
@@ -75,40 +88,67 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
             WebkitTextFillColor: '#0f172a',
             opacity: collapsed ? 0 : 1,
             width: collapsed ? 0 : 'auto',
-            transition: 'opacity 0.2s ease'
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            transition: 'opacity 0.25s ease, width 0.25s ease'
           }}>
             Student Union Team
           </span>
         </div>
         
-        <button
-          className="sidebar-toggle"
-          onClick={onToggle}
-          aria-label="Collapse sidebar"
-          style={{ 
-            background: 'none', 
-            border: 'none', 
-            cursor: 'pointer', 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center',
-            color: 'var(--text-secondary)',
-            fontSize: '1.25rem',
-            padding: '6px',
-            borderRadius: '6px',
-            transition: 'all 0.2s ease',
-            margin: 0,
-            opacity: collapsed ? 0 : 1,
-            width: collapsed ? 0 : '28px',
-            pointerEvents: collapsed ? 'none' : 'auto',
-            overflow: 'hidden',
-            flexShrink: 0
-          }}
-          onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(15, 23, 42, 0.06)'}
-          onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
-        >
-          <LuChevronsLeft />
-        </button>
+        {!collapsed ? (
+          <button
+            className="sidebar-toggle"
+            onClick={onToggle}
+            aria-label="Collapse sidebar"
+            style={{ 
+              background: 'none', 
+              border: 'none', 
+              cursor: 'pointer', 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center',
+              color: 'var(--text-secondary)',
+              fontSize: '1.25rem',
+              padding: '6px',
+              borderRadius: '6px',
+              transition: 'all 0.25s ease',
+              margin: 0,
+              flexShrink: 0
+            }}
+            onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(15, 23, 42, 0.06)'}
+            onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
+            title="Collapse sidebar"
+          >
+            <LuChevronsLeft />
+          </button>
+        ) : (
+          <button
+            onClick={onToggle}
+            aria-label="Expand sidebar"
+            style={{ 
+              background: 'none', 
+              border: 'none', 
+              cursor: 'pointer', 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center',
+              color: 'var(--text-secondary)',
+              fontSize: '1.15rem',
+              padding: '4px',
+              borderRadius: '6px',
+              transition: 'all 0.25s ease',
+              marginTop: '6px'
+            }}
+            onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(15, 23, 42, 0.06)'}
+            onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
+            title="Expand sidebar"
+          >
+            <LuChevronsRight />
+          </button>
+        )}
       </div>
 
       <nav className="sidebar-nav">

@@ -10,10 +10,12 @@ import Announcements from './Announcements';
 import Applications from './Applications';
 import Suggestions from './Suggestions';
 import MemberProfile from './MemberProfile';
+import Meetings from './Meetings';
+import ProjectDetail from './ProjectDetail';
 import { useData } from '../context/DataContext';
 
 export default function AdminPortal() {
-  const { members = [], saveMember, applications = [], suggestions = [] } = useData();
+  const { applications = [], suggestions = [], currentUser, authLoading, login, register, logout } = useData();
 
   // Notification States
   const [showNotifications, setShowNotifications] = useState(false);
@@ -76,116 +78,111 @@ export default function AdminPortal() {
     return () => document.removeEventListener('click', handleOutsideClick);
   }, [showNotifications]);
 
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return window.sessionStorage.getItem('su-admin-auth') === 'true';
-  });
-
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [isSignUp, setIsSignUp] = useState(false);
   const [authError, setAuthError] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
-  // Ensure suadmin exists in Firestore members collection on mount
-  useEffect(() => {
-    if (members && !members.some((m) => m.username === 'suadmin')) {
-      saveMember({
-        id: 'member-suadmin',
-        username: 'suadmin',
-        password: 'suadmin123',
-        name: 'SU Administrator',
-        email: 'admin@studentunion.edu',
-        role: 'Administrator',
-        department: 'Executive',
-        isAdmin: true,
-        level: 0,
-        reportsTo: null
-      });
-    }
-  }, [members, saveMember]);
-
-  // Ensure Behruz Botirov exists in members collection as Administrator on mount
-  useEffect(() => {
-    if (members && !members.some((m) => m.name === 'Behruz Botirov')) {
-      saveMember({
-        id: 'member-behruz',
-        name: 'Behruz Botirov',
-        role: 'Administrator',
-        department: 'Executive',
-        email: 'behruz.botirov@university.ac.uk',
-        phone: '+44 7700 100300',
-        bio: 'Lead System Administrator for the Student Union Team, managing core IT infrastructures and database workflows.',
-        skills: ['Database Management', 'Security Protocols', 'React', 'Firebase'],
-        avatar: '',
-        joinDate: '2025-09-01',
-        year: '3rd Year',
-        faculty: 'Computer Science',
-        socialLinks: {
-          linkedin: 'https://linkedin.com/in/behruz-botirov',
-          instagram: 'https://instagram.com/behruz.admin'
-        },
-        level: 0,
-        reportsTo: null,
-        username: 'behruz',
-        password: '123',
-        isAdmin: true,
-        birthDate: '2004-05-15',
-        telegram: '@behruz_botirov',
-        city: 'Tashkent',
-        branch: 'Main Campus',
-        currentSchool: 'Academic Lyceum of WIUT',
-        dreamUniversity: 'Westminster International University in Tashkent',
-        major: 'Business Information Systems',
-        interests: 'Coding, Cybersecurity, Databases, Table Tennis'
-      });
-    }
-  }, [members, saveMember]);
-
-  const handleLogin = (e) => {
+  const handleAuth = async (e) => {
     e.preventDefault();
-    const masterAdmin = username.trim().toLowerCase() === 'suadmin' && password === 'suadmin123';
-    const memberAdmin = members.some(
-      (m) => m && m.username && m.username.toLowerCase() === username.trim().toLowerCase() && m.password === password && m.isAdmin === true
-    );
-
-    if (masterAdmin || memberAdmin) {
-      window.sessionStorage.setItem('su-admin-auth', 'true');
-      window.sessionStorage.setItem('su-admin-user', username.trim().toLowerCase());
-      setIsAuthenticated(true);
+    try {
       setAuthError(false);
-    } else {
+      if (isSignUp) {
+        await register(username.trim(), password, name.trim());
+      } else {
+        await login(username.trim(), password);
+      }
+    } catch (err) {
+      console.error('Auth error:', err);
       setAuthError(true);
     }
   };
 
-  const handleLogout = () => {
-    window.sessionStorage.removeItem('su-admin-auth');
-    window.sessionStorage.removeItem('su-admin-user');
-    setIsAuthenticated(false);
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch (err) {
+      console.error('Logout error:', err);
+    }
   };
 
-  if (!isAuthenticated) {
+  if (authLoading) {
+    return (
+      <div className="admin-login-wrapper">
+        <div style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Loading Session...</div>
+      </div>
+    );
+  }
+
+  if (currentUser && !currentUser.isAdmin) {
+    return (
+      <div className="admin-login-wrapper">
+        <div className="admin-login-card glass-panel" style={{ textAlign: 'center', padding: '36px 28px', maxWidth: '440px' }}>
+          <div className="admin-login-logo">
+            <img src="/logo.png" alt="Logo" />
+          </div>
+          <h2 className="admin-login-title" style={{ marginTop: '16px' }}>Access Restricted</h2>
+          <p className="admin-login-subtitle" style={{ margin: '12px 0 20px', color: 'var(--text-secondary)' }}>
+            You are signed in as <strong>{currentUser.email || currentUser.name}</strong>, but you don't have admin access yet.
+          </p>
+          <div style={{ padding: '12px', background: 'rgba(156, 27, 47, 0.06)', borderRadius: '8px', marginBottom: '24px', border: '1px solid rgba(156, 27, 47, 0.15)' }}>
+            <p style={{ fontSize: '0.82rem', color: 'var(--color-urgent)', margin: 0, fontWeight: 500 }}>
+              Everyone registers as a regular member by default. An existing administrator must flip <code>isAdmin: true</code> on your account before you can access the SU console.
+            </p>
+          </div>
+          <button
+            onClick={handleLogout}
+            className="btn-primary"
+            style={{ width: '100%', padding: '12px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
     return (
       <div className="admin-login-wrapper">
         <div className="admin-login-card glass-panel">
-          <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+          <div style={{ textAlign: 'center', marginBottom: '24px' }}>
             <div className="admin-login-logo">
               <img src="/logo.png" alt="Logo" />
             </div>
-            <h2 className="admin-login-title">Admin Sign In</h2>
+            <h2 className="admin-login-title">{isSignUp ? 'Member Registration' : 'Admin Sign In'}</h2>
             <p className="admin-login-subtitle">Student Union Team Control Center</p>
           </div>
 
-          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {isSignUp && (
+              <div className="form-group" style={{ margin: 0 }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Full Name</label>
+                <input
+                  type="text"
+                  placeholder="Enter your full name"
+                  value={name}
+                  onChange={(e) => { setName(e.target.value); setAuthError(false); }}
+                  style={{ margin: 0 }}
+                  className={`form-input ${authError ? 'input-error' : ''}`}
+                  required={isSignUp}
+                />
+              </div>
+            )}
+
             <div className="form-group" style={{ margin: 0 }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Username</label>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Email</label>
               <input
-                type="text"
-                placeholder="Enter admin username"
+                type="email"
+                placeholder="Enter email address"
                 value={username}
                 onChange={(e) => { setUsername(e.target.value); setAuthError(false); }}
                 style={{ margin: 0 }}
                 className={`form-input ${authError ? 'input-error' : ''}`}
                 autoFocus
+                required
               />
             </div>
 
@@ -193,31 +190,41 @@ export default function AdminPortal() {
               <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Password</label>
               <input
                 type="password"
-                placeholder="Enter admin password"
+                placeholder="Enter password"
                 value={password}
                 onChange={(e) => { setPassword(e.target.value); setAuthError(false); }}
                 style={{ margin: 0 }}
                 className={`form-input ${authError ? 'input-error' : ''}`}
+                required
               />
             </div>
 
             {authError && (
               <p style={{ fontSize: '0.78rem', color: 'var(--color-urgent)', margin: 0, fontWeight: 500, textAlign: 'center', animation: 'shake 0.3s' }}>
-                Invalid username or password. Please try again.
+                {isSignUp ? 'Registration failed. Email might be in use or password too weak.' : 'Invalid email or password. Please try again.'}
               </p>
             )}
 
             <button
               type="submit"
               className="btn-primary admin-login-btn"
-              style={{ width: '100%', padding: '12px', background: 'var(--accent-start)', color: '#ffffff', fontWeight: 600, fontSize: '0.9rem', border: 'none', cursor: 'pointer', marginTop: '6px', borderRadius: '8px' }}
+              style={{ width: '100%', padding: '12px', background: 'var(--accent-start)', color: '#ffffff', fontWeight: 600, fontSize: '0.9rem', border: 'none', cursor: 'pointer', marginTop: '4px', borderRadius: '8px' }}
             >
-              Sign In
+              {isSignUp ? 'Sign Up as Member' : 'Sign In'}
             </button>
           </form>
 
-          <div style={{ marginTop: '28px', paddingTop: '16px', borderTop: '1px solid var(--border-subtle)', textAlign: 'center' }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>Authorized Staff Access Only</span>
+          <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-subtle)', textAlign: 'center' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
+              <button
+                type="button"
+                onClick={() => { setIsSignUp(!isSignUp); setAuthError(false); }}
+                style={{ background: 'none', border: 'none', color: 'var(--accent-start)', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
+              >
+                {isSignUp ? 'Sign In' : 'Register Here'}
+              </button>
+            </span>
           </div>
         </div>
       </div>
@@ -296,7 +303,7 @@ export default function AdminPortal() {
                   <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>Notifications</span>
                   {unreadCount > 0 && (
                     <button
-                      onClick={() => setReadIds(derivedNotifications.map(n => n.id))}
+                      onClick={() => setReadIds(prev => Array.from(new Set([...prev, ...derivedNotifications.map(n => n.id)])))}
                       style={{ background: 'none', border: 'none', color: 'var(--accent-start)', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer' }}
                     >
                       Mark all read
@@ -345,7 +352,9 @@ export default function AdminPortal() {
           <Route path="team" element={<Team />} />
           <Route path="team/:memberId" element={<MemberProfile />} />
           <Route path="projects" element={<Projects />} />
+          <Route path="projects/:projectId" element={<ProjectDetail />} />
           <Route path="events" element={<Events />} />
+          <Route path="meetings" element={<Meetings />} />
           <Route path="announcements" element={<Announcements />} />
           <Route path="applications" element={<Applications />} />
           <Route path="suggestions" element={<Suggestions />} />

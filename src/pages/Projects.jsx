@@ -1,23 +1,19 @@
 import { useState, useMemo } from 'react';
-import { LuSearch, LuPlus, LuTriangleAlert, LuArchive, LuRotateCcw } from 'react-icons/lu';
+import { useNavigate } from 'react-router-dom';
+import { LuSearch, LuPlus, LuTriangleAlert, LuArchive, LuRotateCcw, LuFilter } from 'react-icons/lu';
 import ProjectCard from '../components/ProjectCard';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 
-const columns = [
-  { key: 'todo', label: 'To Do', color: 'var(--color-todo)' },
-  { key: 'in-progress', label: 'In Progress', color: 'var(--color-in-progress)' },
-  { key: 'review', label: 'Review', color: 'var(--color-review)' },
-  { key: 'done', label: 'Done', color: 'var(--color-done)' },
-];
-
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
+const statuses = ['All', 'todo', 'in-progress', 'review', 'done'];
 
 export default function Projects() {
   const { members, projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx } = useData();
+  const navigate = useNavigate();
   const [filterPriority, setFilterPriority] = useState('All');
+  const [filterStatus, setFilterStatus] = useState('All');
   const [search, setSearch] = useState('');
-  const [draggedOverColumn, setDraggedOverColumn] = useState(null);
   const [viewMode, setViewMode] = useState('active');
 
   // Modals & Form State
@@ -88,47 +84,49 @@ export default function Projects() {
       if (viewMode === 'archived' && !isArchived) return false;
 
       const pPriority = (p.priority || 'medium').toLowerCase();
+      const pStatus = (p.status || 'todo').toLowerCase();
       const matchesPriority = filterPriority === 'All' || pPriority === filterPriority.toLowerCase();
+      const matchesStatus = filterStatus === 'All' || pStatus === filterStatus.toLowerCase();
       const matchesSearch = (p.title || '').toLowerCase().includes(search.toLowerCase());
-      return matchesPriority && matchesSearch;
+      return matchesPriority && matchesStatus && matchesSearch;
     });
-  }, [projects, filterPriority, search, viewMode]);
-
-  const columnProjects = useMemo(() => {
-    const map = { todo: [], 'in-progress': [], review: [], done: [] };
-    columns.forEach((col) => {
-      map[col.key] = filtered.filter((p) => {
-        if (!p) return false;
-        let s = (p.status || 'todo').toLowerCase();
-        if (s === 'archived') return false;
-        if (!['todo', 'in-progress', 'review', 'done'].includes(s)) {
-          s = 'todo';
-        }
-        return s === col.key;
-      });
-    });
-    return map;
-  }, [filtered]);
+  }, [projects, filterPriority, filterStatus, search, viewMode]);
 
   return (
     <div>
       <div className="page-header">
         <h1>Projects</h1>
-        <p>Track and manage all Student Union Team projects and initiatives.</p>
+        <p>Track and manage all Student Union Team projects and initiatives. Click any card to view its task board.</p>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
-          <div className="team-filters">
-            {priorities.map((p) => (
-              <button
-                key={p}
-                className={`filter-btn ${filterPriority === p ? 'active' : ''}`}
-                onClick={() => setFilterPriority(p)}
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="team-filters">
+              {priorities.map((p) => (
+                <button
+                  key={p}
+                  className={`filter-btn ${filterPriority === p ? 'active' : ''}`}
+                  onClick={() => setFilterPriority(p)}
+                >
+                  {p === 'All' ? 'All Priorities' : p.charAt(0).toUpperCase() + p.slice(1)}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: '0.82rem', fontWeight: 600 }}
               >
-                {p === 'All' ? 'All Priorities' : p.charAt(0).toUpperCase() + p.slice(1)}
-              </button>
-            ))}
+                <option value="All">All Statuses</option>
+                <option value="todo">To Do</option>
+                <option value="in-progress">In Progress</option>
+                <option value="review">Review</option>
+                <option value="done">Done</option>
+              </select>
+            </div>
           </div>
 
           {viewMode === 'active' && (
@@ -192,13 +190,14 @@ export default function Projects() {
       </div>
 
       {viewMode === 'archived' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 'var(--space-md)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 'var(--space-md)' }}>
           {filtered.map((project) => (
             <div key={project.id} style={{ position: 'relative' }}>
               <ProjectCard
                 project={project}
                 members={members}
                 onDelete={setDeleteConfirm}
+                onClick={() => navigate(`/admin/projects/${project.id}`)}
               />
               <div style={{ padding: '10px 16px', background: 'var(--bg-secondary)', borderTop: '1px solid var(--border-subtle)', borderBottomLeftRadius: '10px', borderBottomRightRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '-8px' }}>
                 <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>Archived</span>
@@ -212,68 +211,29 @@ export default function Projects() {
             </div>
           ))}
           {filtered.length === 0 && (
-            <div className="empty-state" style={{ gridColumn: '1 / -1', padding: 'var(--space-xl) 0' }}>
-              <p>No archived projects found.</p>
+            <div className="empty-state" style={{ gridColumn: '1 / -1', padding: 'var(--space-xl) 0', textAlign: 'center' }}>
+              <p style={{ color: 'var(--text-secondary)' }}>No archived projects found.</p>
             </div>
           )}
         </div>
       ) : (
-        <div className="kanban-board">
-          {columns.map((col) => (
-            <div
-              className={`kanban-column ${draggedOverColumn === col.key ? 'drag-over' : ''}`}
-              key={col.key}
-              onDragOver={(e) => e.preventDefault()}
-              onDragEnter={(e) => {
-                e.preventDefault();
-                setDraggedOverColumn(col.key);
-              }}
-              onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget)) {
-                  setDraggedOverColumn(null);
-                }
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDraggedOverColumn(null);
-                const projectId = e.dataTransfer.getData('text/plain');
-                const project = projects.find((p) => p.id === projectId);
-                if (project && project.status !== col.key) {
-                  let newProgress = project.progress;
-                  if (col.key === 'todo') newProgress = 0;
-                  else if (col.key === 'in-progress') newProgress = 50;
-                  else if (col.key === 'review') newProgress = 75;
-                  else if (col.key === 'done') newProgress = 100;
-                  saveProjectCtx({ ...project, status: col.key, progress: newProgress });
-                }
-              }}
-            >
-              <div className="kanban-column-header">
-                <div className="kanban-column-title">
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: col.color, display: 'inline-block' }} />
-                  {col.label}
-                </div>
-                <span className="kanban-column-count">{columnProjects[col.key].length}</span>
-              </div>
-              <div className="kanban-cards">
-                {columnProjects[col.key].map((project) => (
-                  <ProjectCard
-                    key={project.id}
-                    project={project}
-                    members={members}
-                    onEdit={openEdit}
-                    onDelete={setDeleteConfirm}
-                    onArchive={(p) => saveProjectCtx({ ...p, status: 'archived' })}
-                  />
-                ))}
-                {columnProjects[col.key].length === 0 && (
-                  <div className="empty-state" style={{ padding: 'var(--space-lg) 0' }}>
-                    <p style={{ fontSize: '0.8rem' }}>No projects</p>
-                  </div>
-                )}
-              </div>
-            </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '20px' }}>
+          {filtered.map((project) => (
+            <ProjectCard
+              key={project.id}
+              project={project}
+              members={members}
+              onEdit={openEdit}
+              onDelete={setDeleteConfirm}
+              onArchive={(p) => saveProjectCtx({ ...p, status: 'archived' })}
+              onClick={() => navigate(`/admin/projects/${project.id}`)}
+            />
           ))}
+          {filtered.length === 0 && (
+            <div className="empty-state" style={{ gridColumn: '1 / -1', padding: '64px 0', textAlign: 'center', background: 'var(--bg-secondary)', borderRadius: '12px' }}>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>No active projects match your filters.</p>
+            </div>
+          )}
         </div>
       )}
 

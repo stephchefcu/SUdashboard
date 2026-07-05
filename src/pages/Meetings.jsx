@@ -1,0 +1,504 @@
+import React, { useState } from 'react';
+import { useData } from '../context/DataContext';
+import {
+  LuPlus,
+  LuCalendar,
+  LuClock,
+  LuMapPin,
+  LuUsers,
+  LuFileText,
+  LuCircleCheck,
+  LuCircleX,
+  LuPencil,
+  LuTrash2,
+  LuFilter,
+  LuUser,
+} from 'react-icons/lu';
+
+export default function Meetings() {
+  const { meetings = [], members = [], departments = [], currentUser, saveMeeting, deleteMeeting } = useData();
+  const [filterSection, setFilterSection] = useState('ALL');
+  const [filterStatus, setFilterStatus] = useState('ALL');
+  const [showModal, setShowModal] = useState(false);
+  const [editingMeeting, setEditingMeeting] = useState(null);
+
+  // Form State
+  const [title, setTitle] = useState('');
+  const [section, setSection] = useState('General');
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [startTime, setStartTime] = useState('10:00');
+  const [endTime, setEndTime] = useState('11:00');
+  const [location, setLocation] = useState('');
+  const [agenda, setAgenda] = useState('');
+  const [attendees, setAttendees] = useState([]);
+  const [notes, setNotes] = useState('');
+  const [status, setStatus] = useState('upcoming');
+
+  // Open modal for new meeting
+  const handleOpenNew = () => {
+    setEditingMeeting(null);
+    setTitle('');
+    setSection(currentUser?.department || 'General');
+    setDate(new Date().toISOString().split('T')[0]);
+    setStartTime('10:00');
+    setEndTime('11:00');
+    setLocation('Student Union Hall');
+    setAgenda('');
+    setAttendees(currentUser?.id ? [currentUser.id] : []);
+    setNotes('');
+    setStatus('upcoming');
+    setShowModal(true);
+  };
+
+  // Open modal for editing
+  const handleEdit = (m) => {
+    setEditingMeeting(m);
+    setTitle(m.title || '');
+    setSection(m.section || 'General');
+    setDate(m.date || new Date().toISOString().split('T')[0]);
+    setStartTime(m.startTime || '10:00');
+    setEndTime(m.endTime || '11:00');
+    setLocation(m.location || '');
+    setAgenda(m.agenda || '');
+    setAttendees(m.attendees || []);
+    setNotes(m.notes || '');
+    setStatus(m.status || 'upcoming');
+    setShowModal(true);
+  };
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+
+    const meetingData = {
+      id: editingMeeting ? editingMeeting.id : 'meeting-' + Date.now(),
+      title: title.trim(),
+      section,
+      date,
+      startTime,
+      endTime,
+      location: location.trim(),
+      agenda: agenda.trim(),
+      attendees,
+      organizer: editingMeeting ? editingMeeting.organizer : (currentUser?.id || 'admin'),
+      notes: notes.trim(),
+      status,
+    };
+
+    saveMeeting(meetingData);
+    setShowModal(false);
+  };
+
+  const handleDelete = (m) => {
+    if (window.confirm(`Are you sure you want to delete "${m.title}"?`)) {
+      deleteMeeting(m);
+    }
+  };
+
+  const toggleAttendee = (memberId) => {
+    setAttendees((prev) =>
+      prev.includes(memberId)
+        ? prev.filter((id) => id !== memberId)
+        : [...prev, memberId]
+    );
+  };
+
+  // Quick note update directly from card
+  const handleQuickNoteUpdate = (m, newNotes) => {
+    saveMeeting({ ...m, notes: newNotes });
+  };
+
+  // Filter meetings based on user permissions and selected filters
+  const visibleMeetings = meetings.filter((m) => {
+    // Permission check: Admin or matching department or in attendees or General/All Departments
+    const canView =
+      currentUser?.isAdmin ||
+      m.section === 'All Departments' ||
+      m.section === 'General' ||
+      m.section === currentUser?.department ||
+      (m.attendees && m.attendees.includes(currentUser?.id));
+
+    if (!canView) return false;
+
+    if (filterSection !== 'ALL' && m.section !== filterSection) return false;
+    if (filterStatus !== 'ALL' && m.status !== filterStatus) return false;
+
+    return true;
+  }).sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  const getMemberName = (id) => {
+    const found = members.find((m) => m.id === id);
+    return found ? found.name : 'Unknown Member';
+  };
+
+  return (
+    <div className="admin-page animate-fade-in" style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto' }}>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px', flexWrap: 'wrap', gap: '16px' }}>
+        <div>
+          <h1 style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Section Meetings</h1>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '4px' }}>
+            Schedule department syncs, record agendas, and maintain editable post-meeting notes.
+          </p>
+        </div>
+        <button
+          onClick={handleOpenNew}
+          className="btn-primary"
+          style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)' }}
+        >
+          <LuPlus /> Schedule Meeting
+        </button>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="glass-panel" style={{ padding: '16px 20px', borderRadius: '12px', marginBottom: '24px', display: 'flex', gap: '16px', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {['ALL', 'upcoming', 'completed', 'cancelled'].map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setFilterStatus(tab)}
+              className={`filter-btn ${filterStatus === tab ? 'active' : ''}`}
+              style={{
+                padding: '6px 14px',
+                borderRadius: '8px',
+                border: filterStatus === tab ? 'none' : '1px solid var(--border-subtle)',
+                background: filterStatus === tab ? 'var(--accent-start)' : 'var(--bg-secondary)',
+                color: filterStatus === tab ? '#fff' : 'var(--text-primary)',
+                fontWeight: 600,
+                fontSize: '0.85rem',
+                cursor: 'pointer',
+                textTransform: 'capitalize'
+              }}
+            >
+              {tab === 'ALL' ? 'All Meetings' : tab === 'completed' ? 'Completed / Past' : tab}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Department Section:</label>
+          <select
+            value={filterSection}
+            onChange={(e) => setFilterSection(e.target.value)}
+            style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 600 }}
+          >
+            <option value="ALL">All Sections</option>
+            <option value="General">General</option>
+            <option value="Executive">Executive</option>
+            <option value="Events">Events</option>
+            <option value="Marketing">Marketing</option>
+            <option value="Finance">Finance</option>
+            <option value="Welfare">Welfare</option>
+            <option value="Academic">Academic</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Meetings List */}
+      {visibleMeetings.length === 0 ? (
+        <div className="glass-panel" style={{ padding: '48px', textAlign: 'center', borderRadius: '12px', color: 'var(--text-secondary)' }}>
+          <LuCalendar style={{ fontSize: '3rem', opacity: 0.4, marginBottom: '12px' }} />
+          <h3 style={{ margin: '0 0 8px', color: 'var(--text-primary)' }}>No Meetings Found</h3>
+          <p style={{ margin: 0, fontSize: '0.9rem' }}>No meetings match your selected filters or department access.</p>
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
+          {visibleMeetings.map((m) => {
+            const isOrganizer = m.organizer === currentUser?.id || currentUser?.isAdmin;
+            return (
+              <div key={m.id} className="glass-panel" style={{ padding: '20px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderTop: `4px solid ${m.status === 'completed' ? '#10b981' : m.status === 'cancelled' ? '#ef4444' : 'var(--accent-start)'}` }}>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '4px 10px', borderRadius: '12px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                      {m.section}
+                    </span>
+                    <span style={{ 
+                      fontSize: '0.75rem', 
+                      fontWeight: 700, 
+                      padding: '4px 10px', 
+                      borderRadius: '12px', 
+                      background: m.status === 'completed' ? 'rgba(16, 185, 129, 0.15)' : m.status === 'cancelled' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(59, 130, 246, 0.15)',
+                      color: m.status === 'completed' ? '#10b981' : m.status === 'cancelled' ? '#ef4444' : '#3b82f6',
+                      textTransform: 'capitalize'
+                    }}>
+                      {m.status}
+                    </span>
+                  </div>
+
+                  <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 12px' }}>{m.title}</h3>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <LuCalendar style={{ color: 'var(--accent-start)' }} />
+                      <span>{m.date}</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <LuClock style={{ color: 'var(--accent-start)' }} />
+                      <span>{m.startTime} - {m.endTime}</span>
+                    </div>
+                    {m.location && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <LuMapPin style={{ color: 'var(--accent-start)' }} />
+                        <span>{m.location}</span>
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <LuUser style={{ color: 'var(--accent-start)' }} />
+                      <span>Organizer: <strong>{getMemberName(m.organizer)}</strong></span>
+                    </div>
+                  </div>
+
+                  {m.agenda && (
+                    <div style={{ marginBottom: '16px', padding: '12px', background: 'var(--bg-secondary)', borderRadius: '8px' }}>
+                      <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <LuFileText /> Agenda
+                      </div>
+                      <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-primary)', whiteSpace: 'pre-line', lineHeight: 1.5 }}>
+                        {m.agenda}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Attendees */}
+                  <div style={{ marginBottom: '16px' }}>
+                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <LuUsers /> Attendees ({m.attendees?.length || 0})
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {(m.attendees || []).map((id) => (
+                        <span key={id} style={{ fontSize: '0.75rem', padding: '4px 8px', borderRadius: '6px', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
+                          {getMemberName(id)}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Editable Notes */}
+                  <div style={{ marginBottom: '16px' }}>
+                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span>Post-Meeting Notes / Minutes</span>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--accent-start)', fontWeight: 500 }}>Editable</span>
+                    </div>
+                    <textarea
+                      value={m.notes || ''}
+                      onChange={(e) => handleQuickNoteUpdate(m, e.target.value)}
+                      placeholder="Type post-meeting notes or action points here..."
+                      rows={3}
+                      style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.85rem', resize: 'vertical', fontFamily: 'inherit' }}
+                    />
+                  </div>
+                </div>
+
+                {/* Actions */}
+                {isOrganizer && (
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)' }}>
+                    {m.status !== 'completed' && (
+                      <button
+                        onClick={() => saveMeeting({ ...m, status: 'completed' })}
+                        title="Mark Completed"
+                        style={{ padding: '6px 12px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                      >
+                        <LuCircleCheck /> Complete
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleEdit(m)}
+                      title="Edit Meeting"
+                      style={{ padding: '6px 12px', borderRadius: '6px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <LuPencil /> Edit
+                    </button>
+                    <button
+                      onClick={() => handleDelete(m)}
+                      title="Delete Meeting"
+                      style={{ padding: '6px 10px', borderRadius: '6px', background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                    >
+                      <LuTrash2 />
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Modal for Create/Edit */}
+      {showModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
+          <div className="glass-panel" style={{ width: '100%', maxWidth: '600px', maxHeight: '90vh', overflowY: 'auto', padding: '28px', borderRadius: '16px', background: 'var(--bg-primary)' }}>
+            <h2 style={{ margin: '0 0 20px', fontSize: '1.4rem', color: 'var(--text-primary)' }}>
+              {editingMeeting ? 'Edit Meeting' : 'Schedule New Meeting'}
+            </h2>
+
+            <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Meeting Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Budget Review & Event Planning"
+                  className="form-input"
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Section / Dept *</label>
+                  <select
+                    value={section}
+                    onChange={(e) => setSection(e.target.value)}
+                    className="form-input"
+                    style={{ width: '100%' }}
+                  >
+                    <option value="General">General</option>
+                    <option value="All Departments">All Departments</option>
+                    <option value="Executive">Executive</option>
+                    <option value="Events">Events</option>
+                    <option value="Marketing">Marketing</option>
+                    <option value="Finance">Finance</option>
+                    <option value="Welfare">Welfare</option>
+                    <option value="Academic">Academic</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Status</label>
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                    className="form-input"
+                    style={{ width: '100%' }}
+                  >
+                    <option value="upcoming">Upcoming</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="form-input"
+                    style={{ width: '100%' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Start Time</label>
+                  <input
+                    type="time"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    className="form-input"
+                    style={{ width: '100%' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>End Time</label>
+                  <input
+                    type="time"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    className="form-input"
+                    style={{ width: '100%' }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Location or Zoom Link</label>
+                <input
+                  type="text"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="e.g. SU Hall A or https://zoom.us/..."
+                  className="form-input"
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Agenda</label>
+                <textarea
+                  value={agenda}
+                  onChange={(e) => setAgenda(e.target.value)}
+                  placeholder="List discussion points or goals for the meeting..."
+                  rows={3}
+                  className="form-input"
+                  style={{ width: '100%', resize: 'vertical' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Attendees ({attendees.length} selected)</label>
+                <div style={{ maxHeight: '140px', overflowY: 'auto', padding: '10px', border: '1px solid var(--border-subtle)', borderRadius: '8px', background: 'var(--bg-secondary)', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  {members.map((m) => {
+                    const isSelected = attendees.includes(m.id);
+                    return (
+                      <button
+                        type="button"
+                        key={m.id}
+                        onClick={() => toggleAttendee(m.id)}
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: '6px',
+                          fontSize: '0.8rem',
+                          border: isSelected ? '1px solid var(--accent-start)' : '1px solid var(--border-subtle)',
+                          background: isSelected ? 'var(--accent-start)' : 'var(--bg-primary)',
+                          color: isSelected ? '#fff' : 'var(--text-primary)',
+                          cursor: 'pointer',
+                          fontWeight: isSelected ? 600 : 400,
+                          transition: 'all 0.2s ease',
+                        }}
+                      >
+                        {m.name} {isSelected && '✓'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Notes / Minutes (Editable Anytime)</label>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Record post-meeting decisions or action items here..."
+                  rows={3}
+                  className="form-input"
+                  style={{ width: '100%', resize: 'vertical' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '12px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  style={{ padding: '10px 18px', borderRadius: '8px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', cursor: 'pointer', fontWeight: 600 }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  style={{ padding: '10px 22px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600 }}
+                >
+                  Save Meeting
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -16,7 +16,7 @@ const getInitials = (name) => {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
-export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive }) {
+export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onClick }) {
   const assigneesList = project.assignedMembers || project.assignees || [];
   const assignedMembers = members.filter((m) =>
     assigneesList.includes(m.id)
@@ -40,15 +40,8 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
   return (
     <div
       className="project-card"
-      draggable
-      onDragStart={(e) => {
-        e.dataTransfer.setData('text/plain', project.id);
-        e.currentTarget.classList.add('dragging');
-      }}
-      onDragEnd={(e) => {
-        e.currentTarget.classList.remove('dragging');
-      }}
-      style={{ cursor: 'grab', position: 'relative' }}
+      onClick={onClick}
+      style={{ cursor: onClick ? 'pointer' : 'default', position: 'relative', transition: 'transform 0.2s ease, box-shadow 0.2s ease' }}
     >
       {(onEdit || onDelete || onArchive) && (
         <div className="card-actions" style={{ position: 'absolute', top: '8px', right: '8px', display: 'flex', gap: '4px', zIndex: 10 }}>

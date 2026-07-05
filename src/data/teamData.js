@@ -18,8 +18,7 @@ const teamData = [
     },
     level: 0,
     reportsTo: null,
-    username: 'amara',
-    password: '12345'
+    username: 'amara'
   },
   {
     id: 'member-2',
@@ -40,8 +39,7 @@ const teamData = [
     },
     level: 1,
     reportsTo: 'member-1',
-    username: 'james',
-    password: '12345'
+    username: 'james'
   },
   {
     id: 'member-3',
@@ -62,8 +60,7 @@ const teamData = [
     },
     level: 1,
     reportsTo: 'member-1',
-    username: 'sofia',
-    password: '12345'
+    username: 'sofia'
   },
   {
     id: 'member-4',
@@ -305,7 +302,6 @@ const teamData = [
     level: 0,
     reportsTo: null,
     username: 'behruz',
-    password: '123',
     isAdmin: true,
     birthDate: '2004-05-15',
     telegram: '@behruz_botirov',

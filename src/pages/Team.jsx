@@ -164,7 +164,6 @@ export default function Team() {
       ...form,
       id: editingItem ? editingItem.id : generateId('member'),
       username: (form.username || '').trim() || generatedUsername,
-      password: (form.password || '').trim() || '12345',
       skills: typeof form.skills === 'string'
         ? form.skills.split(',').map((s) => s.trim()).filter(Boolean)
         : form.skills || [],
@@ -539,15 +538,9 @@ export default function Team() {
               <input className="form-input" value={form.phone || ''} onChange={(e) => handleChange('phone', e.target.value)} placeholder="+44 7700 ..." />
             </div>
           </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Login Username</label>
-              <input className="form-input" value={form.username || ''} onChange={(e) => handleChange('username', e.target.value)} placeholder="Login username" />
-            </div>
-            <div className="form-group">
-              <label>Login Password</label>
-              <input className="form-input" type="text" value={form.password || ''} onChange={(e) => handleChange('password', e.target.value)} placeholder="Login password" />
-            </div>
+          <div className="form-group" style={{ marginBottom: '16px' }}>
+            <label>Login Username</label>
+            <input className="form-input" value={form.username || ''} onChange={(e) => handleChange('username', e.target.value)} placeholder="Login username" />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '8px 0 16px' }}>
             <input

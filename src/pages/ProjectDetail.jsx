@@ -1,0 +1,476 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { useData } from '../context/DataContext';
+import {
+  LuArrowLeft,
+  LuPlus,
+  LuPencil,
+  LuTrash2,
+  LuCalendar,
+  LuUsers,
+  LuCircleCheck,
+  LuClock,
+  LuCircleAlert,
+} from 'react-icons/lu';
+
+const taskColumns = [
+  { key: 'todo', label: 'To Do', color: '#3b82f6' },
+  { key: 'in-progress', label: 'In Progress', color: '#f59e0b' },
+  { key: 'done', label: 'Done', color: '#10b981' },
+];
+
+export default function ProjectDetail() {
+  const { projectId } = useParams();
+  const navigate = useNavigate();
+  const { projects = [], members = [], currentUser, saveProject, subscribeTasks, saveTask, deleteTask } = useData();
+
+  const project = useMemo(() => projects.find((p) => String(p.id) === String(projectId)), [projects, projectId]);
+
+  const [tasks, setTasks] = useState([]);
+  const [draggedTaskId, setDraggedTaskId] = useState(null);
+  const [draggedOverCol, setDraggedOverCol] = useState(null);
+
+  // Task Modal
+  const [showTaskModal, setShowTaskModal] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskDesc, setTaskDesc] = useState('');
+  const [taskStatus, setTaskStatus] = useState('todo');
+  const [taskAssignee, setTaskAssignee] = useState('');
+
+  // Manual Progress Override Modal/State
+  const [editingProgress, setEditingProgress] = useState(false);
+  const [manualProgress, setManualProgress] = useState(0);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const unsub = subscribeTasks(projectId, (list) => {
+      setTasks(list);
+    });
+    return () => {
+      if (unsub) unsub();
+    };
+  }, [projectId]);
+
+  // Update project progress automatically when tasks change (unless manually overriding right now)
+  useEffect(() => {
+    if (!project || tasks.length === 0 || editingProgress) return;
+    const doneCount = tasks.filter((t) => t.status === 'done').length;
+    const autoProgress = Math.round((doneCount / tasks.length) * 100);
+    if (project.progress !== autoProgress) {
+      saveProject({ ...project, progress: autoProgress });
+    }
+  }, [tasks, project, editingProgress]);
+
+  if (!project) {
+    return (
+      <div className="admin-page animate-fade-in" style={{ padding: '48px', textAlign: 'center', maxWidth: '800px', margin: '0 auto' }}>
+        <div className="glass-panel" style={{ padding: '48px', borderRadius: '16px' }}>
+          <LuCircleAlert style={{ fontSize: '3rem', color: 'var(--color-urgent)', marginBottom: '16px' }} />
+          <h2 style={{ margin: '0 0 12px', color: 'var(--text-primary)' }}>Project Not Found</h2>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>
+            The project you are looking for does not exist or you do not have permission to view it.
+          </p>
+          <button
+            onClick={() => navigate('/admin/projects')}
+            className="btn-primary"
+            style={{ padding: '10px 20px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+          >
+            <LuArrowLeft /> Back to Projects
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const assignedMembers = members.filter((m) => (project.assignedMembers || []).includes(m.id));
+
+  const handleOpenNewTask = (defaultStatus = 'todo') => {
+    setEditingTask(null);
+    setTaskTitle('');
+    setTaskDesc('');
+    setTaskStatus(defaultStatus);
+    setTaskAssignee(assignedMembers[0]?.id || currentUser?.id || '');
+    setShowTaskModal(true);
+  };
+
+  const handleEditTask = (t) => {
+    setEditingTask(t);
+    setTaskTitle(t.title || '');
+    setTaskDesc(t.description || '');
+    setTaskStatus(t.status || 'todo');
+    setTaskAssignee(t.assignedTo || '');
+    setShowTaskModal(true);
+  };
+
+  const handleSaveTask = async (e) => {
+    e.preventDefault();
+    if (!taskTitle.trim()) return;
+
+    const newTask = {
+      id: editingTask ? editingTask.id : 'task-' + Date.now(),
+      title: taskTitle.trim(),
+      description: taskDesc.trim(),
+      status: taskStatus,
+      assignedTo: taskAssignee,
+      order: editingTask ? (editingTask.order || 1) : tasks.length + 1,
+      createdAt: editingTask ? (editingTask.createdAt || new Date().toISOString()) : new Date().toISOString(),
+    };
+
+    await saveTask(projectId, newTask);
+    setShowTaskModal(false);
+  };
+
+  const handleDeleteTask = async (t) => {
+    if (window.confirm(`Delete task "${t.title}"?`)) {
+      await deleteTask(projectId, t.id);
+    }
+  };
+
+  const handleDrop = async (e, targetStatus) => {
+    e.preventDefault();
+    setDraggedOverCol(null);
+    if (!draggedTaskId) return;
+
+    const task = tasks.find((t) => String(t.id) === String(draggedTaskId));
+    if (task && task.status !== targetStatus) {
+      const updatedTask = { ...task, status: targetStatus };
+      await saveTask(projectId, updatedTask);
+    }
+    setDraggedTaskId(null);
+  };
+
+  const handleSaveManualProgress = () => {
+    saveProject({ ...project, progress: Math.min(100, Math.max(0, parseInt(manualProgress) || 0)) });
+    setEditingProgress(false);
+  };
+
+  const getMemberName = (id) => {
+    const found = members.find((m) => m.id === id);
+    return found ? found.name : 'Unassigned';
+  };
+
+  const getMemberAvatar = (id) => {
+    const found = members.find((m) => m.id === id);
+    return found;
+  };
+
+  const tasksByColumn = {
+    todo: tasks.filter((t) => t.status === 'todo'),
+    'in-progress': tasks.filter((t) => t.status === 'in-progress'),
+    done: tasks.filter((t) => t.status === 'done'),
+  };
+
+  return (
+    <div className="admin-page animate-fade-in" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+      {/* Top Nav */}
+      <button
+        onClick={() => navigate('/admin/projects')}
+        style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem', marginBottom: '20px', padding: 0 }}
+      >
+        <LuArrowLeft /> Back to Projects Board
+      </button>
+
+      {/* Project Banner Card */}
+      <div className="glass-panel" style={{ padding: '28px', borderRadius: '16px', marginBottom: '28px', position: 'relative' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '16px' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '4px 12px', borderRadius: '12px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                Priority: {project.priority || 'medium'}
+              </span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '4px 12px', borderRadius: '12px', background: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6', textTransform: 'uppercase' }}>
+                Status: {project.status || 'todo'}
+              </span>
+            </div>
+            <h1 style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 8px' }}>{project.title}</h1>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', maxWidth: '800px', margin: 0, lineHeight: 1.5 }}>
+              {project.description}
+            </p>
+          </div>
+
+          {/* Progress Section */}
+          <div style={{ minWidth: '240px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Overall Progress</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)' }}>{project.progress || 0}%</span>
+                <button
+                  onClick={() => { setManualProgress(project.progress || 0); setEditingProgress(!editingProgress); }}
+                  title="Override Progress Manually"
+                  style={{ background: 'none', border: 'none', color: 'var(--accent-start)', cursor: 'pointer', padding: '2px', fontSize: '0.85rem' }}
+                >
+                  <LuPencil />
+                </button>
+              </div>
+            </div>
+
+            {editingProgress ? (
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '8px' }}>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={manualProgress}
+                  onChange={(e) => setManualProgress(e.target.value)}
+                  style={{ width: '70px', padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+                />
+                <button
+                  onClick={handleSaveManualProgress}
+                  style={{ padding: '4px 10px', borderRadius: '6px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Save
+                </button>
+                <button
+                  onClick={() => setEditingProgress(false)}
+                  style={{ padding: '4px 8px', borderRadius: '6px', background: 'var(--bg-primary)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)', fontSize: '0.75rem', cursor: 'pointer' }}
+                >
+                  X
+                </button>
+              </div>
+            ) : (
+              <div style={{ width: '100%', height: '8px', background: 'rgba(0,0,0,0.1)', borderRadius: '4px', overflow: 'hidden' }}>
+                <div style={{ width: `${project.progress || 0}%`, height: '100%', background: 'var(--accent-start)', transition: 'width 0.3s ease' }} />
+              </div>
+            )}
+            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginTop: '6px' }}>
+              Auto-calculated from task completion ratio (or manual override).
+            </span>
+          </div>
+        </div>
+
+        {/* Footer Meta */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', paddingTop: '16px', borderTop: '1px solid var(--border-subtle)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <LuUsers /> Assigned Team ({assignedMembers.length}):
+            </span>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {assignedMembers.map((m) => (
+                <span key={m.id} style={{ fontSize: '0.78rem', padding: '4px 10px', borderRadius: '8px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontWeight: 500 }}>
+                  {m.name}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {project.dueDate && (
+            <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
+              <LuCalendar style={{ color: 'var(--accent-start)' }} /> Due Date: <span style={{ color: 'var(--text-primary)' }}>{project.dueDate}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Kanban Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
+        <div>
+          <h2 style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Project Task Board</h2>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '4px 0 0' }}>
+            Drag and drop tasks between columns to update project progress in real time.
+          </p>
+        </div>
+        <button
+          onClick={() => handleOpenNewTask('todo')}
+          className="btn-primary"
+          style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)' }}
+        >
+          <LuPlus /> Add Task
+        </button>
+      </div>
+
+      {/* Task Kanban Columns */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', alignItems: 'start' }}>
+        {taskColumns.map((col) => {
+          const colTasks = tasksByColumn[col.key] || [];
+          const isOver = draggedOverCol === col.key;
+
+          return (
+            <div
+              key={col.key}
+              onDragOver={(e) => e.preventDefault()}
+              onDragEnter={(e) => { e.preventDefault(); setDraggedOverCol(col.key); }}
+              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDraggedOverCol(null); }}
+              onDrop={(e) => handleDrop(e, col.key)}
+              className="glass-panel"
+              style={{
+                padding: '16px',
+                borderRadius: '16px',
+                minHeight: '480px',
+                background: isOver ? 'rgba(156, 27, 47, 0.05)' : 'var(--bg-secondary)',
+                border: isOver ? '2px dashed var(--accent-start)' : '1px solid var(--border-subtle)',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              {/* Column Header */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '12px', borderBottom: '2px solid var(--border-subtle)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)' }}>
+                  <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: col.color, display: 'inline-block' }} />
+                  {col.label}
+                </div>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '2px 8px', borderRadius: '10px', background: 'var(--bg-primary)', color: 'var(--text-secondary)' }}>
+                  {colTasks.length}
+                </span>
+              </div>
+
+              {/* Task Cards */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {colTasks.map((t) => {
+                  const memberObj = getMemberAvatar(t.assignedTo);
+                  return (
+                    <div
+                      key={t.id}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', t.id);
+                        setDraggedTaskId(t.id);
+                      }}
+                      onDragEnd={() => setDraggedTaskId(null)}
+                      className="glass-panel"
+                      style={{
+                        padding: '16px',
+                        borderRadius: '12px',
+                        background: 'var(--bg-primary)',
+                        cursor: 'grab',
+                        borderLeft: `4px solid ${col.color}`,
+                        boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
+                        transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
+                        <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.4 }}>{t.title}</h4>
+                        <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); handleEditTask(t); }}
+                            title="Edit Task"
+                            style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '2px' }}
+                          >
+                            <LuPencil size={14} />
+                          </button>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); handleDeleteTask(t); }}
+                            title="Delete Task"
+                            style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '2px' }}
+                          >
+                            <LuTrash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {t.description && (
+                        <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                          {t.description}
+                        </p>
+                      )}
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)' }}>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          Assignee:
+                        </span>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 600, padding: '2px 8px', borderRadius: '6px', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
+                          {getMemberName(t.assignedTo)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {colTasks.length === 0 && (
+                  <div style={{ padding: '32px 16px', textAlign: 'center', border: '1px dashed var(--border-subtle)', borderRadius: '12px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                    Drop tasks here
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Task Modal */}
+      {showTaskModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
+          <div className="glass-panel" style={{ width: '100%', maxWidth: '500px', padding: '28px', borderRadius: '16px', background: 'var(--bg-primary)' }}>
+            <h2 style={{ margin: '0 0 20px', fontSize: '1.3rem', color: 'var(--text-primary)' }}>
+              {editingTask ? 'Edit Task' : 'Add New Task'}
+            </h2>
+
+            <form onSubmit={handleSaveTask} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Task Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={taskTitle}
+                  onChange={(e) => setTaskTitle(e.target.value)}
+                  placeholder="e.g. Confirm DJ Booking"
+                  className="form-input"
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Description</label>
+                <textarea
+                  value={taskDesc}
+                  onChange={(e) => setTaskDesc(e.target.value)}
+                  placeholder="Details, contact info, or steps required..."
+                  rows={3}
+                  className="form-input"
+                  style={{ width: '100%', resize: 'vertical' }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Status</label>
+                  <select
+                    value={taskStatus}
+                    onChange={(e) => setTaskStatus(e.target.value)}
+                    className="form-input"
+                    style={{ width: '100%' }}
+                  >
+                    <option value="todo">To Do</option>
+                    <option value="in-progress">In Progress</option>
+                    <option value="done">Done</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase' }}>Assignee</label>
+                  <select
+                    value={taskAssignee}
+                    onChange={(e) => setTaskAssignee(e.target.value)}
+                    className="form-input"
+                    style={{ width: '100%' }}
+                  >
+                    <option value="">Unassigned</option>
+                    {members.map((m) => (
+                      <option key={m.id} value={m.id}>{m.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '12px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowTaskModal(false)}
+                  style={{ padding: '10px 18px', borderRadius: '8px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', cursor: 'pointer', fontWeight: 600 }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  style={{ padding: '10px 22px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600 }}
+                >
+                  Save Task
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

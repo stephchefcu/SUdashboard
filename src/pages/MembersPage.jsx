@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   LuChevronLeft,
@@ -42,14 +42,14 @@ export default function MembersPage() {
     projects = [],
     events = [],
     announcements = [],
-    saveProject
+    saveProject,
+    currentUser,
+    authLoading,
+    login,
+    logout
   } = useData();
   const navigate = useNavigate();
 
-  // Authentication State
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return window.sessionStorage.getItem('su-member-auth') === 'true';
-  });
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState(false);
@@ -74,29 +74,15 @@ export default function MembersPage() {
     }, 3000);
   };
 
-  // Active user retrieval
-  const loggedInUser = useMemo(() => {
-    if (!isAuthenticated) return null;
-    try {
-      const u = window.sessionStorage.getItem('su-member-user');
-      return u ? JSON.parse(u) : null;
-    } catch {
-      return null;
+  const currentMember = currentUser;
+  const isAuthenticated = !!currentUser;
+
+  // CRIT-05 Fix: Asynchronous session validation inside useEffect
+  useEffect(() => {
+    if (isAuthenticated && !authLoading && !currentMember && members.length > 0) {
+      logout();
     }
-  }, [isAuthenticated]);
-
-  // Reactive lookup for fresh member details from the database
-  const currentMember = useMemo(() => {
-    if (!loggedInUser) return null;
-    return members.find((m) => m.id === loggedInUser.id || m.email === loggedInUser.email);
-  }, [members, loggedInUser]);
-
-  // Automatically sign out if authenticated but the member record is missing in the database
-  if (isAuthenticated && !currentMember && members.length > 0) {
-    window.sessionStorage.removeItem('su-member-auth');
-    window.sessionStorage.removeItem('su-member-user');
-    setIsAuthenticated(false);
-  }
+  }, [isAuthenticated, authLoading, currentMember, members.length, logout]);
 
   // Projects assigned to this member
   const assignedProjects = useMemo(() => {
@@ -145,47 +131,24 @@ export default function MembersPage() {
     return assignedProjects.filter((p) => p.status === 'done').length;
   }, [assignedProjects]);
 
-  // LOGIN HANDLER (Enforces STRICT DB checking)
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    const typedUser = username.trim().toLowerCase();
-    const typedPass = password;
-
-    const matchedMember = members.find((m) => {
-      if (!m) return false;
-      const mUser = (m.username || '').trim().toLowerCase();
-      const mEmail = (m.email || '').trim().toLowerCase();
-      const mName = (m.name || '').trim().toLowerCase();
-      return mUser === typedUser || mEmail === typedUser || mName === typedUser;
-    });
-
-    let isValid = false;
-    let userSessionData = null;
-
-    if (matchedMember) {
-      const memberPass = (matchedMember.password || '').trim();
-      // Strictly check password match with DB credentials. No fallbacks/defaults.
-      if (memberPass && typedPass === memberPass) {
-        isValid = true;
-        userSessionData = matchedMember;
-      }
-    }
-
-    if (isValid) {
-      window.sessionStorage.setItem('su-member-auth', 'true');
-      window.sessionStorage.setItem('su-member-user', JSON.stringify(userSessionData));
-      setIsAuthenticated(true);
+    try {
       setAuthError(false);
-      showToast(`Welcome back, ${userSessionData.name}!`);
-    } else {
+      await login(username.trim(), password);
+      showToast('Welcome back!');
+    } catch (err) {
+      console.error('Login error:', err);
       setAuthError(true);
     }
   };
 
-  const handleLogout = () => {
-    window.sessionStorage.removeItem('su-member-auth');
-    window.sessionStorage.removeItem('su-member-user');
-    setIsAuthenticated(false);
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch (err) {
+      console.error('Logout error:', err);
+    }
   };
 
   // EDIT PROFILE HANDLERS
@@ -330,6 +293,23 @@ export default function MembersPage() {
     });
   };
 
+  if (authLoading) {
+    return (
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '100vh',
+        background: 'var(--bg-secondary)',
+        fontFamily: 'var(--font-body)',
+        color: 'var(--text-secondary)',
+        fontWeight: 600
+      }}>
+        Loading Workspace Session...
+      </div>
+    );
+  }
+
   // 1. RENDER PREMIUM DARK GLASSMORPHIC LOGIN GATE (REDESIGNED TO MINIMAL WHITE THEME)
   if (!isAuthenticated) {
     return (
@@ -405,10 +385,10 @@ export default function MembersPage() {
 
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Username or Email</label>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Email</label>
               <input
-                type="text"
-                placeholder="e.g. jsmith or email"
+                type="email"
+                placeholder="e.g. member@university.ac.uk"
                 value={username}
                 onChange={(e) => { setUsername(e.target.value); setAuthError(false); }}
                 style={{

@@ -39,7 +39,6 @@ export default function Applications() {
       role: 'Officer',
       level: '3', // Default: Member
       username: generatedUsername,
-      password: 'member123',
       phone: '',
       bio: `Joined via public Student Union application. Interest: ${app.reason || 'None provided'}`,
       skills: '',
@@ -65,7 +64,6 @@ export default function Applications() {
       email: approvalForm.email,
       phone: approvalForm.phone,
       username: approvalForm.username.trim() || 'member',
-      password: approvalForm.password || 'member123',
       bio: approvalForm.bio,
       skills: approvalForm.skills
         ? approvalForm.skills.split(',').map((s) => s.trim()).filter(Boolean)
@@ -441,15 +439,9 @@ export default function Applications() {
             </div>
           </div>
 
-          <div className="form-row">
-            <div className="form-group">
-              <label>Staff Username</label>
-              <input className="form-input" value={approvalForm.username || ''} onChange={(e) => handleApprovalChange('username', e.target.value)} />
-            </div>
-            <div className="form-group">
-              <label>Staff Password</label>
-              <input className="form-input" type="text" value={approvalForm.password || ''} onChange={(e) => handleApprovalChange('password', e.target.value)} />
-            </div>
+          <div className="form-group" style={{ marginBottom: '16px' }}>
+            <label>Staff Username</label>
+            <input className="form-input" value={approvalForm.username || ''} onChange={(e) => handleApprovalChange('username', e.target.value)} />
           </div>
 
           <div className="form-row">

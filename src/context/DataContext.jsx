@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useEffect } from 'react';
-import { db, isFirebaseConfigured } from '../firebase/config';
+import { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
+import { db, auth, isFirebaseConfigured } from '../firebase/config';
 import {
   collection,
   doc,
@@ -8,12 +8,20 @@ import {
   onSnapshot,
   writeBatch,
 } from 'firebase/firestore';
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
 import defaultTeamData from '../data/teamData';
 import defaultProjectsData from '../data/projectsData';
 import {
   eventsData as defaultEvents,
   announcementsData as defaultAnnouncements,
 } from '../data/eventsData';
+import { defaultMeetings } from '../data/meetingsData';
+import { defaultTasksByProject } from '../data/tasksData';
 
 const DataContext = createContext();
 
@@ -63,11 +71,7 @@ export function DataProvider({ children }) {
       }
       const item = window.localStorage.getItem(key);
       if (item) {
-        const parsed = JSON.parse(item);
-        if (Array.isArray(parsed) && parsed.length === 0 && (key === 'su-applications' || key === 'su-suggestions')) {
-          return def;
-        }
-        return parsed;
+        return JSON.parse(item);
       }
       return def;
     } catch {
@@ -91,9 +95,98 @@ export function DataProvider({ children }) {
   const [eventTypes, setEventTypes] = useState(() => isFirebaseConfigured ? [] : getLocal('su-event-types', []));
   const [applications, setApplications] = useState(() => isFirebaseConfigured ? [] : getLocal('su-applications', []));
   const [suggestions, setSuggestions] = useState(() => isFirebaseConfigured ? [] : getLocal('su-suggestions', []));
+  const [meetings, setMeetings] = useState(() => isFirebaseConfigured ? [] : getLocal('su-meetings', defaultMeetings));
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  const [firebaseUser, setFirebaseUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      setAuthLoading(false);
+      return;
+    }
+    const unsubAuth = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      setAuthLoading(false);
+    });
+    return () => unsubAuth();
+  }, []);
+
+  const currentUser = useMemo(() => {
+    if (!firebaseUser) {
+      if (!isFirebaseConfigured) {
+        const localAdmin = window.sessionStorage.getItem('su-admin-auth') === 'true';
+        if (localAdmin) {
+          return { id: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu' };
+        }
+      }
+      return null;
+    }
+    const foundMember = members.find((m) => {
+      return (m.email && m.email.toLowerCase() === firebaseUser.email?.toLowerCase()) ||
+             (m.uid && m.uid === firebaseUser.uid);
+    });
+    return {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email,
+      ...foundMember,
+      isAdmin: foundMember ? !!foundMember.isAdmin : false
+    };
+  }, [firebaseUser, members]);
+
+  const login = async (email, password) => {
+    if (isFirebaseConfigured && auth) {
+      return signInWithEmailAndPassword(auth, email, password);
+    } else {
+      throw new Error('Firebase Auth is not configured.');
+    }
+  };
+
+  const register = async (email, password, name) => {
+    if (isFirebaseConfigured && auth && db) {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      const newMember = {
+        id: cred.user.uid,
+        name: name || email.split('@')[0],
+        email: email,
+        isAdmin: false,
+        role: 'Member',
+        department: 'General',
+        level: 3,
+        joinDate: new Date().toISOString().split('T')[0],
+        skills: [],
+        bio: 'New student union member.'
+      };
+      await setDoc(doc(db, 'members', cred.user.uid), newMember);
+      return cred;
+    } else {
+      const mockId = 'user-' + Date.now();
+      const newMember = {
+        id: mockId,
+        name: name || email.split('@')[0],
+        email: email,
+        isAdmin: false,
+        role: 'Member',
+        department: 'General',
+        level: 3,
+        joinDate: new Date().toISOString().split('T')[0],
+        skills: [],
+        bio: 'New student union member.'
+      };
+      saveMember(newMember);
+      setFirebaseUser({ uid: mockId, email, displayName: name });
+      return { user: { uid: mockId, email } };
+    }
+  };
+
+  const logout = async () => {
+    if (isFirebaseConfigured && auth) {
+      return signOut(auth);
+    }
+  };
 
   // Sync to localStorage when in fallback mode
   useEffect(() => {
@@ -143,6 +236,12 @@ export function DataProvider({ children }) {
       setLocal('su-suggestions', suggestions);
     }
   }, [suggestions]);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured) {
+      setLocal('su-meetings', meetings);
+    }
+  }, [meetings]);
 
   // Firebase Firestore real-time subscriptions
   useEffect(() => {
@@ -226,6 +325,15 @@ export function DataProvider({ children }) {
       console.error('Firestore subscription error (suggestions):', err);
     });
 
+    const unsubMeetings = onSnapshot(collection(db, 'meetings'), (snap) => {
+      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      setMeetings(list);
+      setLocal('su-meetings', list);
+    }, (err) => {
+      setError(err.message);
+      console.error('Firestore subscription error (meetings):', err);
+    });
+
     return () => {
       unsubMembers();
       unsubProjects();
@@ -235,41 +343,44 @@ export function DataProvider({ children }) {
       unsubEventTypes();
       unsubApplications();
       unsubSuggestions();
+      unsubMeetings();
     };
   }, []);
 
   // ----- CRUD HELPERS -----
-  const saveItem = async (colName, item, localSetter, localArr) => {
-    // Optimistic instant state update
-    const exists = localArr.some((i) => i.id === item.id);
-    const updated = exists
-      ? localArr.map((i) => (i.id === item.id ? item : i))
-      : [...localArr, item];
-    localSetter(updated);
-    setLocal(`su-${colName}`, updated);
-
+  const saveItem = async (colName, item, localSetter) => {
     if (isFirebaseConfigured && db) {
       try {
         await setDoc(doc(db, colName, String(item.id)), item);
       } catch (err) {
         console.warn(`Background Firestore save warning (${colName}):`, err);
       }
+    } else {
+      localSetter((prev) => {
+        const exists = prev.some((i) => i.id === item.id);
+        const updated = exists
+          ? prev.map((i) => (i.id === item.id ? item : i))
+          : [...prev, item];
+        setLocal(`su-${colName}`, updated);
+        return updated;
+      });
     }
   };
 
-  const deleteItem = async (colName, itemOrId, localSetter, localArr) => {
+  const deleteItem = async (colName, itemOrId, localSetter) => {
     const id = typeof itemOrId === 'object' ? itemOrId.id : itemOrId;
-    // Optimistic instant deletion
-    const updated = localArr.filter((i) => i.id !== id);
-    localSetter(updated);
-    setLocal(`su-${colName}`, updated);
-
     if (isFirebaseConfigured && db) {
       try {
         await deleteDoc(doc(db, colName, String(id)));
       } catch (err) {
         console.warn(`Background Firestore delete warning (${colName}):`, err);
       }
+    } else {
+      localSetter((prev) => {
+        const updated = prev.filter((i) => i.id !== id);
+        setLocal(`su-${colName}`, updated);
+        return updated;
+      });
     }
   };
 
@@ -303,39 +414,82 @@ export function DataProvider({ children }) {
   const saveApplication = (app) => saveItem('applications', app, setApplications, applications);
   const deleteApplication = (app) => deleteItem('applications', app, setApplications, applications);
 
-  const saveSuggestion = (sug) => saveItem('suggestions', sug, setSuggestions, suggestions);
-  const deleteSuggestion = (sug) => deleteItem('suggestions', sug, setSuggestions, suggestions);
+  const saveSuggestion = (sug) => saveItem('suggestions', sug, setSuggestions);
+  const deleteSuggestion = (sug) => deleteItem('suggestions', sug, setSuggestions);
 
-  // Auto-archive done projects after 1 hour
+  const saveMeeting = (m) => saveItem('meetings', m, setMeetings);
+  const deleteMeeting = (m) => deleteItem('meetings', m, setMeetings);
+
+  const subscribeTasks = (projectId, callback) => {
+    if (isFirebaseConfigured && db) {
+      return onSnapshot(collection(db, 'projects', String(projectId), 'tasks'), (snap) => {
+        const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+        callback(list.sort((a, b) => (a.order || 0) - (b.order || 0)));
+      }, (err) => {
+        console.error(`Error subscribing to tasks for ${projectId}:`, err);
+        callback([]);
+      });
+    } else {
+      const localTasks = getLocal(`su-tasks-${projectId}`, defaultTasksByProject[projectId] || []);
+      callback(localTasks.sort((a, b) => (a.order || 0) - (b.order || 0)));
+      return () => {};
+    }
+  };
+
+  const saveTask = async (projectId, task) => {
+    if (isFirebaseConfigured && db) {
+      const docRef = doc(db, 'projects', String(projectId), 'tasks', String(task.id));
+      await setDoc(docRef, task);
+    } else {
+      const currentTasks = getLocal(`su-tasks-${projectId}`, defaultTasksByProject[projectId] || []);
+      const index = currentTasks.findIndex(t => t.id === task.id);
+      let nextTasks;
+      if (index > -1) {
+        nextTasks = [...currentTasks];
+        nextTasks[index] = task;
+      } else {
+        nextTasks = [task, ...currentTasks];
+      }
+      setLocal(`su-tasks-${projectId}`, nextTasks);
+    }
+  };
+
+  const deleteTask = async (projectId, taskId) => {
+    if (isFirebaseConfigured && db) {
+      const docRef = doc(db, 'projects', String(projectId), 'tasks', String(taskId));
+      await deleteDoc(docRef);
+    } else {
+      const currentTasks = getLocal(`su-tasks-${projectId}`, defaultTasksByProject[projectId] || []);
+      const nextTasks = currentTasks.filter(t => t.id !== taskId);
+      setLocal(`su-tasks-${projectId}`, nextTasks);
+    }
+  };
+
+  // Auto-archive done projects after 1 hour (CRIT-06 fix)
+  const projectsRef = useRef(projects);
+  useEffect(() => {
+    projectsRef.current = projects;
+  }, [projects]);
+
   useEffect(() => {
     const checkAndArchive = () => {
       const now = Date.now();
-      let changed = false;
-      const updatedList = projects.map((p) => {
+      const currentProjects = projectsRef.current;
+      currentProjects.forEach((p) => {
         if (p && p.status === 'done' && p.completedAt) {
           const completedTime = new Date(p.completedAt).getTime();
           const diffMs = now - completedTime;
           if (!isNaN(diffMs) && diffMs >= 3600000) {
-            changed = true;
-            return { ...p, status: 'archived' };
+            const archivedProject = { ...p, status: 'archived' };
+            saveItem('projects', archivedProject, setProjects);
           }
         }
-        return p;
       });
-
-      if (changed) {
-        updatedList.forEach((p, idx) => {
-          if (p.status === 'archived' && projects[idx].status !== 'archived') {
-            saveItem('projects', p, setProjects, updatedList);
-          }
-        });
-      }
     };
 
-    checkAndArchive();
     const intervalId = setInterval(checkAndArchive, 60000);
     return () => clearInterval(intervalId);
-  }, [projects]);
+  }, []);
 
   // ----- SEED DATABASE -----
   const seedDatabase = async () => {
@@ -356,6 +510,10 @@ export function DataProvider({ children }) {
       defaultEventTypes.forEach((et) => batch.set(doc(db, 'eventTypes', String(et.id)), et));
       defaultApplications.forEach((app) => batch.set(doc(db, 'applications', String(app.id)), app));
       defaultSuggestions.forEach((sug) => batch.set(doc(db, 'suggestions', String(sug.id)), sug));
+      defaultMeetings.forEach((m) => batch.set(doc(db, 'meetings', String(m.id)), m));
+      Object.entries(defaultTasksByProject).forEach(([projId, tasks]) => {
+        tasks.forEach((t) => batch.set(doc(db, 'projects', String(projId), 'tasks', String(t.id)), t));
+      });
 
       await batch.commit();
       alert('Successfully seeded default mock data to Firebase Firestore!');
@@ -397,7 +555,19 @@ export function DataProvider({ children }) {
         suggestions,
         saveSuggestion,
         deleteSuggestion,
+        meetings,
+        saveMeeting,
+        deleteMeeting,
+        subscribeTasks,
+        saveTask,
+        deleteTask,
         seedDatabase,
+        currentUser,
+        authLoading,
+        login,
+        register,
+        signUp: register,
+        logout,
       }}
     >
       {children}

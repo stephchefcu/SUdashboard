@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper function to check if authenticated user has isAdmin == true on their member doc
+    function isAdmin() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/members/$(request.auth.uid)).data.isAdmin == true;
+    }
+
+    // Public visitor access: Allow reading announcements and events for landing page
+    match /announcements/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /events/{docId} {
+      allow read: if true;
+      allow create: if isAdmin() || (isAuthenticated() && request.resource.data.organizer == request.auth.uid);
+      allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.organizer == request.auth.uid);
+    }
+    
+    // Public visitor access: Allow anyone to create applications and suggestions
+    match /applications/{docId} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+    
+    match /suggestions/{docId} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Members collection: Public read for landing page team section; Admins can manage
+    match /members/{docId} {
+      allow read: if true;
+      allow create: if isAdmin() || (isAuthenticated() && request.auth.uid == docId && (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false));
+      allow delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isAuthenticated() && 
+        request.auth.uid == docId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'phone', 'bio', 'skills', 'socialLinks', 'avatar', 'email', 'joinDate', 'year', 'faculty', 'username', 'password', 'id', 'interests', 'city', 'branch'
+        ])
+      );
+    }
+
+    // Projects collection: Authenticated members can read/update assigned projects; Admins can manage
+    match /projects/{docId} {
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.assignedMembers != null && request.auth.uid in resource.data.assignedMembers);
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isAuthenticated() && resource.data.assignedMembers != null && request.auth.uid in resource.data.assignedMembers);
+    }
+
+    // Tasks subcollection under projects
+    match /projects/{projectId}/tasks/{taskId} {
+      allow read, write: if isAdmin() || (
+        isAuthenticated() &&
+        exists(/databases/$(database)/documents/projects/$(projectId)) &&
+        get(/databases/$(database)/documents/projects/$(projectId)).data.assignedMembers != null &&
+        request.auth.uid in get(/databases/$(database)/documents/projects/$(projectId)).data.assignedMembers
+      );
+    }
+
+    // Section Meetings collection
+    match /meetings/{docId} {
+      allow read: if isAdmin() || (
+        isAuthenticated() && (
+          (exists(/databases/$(database)/documents/members/$(request.auth.uid)) &&
+           get(/databases/$(database)/documents/members/$(request.auth.uid)).data.department == resource.data.section) ||
+          (resource.data.attendees != null && request.auth.uid in resource.data.attendees) ||
+          resource.data.section == 'All Departments' || resource.data.section == 'General'
+        )
+      );
+      allow create: if isAdmin() || (isAuthenticated() && request.resource.data.organizer == request.auth.uid);
+      allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.organizer == request.auth.uid);
+    }
+
+    // Departments and EventTypes metadata
+    match /departments/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /eventTypes/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}

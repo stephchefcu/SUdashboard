@@ -27,11 +27,10 @@ const getInitials = (name) => {
 export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
-  const { members, projects, events } = useData();
+  const { members, projects, events, currentUser } = useData();
 
   const isMyProfile = !memberId || memberId === 'profile';
-  const currentUserUsername = window.sessionStorage.getItem('su-admin-user') || 'suadmin';
-  const currentAdmin = members.find(m => m && m.username === currentUserUsername) || {
+  const currentAdmin = currentUser || {
     id: 'admin-suadmin',
     name: 'SU Administrator',
     role: 'Administrator',
