@@ -33,19 +33,45 @@ export default function LandingPage() {
     projects = [],
     departments = [],
     saveSuggestion,
-    saveApplication
+    saveApplication,
+    currentUser,
+    login,
+    logout
   } = useData();
 
   // Selected event modal
   const [selectedEvent, setSelectedEvent] = useState(null);
   
   // Search & filter states
-
-  // Search & filter states
   const [announcementSearch, setAnnouncementSearch] = useState('');
   const [eventSearch, setEventSearch] = useState('');
   const [activeEventCategory, setActiveEventCategory] = useState('All');
   const [activeTeamDept, setActiveTeamDept] = useState('All');
+
+  // Landing page login form state
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  const handleLandingLogin = async (e) => {
+    e.preventDefault();
+    setLoginError('');
+    if (!loginEmail || !loginPassword) {
+      setLoginError('Please enter email and password');
+      return;
+    }
+    setLoginLoading(true);
+    try {
+      await login(loginEmail, loginPassword);
+      navigate('/app');
+    } catch (err) {
+      console.error('Login error:', err);
+      setLoginError('Invalid email or password. Please try again.');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
 
   // Suggestion box state
   const [suggestionForm, setSuggestionForm] = useState({ name: '', email: '', topic: 'General', message: '' });
@@ -260,74 +286,154 @@ export default function LandingPage() {
 
         {/* Right Side: Clean Cream / Light Portal Card */}
         <div className="split-hero-right">
-          <a href="#feed-nav" style={{ position: 'absolute', top: '32px', left: '32px', display: 'flex', alignItems: 'center', gap: '6px', color: '#64748b', textDecoration: 'none', fontSize: '0.9rem', fontWeight: 600, transition: 'color 0.2s' }}>
-            <span>↓ Explore Campus Feed</span>
-          </a>
-
           <div style={{ width: '100%', maxWidth: '420px', textAlign: 'center', margin: 'auto 0' }}>
-            <h2 style={{ fontSize: '2.1rem', fontWeight: 800, color: '#1c1917', marginBottom: '8px', letterSpacing: '-0.02em' }}>
-              Workspace Access
+            <h2 style={{ fontSize: '2.1rem', fontWeight: 800, color: '#1c1917', marginBottom: '8px', letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
+              Workspace Login
             </h2>
-            <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '32px' }}>
+            <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '28px' }}>
               Sign in to your team portal or register a new account
             </p>
 
-            <div style={{ background: '#ffffff', borderRadius: '24px', padding: '36px 32px', boxShadow: '0 20px 50px rgba(0, 0, 0, 0.06)', border: '1px solid rgba(0, 0, 0, 0.04)', display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '24px' }}>
-              <button
-                onClick={() => navigate('/app')}
-                style={{
-                  background: '#0ea5e9',
-                  color: '#ffffff',
-                  padding: '16px 24px',
-                  borderRadius: '50px',
-                  fontWeight: 700,
-                  fontSize: '1rem',
-                  border: 'none',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '10px',
-                  boxShadow: '0 4px 16px rgba(14, 165, 233, 0.3)',
-                  transition: 'all 0.2s'
-                }}
-              >
-                <span style={{ fontSize: '1.2rem' }}>✈</span> Sign In to Workspace
-              </button>
+            <div style={{ background: '#ffffff', borderRadius: '24px', padding: '36px 32px', boxShadow: '0 20px 50px rgba(0, 0, 0, 0.06)', border: '1px solid rgba(0, 0, 0, 0.04)' }}>
+              {currentUser ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', textAlign: 'center' }}>
+                  <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'linear-gradient(135deg, #9c1b2f 0%, #7f1d1d 100%)', color: '#fff', fontSize: '1.4rem', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', boxShadow: '0 4px 12px rgba(156,27,47,0.25)' }}>
+                    {getInitials(currentUser.name || 'Member')}
+                  </div>
+                  <div>
+                    <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#1e293b', margin: 0 }}>Welcome back, {currentUser.name}!</h3>
+                    <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '4px 0 0' }}>{currentUser.role || 'Team Member'}</p>
+                  </div>
+                  <button
+                    onClick={() => navigate('/app')}
+                    style={{
+                      background: 'linear-gradient(135deg, #9c1b2f 0%, #7f1d1d 100%)',
+                      color: '#ffffff',
+                      padding: '16px 24px',
+                      borderRadius: '50px',
+                      fontWeight: 700,
+                      fontSize: '1rem',
+                      border: 'none',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '10px',
+                      boxShadow: '0 6px 20px rgba(156, 27, 47, 0.3)',
+                      transition: 'all 0.2s'
+                    }}
+                    className="hover-scale"
+                  >
+                    <span>🚀</span> Go to Workspace →
+                  </button>
+                  <button
+                    onClick={() => logout()}
+                    style={{
+                      background: 'transparent',
+                      color: '#64748b',
+                      padding: '10px',
+                      border: 'none',
+                      fontWeight: 600,
+                      fontSize: '0.88rem',
+                      cursor: 'pointer',
+                      textDecoration: 'underline'
+                    }}
+                  >
+                    Log Out
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleLandingLogin} style={{ display: 'flex', flexDirection: 'column', gap: '16px', textAlign: 'left' }}>
+                  <div className="form-group" style={{ margin: 0 }}>
+                    <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '6px', display: 'block' }}>Email Address</label>
+                    <input
+                      type="email"
+                      className="form-input"
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                      placeholder="member@university.edu"
+                      required
+                      style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '0.95rem', background: '#f8fafc', outline: 'none' }}
+                    />
+                  </div>
 
-              <button
-                onClick={() => navigate('/register')}
-                style={{
-                  background: '#ffffff',
-                  color: '#1e293b',
-                  padding: '16px 24px',
-                  borderRadius: '50px',
-                  fontWeight: 700,
-                  fontSize: '1rem',
-                  border: '1px solid #e2e8f0',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '10px',
-                  transition: 'all 0.2s'
-                }}
-              >
-                <span style={{ fontSize: '1.2rem' }}>✨</span> Member Registration
-              </button>
-            </div>
+                  <div className="form-group" style={{ margin: 0 }}>
+                    <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '6px', display: 'block' }}>Password</label>
+                    <input
+                      type="password"
+                      className="form-input"
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      placeholder="••••••••"
+                      required
+                      style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '0.95rem', background: '#f8fafc', outline: 'none' }}
+                    />
+                  </div>
 
-            <div style={{ fontSize: '0.9rem', color: '#64748b' }}>
-              Not a member yet?{' '}
-              <span onClick={() => navigate('/register')} style={{ color: '#0f172a', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>
-                Register to join team
-              </span>
+                  {loginError && (
+                    <div style={{ padding: '10px 14px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 500 }}>
+                      {loginError}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={loginLoading}
+                    style={{
+                      background: 'linear-gradient(135deg, #9c1b2f 0%, #7f1d1d 100%)',
+                      color: '#ffffff',
+                      padding: '16px 24px',
+                      borderRadius: '50px',
+                      fontWeight: 700,
+                      fontSize: '1rem',
+                      border: 'none',
+                      cursor: loginLoading ? 'not-allowed' : 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '10px',
+                      boxShadow: '0 6px 20px rgba(156, 27, 47, 0.3)',
+                      marginTop: '8px',
+                      transition: 'all 0.2s',
+                      opacity: loginLoading ? 0.7 : 1
+                    }}
+                    className="hover-scale"
+                  >
+                    <span>✈</span> {loginLoading ? 'Signing in...' : 'Sign In to Workspace'}
+                  </button>
+
+                  <div style={{ marginTop: '16px', paddingTop: '20px', borderTop: '1px solid #f1f5f9', textAlign: 'center' }}>
+                    <p style={{ fontSize: '0.88rem', color: '#64748b', marginBottom: '12px', fontWeight: 500 }}>
+                      Don't have a member account?
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/register')}
+                      style={{
+                        width: '100%',
+                        background: '#ffffff',
+                        color: '#9c1b2f',
+                        padding: '14px 24px',
+                        borderRadius: '50px',
+                        fontWeight: 700,
+                        fontSize: '0.95rem',
+                        border: '2px solid #9c1b2f',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        transition: 'all 0.2s'
+                      }}
+                      className="hover-bg"
+                    >
+                      <span>✨</span> Register as Member
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           </div>
-
-          <a href="#feedback" style={{ position: 'absolute', bottom: '32px', right: '32px', background: '#0f172a', color: '#ffffff', padding: '12px 24px', borderRadius: '50px', textDecoration: 'none', fontWeight: 700, fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 8px 24px rgba(0, 0, 0, 0.2)' }}>
-            <span>➤</span> Support & Help
-          </a>
         </div>
       </section>
 
