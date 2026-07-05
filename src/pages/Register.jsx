@@ -1,10 +1,30 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 
 export default function Register() {
-  const { departments = [], register } = useData();
+  const { departments = [], members = [], register } = useData();
   const navigate = useNavigate();
+
+  // Dynamically get unique departments, cities, and branches from database
+  const availableDepartments = useMemo(() => {
+    const fromDepts = departments.map(d => d.name).filter(Boolean);
+    const fromMembers = members.map(m => m.department).filter(Boolean);
+    const defaults = ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General'];
+    return Array.from(new Set([...fromDepts, ...fromMembers, ...defaults]));
+  }, [departments, members]);
+
+  const availableCities = useMemo(() => {
+    const fromMembers = members.map(m => m.city).filter(Boolean);
+    const defaults = ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
+    return Array.from(new Set([...fromMembers, ...defaults]));
+  }, [members]);
+
+  const availableBranches = useMemo(() => {
+    const fromMembers = members.map(m => m.branch).filter(Boolean);
+    const defaults = ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
+    return Array.from(new Set([...fromMembers, ...defaults]));
+  }, [members]);
 
   const [form, setForm] = useState({
     name: '',
@@ -15,15 +35,13 @@ export default function Register() {
     birthDate: '',
     department: 'Events',
     role: 'Member',
-    city: '',
+    city: 'Tashkent',
     branch: 'Main Campus',
     currentSchool: '',
     dreamUniversity: '',
     major: '',
-    faculty: '',
     interests: '',
     skills: '',
-    bio: '',
     socialLinkedin: '',
     socialInstagram: '',
     avatar: ''
@@ -54,16 +72,14 @@ export default function Register() {
     if (!form.birthDate) newErrors.birthDate = 'Birth date is required';
     if (!form.department) newErrors.department = 'Department is required';
     if (!form.role.trim()) newErrors.role = 'Role is required';
-    if (!form.city.trim()) newErrors.city = 'City is required';
-    if (!form.branch.trim()) newErrors.branch = 'Branch/Campus is required';
+    if (!form.city) newErrors.city = 'City is required';
+    if (!form.branch) newErrors.branch = 'Branch/Campus is required';
     if (!form.currentSchool.trim()) newErrors.currentSchool = 'Current school is required';
     if (!form.dreamUniversity.trim()) newErrors.dreamUniversity = 'Dream university is required';
-    if (!form.major.trim()) newErrors.major = 'Major is required';
-    if (!form.faculty.trim()) newErrors.faculty = 'Faculty is required';
+    if (!form.major.trim()) newErrors.major = 'Major / Faculty is required';
     if (!form.interests.trim()) newErrors.interests = 'Interests are required';
     if (!form.skills.trim()) newErrors.skills = 'Skills are required';
-    if (!form.bio.trim()) newErrors.bio = 'Bio is required';
-    if (!form.avatar.trim()) newErrors.avatar = 'Profile picture is mandatory';
+    if (!form.avatar.trim()) newErrors.avatar = 'Profile picture upload is mandatory';
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -109,18 +125,18 @@ export default function Register() {
 
       const additionalData = {
         name: form.name.trim(),
-        department: form.department,
+        department: form.department || availableDepartments[0] || 'General',
         role: form.role.trim() || 'Member',
         phone: form.phone.trim(),
         birthDate: form.birthDate,
-        city: form.city.trim(),
-        branch: form.branch.trim(),
+        city: form.city || availableCities[0] || 'Tashkent',
+        branch: form.branch || availableBranches[0] || 'Main Campus',
         currentSchool: form.currentSchool.trim(),
         dreamUniversity: form.dreamUniversity.trim(),
         major: form.major.trim(),
-        faculty: form.faculty.trim(),
+        faculty: form.major.trim(), // Combined Major and Faculty
         interests: interestsArray,
-        bio: form.bio.trim() || `Student union member in ${form.department}.`,
+        bio: `Student union member in ${form.department || 'General'}.`,
         skills: skillsArray,
         socialLinks: {
           linkedin: form.socialLinkedin.trim(),
@@ -160,7 +176,7 @@ export default function Register() {
           </Link>
         </div>
 
-        {/* Header */}
+        {/* Header (No Logo, Normal Case) */}
         <div style={{ textAlign: 'center', marginBottom: '40px' }}>
           <h1 style={{ fontSize: '2.2rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px', letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
             Member Registration
@@ -184,7 +200,7 @@ export default function Register() {
             {/* SECTION 1: IDENTITY & CONTACT */}
             <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
-                1. Identity &amp; Contact (Required)
+                1. Identity &amp; Contact
               </h3>
               
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
@@ -277,10 +293,10 @@ export default function Register() {
               </div>
             </div>
 
-            {/* SECTION 2: UNION ASSIGNMENT & LOCATION */}
+            {/* SECTION 2: UNION ASSIGNMENT & LOCATION (DYNAMIC FROM DB) */}
             <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
-                2. Union Assignment &amp; Location (Required)
+                2. Union Assignment &amp; Location
               </h3>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
@@ -293,21 +309,9 @@ export default function Register() {
                     className={`form-select ${errors.department ? 'input-error' : ''}`}
                     style={{ margin: 0, width: '100%' }}
                   >
-                    {departments.length > 0 ? (
-                      departments.map((d) => (
-                        <option key={d.id} value={d.name}>{d.name}</option>
-                      ))
-                    ) : (
-                      <>
-                        <option value="Executive">Executive</option>
-                        <option value="Events">Events</option>
-                        <option value="Marketing">Marketing</option>
-                        <option value="Finance">Finance</option>
-                        <option value="Welfare">Welfare</option>
-                        <option value="Academic Affairs">Academic Affairs</option>
-                        <option value="General">General</option>
-                      </>
-                    )}
+                    {availableDepartments.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -328,28 +332,32 @@ export default function Register() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div className="form-group" style={{ margin: 0 }}>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>City *</label>
-                  <input
+                  <select
                     required
-                    type="text"
-                    placeholder="Tashkent"
                     value={form.city}
                     onChange={(e) => handleChange('city', e.target.value)}
-                    className={`form-input ${errors.city ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
+                    className={`form-select ${errors.city ? 'input-error' : ''}`}
+                    style={{ margin: 0, width: '100%' }}
+                  >
+                    {availableCities.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="form-group" style={{ margin: 0 }}>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Branch / Campus *</label>
-                  <input
+                  <select
                     required
-                    type="text"
-                    placeholder="Main Campus"
                     value={form.branch}
                     onChange={(e) => handleChange('branch', e.target.value)}
-                    className={`form-input ${errors.branch ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
+                    className={`form-select ${errors.branch ? 'input-error' : ''}`}
+                    style={{ margin: 0, width: '100%' }}
+                  >
+                    {availableBranches.map((b) => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
             </div>
@@ -357,7 +365,7 @@ export default function Register() {
             {/* SECTION 3: ACADEMIC & PERSONAL BACKGROUND */}
             <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
-                3. Academic &amp; Personal Background (Required)
+                3. Academic &amp; Personal Background
               </h3>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
@@ -388,32 +396,17 @@ export default function Register() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Faculty / School *</label>
-                  <input
-                    required
-                    type="text"
-                    placeholder="Business / IT"
-                    value={form.faculty}
-                    onChange={(e) => handleChange('faculty', e.target.value)}
-                    className={`form-input ${errors.faculty ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                </div>
-
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Major / Field of Study *</label>
-                  <input
-                    required
-                    type="text"
-                    placeholder="Economics"
-                    value={form.major}
-                    onChange={(e) => handleChange('major', e.target.value)}
-                    className={`form-input ${errors.major ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Major / Faculty *</label>
+                <input
+                  required
+                  type="text"
+                  placeholder="Economics / Business / IT"
+                  value={form.major}
+                  onChange={(e) => handleChange('major', e.target.value)}
+                  className={`form-input ${errors.major ? 'input-error' : ''}`}
+                  style={{ margin: 0 }}
+                />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
@@ -422,7 +415,7 @@ export default function Register() {
                   <input
                     required
                     type="text"
-                    placeholder="Coding, Football, Music, Chess"
+                    placeholder="Coding, Football, Music"
                     value={form.interests}
                     onChange={(e) => handleChange('interests', e.target.value)}
                     className={`form-input ${errors.interests ? 'input-error' : ''}`}
@@ -443,18 +436,6 @@ export default function Register() {
                   />
                 </div>
               </div>
-
-              <div className="form-group" style={{ margin: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Bio / About You *</label>
-                <textarea
-                  required
-                  placeholder="Tell us about yourself, your background, and achievements..."
-                  value={form.bio}
-                  onChange={(e) => handleChange('bio', e.target.value)}
-                  className={`form-textarea ${errors.bio ? 'input-error' : ''}`}
-                  style={{ minHeight: '74px', margin: 0 }}
-                />
-              </div>
             </div>
 
             {/* SECTION 4: PROFILE PICTURE & SOCIAL LINKS */}
@@ -463,13 +444,13 @@ export default function Register() {
                 4. Profile Picture &amp; Social Links
               </h3>
 
-              {/* MANDATORY PROFILE PICTURE */}
-              <div style={{ padding: '16px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px' }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#0f172a', marginBottom: '12px' }}>
-                  Profile Picture * (Mandatory)
+              {/* MANDATORY PROFILE PICTURE (UPLOAD ONLY) */}
+              <div style={{ padding: '20px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#0f172a', marginBottom: '14px' }}>
+                  Profile Picture * (Mandatory Upload)
                 </label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-                  <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#f1f5f9', border: '1px solid #cbd5e1', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0, fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
+                  <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: '#f1f5f9', border: '1px solid #cbd5e1', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0, fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>
                     {form.avatar ? (
                       <img src={form.avatar} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     ) : (
@@ -478,23 +459,13 @@ export default function Register() {
                   </div>
 
                   <div style={{ flex: 1, minWidth: '220px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                      <label style={{ background: '#9c1b2f', color: '#ffffff', padding: '8px 16px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', display: 'inline-block', transition: 'all 0.2s' }}>
+                    <div>
+                      <label style={{ background: '#9c1b2f', color: '#ffffff', padding: '10px 20px', borderRadius: '8px', fontSize: '0.88rem', fontWeight: 700, cursor: 'pointer', display: 'inline-block', transition: 'all 0.2s', boxShadow: '0 2px 8px rgba(156, 27, 47, 0.25)' }}>
                         Upload Photo From Device
                         <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
                       </label>
-                      <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 500 }}>OR paste URL:</span>
                     </div>
-                    <input
-                      required
-                      type="text"
-                      placeholder="https://example.com/photo.jpg"
-                      value={form.avatar}
-                      onChange={(e) => handleChange('avatar', e.target.value)}
-                      className={`form-input ${errors.avatar ? 'input-error' : ''}`}
-                      style={{ margin: 0, width: '100%' }}
-                    />
-                    {errors.avatar && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', fontWeight: 600 }}>{errors.avatar}</span>}
+                    {errors.avatar && <span style={{ fontSize: '0.78rem', color: '#9c1b2f', fontWeight: 600 }}>{errors.avatar}</span>}
                   </div>
                 </div>
               </div>

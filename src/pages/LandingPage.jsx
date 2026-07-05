@@ -41,7 +41,7 @@ export default function LandingPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '40px' }}>
               <img src="/logo.png" alt="Logo" style={{ width: '48px', height: '48px', objectFit: 'contain', background: '#ffffff', padding: '6px', borderRadius: '12px' }} />
               <span style={{ fontSize: '1.4rem', fontWeight: 800, letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
-                STUDENT UNION
+                Student Union
               </span>
             </div>
 
