@@ -124,7 +124,6 @@ export default function Announcements() {
                       background: 'rgba(239,68,68,0.15)',
                       color: 'var(--color-urgent)',
                       fontWeight: 600,
-                      textTransform: 'uppercase',
                     }}
                   >
                     Urgent

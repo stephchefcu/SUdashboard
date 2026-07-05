@@ -182,7 +182,6 @@ export default function Suggestions() {
                 <span style={{
                   fontSize: '0.68rem',
                   fontWeight: 650,
-                  textTransform: 'uppercase',
                   background: 'var(--bg-secondary)',
                   border: '1px solid var(--border-subtle)',
                   color: 'var(--text-secondary)',
@@ -275,7 +274,7 @@ export default function Suggestions() {
             </div>
 
             <div style={{ marginBottom: '24px' }}>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '6px', letterSpacing: '0.5px' }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px', letterSpacing: '0.5px' }}>
                 Feedback Message
               </label>
               <div style={{

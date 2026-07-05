@@ -31,6 +31,7 @@ export default function Register() {
 
   const [form, setForm] = useState({
     name: '',
+    username: '',
     email: '',
     password: '',
     confirmPassword: '',
@@ -56,6 +57,11 @@ export default function Register() {
   const validate = () => {
     const newErrors = {};
     if (!form.name.trim()) newErrors.name = 'Full Name is required';
+    if (!form.username.trim()) {
+      newErrors.username = 'Username is required';
+    } else if (!/^[a-zA-Z0-9_.-]+$/.test(form.username.trim())) {
+      newErrors.username = 'Only letters, numbers, dots, and underscores allowed';
+    }
     if (!form.email.trim()) {
       newErrors.email = 'Email is required';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
@@ -127,6 +133,7 @@ export default function Register() {
         : [];
 
       const additionalData = {
+        username: form.username.trim(),
         name: form.name.trim(),
         department: form.department || availableDepartments[0] || 'General',
         role: form.role.trim() || 'Member',
@@ -152,17 +159,7 @@ export default function Register() {
       navigate('/app');
     } catch (err) {
       console.error('Registration failed:', err);
-      let msg = 'Failed to register account. Please try again.';
-      if (err.code === 'auth/email-already-in-use') {
-        msg = 'This email address is already registered.';
-      } else if (err.code === 'auth/weak-password') {
-        msg = 'Password is too weak. Please use at least 6 characters.';
-      } else if (err.code === 'auth/invalid-email') {
-        msg = 'Invalid email address format.';
-      } else if (err.message) {
-        msg = err.message;
-      }
-      setErrors({ general: msg });
+      setErrors({ general: err.message || 'Failed to register account. Please try again.' });
     } finally {
       setSubmitting(false);
     }
@@ -221,6 +218,22 @@ export default function Register() {
                   {errors.name && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.name}</span>}
                 </div>
 
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Username *</label>
+                  <input
+                    required
+                    type="text"
+                    placeholder="alexrivera"
+                    value={form.username}
+                    onChange={(e) => handleChange('username', e.target.value)}
+                    className={`form-input ${errors.username ? 'input-error' : ''}`}
+                    style={{ margin: 0 }}
+                  />
+                  {errors.username && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.username}</span>}
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '16px' }}>
                 <div className="form-group" style={{ margin: 0 }}>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Email Address *</label>
                   <input

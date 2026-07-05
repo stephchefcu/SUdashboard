@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import {
   LuChevronLeft,
   LuMail,
@@ -46,8 +46,6 @@ export default function MembersPage() {
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [isSignUp, setIsSignUp] = useState(false);
   const [authError, setAuthError] = useState(false);
 
   // Layout states
@@ -131,13 +129,8 @@ export default function MembersPage() {
     e.preventDefault();
     try {
       setAuthError(false);
-      if (isSignUp) {
-        await register(username.trim(), password, name.trim());
-        showToast('Account created successfully!');
-      } else {
-        await login(username.trim(), password);
-        showToast('Welcome back!');
-      }
+      await login(username.trim(), password);
+      showToast('Welcome back!');
     } catch (err) {
       console.error('Auth error:', err);
       setAuthError(true);
@@ -375,43 +368,19 @@ export default function MembersPage() {
               letterSpacing: '-0.02em',
               fontFamily: 'var(--font-heading)'
             }}>
-              {isSignUp ? 'Member Registration' : 'Workspace Sign In'}
+              Workspace Sign In
             </h2>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-              {isSignUp ? 'Create your student union member account.' : 'Access your personal control center.'}
+              Access your personal control center.
             </p>
           </div>
 
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            {isSignUp && (
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Full Name</label>
-                <input
-                  type="text"
-                  placeholder="Enter your full name"
-                  value={name}
-                  onChange={(e) => { setName(e.target.value); setAuthError(false); }}
-                  style={{
-                    width: '100%',
-                    padding: '12px 16px',
-                    borderRadius: '10px',
-                    border: authError ? '1px solid #ef4444' : '1px solid var(--border-subtle)',
-                    background: '#ffffff',
-                    fontSize: '0.9rem',
-                    color: 'var(--text-primary)',
-                    outline: 'none',
-                    transition: 'all 0.2s'
-                  }}
-                  required={isSignUp}
-                />
-              </div>
-            )}
-
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Email</label>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', letterSpacing: '0.5px' }}>Email or Username</label>
               <input
-                type="email"
-                placeholder="e.g. member@university.ac.uk"
+                type="text"
+                placeholder="e.g. member@university.ac.uk or alexrivera"
                 value={username}
                 onChange={(e) => { setUsername(e.target.value); setAuthError(false); }}
                 style={{
@@ -431,7 +400,7 @@ export default function MembersPage() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Password</label>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', letterSpacing: '0.5px' }}>Password</label>
               <input
                 type="password"
                 placeholder="••••••••"
@@ -454,7 +423,7 @@ export default function MembersPage() {
 
             {authError && (
               <p style={{ fontSize: '0.8rem', color: '#ef4444', margin: 0, textAlign: 'center', fontWeight: 500 }}>
-                {isSignUp ? 'Registration failed. Email might be in use or password too weak.' : 'Invalid credentials. Please verify database login.'}
+                Invalid credentials. Please verify database login.
               </p>
             )}
 
@@ -474,20 +443,16 @@ export default function MembersPage() {
                 transition: 'all 0.2s'
               }}
             >
-              {isSignUp ? 'Sign Up as Member' : 'Sign In'}
+              Sign In
             </button>
           </form>
 
           <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-subtle)', textAlign: 'center' }}>
             <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
-              <button
-                type="button"
-                onClick={() => { setIsSignUp(!isSignUp); setAuthError(false); }}
-                style={{ background: 'none', border: 'none', color: 'var(--accent-start)', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
-              >
-                {isSignUp ? 'Sign In' : 'Register Here'}
-              </button>
+              Don't have an account?{' '}
+              <Link to="/register" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'underline' }}>
+                Register Here
+              </Link>
             </span>
           </div>
         </div>
@@ -824,7 +789,7 @@ export default function MembersPage() {
                     {/* Interests tags */}
                     {currentMember.interests && (
                       <div style={{ marginTop: '16px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
-                        <h4 style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.5px', marginBottom: '8px', fontWeight: 700 }}>Interests</h4>
+                        <h4 style={{ fontSize: '0.72rem', color: '#94a3b8', letterSpacing: '0.5px', marginBottom: '8px', fontWeight: 700 }}>Interests</h4>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                           {currentMember.interests.split(',').map((s) => s.trim()).filter(Boolean).map((interest, idx) => (
                             <span key={idx} style={{ background: '#f8fafc', color: '#64748b', border: '1px solid #e2e8f0', padding: '3px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 500 }}>
@@ -837,7 +802,7 @@ export default function MembersPage() {
 
                     {/* Skills tags */}
                     <div style={{ marginTop: '16px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
-                      <h4 style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.5px', marginBottom: '8px', fontWeight: 700 }}>Skills & Expertise</h4>
+                      <h4 style={{ fontSize: '0.72rem', color: '#94a3b8', letterSpacing: '0.5px', marginBottom: '8px', fontWeight: 700 }}>Skills & Expertise</h4>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         {currentMember.skills && currentMember.skills.length > 0 ? (
                           currentMember.skills.map((skill, idx) => (
@@ -859,7 +824,7 @@ export default function MembersPage() {
                     </h3>
                     {reportsTo && (
                       <div style={{ marginBottom: '16px' }}>
-                        <div style={{ fontSize: '0.72rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700, marginBottom: '6px' }}>Manager</div>
+                        <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 700, marginBottom: '6px' }}>Manager</div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#f8fafc', padding: '10px 14px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                           <div style={{
                             width: '32px',
@@ -883,7 +848,7 @@ export default function MembersPage() {
                       </div>
                     )}
                     <div>
-                      <div style={{ fontSize: '0.72rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700, marginBottom: '6px' }}>
+                      <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 700, marginBottom: '6px' }}>
                         Direct Reports ({directReports.length})
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -998,7 +963,7 @@ export default function MembersPage() {
                             <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>{p.title}</h4>
                             <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: '#64748b' }}>{p.description}</p>
                           </div>
-                          <span style={{ fontSize: '0.72rem', fontWeight: 700, background: badge.bg, color: badge.color, padding: '4px 10px', borderRadius: '20px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 700, background: badge.bg, color: badge.color, padding: '4px 10px', borderRadius: '20px', letterSpacing: '0.5px' }}>
                             {badge.label}
                           </span>
                         </div>
@@ -1183,7 +1148,7 @@ export default function MembersPage() {
                     >
                       <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                          <span style={{ fontSize: '0.7rem', fontWeight: 700, background: '#f1f5f9', border: '1px solid #cbd5e1', color: '#475569', padding: '2px 8px', borderRadius: '4px', textTransform: 'uppercase' }}>
+                          <span style={{ fontSize: '0.7rem', fontWeight: 700, background: '#f1f5f9', border: '1px solid #cbd5e1', color: '#475569', padding: '2px 8px', borderRadius: '4px' }}>
                             {evt.category}
                           </span>
                         </div>
@@ -1295,7 +1260,7 @@ export default function MembersPage() {
       >
         <div className="modal-body" style={{ maxHeight: '70vh', overflowY: 'auto', paddingRight: '6px' }}>
           {/* Section: General Info */}
-          <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: '#64748b', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px', margin: '0 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>General Information</h4>
+          <h4 style={{ fontSize: '0.78rem', color: '#64748b', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px', margin: '0 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>General Information</h4>
           <div className="form-row">
             <div className="form-group">
               <label>Phone Number</label>
@@ -1349,7 +1314,7 @@ export default function MembersPage() {
           </div>
 
           {/* Section: Job Info */}
-          <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: '#64748b', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Job & Location Information</h4>
+          <h4 style={{ fontSize: '0.78rem', color: '#64748b', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Job & Location Information</h4>
           <div className="form-row">
             <div className="form-group">
               <label>City</label>
@@ -1381,7 +1346,7 @@ export default function MembersPage() {
           </div>
 
           {/* Section: Personal Info */}
-          <h4 style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: '#64748b', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Academic & Personal Background</h4>
+          <h4 style={{ fontSize: '0.78rem', color: '#64748b', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Academic & Personal Background</h4>
           <div className="form-row">
             <div className="form-group">
               <label>Current School</label>

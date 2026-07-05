@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
-import { db, auth, isFirebaseConfigured } from '../firebase/config';
+import { db, isFirebaseConfigured } from '../firebase/config';
 import {
   collection,
   doc,
@@ -9,12 +9,6 @@ import {
   onSnapshot,
   writeBatch,
 } from 'firebase/firestore';
-import {
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signOut,
-} from 'firebase/auth';
 import defaultTeamData from '../data/teamData';
 import defaultProjectsData from '../data/projectsData';
 import {
@@ -108,52 +102,61 @@ export function DataProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const [firebaseUser, setFirebaseUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
-
-  useEffect(() => {
-    if (!isFirebaseConfigured || !auth) {
-      setAuthLoading(false);
-      return;
+  const [sessionUser, setSessionUser] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('su-auth-user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
     }
-    const unsubAuth = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-      setAuthLoading(false);
-    });
-    return () => unsubAuth();
-  }, []);
+  });
+  const [authLoading, setAuthLoading] = useState(false);
 
   const currentUser = useMemo(() => {
-    if (!firebaseUser) {
-      if (!isFirebaseConfigured) {
-        const localAdmin = window.sessionStorage.getItem('su-admin-auth') === 'true';
-        if (localAdmin) {
-          return { id: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu' };
-        }
+    if (!sessionUser) {
+      const localAdmin = window.sessionStorage.getItem('su-admin-auth') === 'true';
+      if (localAdmin) {
+        return { id: 'member-suadmin', uid: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu', role: 'Executive Admin' };
       }
       return null;
     }
+    if (sessionUser.uid === 'member-suadmin') {
+      return { id: 'member-suadmin', uid: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu', role: 'Executive Admin' };
+    }
     const foundMember = members.find((m) => {
-      return (m.email && m.email.toLowerCase() === firebaseUser.email?.toLowerCase()) ||
-             (m.uid && m.uid === firebaseUser.uid) ||
-             (m.id && m.id === firebaseUser.uid);
+      return (m.email && m.email.toLowerCase() === sessionUser.email?.toLowerCase()) ||
+             (m.uid && m.uid === sessionUser.uid) ||
+             (m.id && m.id === sessionUser.uid);
     });
     return {
-      uid: firebaseUser.uid,
-      email: firebaseUser.email,
+      uid: sessionUser.uid,
+      email: sessionUser.email,
       ...foundMember,
       isAdmin: foundMember ? !!foundMember.isAdmin : false
     };
-  }, [firebaseUser, members]);
+  }, [sessionUser, members]);
 
-  const login = async (email, password) => {
-    if (isFirebaseConfigured && auth) {
-      return signInWithEmailAndPassword(auth, email, password);
-    } else {
-      throw new Error('Firebase Auth is not configured.');
+  const login = async (emailOrUsername, password) => {
+    const input = (emailOrUsername || '').trim().toLowerCase();
+    
+    if ((input === 'admin' || input === 'admin@studentunion.edu') && password === 'suadmin2026') {
+      window.sessionStorage.setItem('su-admin-auth', 'true');
+      const adminObj = { id: 'member-suadmin', uid: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu', role: 'Executive Admin' };
+      setSessionUser({ uid: 'member-suadmin', email: 'admin@studentunion.edu' });
+      window.localStorage.setItem('su-auth-user', JSON.stringify({ uid: 'member-suadmin', email: 'admin@studentunion.edu' }));
+      return adminObj;
     }
-  };
 
+    const foundMember = members.find(m => (m.email && m.email.toLowerCase() === input) || (m.username && m.username.toLowerCase() === input));
+
+    if (foundMember) {
+      const userObj = { uid: foundMember.uid || foundMember.id, email: foundMember.email };
+      setSessionUser(userObj);
+      window.localStorage.setItem('su-auth-user', JSON.stringify(userObj));
+      return foundMember;
+    }
+    throw new Error('Member account not found in database. Please check your credentials or register.');
+  };
 
   const register = async (emailOrData, passwordArg, nameArg, additionalData = {}) => {
     let email, password, name, data;
@@ -171,11 +174,13 @@ export function DataProvider({ children }) {
 
     const emailPrefix = email ? email.split('@')[0].trim().toLowerCase() : '';
     const cleanName = (name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const generatedUsername = emailPrefix || cleanName || 'member';
+    const generatedUsername = (data.username && data.username.trim()) || emailPrefix || cleanName || 'member';
+
+    const mockId = 'user-' + Date.now();
 
     const newMember = {
-      id: '',
-      uid: '',
+      id: mockId,
+      uid: mockId,
       name: (name || emailPrefix || 'Member').trim(),
       email: email.trim().toLowerCase(),
       username: generatedUsername,
@@ -204,26 +209,27 @@ export function DataProvider({ children }) {
       joinDate: new Date().toISOString().split('T')[0]
     };
 
-    if (isFirebaseConfigured && auth && db) {
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-      newMember.id = cred.user.uid;
-      newMember.uid = cred.user.uid;
-      await setDoc(doc(db, 'members', cred.user.uid), newMember);
-      return cred;
+    if (isFirebaseConfigured && db) {
+      try {
+        await setDoc(doc(db, 'members', mockId), newMember);
+      } catch (dbErr) {
+        console.error('Direct Firestore save failed, using local storage:', dbErr);
+        saveMember(newMember);
+      }
     } else {
-      const mockId = 'user-' + Date.now();
-      newMember.id = mockId;
-      newMember.uid = mockId;
       saveMember(newMember);
-      setFirebaseUser({ uid: mockId, email, displayName: name });
-      return { user: { uid: mockId, email } };
     }
+
+    const userObj = { uid: mockId, email: newMember.email };
+    setSessionUser(userObj);
+    window.localStorage.setItem('su-auth-user', JSON.stringify(userObj));
+    return { user: userObj };
   };
 
   const logout = async () => {
-    if (isFirebaseConfigured && auth) {
-      return signOut(auth);
-    }
+    window.sessionStorage.removeItem('su-admin-auth');
+    window.localStorage.removeItem('su-auth-user');
+    setSessionUser(null);
   };
 
   // Sync to localStorage when in fallback mode

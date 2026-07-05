@@ -266,7 +266,6 @@ export default function Applications() {
                       <span style={{
                         fontSize: '0.75rem',
                         fontWeight: 600,
-                        textTransform: 'uppercase',
                         color: app.status === 'approved' ? 'var(--color-done)' : 'var(--color-urgent)',
                         paddingRight: '12px'
                       }}>
@@ -336,7 +335,6 @@ export default function Applications() {
                 <span style={{ fontWeight: 600, color: 'var(--text-primary)', width: '90px' }}>Status:</span>
                 <span style={{
                   fontWeight: 650,
-                  textTransform: 'uppercase',
                   color: selectedApp.status === 'approved' ? 'var(--color-done)' : selectedApp.status === 'rejected' ? 'var(--color-urgent)' : 'var(--color-medium)'
                 }}>
                   {selectedApp.status}
@@ -345,7 +343,7 @@ export default function Applications() {
             </div>
 
             <div style={{ marginBottom: '24px' }}>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '6px', letterSpacing: '0.5px' }}>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px', letterSpacing: '0.5px' }}>
                 Statement of Interest
               </label>
               <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', background: 'var(--bg-primary)', border: '1px solid var(--border-subtle)', borderRadius: '6px', padding: '12px', lineHeight: '1.6', minHeight: '80px', whiteSpace: 'pre-wrap' }}>

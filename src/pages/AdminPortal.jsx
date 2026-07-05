@@ -81,17 +81,17 @@ export default function AdminPortal() {
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [authError, setAuthError] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [collapsed, setCollapsed] = useState(false);
 
   const handleAuth = async (e) => {
     e.preventDefault();
     try {
-      setAuthError(false);
+      setAuthError('');
       await login(username.trim(), password);
     } catch (err) {
       console.error('Auth error:', err);
-      setAuthError(true);
+      setAuthError(err.message || 'Invalid email or password. Please try again.');
     }
   };
 
@@ -126,12 +126,12 @@ export default function AdminPortal() {
 
           <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div className="form-group" style={{ margin: 0 }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Email</label>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Email or Username</label>
               <input
-                type="email"
-                placeholder="Enter email address"
+                type="text"
+                placeholder="e.g. admin or admin@studentunion.edu"
                 value={username}
-                onChange={(e) => { setUsername(e.target.value); setAuthError(false); }}
+                onChange={(e) => { setUsername(e.target.value); setAuthError(''); }}
                 style={{ margin: 0 }}
                 className={`form-input ${authError ? 'input-error' : ''}`}
                 autoFocus
@@ -140,12 +140,12 @@ export default function AdminPortal() {
             </div>
 
             <div className="form-group" style={{ margin: 0 }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Password</label>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Password</label>
               <input
                 type="password"
                 placeholder="Enter password"
                 value={password}
-                onChange={(e) => { setPassword(e.target.value); setAuthError(false); }}
+                onChange={(e) => { setPassword(e.target.value); setAuthError(''); }}
                 style={{ margin: 0 }}
                 className={`form-input ${authError ? 'input-error' : ''}`}
                 required
@@ -153,8 +153,8 @@ export default function AdminPortal() {
             </div>
 
             {authError && (
-              <p style={{ fontSize: '0.78rem', color: 'var(--color-urgent)', margin: 0, fontWeight: 500, textAlign: 'center', animation: 'shake 0.3s' }}>
-                Invalid email or password. Please try again.
+              <p style={{ fontSize: '0.82rem', color: 'var(--color-urgent)', margin: 0, fontWeight: 500, textAlign: 'center', animation: 'shake 0.3s' }}>
+                {typeof authError === 'string' ? authError : 'Invalid email or password. Please try again.'}
               </p>
             )}
 

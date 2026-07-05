@@ -340,7 +340,7 @@ export default function MemberProfile() {
                 <div style={{ fontSize: '1.4rem', fontWeight: 700, fontFamily: 'var(--font-heading)' }}>
                   {assignedProjects.length}
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
                   Projects
                 </div>
               </div>
@@ -353,7 +353,7 @@ export default function MemberProfile() {
                 <div style={{ fontSize: '1.4rem', fontWeight: 700, fontFamily: 'var(--font-heading)' }}>
                   {organizedEvents.length}
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
                   Events
                 </div>
               </div>
