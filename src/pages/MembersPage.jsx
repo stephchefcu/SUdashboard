@@ -159,7 +159,6 @@ export default function MembersPage() {
       phone: currentMember.phone || '',
       bio: currentMember.bio || '',
       skills: Array.isArray(currentMember.skills) ? currentMember.skills.join(', ') : currentMember.skills || '',
-      year: currentMember.year || '',
       faculty: currentMember.faculty || '',
       linkedin: currentMember.socialLinks?.linkedin || '',
       instagram: currentMember.socialLinks?.instagram || '',
@@ -181,7 +180,6 @@ export default function MembersPage() {
       ...currentMember,
       phone: editForm.phone,
       bio: editForm.bio,
-      year: editForm.year,
       faculty: editForm.faculty,
       skills: typeof editForm.skills === 'string'
         ? editForm.skills.split(',').map((s) => s.trim()).filter(Boolean)
@@ -644,7 +642,7 @@ export default function MembersPage() {
                 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginTop: '16px', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <LuGraduationCap /> {currentMember.year} · {currentMember.faculty}
+                    <LuGraduationCap /> {currentMember.faculty}
                   </span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <LuCalendarDays /> Joined {formatDate(currentMember.joinDate)}
@@ -1372,30 +1370,14 @@ export default function MembersPage() {
               />
             </div>
           </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Academic Year</label>
-              <select
-                className="form-select"
-                value={editForm.year || ''}
-                onChange={(e) => handleFormChange('year', e.target.value)}
-              >
-                <option value="">Select year</option>
-                <option value="1st Year">1st Year</option>
-                <option value="2nd Year">2nd Year</option>
-                <option value="3rd Year">3rd Year</option>
-                <option value="4th Year">4th Year</option>
-              </select>
-            </div>
-            <div className="form-group">
-              <label>Faculty</label>
-              <input
-                className="form-input"
-                value={editForm.faculty || ''}
-                onChange={(e) => handleFormChange('faculty', e.target.value)}
-                placeholder="e.g. Computer Science"
-              />
-            </div>
+          <div className="form-group" style={{ marginBottom: '16px' }}>
+            <label>Faculty</label>
+            <input
+              className="form-input"
+              value={editForm.faculty || ''}
+              onChange={(e) => handleFormChange('faculty', e.target.value)}
+              placeholder="e.g. Computer Science"
+            />
           </div>
 
           {/* Section: Personal Info */}

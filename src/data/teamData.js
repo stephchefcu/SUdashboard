@@ -10,13 +10,11 @@ const teamData = [
     skills: ['Leadership', 'Public Speaking', 'Strategic Planning', 'Conflict Resolution', 'Policy Development'],
     avatar: '',
     joinDate: '2024-09-15',
-    year: '4th Year',
     faculty: 'Political Science',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/amara-okonkwo',
       instagram: 'https://instagram.com/amara.su'
     },
-    level: 0,
     reportsTo: null,
     username: 'amara'
   },
@@ -31,13 +29,11 @@ const teamData = [
     skills: ['Event Planning', 'Team Management', 'Budgeting', 'Vendor Negotiation'],
     avatar: '',
     joinDate: '2024-09-20',
-    year: '3rd Year',
     faculty: 'Business',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/james-whitfield',
       instagram: 'https://instagram.com/james.events'
     },
-    level: 1,
     reportsTo: 'member-1',
     username: 'james'
   },
@@ -52,13 +48,11 @@ const teamData = [
     skills: ['Operations Management', 'Data Analysis', 'Financial Oversight', 'Process Improvement'],
     avatar: '',
     joinDate: '2024-09-18',
-    year: '3rd Year',
     faculty: 'Economics',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/sofia-reyes',
       instagram: 'https://instagram.com/sofia.ops'
     },
-    level: 1,
     reportsTo: 'member-1',
     username: 'sofia'
   },
@@ -73,13 +67,11 @@ const teamData = [
     skills: ['Logistics', 'Volunteer Coordination', 'Event Planning', 'Risk Assessment'],
     avatar: '',
     joinDate: '2025-01-10',
-    year: '2nd Year',
     faculty: 'Hospitality Management',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/daniel-osei',
       instagram: 'https://instagram.com/daniel.events'
     },
-    level: 2,
     reportsTo: 'member-2'
   },
   {
@@ -93,13 +85,11 @@ const teamData = [
     skills: ['Graphic Design', 'Social Media Strategy', 'Copywriting', 'Brand Management', 'Adobe Creative Suite'],
     avatar: '',
     joinDate: '2025-01-12',
-    year: '2nd Year',
     faculty: 'Media Studies',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/priya-sharma',
       instagram: 'https://instagram.com/priya.creates'
     },
-    level: 2,
     reportsTo: 'member-3'
   },
   {
@@ -113,13 +103,11 @@ const teamData = [
     skills: ['Financial Planning', 'Spreadsheet Modelling', 'Auditing', 'Budget Allocation'],
     avatar: '',
     joinDate: '2025-01-15',
-    year: '3rd Year',
     faculty: 'Accounting & Finance',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/oliver-chen',
       instagram: 'https://instagram.com/oliver.finance'
     },
-    level: 2,
     reportsTo: 'member-3'
   },
   {
@@ -133,13 +121,11 @@ const teamData = [
     skills: ['Mental Health Advocacy', 'Campaign Design', 'Peer Support Training', 'Safeguarding'],
     avatar: '',
     joinDate: '2025-02-01',
-    year: '2nd Year',
     faculty: 'Psychology',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/fatima-alhassan',
       instagram: 'https://instagram.com/fatima.welfare'
     },
-    level: 2,
     reportsTo: 'member-2'
   },
   {
@@ -153,13 +139,11 @@ const teamData = [
     skills: ['Academic Advocacy', 'Report Writing', 'Stakeholder Engagement', 'Policy Analysis'],
     avatar: '',
     joinDate: '2025-02-05',
-    year: '3rd Year',
     faculty: 'Law',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/liam-mccarthy',
       instagram: 'https://instagram.com/liam.academic'
     },
-    level: 2,
     reportsTo: 'member-3'
   },
   {
@@ -173,13 +157,11 @@ const teamData = [
     skills: ['Event Setup', 'Creative Theming', 'Social Media'],
     avatar: '',
     joinDate: '2025-09-10',
-    year: '1st Year',
     faculty: 'English Literature',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/chloe-bennett',
       instagram: 'https://instagram.com/chloe.events'
     },
-    level: 3,
     reportsTo: 'member-4'
   },
   {
@@ -193,13 +175,11 @@ const teamData = [
     skills: ['Video Editing', 'Content Creation', 'Photography'],
     avatar: '',
     joinDate: '2025-09-12',
-    year: '1st Year',
     faculty: 'Computer Science',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/raj-patel',
       instagram: 'https://instagram.com/raj.content'
     },
-    level: 3,
     reportsTo: 'member-5'
   },
   {
@@ -213,13 +193,11 @@ const teamData = [
     skills: ['Data Entry', 'Excel Advanced', 'Financial Reporting'],
     avatar: '',
     joinDate: '2025-09-15',
-    year: '2nd Year',
     faculty: 'Mathematics',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/emily-johansson',
       instagram: 'https://instagram.com/emily.numbers'
     },
-    level: 3,
     reportsTo: 'member-6'
   },
   {
@@ -233,13 +211,11 @@ const teamData = [
     skills: ['Peer Mentoring', 'Workshop Facilitation', 'Active Listening'],
     avatar: '',
     joinDate: '2025-09-18',
-    year: '2nd Year',
     faculty: 'Sociology',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/marcus-williams',
       instagram: 'https://instagram.com/marcus.welfare'
     },
-    level: 3,
     reportsTo: 'member-7'
   },
   {
@@ -253,13 +229,11 @@ const teamData = [
     skills: ['Sports Coordination', 'Tournament Planning', 'First Aid'],
     avatar: '',
     joinDate: '2025-10-01',
-    year: '1st Year',
     faculty: 'Sports Science',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/hannah-obrien',
       instagram: 'https://instagram.com/hannah.sports'
     },
-    level: 3,
     reportsTo: 'member-4'
   },
   {
@@ -273,13 +247,11 @@ const teamData = [
     skills: ['Research', 'Report Writing', 'Student Engagement'],
     avatar: '',
     joinDate: '2025-10-05',
-    year: '2nd Year',
     faculty: 'International Relations',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/yuki-tanaka',
       instagram: 'https://instagram.com/yuki.academic'
     },
-    level: 3,
     reportsTo: 'member-8'
   },
   {
@@ -293,13 +265,11 @@ const teamData = [
     skills: ['Database Management', 'Security Protocols', 'React', 'Firebase'],
     avatar: '',
     joinDate: '2025-09-01',
-    year: '3rd Year',
     faculty: 'Computer Science',
     socialLinks: {
       linkedin: 'https://linkedin.com/in/behruz-botirov',
       instagram: 'https://instagram.com/behruz.admin'
     },
-    level: 0,
     reportsTo: null,
     username: 'behruz',
     isAdmin: true,
@@ -323,10 +293,8 @@ const teamData = [
     skills: ['Administration', 'Management', 'System Oversight'],
     avatar: '',
     joinDate: '2024-01-01',
-    year: 'Staff',
     faculty: 'Administration',
     socialLinks: {},
-    level: 0,
     reportsTo: null,
     username: 'admin',
     isAdmin: true

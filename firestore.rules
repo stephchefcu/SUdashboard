@@ -14,7 +14,7 @@ service cloud.firestore {
         get(/databases/$(database)/documents/members/$(request.auth.uid)).data.isAdmin == true;
     }
 
-    // Public visitor access: Allow reading announcements and events for landing page
+    // 1. Announcements & Events: Public read for landing page; Admin mutation (or event organizer)
     match /announcements/{docId} {
       allow read: if true;
       allow write: if isAdmin();
@@ -26,41 +26,56 @@ service cloud.firestore {
       allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.organizer == request.auth.uid);
     }
     
-    // Public visitor access: Allow anyone to create applications and suggestions
+    // 2. Applications & Suggestions: Public create (interest/feedback forms); Authenticated read; Admin mutate/delete
     match /applications/{docId} {
       allow create: if true;
-      allow read, update, delete: if isAdmin();
+      allow read: if isAuthenticated();
+      allow update, delete: if isAdmin();
     }
     
     match /suggestions/{docId} {
       allow create: if true;
-      allow read, update, delete: if isAdmin();
+      allow read: if isAuthenticated();
+      allow update, delete: if isAdmin();
     }
 
-    // Members collection: Public read for landing page team section; Admins can manage
+    // 3. Members collection: Public read for landing page team section; Admins can manage all; Members can edit their own profile
     match /members/{docId} {
       allow read: if true;
-      allow create: if isAdmin() || (isAuthenticated() && request.auth.uid == docId && (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false));
+      // Allow self-registration (member creating their own doc with isAdmin == false) or Admin creation
+      allow create: if isAdmin() || (
+        isAuthenticated() && 
+        request.auth.uid == docId && 
+        (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false)
+      );
       allow delete: if isAdmin();
+      // Members can update their own profile fields, but CANNOT modify isAdmin, role, department, or reportsTo
       allow update: if isAdmin() || (
         isAuthenticated() && 
         request.auth.uid == docId &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name', 'phone', 'bio', 'skills', 'socialLinks', 'avatar', 'email', 'joinDate', 'year', 'faculty', 'username', 'password', 'id', 'interests', 'city', 'branch'
-        ])
+          'name', 'phone', 'bio', 'skills', 'socialLinks', 'avatar', 'email', 'joinDate', 'faculty', 'username', 'id', 'interests', 'city', 'branch', 'currentSchool', 'dreamUniversity', 'major', 'telegram', 'birthDate'
+        ]) &&
+        (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == resource.data.isAdmin) &&
+        (!('role' in request.resource.data) || request.resource.data.role == resource.data.role)
       );
     }
 
-    // Projects collection: Authenticated members can read/update assigned projects; Admins can manage
+    // 4. Projects collection: Public read for landing page initiatives; Admin create/delete; Admin or assigned members update
     match /projects/{docId} {
-      allow read: if isAdmin() || (isAuthenticated() && resource.data.assignedMembers != null && request.auth.uid in resource.data.assignedMembers);
+      allow read: if true;
       allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (isAuthenticated() && resource.data.assignedMembers != null && request.auth.uid in resource.data.assignedMembers);
+      allow update: if isAdmin() || (
+        isAuthenticated() && 
+        resource.data.assignedMembers != null && 
+        request.auth.uid in resource.data.assignedMembers
+      );
     }
 
-    // Tasks subcollection under projects
+    // 5. Tasks subcollection under projects: Authenticated read; Admin or assigned members write
     match /projects/{projectId}/tasks/{taskId} {
-      allow read, write: if isAdmin() || (
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() || (
         isAuthenticated() &&
         exists(/databases/$(database)/documents/projects/$(projectId)) &&
         get(/databases/$(database)/documents/projects/$(projectId)).data.assignedMembers != null &&
@@ -68,21 +83,14 @@ service cloud.firestore {
       );
     }
 
-    // Section Meetings collection
+    // 6. Meetings collection: Authenticated read; Admin or organizer mutation
     match /meetings/{docId} {
-      allow read: if isAdmin() || (
-        isAuthenticated() && (
-          (exists(/databases/$(database)/documents/members/$(request.auth.uid)) &&
-           get(/databases/$(database)/documents/members/$(request.auth.uid)).data.department == resource.data.section) ||
-          (resource.data.attendees != null && request.auth.uid in resource.data.attendees) ||
-          resource.data.section == 'All Departments' || resource.data.section == 'General'
-        )
-      );
+      allow read: if isAuthenticated();
       allow create: if isAdmin() || (isAuthenticated() && request.resource.data.organizer == request.auth.uid);
       allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.organizer == request.auth.uid);
     }
 
-    // Departments and EventTypes metadata
+    // 7. Departments and EventTypes metadata: Public read; Admin write
     match /departments/{docId} {
       allow read: if true;
       allow write: if isAdmin();

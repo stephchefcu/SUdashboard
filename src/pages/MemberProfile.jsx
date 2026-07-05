@@ -24,7 +24,6 @@ const DEFAULT_ADMIN_FALLBACK = {
   email: 'admin@studentunion.edu',
   phone: '+44 20 7946 0921',
   department: 'Executive',
-  year: 'Staff',
   faculty: 'Student Union Board',
   joinDate: '2025-01-01',
   bio: 'Lead Administrator overseeing Student Union operations, team management, and campus initiatives.',
@@ -120,9 +119,6 @@ export default function MemberProfile() {
           <div className="profile-info-meta">
             <span className="profile-meta-item">
               <LuBriefcase /> {member.department}
-            </span>
-            <span className="profile-meta-item">
-              <LuGraduationCap /> {member.year}
             </span>
             <span className="profile-meta-item">
               <LuBookOpen /> {member.faculty}

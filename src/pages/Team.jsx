@@ -24,13 +24,13 @@ export default function Team() {
   const [view, setView] = useState('list'); // 'list' | 'grid' | 'org'
   const navigate = useNavigate();
 
-  // Root nodes for org tree: level 0, or nodes that report to an invalid parent
+  // Root nodes for org tree: members who do not report to anyone or report to an invalid parent
   const rootNodes = useMemo(() => {
-    return members.filter(m => m.level === 0 || !m.reportsTo || !members.some(parent => parent.id === m.reportsTo));
+    return members.filter(m => !m.reportsTo || !members.some(parent => parent.id === m.reportsTo));
   }, [members]);
 
   const renderTree = (node, level = 0) => {
-    const children = members.filter(m => m.reportsTo === node.id && m.level > level);
+    const children = members.filter(m => m.reportsTo === node.id);
     
     return (
       <div 
@@ -163,7 +163,6 @@ export default function Team() {
       skills: typeof form.skills === 'string'
         ? form.skills.split(',').map((s) => s.trim()).filter(Boolean)
         : form.skills || [],
-      level: parseInt(form.level) ?? 3,
       avatar: form.avatar || '',
       socialLinks: { linkedin: form.linkedin || '', instagram: form.instagram || '' },
       joinDate: form.joinDate || new Date().toISOString().split('T')[0],
@@ -186,8 +185,7 @@ export default function Team() {
     if (dragged && target && dragged.id !== target.id) {
       const updated = {
         ...dragged,
-        reportsTo: target.id,
-        level: Math.min(target.level + 1, 3)
+        reportsTo: target.id
       };
       saveMemberCtx(updated);
     }
@@ -260,7 +258,7 @@ export default function Team() {
       if (!isNaN(numA) && !isNaN(numB) && numA !== numB) {
         return numA - numB;
       }
-      return (a.level || 0) - (b.level || 0);
+      return (a.name || '').localeCompare(b.name || '');
     });
   }, [filtered]);
 
@@ -382,7 +380,6 @@ export default function Team() {
                 <th style={{ padding: '14px 16px', fontWeight: 600 }}>Member & Role</th>
                 <th style={{ padding: '14px 16px', fontWeight: 600 }}>Department</th>
                 <th style={{ padding: '14px 16px', fontWeight: 600 }}>Email</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Level</th>
                 <th style={{ padding: '14px 16px', fontWeight: 600, textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
@@ -420,10 +417,7 @@ export default function Team() {
                     </td>
                     <td style={{ padding: '14px 16px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                       {member.email || '-'}
-                    </td>
-                    <td style={{ padding: '14px 16px' }}>
-                      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>Level {member.level !== undefined ? member.level : '-'}</div>
-                      {parent && <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Reports to {parent.name.split(' ')[0]}</div>}
+                      {parent && <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>Reports to: {parent.name}</div>}
                     </td>
                     <td style={{ padding: '14px 16px', textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                       {currentUser?.isAdmin ? (
@@ -491,7 +485,7 @@ export default function Team() {
               </div>
               {rootNodes.length === 0 && (
                 <div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-                  No top-level organization nodes found. Ensure at least one member is level 0 (President) or has reportsTo set to None.
+                  No organization hierarchy found. Ensure at least one member has reportsTo set to None.
                 </div>
               )}
             </div>
@@ -516,23 +510,12 @@ export default function Team() {
               <input className="form-input" value={form.role || ''} onChange={(e) => handleChange('role', e.target.value)} placeholder="e.g. Events Officer" />
             </div>
           </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Department</label>
-              <select className="form-select" value={form.department || ''} onChange={(e) => handleChange('department', e.target.value)}>
-                <option value="">Select department</option>
-                {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
-              </select>
-            </div>
-            <div className="form-group">
-              <label>Level</label>
-              <select className="form-select" value={form.level ?? ''} onChange={(e) => handleChange('level', e.target.value)}>
-                <option value="0">0 — President</option>
-                <option value="1">1 — Vice President</option>
-                <option value="2">2 — Department Head</option>
-                <option value="3">3 — Member</option>
-              </select>
-            </div>
+          <div className="form-group" style={{ marginBottom: '16px' }}>
+            <label>Department</label>
+            <select className="form-select" value={form.department || ''} onChange={(e) => handleChange('department', e.target.value)}>
+              <option value="">Select department</option>
+              {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
+            </select>
           </div>
           <div className="form-row">
             <div className="form-group">
@@ -627,21 +610,9 @@ export default function Team() {
             <label>Skills (comma-separated)</label>
             <input className="form-input" value={form.skills || ''} onChange={(e) => handleChange('skills', e.target.value)} placeholder="Leadership, Design, ..." />
           </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Year</label>
-              <select className="form-select" value={form.year || ''} onChange={(e) => handleChange('year', e.target.value)}>
-                <option value="">Select year</option>
-                <option value="1st Year">1st Year</option>
-                <option value="2nd Year">2nd Year</option>
-                <option value="3rd Year">3rd Year</option>
-                <option value="4th Year">4th Year</option>
-              </select>
-            </div>
-            <div className="form-group">
-              <label>Faculty</label>
-              <input className="form-input" value={form.faculty || ''} onChange={(e) => handleChange('faculty', e.target.value)} placeholder="e.g. Computer Science" />
-            </div>
+          <div className="form-group" style={{ marginBottom: '16px' }}>
+            <label>Faculty</label>
+            <input className="form-input" value={form.faculty || ''} onChange={(e) => handleChange('faculty', e.target.value)} placeholder="e.g. Computer Science" />
           </div>
           <div className="form-group">
             <label>Reports To (Member ID)</label>

@@ -36,12 +36,10 @@ export default function Applications() {
       email: app.email,
       department: app.department,
       role: 'Officer',
-      level: '3', // Default: Member
       username: generatedUsername,
       phone: '',
       bio: `Joined via public Student Union application. Interest: ${app.reason || 'None provided'}`,
       skills: '',
-      year: '1st Year',
       faculty: '',
       reportsTo: ''
     });
@@ -59,7 +57,6 @@ export default function Applications() {
       name: approvalForm.name,
       role: approvalForm.role,
       department: approvalForm.department,
-      level: parseInt(approvalForm.level),
       email: approvalForm.email,
       phone: approvalForm.phone,
       username: approvalForm.username.trim() || 'member',
@@ -67,7 +64,6 @@ export default function Applications() {
       skills: approvalForm.skills
         ? approvalForm.skills.split(',').map((s) => s.trim()).filter(Boolean)
         : [],
-      year: approvalForm.year,
       faculty: approvalForm.faculty,
       reportsTo: approvalForm.reportsTo || null,
       avatar: '',
@@ -408,23 +404,12 @@ export default function Applications() {
             </div>
           </div>
 
-          <div className="form-row">
-            <div className="form-group">
-              <label>Department</label>
-              <select className="form-select" value={approvalForm.department || ''} onChange={(e) => handleApprovalChange('department', e.target.value)}>
-                <option value="">Select department</option>
-                {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
-              </select>
-            </div>
-            <div className="form-group">
-              <label>Hierarchy Level</label>
-              <select className="form-select" value={approvalForm.level || '3'} onChange={(e) => handleApprovalChange('level', e.target.value)}>
-                <option value="0">0 — President</option>
-                <option value="1">1 — Vice President</option>
-                <option value="2">2 — Department Head</option>
-                <option value="3">3 — Team Member</option>
-              </select>
-            </div>
+          <div className="form-group" style={{ marginBottom: '16px' }}>
+            <label>Department</label>
+            <select className="form-select" value={approvalForm.department || ''} onChange={(e) => handleApprovalChange('department', e.target.value)}>
+              <option value="">Select department</option>
+              {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
+            </select>
           </div>
 
           <div className="form-row">
@@ -443,20 +428,9 @@ export default function Applications() {
             <input className="form-input" value={approvalForm.username || ''} onChange={(e) => handleApprovalChange('username', e.target.value)} />
           </div>
 
-          <div className="form-row">
-            <div className="form-group">
-              <label>Year</label>
-              <select className="form-select" value={approvalForm.year || ''} onChange={(e) => handleApprovalChange('year', e.target.value)}>
-                <option value="1st Year">1st Year</option>
-                <option value="2nd Year">2nd Year</option>
-                <option value="3rd Year">3rd Year</option>
-                <option value="4th Year">4th Year</option>
-              </select>
-            </div>
-            <div className="form-group">
-              <label>Faculty</label>
-              <input className="form-input" value={approvalForm.faculty || ''} onChange={(e) => handleApprovalChange('faculty', e.target.value)} placeholder="e.g. Engineering" />
-            </div>
+          <div className="form-group" style={{ marginBottom: '16px' }}>
+            <label>Faculty</label>
+            <input className="form-input" value={approvalForm.faculty || ''} onChange={(e) => handleApprovalChange('faculty', e.target.value)} placeholder="e.g. Engineering" />
           </div>
 
           <div className="form-group">
