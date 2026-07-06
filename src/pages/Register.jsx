@@ -8,24 +8,26 @@ export default function Register() {
 
   // Dynamically get unique departments, cities, and branches from database (settings collection + existing docs)
   const availableDepartments = useMemo(() => {
-    const fromSettings = settings.registration?.departments || [];
-    const fromDepts = departments.map(d => d.name).filter(Boolean);
-    const combined = Array.from(new Set([...fromSettings, ...fromDepts]));
-    if (combined.length > 0) return combined;
-    return ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General'];
-  }, [settings, departments]);
+    const fromSettings = settings.registration?.departments || settings.departments || [];
+    const fromDepts = departments.map(d => d && (d.name || d.title)).filter(Boolean);
+    const fromMembers = members.map(m => m && m.department).filter(Boolean);
+    const combined = Array.from(new Set([...fromSettings, ...fromDepts, ...fromMembers])).filter(Boolean);
+    return combined.length > 0 ? combined : ['General'];
+  }, [settings, departments, members]);
 
   const availableCities = useMemo(() => {
-    const fromSettings = settings.registration?.cities || [];
-    if (fromSettings.length > 0) return Array.from(new Set(fromSettings));
-    return ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
-  }, [settings]);
+    const fromSettings = settings.registration?.cities || settings.cities || [];
+    const fromMembers = members.map(m => m && m.city).filter(Boolean);
+    const combined = Array.from(new Set([...fromSettings, ...fromMembers])).filter(Boolean);
+    return combined.length > 0 ? combined : ['Tashkent'];
+  }, [settings, members]);
 
   const availableBranches = useMemo(() => {
-    const fromSettings = settings.registration?.branches || [];
-    if (fromSettings.length > 0) return Array.from(new Set(fromSettings));
-    return ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
-  }, [settings]);
+    const fromSettings = settings.registration?.branches || settings.branches || [];
+    const fromMembers = members.map(m => m && m.branch).filter(Boolean);
+    const combined = Array.from(new Set([...fromSettings, ...fromMembers])).filter(Boolean);
+    return combined.length > 0 ? combined : ['Main Campus'];
+  }, [settings, members]);
 
   const [form, setForm] = useState({
     name: '',

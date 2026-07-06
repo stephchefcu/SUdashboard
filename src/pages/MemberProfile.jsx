@@ -49,7 +49,7 @@ const DEFAULT_ADMIN_FALLBACK = {
 export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
-  const { members = [], currentUser, saveMember, settings } = useData();
+  const { members = [], currentUser, saveMember, settings, departments = [] } = useData();
 
   const isMyProfile = !memberId || memberId === 'profile' || memberId === 'me' || memberId === currentUser?.id || memberId === currentUser?.uid;
   const currentAdmin = currentUser || DEFAULT_ADMIN_FALLBACK;
@@ -72,31 +72,28 @@ export default function MemberProfile() {
 
   const canEdit = isMyProfile || currentUser?.isAdmin;
 
-  // Dropdown options from database settings (matching registration)
-  const availableDepartments = settings?.departments || [
-    'Executive',
-    'Events',
-    'PR & Media',
-    'Academic',
-    'Welfare',
-    'Sports',
-    'Finance',
-    'General',
-  ];
-  const availableCities = settings?.cities || [
-    'Tashkent',
-    'Samarkand',
-    'Bukhara',
-    'Fergana',
-    'Namangan',
-    'Andijan',
-  ];
-  const availableBranches = settings?.branches || [
-    'Main Campus',
-    'North Campus',
-    'South Campus',
-    'City Center',
-  ];
+  // Dynamically extract unique departments, cities, and branches from existing info in DB (members, departments, settings)
+  const availableDepartments = useMemo(() => {
+    const fromSettings = settings?.registration?.departments || settings?.departments || [];
+    const fromDepts = departments.map(d => d && (d.name || d.title)).filter(Boolean);
+    const fromMembers = members.map(m => m && m.department).filter(Boolean);
+    const combined = Array.from(new Set([...fromSettings, ...fromDepts, ...fromMembers])).filter(Boolean);
+    return combined.length > 0 ? combined : ['General'];
+  }, [settings, departments, members]);
+
+  const availableCities = useMemo(() => {
+    const fromSettings = settings?.registration?.cities || settings?.cities || [];
+    const fromMembers = members.map(m => m && m.city).filter(Boolean);
+    const combined = Array.from(new Set([...fromSettings, ...fromMembers])).filter(Boolean);
+    return combined.length > 0 ? combined : ['Tashkent'];
+  }, [settings, members]);
+
+  const availableBranches = useMemo(() => {
+    const fromSettings = settings?.registration?.branches || settings?.branches || [];
+    const fromMembers = members.map(m => m && m.branch).filter(Boolean);
+    const combined = Array.from(new Set([...fromSettings, ...fromMembers])).filter(Boolean);
+    return combined.length > 0 ? combined : ['Main Campus'];
+  }, [settings, members]);
 
   // Edit State (Matching exact registration structure)
   const [isEditing, setIsEditing] = useState(false);

@@ -19,8 +19,19 @@ export default function Team() {
     currentUser
   } = useData();
 
-  const cities = settings.registration?.cities || ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
-  const branches = settings.registration?.branches || ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
+  const cities = useMemo(() => {
+    const fromSettings = settings.registration?.cities || settings.cities || [];
+    const fromMembers = members.map(m => m && m.city).filter(Boolean);
+    const combined = Array.from(new Set([...fromSettings, ...fromMembers])).filter(Boolean);
+    return combined.length > 0 ? combined : ['Tashkent'];
+  }, [settings, members]);
+
+  const branches = useMemo(() => {
+    const fromSettings = settings.registration?.branches || settings.branches || [];
+    const fromMembers = members.map(m => m && m.branch).filter(Boolean);
+    const combined = Array.from(new Set([...fromSettings, ...fromMembers])).filter(Boolean);
+    return combined.length > 0 ? combined : ['Main Campus'];
+  }, [settings, members]);
 
   const [activeDept, setActiveDept] = useState('All');
   const [selectedBranch, setSelectedBranch] = useState('All');

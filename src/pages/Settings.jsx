@@ -1,16 +1,23 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useData } from '../context/DataContext';
 import { LuPlus, LuTrash2, LuSave, LuCheck, LuSettings, LuMapPin, LuBuilding2, LuBriefcase } from 'react-icons/lu';
 import { generateId } from '../utils/helpers';
 
 export default function Settings() {
-  const { settings = {}, saveSetting, isCloudConnected, departments = [], saveDepartment, deleteDepartment } = useData();
+  const { settings = {}, saveSetting, isCloudConnected, departments = [], saveDepartment, deleteDepartment, members = [] } = useData();
 
-  const regSettings = settings.registration || {
-    cities: ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'],
-    branches: ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'],
-    departments: ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General']
-  };
+  const regSettings = useMemo(() => {
+    if (settings.registration) return settings.registration;
+    const fromMembersCities = members.map(m => m && m.city).filter(Boolean);
+    const fromMembersBranches = members.map(m => m && m.branch).filter(Boolean);
+    const fromMembersDepts = members.map(m => m && m.department).filter(Boolean);
+    const fromDepts = departments.map(d => d && (d.name || d.title)).filter(Boolean);
+    return {
+      cities: Array.from(new Set(fromMembersCities)),
+      branches: Array.from(new Set(fromMembersBranches)),
+      departments: Array.from(new Set([...fromDepts, ...fromMembersDepts]))
+    };
+  }, [settings, members, departments]);
 
   const [cities, setCities] = useState([]);
   const [branches, setBranches] = useState([]);
