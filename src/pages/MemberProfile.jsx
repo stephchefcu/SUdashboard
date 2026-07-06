@@ -20,7 +20,7 @@ import {
   LuUpload,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
-import { getInitials, formatDate } from '../utils/helpers';
+import { getInitials, formatDate, compressImage } from '../utils/helpers';
 
 const DEFAULT_ADMIN_FALLBACK = {
   id: 'member-suadmin',
@@ -137,19 +137,21 @@ export default function MemberProfile() {
     setIsEditing(true);
   };
 
-  const handleImageUpload = (e) => {
+  const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        setAvatarError('Image size must be under 2MB');
+      if (file.size > 5 * 1024 * 1024) {
+        setAvatarError('Image size must be under 5MB');
         return;
       }
       setAvatarError('');
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setEditForm(prev => ({ ...prev, avatar: reader.result }));
-      };
-      reader.readAsDataURL(file);
+      try {
+        const compressed = await compressImage(file, 400, 0.7);
+        setEditForm(prev => ({ ...prev, avatar: compressed }));
+      } catch (err) {
+        console.error('Image compression error:', err);
+        setAvatarError('Failed to process image');
+      }
     }
   };
 

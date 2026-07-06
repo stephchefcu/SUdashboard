@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
+import { compressImage } from '../utils/helpers';
 
 export default function Register() {
   const { departments = [], members = [], settings = {}, register } = useData();
@@ -119,18 +120,20 @@ export default function Register() {
     }
   };
 
-  const handleImageUpload = (e) => {
+  const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 2 * 1024 * 1024) {
         setErrors(prev => ({ ...prev, avatar: 'Image size must be under 2MB' }));
         return;
       }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        handleChange('avatar', reader.result);
-      };
-      reader.readAsDataURL(file);
+      try {
+        const compressed = await compressImage(file, 400, 0.7);
+        handleChange('avatar', compressed);
+      } catch (err) {
+        console.error('Image compression error:', err);
+        setErrors(prev => ({ ...prev, avatar: 'Failed to process image' }));
+      }
     }
   };
 
