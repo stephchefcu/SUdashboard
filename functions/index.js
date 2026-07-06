@@ -25,6 +25,7 @@ exports.registerUser = onCall(async (request) => {
     }
 
     const db = admin.firestore();
+    const nameClean = name.trim();
     const emailClean = email.trim();
     const emailLower = emailClean.toLowerCase();
     const usernameClean = username.trim();
