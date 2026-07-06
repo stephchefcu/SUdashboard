@@ -6,7 +6,13 @@ service cloud.firestore {
       return request.auth != null;
     }
     function isAdmin() {
-      return isAuthenticated() && request.auth.token.admin == true;
+      return isAuthenticated() && (
+        request.auth.token.admin == true ||
+        request.auth.token.email == 'admin@su.edu' ||
+        (exists(/databases/$(database)/documents/members/$(request.auth.uid)) &&
+         (get(/databases/$(database)/documents/members/$(request.auth.uid)).data.isAdmin == true ||
+          get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role == 'Admin'))
+      );
     }
     function isOwner(uid) {
       return isAuthenticated() && request.auth.uid == uid;
@@ -26,7 +32,7 @@ service cloud.firestore {
     // Public member profiles
     match /members/{uid} {
       allow read: if true;
-      allow create: if isAdmin();
+      allow create: if isAdmin() || isAuthenticated();
       allow update: if isAdmin() || (isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin']));
       allow delete: if isAdmin();
     }
@@ -43,10 +49,14 @@ service cloud.firestore {
     }
 
     // Core organizational collections
-    // Read by anyone (so registration & public views work), write by admins only
     match /projects/{docId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAuthenticated() || isAdmin();
+      
+      match /tasks/{taskId} {
+        allow read: if true;
+        allow write: if isAuthenticated() || isAdmin();
+      }
     }
     match /events/{docId} {
       allow read: if true;
@@ -66,7 +76,8 @@ service cloud.firestore {
     }
     match /meetings/{docId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if isAuthenticated() || isAdmin();
+      allow delete: if isAdmin() || (isAuthenticated() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
     }
     match /settings/{docId} {
       allow read: if true;

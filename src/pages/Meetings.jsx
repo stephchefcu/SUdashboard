@@ -410,9 +410,11 @@ export default function Meetings() {
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
+                    disabled={!currentUser?.isAdmin && !editingMeeting}
                     className="form-input"
-                    style={{ width: '100%' }}
+                    style={{ width: '100%', opacity: (!currentUser?.isAdmin && !editingMeeting) ? 0.7 : 1 }}
                   >
+                    <option value="proposed">Proposed (Needs Approval)</option>
                     <option value="upcoming">Upcoming</option>
                     <option value="completed">Completed</option>
                     <option value="cancelled">Cancelled</option>

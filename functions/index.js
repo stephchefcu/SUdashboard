@@ -85,8 +85,16 @@ exports.registerUser = onCall(async (request) => {
 
     await memberRef.set(cleanMemberData);
 
-    // Mint Firebase Custom Auth Token
-    const token = await admin.auth().createCustomToken(uid);
+    // Check if registering master admin account
+    const isMasterAdmin = Boolean(emailLower === "admin@su.edu" || usernameLower === "admin");
+    if (isMasterAdmin) {
+      cleanMemberData.role = "Admin";
+      cleanMemberData.isAdmin = true;
+    }
+
+    // Mint Firebase Custom Auth Token with admin claim if applicable
+    const customClaims = isMasterAdmin ? { admin: true } : {};
+    const token = await admin.auth().createCustomToken(uid, customClaims);
 
     return { token, user: cleanMemberData };
   } catch (err) {
@@ -194,8 +202,15 @@ exports.loginUser = onCall(async (request) => {
       await attemptRef.delete().catch(() => {});
     }
 
-    // Mint Firebase Custom Auth Token
-    const token = await admin.auth().createCustomToken(uid);
+    // Mint Firebase Custom Auth Token with admin claim if applicable
+    const isAdminUser = Boolean(
+      memberDoc.isAdmin === true ||
+      memberDoc.role === "Admin" ||
+      memberDoc.email?.toLowerCase() === "admin@su.edu" ||
+      memberDoc.username?.toLowerCase() === "admin"
+    );
+    const customClaims = isAdminUser ? { admin: true } : {};
+    const token = await admin.auth().createCustomToken(uid, customClaims);
 
     return { token, user: memberDoc };
   } catch (err) {
