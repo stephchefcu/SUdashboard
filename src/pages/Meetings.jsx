@@ -197,9 +197,10 @@ export default function Meetings() {
           >
             <option value="ALL">All Departments</option>
             <option value="General">General</option>
-            {departments.map((dep) => (
-              <option key={dep} value={dep}>{dep}</option>
-            ))}
+            {departments.map((dep) => {
+              const depName = typeof dep === 'object' ? (dep.name || dep.title || String(dep.id)) : dep;
+              return <option key={depName} value={depName}>{depName}</option>;
+            })}
           </select>
         </div>
       </div>
@@ -396,12 +397,11 @@ export default function Meetings() {
                   >
                     <option value="General">General</option>
                     <option value="All Departments">All Departments</option>
-                    <option value="Executive">Executive</option>
-                    <option value="Events">Events</option>
-                    <option value="Marketing">Marketing</option>
-                    <option value="Finance">Finance</option>
-                    <option value="Welfare">Welfare</option>
-                    <option value="Academic">Academic</option>
+                    {departments.map((dep) => {
+                      const depName = typeof dep === 'object' ? (dep.name || dep.title || String(dep.id)) : dep;
+                      if (depName === 'General' || depName === 'All Departments') return null;
+                      return <option key={depName} value={depName}>{depName}</option>;
+                    })}
                   </select>
                 </div>
 
