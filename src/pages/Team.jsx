@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LuSearch, LuPlus, LuTriangleAlert, LuPencil, LuTrash2 } from 'react-icons/lu';
 import TeamCard from '../components/TeamCard';
@@ -23,101 +23,17 @@ export default function Team() {
   const branches = settings.registration?.branches || ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
 
   const [activeDept, setActiveDept] = useState('All');
+  const [selectedBranch, setSelectedBranch] = useState('All');
+  const [selectedCity, setSelectedCity] = useState('All');
   const [search, setSearch] = useState('');
-  const [view, setView] = useState('list'); // 'list' | 'grid' | 'org'
+  const [view, setView] = useState(() => (currentUser?.isAdmin ? 'list' : 'grid')); // 'list' | 'grid'
   const navigate = useNavigate();
 
-  // Root nodes for org tree: members who do not report to anyone or report to an invalid parent
-  const rootNodes = useMemo(() => {
-    return members.filter(m => !m.reportsTo || !members.some(parent => parent.id === m.reportsTo));
-  }, [members]);
-
-  const renderTree = (node, level = 0) => {
-    const children = members.filter(m => m.reportsTo === node.id);
-    
-    return (
-      <div 
-        key={node.id} 
-        style={{ 
-          display: 'flex', 
-          flexDirection: 'column', 
-          alignItems: 'center', 
-          position: 'relative',
-          flexGrow: 1
-        }}
-      >
-        {/* Top vertical connector line to parent */}
-        {level > 0 && (
-          <div style={{
-            position: 'absolute',
-            top: 0,
-            width: '2px',
-            height: '24px',
-            background: 'var(--border-subtle)'
-          }} />
-        )}
-
-        {/* Team Member Card */}
-        <div 
-          style={{ position: 'relative', zIndex: 10 }}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            const draggedId = e.dataTransfer.getData('text/plain');
-            if (draggedId && draggedId !== node.id) {
-              handleDropMemberOnMember(draggedId, node.id);
-            }
-          }}
-        >
-          <TeamCard
-            member={node}
-            onEdit={(currentUser?.isAdmin || currentUser?.id === node.id) ? openEdit : undefined}
-            onDelete={currentUser?.isAdmin ? setDeleteConfirm : undefined}
-            onClick={(m) => navigate(`/app/team/${m.id}`)}
-          />
-        </div>
-
-        {/* Bottom vertical connector to children */}
-        {children.length > 0 && (
-          <div style={{
-            width: '2px',
-            height: '24px',
-            background: 'var(--border-subtle)'
-          }} />
-        )}
-
-        {/* Children Nodes Container */}
-        {children.length > 0 && (
-          <div style={{ 
-            display: 'flex', 
-            justifyContent: 'center', 
-            gap: '24px',
-            position: 'relative',
-            paddingTop: '24px'
-          }}>
-            {children.map((child, index) => {
-              // Sibling horizontal line connecting them
-              return (
-                <div key={child.id} style={{ display: 'flex', position: 'relative' }}>
-                  {children.length > 1 && (
-                    <div style={{
-                      position: 'absolute',
-                      top: '-24px',
-                      left: index === 0 ? '50%' : '0',
-                      right: index === children.length - 1 ? '50%' : '0',
-                      height: '2px',
-                      background: 'var(--border-subtle)'
-                    }} />
-                  )}
-                  {renderTree(child, level + 1)}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    );
-  };
+  useEffect(() => {
+    if (!currentUser?.isAdmin && view === 'list') {
+      setView('grid');
+    }
+  }, [currentUser, view]);
 
   // Member Modals & Form State
   const [modalOpen, setModalOpen] = useState(false);
@@ -237,22 +153,31 @@ export default function Team() {
 
   const deptFilters = useMemo(() => {
     const list = Array.isArray(departments) ? departments.map(d => d.name) : [];
-    return ['All', ...Array.from(new Set(list))];
-  }, [departments]);
+    const uniqueDepts = Array.from(new Set(list));
+    const filters = ['All'];
+    if (currentUser?.department) {
+      filters.push('My Department');
+    }
+    return [...filters, ...uniqueDepts];
+  }, [departments, currentUser]);
 
   const filtered = useMemo(() => {
     return members.filter((m) => {
-      const matchesDept = activeDept === 'All' || m.department === activeDept;
+      const matchesDept =
+        activeDept === 'All'
+          ? true
+          : activeDept === 'My Department'
+          ? m.department === currentUser?.department
+          : m.department === activeDept;
+      const matchesBranch = selectedBranch === 'All' || m.branch === selectedBranch;
+      const matchesCity = selectedCity === 'All' || m.city === selectedCity;
       const matchesSearch =
         (m.name || '').toLowerCase().includes(search.toLowerCase()) ||
-        (m.role || '').toLowerCase().includes(search.toLowerCase());
-      return matchesDept && matchesSearch;
+        (m.role || '').toLowerCase().includes(search.toLowerCase()) ||
+        (m.department || '').toLowerCase().includes(search.toLowerCase());
+      return matchesDept && matchesBranch && matchesCity && matchesSearch;
     });
-  }, [members, activeDept, search]);
-
-
-
-
+  }, [members, activeDept, selectedBranch, selectedCity, search, currentUser]);
 
   const sortedFiltered = useMemo(() => {
     return [...filtered].sort((a, b) => {
@@ -269,7 +194,7 @@ export default function Team() {
     <div>
       <div className="page-header">
         <h1>Team & Organization</h1>
-        <p>Meet the Student Union Team and explore the organizational structure.</p>
+        <p>Meet the Student Union Team and explore our community across campuses.</p>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
@@ -279,10 +204,78 @@ export default function Team() {
               key={dept}
               className={`filter-btn ${activeDept === dept ? 'active' : ''}`}
               onClick={() => setActiveDept(dept)}
+              style={dept === 'My Department' ? { border: '1px solid var(--accent-start)', fontWeight: 600 } : {}}
             >
               {dept}
             </button>
           ))}
+        </div>
+
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', padding: '10px 16px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+          <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Sort & Filter:</span>
+          <select
+            value={selectedBranch}
+            onChange={(e) => setSelectedBranch(e.target.value)}
+            style={{
+              padding: '6px 10px',
+              borderRadius: '6px',
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--bg-tertiary)',
+              color: 'var(--text-primary)',
+              fontSize: '0.82rem',
+              fontWeight: 500,
+              outline: 'none',
+              cursor: 'pointer'
+            }}
+          >
+            <option value="All">All Branches ({branches.length})</option>
+            {branches.map(b => (
+              <option key={b} value={b}>{b}</option>
+            ))}
+          </select>
+
+          <select
+            value={selectedCity}
+            onChange={(e) => setSelectedCity(e.target.value)}
+            style={{
+              padding: '6px 10px',
+              borderRadius: '6px',
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--bg-tertiary)',
+              color: 'var(--text-primary)',
+              fontSize: '0.82rem',
+              fontWeight: 500,
+              outline: 'none',
+              cursor: 'pointer'
+            }}
+          >
+            <option value="All">All Cities ({cities.length})</option>
+            {cities.map(c => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+
+          {(selectedBranch !== 'All' || selectedCity !== 'All' || activeDept !== 'All' || search) && (
+            <button
+              onClick={() => {
+                setSelectedBranch('All');
+                setSelectedCity('All');
+                setActiveDept('All');
+                setSearch('');
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--accent-start)',
+                fontSize: '0.8rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                padding: '4px 8px'
+              }}
+            >
+              Reset Filters
+            </button>
+          )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
@@ -318,23 +311,19 @@ export default function Team() {
             )}
 
             <div className="view-toggle">
-              <button
-                className={`view-toggle-btn ${view === 'list' ? 'active' : ''}`}
-                onClick={() => setView('list')}
-              >
-                DB List
-              </button>
+              {currentUser?.isAdmin && (
+                <button
+                  className={`view-toggle-btn ${view === 'list' ? 'active' : ''}`}
+                  onClick={() => setView('list')}
+                >
+                  DB List
+                </button>
+              )}
               <button
                 className={`view-toggle-btn ${view === 'grid' ? 'active' : ''}`}
                 onClick={() => setView('grid')}
               >
                 Grid
-              </button>
-              <button
-                className={`view-toggle-btn ${view === 'org' ? 'active' : ''}`}
-                onClick={() => setView('org')}
-              >
-                Org Chart
               </button>
             </div>
           </div>
@@ -351,15 +340,14 @@ export default function Team() {
         </div>
       </div>
 
-      {members.length === 0 ? (
-        <div className="empty-state" style={{ padding: 'var(--space-2xl) var(--space-md)', textAlign: 'center', background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px solid var(--border-subtle)', maxWidth: '500px', margin: '40px auto' }}>
-          <div style={{ fontSize: '2.5rem', marginBottom: '16px', color: 'var(--text-muted)' }}>👥</div>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 650, color: 'var(--text-primary)', marginBottom: '8px' }}>Your Student Union Team is empty</h3>
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginBottom: '20px', lineHeight: 1.5 }}>
-            No team members found matching your search or filters.
+      {sortedFiltered.length === 0 ? (
+        <div style={{ padding: '48px 24px', textAlign: 'center', background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px solid var(--border-subtle)', margin: '24px 0' }}>
+          <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px', letterSpacing: '-0.01em' }}>No team members found</h3>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>
+            No members match your selected department, branch, city, or search query.
           </p>
         </div>
-      ) : view === 'list' ? (
+      ) : view === 'list' && currentUser?.isAdmin ? (
         <div className="glass-panel" style={{ padding: '0', overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '700px' }}>
             <thead>
@@ -436,17 +424,10 @@ export default function Team() {
                   </tr>
                 );
               })}
-              {sortedFiltered.length === 0 && (
-                <tr>
-                  <td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                    No team members found matching your search.
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>
-      ) : view === 'grid' ? (
+      ) : (
         <div className="team-grid">
           {sortedFiltered.map((member, i) => (
             <TeamCard
@@ -459,27 +440,6 @@ export default function Team() {
               style={{ animationDelay: `${i * 60}ms` }}
             />
           ))}
-          {filtered.length === 0 && (
-            <div className="empty-state">
-              <h3>No members found</h3>
-              <p>Try adjusting your filters or search query.</p>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="org-chart" style={{ overflowX: 'auto', padding: '24px 0', width: '100%' }}>
-          <div style={{ display: 'inline-flex', minWidth: '100%', justifyContent: 'center', paddingBottom: '32px' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '48px' }}>
-                {rootNodes.map(root => renderTree(root, 0))}
-              </div>
-              {rootNodes.length === 0 && (
-                <div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-                  No organization hierarchy found. Ensure at least one member has reportsTo set to None.
-                </div>
-              )}
-            </div>
-          </div>
         </div>
       )}
 

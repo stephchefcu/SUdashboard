@@ -294,11 +294,9 @@ export function DataProvider({ children }) {
   // Firebase Firestore real-time subscriptions
   useEffect(() => {
     if (!isFirebaseConfigured || !db) {
-      setLoading(false);
       return;
     }
 
-    setLoading(true);
     const unsubMembers = onSnapshot(collection(db, 'members'), (snap) => {
       const list = snap.docs.map((d) => {
         const { year: _y, level: _l, bio: _b, ...cleanM } = d.data();
@@ -350,11 +348,9 @@ export function DataProvider({ children }) {
         setDepartments(list);
         setLocal('su-departments', list);
       }
-      setLoading(false);
     }, (err) => {
       setError(err.message);
       console.error('Firestore subscription error (departments):', err);
-      setLoading(false);
     });
 
     const unsubEventTypes = onSnapshot(collection(db, 'eventTypes'), (snap) => {
