@@ -1,93 +1,142 @@
-import { 
-  signInWithCustomToken, 
-  signOut, 
-  onAuthStateChanged 
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+  updatePassword,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
+  sendPasswordResetEmail,
 } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { auth, functions, isFirebaseConfigured } from './config';
+import { auth, db, functions, isFirebaseConfigured } from './config';
 
 /**
- * Register a new account via Cloud Function and sign in with custom token.
+ * Register a new account with Firebase Auth, then create a pending application.
+ * The user is NOT granted access on sign-up: they are signed out immediately
+ * and can only log in once an admin approves them (sets the `approved` claim).
  */
 export async function registerAccount(data) {
-  if (!isFirebaseConfigured || !functions || !auth) {
+  if (!isFirebaseConfigured || !auth || !db) {
     throw new Error('Firebase is not configured. Please add credentials in .env file.');
   }
+  const { email, password } = data;
+  let cred;
   try {
-    const registerFn = httpsCallable(functions, 'registerUser');
-    const result = await registerFn(data);
-    const { token, user, status, message } = result.data || {};
-    
-    if (status === 'pending' && !token) {
-      return { user, status: 'pending', message };
-    }
-
-    if (!token) {
-      throw new Error('Failed to generate authentication token.');
-    }
-    
-    await signInWithCustomToken(auth, token);
-    return { user, token, status: 'active' };
+    cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
   } catch (err) {
-    console.error('Registration error:', err);
+    if (err.code === 'auth/email-already-in-use') {
+      throw new Error('An account with this email already exists.');
+    }
+    if (err.code === 'auth/weak-password') {
+      throw new Error('Password must be at least 6 characters long.');
+    }
     throw new Error(err.message || 'Registration failed. Please try again.');
   }
+
+  const uid = cred.user.uid;
+  // Never persist secrets or client-claimed privilege into the application doc.
+  const { password: _p, confirmPassword: _cp, isAdmin: _a, ...profile } = data;
+
+  const applicationData = {
+    ...profile,
+    id: uid,
+    uid,
+    email: email.trim(),
+    emailLowerCase: email.trim().toLowerCase(),
+    status: 'pending',
+    isAdmin: false,
+    date: new Date().toISOString().split('T')[0],
+    createdAt: new Date().toISOString(),
+  };
+
+  try {
+    await setDoc(doc(db, 'applications', uid), applicationData);
+  } finally {
+    // Access is granted only after approval, so end the session now.
+    await signOut(auth).catch(() => {});
+  }
+
+  return {
+    user: applicationData,
+    status: 'pending',
+    message: 'Your registration has been submitted to the Applications queue for review.',
+  };
 }
 
 /**
- * Log in to an existing account via Cloud Function and sign in with custom token.
+ * Log in with email + password. Blocks sign-in until the account has been
+ * approved (approved or admin custom claim).
  */
-export async function loginAccount(emailOrUsername, password) {
-  if (!isFirebaseConfigured || !functions || !auth) {
+export async function loginAccount(email, password) {
+  if (!isFirebaseConfigured || !auth) {
     throw new Error('Firebase is not configured. Please add credentials in .env file.');
   }
+  let cred;
   try {
-    const loginFn = httpsCallable(functions, 'loginUser');
-    const result = await loginFn({ emailOrUsername, password });
-    const { token, user } = result.data || {};
-    
-    if (!token) {
-      throw new Error('Failed to generate authentication token.');
-    }
-    
-    await signInWithCustomToken(auth, token);
-    return { user, token };
-  } catch (err) {
-    console.error('Login error:', err);
-    throw new Error(err.message || 'Invalid email/username or password.');
+    cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+  } catch {
+    throw new Error('Invalid email or password.');
   }
+
+  const tokenResult = await cred.user.getIdTokenResult();
+  const approved = tokenResult.claims.approved === true || tokenResult.claims.admin === true;
+  if (!approved) {
+    await signOut(auth).catch(() => {});
+    throw new Error('Your account is pending review by the Student Union Executive Board. You will be able to log in once your application is approved.');
+  }
+
+  return { user: { uid: cred.user.uid, email: cred.user.email } };
 }
 
-/**
- * Log out of the current account.
- */
 export async function logoutAccount() {
   if (!isFirebaseConfigured || !auth) {
     return;
   }
-  try {
-    await signOut(auth);
-  } catch (err) {
-    console.error('Logout error:', err);
-    throw new Error(err.message || 'Logout failed.');
-  }
+  await signOut(auth).catch((err) => console.error('Logout error:', err));
 }
 
 /**
- * Change account password via Cloud Function.
+ * Change the current user's password (requires the current password to reauth).
  */
 export async function changeAccountPassword(currentPassword, newPassword) {
+  if (!isFirebaseConfigured || !auth?.currentUser) {
+    throw new Error('You must be signed in to change your password.');
+  }
+  const user = auth.currentUser;
+  const credential = EmailAuthProvider.credential(user.email, currentPassword);
+  try {
+    await reauthenticateWithCredential(user, credential);
+  } catch {
+    throw new Error('Current password is incorrect.');
+  }
+  await updatePassword(user, newPassword);
+  return { success: true, message: 'Password updated successfully.' };
+}
+
+/**
+ * Send a password-reset email.
+ */
+export async function sendPasswordReset(email) {
+  if (!isFirebaseConfigured || !auth) {
+    throw new Error('Firebase is not configured.');
+  }
+  await sendPasswordResetEmail(auth, email.trim());
+  return { success: true };
+}
+
+/**
+ * Approve a pending applicant: creates their member profile and grants access
+ * (approved claim) via the admin-only approveMember Cloud Function.
+ */
+export async function approveMemberAccount(uid, memberData) {
   if (!isFirebaseConfigured || !functions) {
     throw new Error('Firebase is not configured.');
   }
-  try {
-    const changePwdFn = httpsCallable(functions, 'changePassword');
-    const result = await changePwdFn({ currentPassword, newPassword });
-    return result.data;
-  } catch (err) {
-    console.error('Change password error:', err);
-    throw new Error(err.message || 'Failed to update password.');
-  }
+  const approveFn = httpsCallable(functions, 'approveMember');
+  const result = await approveFn({ uid, memberData });
+  return result.data;
 }
 
 /**
@@ -97,49 +146,34 @@ export async function promoteMemberToAdmin(targetUid) {
   if (!isFirebaseConfigured || !functions) {
     throw new Error('Firebase is not configured.');
   }
-  try {
-    const promoteFn = httpsCallable(functions, 'promoteToAdmin');
-    const result = await promoteFn({ targetUid });
-    return result.data;
-  } catch (err) {
-    console.error('Promote to admin error:', err);
-    throw new Error(err.message || 'Failed to promote member to admin.');
-  }
+  const promoteFn = httpsCallable(functions, 'promoteToAdmin');
+  const result = await promoteFn({ targetUid });
+  return result.data;
 }
 
 /**
- * Subscribe to authentication state changes.
- * Returns an unsubscribe function.
+ * Subscribe to authentication state. Emits null when signed out, otherwise the
+ * uid/email plus approved/admin flags derived from custom claims.
  */
 export function subscribeToAuthState(callback) {
   if (!isFirebaseConfigured || !auth) {
     callback(null);
     return () => {};
   }
-  
+
   return onAuthStateChanged(auth, async (user) => {
     if (!user) {
       callback(null);
       return;
     }
     try {
-      // Force token refresh to get latest custom claims if needed, or get existing token result
-      const idTokenResult = await user.getIdTokenResult();
-      const isAdmin = idTokenResult.claims?.admin === true;
-      callback({
-        uid: user.uid,
-        email: user.email,
-        isAdmin,
-        authUser: user
-      });
+      const tokenResult = await user.getIdTokenResult();
+      const isAdmin = tokenResult.claims.admin === true;
+      const approved = tokenResult.claims.approved === true || isAdmin;
+      callback({ uid: user.uid, email: user.email, isAdmin, approved, authUser: user });
     } catch (err) {
       console.error('Error fetching token claims:', err);
-      callback({
-        uid: user.uid,
-        email: user.email,
-        isAdmin: false,
-        authUser: user
-      });
+      callback({ uid: user.uid, email: user.email, isAdmin: false, approved: false, authUser: user });
     }
   });
 }

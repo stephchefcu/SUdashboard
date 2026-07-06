@@ -17,24 +17,31 @@ service cloud.firestore {
     function isOwner(uid) {
       return isAuthenticated() && request.auth.uid == uid;
     }
+    // An authenticated user who has been approved by an admin (custom claim).
+    // Merely having a Firebase Auth account is NOT enough to access app data.
+    function isApproved() {
+      return isAuthenticated() && request.auth.token.approved == true;
+    }
 
     // Deny all by default
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Private user credentials collection (password hashes)
-    // Only accessible via Cloud Functions (Admin SDK)
+    // Legacy credentials collection (obsolete under Firebase Auth). Locked down;
+    // the reset script clears it. Kept as a defensive deny.
     match /users/{uid} {
       allow read, write: if false;
     }
 
     // Member profiles contain PII (email, phone, birthDate, telegram, ...), so
-    // reads require authentication. Logged-out pages use the public `directory`
-    // collection below, which holds only non-sensitive fields.
+    // reads require an approved account. Logged-out pages use the public
+    // `directory` collection below, which holds only non-sensitive fields.
+    // Member docs are created by the approveMember Cloud Function (Admin SDK);
+    // clients may only self-edit (owners) or be managed by admins.
     match /members/{uid} {
-      allow read: if isAuthenticated();
-      allow create: if isAdmin() || isAuthenticated();
+      allow read: if isApproved();
+      allow create: if isAdmin();
       allow update: if isAdmin() || (isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role']));
       allow delete: if isAdmin();
     }
@@ -50,10 +57,11 @@ service cloud.firestore {
     // Applications and Suggestions
     // Anyone can submit (create), but only admins can read, update, or delete
     match /applications/{docId} {
-      // Applications are created only by the registerUser Cloud Function
-      // (Admin SDK bypasses these rules). No direct client creates, so this
-      // closes a public spam/abuse write vector.
-      allow create: if false;
+      // A newly-registered user creates exactly one pending application, keyed
+      // by their own auth uid. They cannot self-approve (the `approved` claim
+      // is granted only by the admin-only approveMember Cloud Function).
+      allow create: if isAuthenticated() && request.auth.uid == docId
+                    && request.resource.data.status == 'pending';
       allow read, update, delete: if isAdmin();
     }
     match /suggestions/{docId} {
@@ -64,11 +72,11 @@ service cloud.firestore {
     // Core organizational collections
     match /projects/{docId} {
       allow read: if true;
-      allow write: if isAuthenticated() || isAdmin();
-      
+      allow write: if isApproved();
+
       match /tasks/{taskId} {
         allow read: if true;
-        allow write: if isAuthenticated() || isAdmin();
+        allow write: if isApproved();
       }
     }
     match /events/{docId} {
@@ -89,8 +97,8 @@ service cloud.firestore {
     }
     match /meetings/{docId} {
       allow read: if true;
-      allow create, update: if isAuthenticated() || isAdmin();
-      allow delete: if isAdmin() || (isAuthenticated() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
+      allow create, update: if isApproved();
+      allow delete: if isAdmin() || (isApproved() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
     }
     match /settings/{docId} {
       allow read: if true;

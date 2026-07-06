@@ -10,7 +10,7 @@ export default function Applications() {
     applications = [],
     saveApplication,
     members = [],
-    saveMember,
+    approveMember,
     departments = [],
     currentUser
   } = useData();
@@ -54,59 +54,48 @@ export default function Applications() {
     e.preventDefault();
     if (!selectedApp) return;
 
-    // Check if member already exists by email
-    const existingMember = (members || []).find(m => 
-      m.email && approvalForm.email && m.email.trim().toLowerCase() === approvalForm.email.trim().toLowerCase()
-    );
+    // The applicant's uid == their application id (Firebase Auth uid). The
+    // approveMember Cloud Function creates the member profile and grants access
+    // (sets the `approved` custom claim). Access is impossible before this.
+    const memberData = {
+      ...selectedApp,
+      name: approvalForm.name.trim(),
+      email: approvalForm.email.trim(),
+      username: approvalForm.username.trim(),
+      department: approvalForm.department,
+      role: approvalForm.role || 'Officer',
+      phone: approvalForm.phone.trim(),
+      faculty: approvalForm.faculty.trim(),
+      reportsTo: approvalForm.reportsTo || selectedApp.reportsTo || null,
+      skills: approvalForm.skills
+        ? approvalForm.skills.split(',').map(s => s.trim()).filter(Boolean)
+        : (Array.isArray(selectedApp.skills) ? selectedApp.skills : []),
+      telegram: selectedApp.telegram || '',
+      city: selectedApp.city || 'Tashkent',
+      branch: selectedApp.branch || 'Main Campus',
+      birthDate: selectedApp.birthDate || '',
+      currentSchool: selectedApp.currentSchool || '',
+      dreamUniversity: selectedApp.dreamUniversity || '',
+      major: selectedApp.major || approvalForm.faculty.trim() || '',
+      interests: Array.isArray(selectedApp.interests) ? selectedApp.interests : [],
+      socialLinks: selectedApp.socialLinks || { linkedin: '', instagram: '' },
+      avatar: selectedApp.avatar || '',
+      joinDate: selectedApp.joinDate || selectedApp.date || new Date().toISOString().split('T')[0],
+    };
+    // These are set server-side by approveMember; don't send them.
+    delete memberData.status;
+    delete memberData.isAdmin;
+    delete memberData.createdAt;
+    delete memberData.emailLowerCase;
 
-    if (existingMember) {
-      // Promote existing member
-      const updatedMember = {
-        ...existingMember,
-        name: approvalForm.name.trim() || existingMember.name,
-        department: approvalForm.department || existingMember.department,
-        role: approvalForm.role || 'Officer',
-        phone: approvalForm.phone.trim() || existingMember.phone || '',
-        faculty: approvalForm.faculty.trim() || existingMember.faculty || '',
-        skills: approvalForm.skills ? approvalForm.skills.split(',').map(s => s.trim()).filter(Boolean) : existingMember.skills || []
-      };
-      await saveMember(updatedMember);
-    } else {
-      // Create new member record
-      const memberId = selectedApp.id || selectedApp.uid || generateId('member');
-      const newMember = {
-        ...selectedApp,
-        id: memberId,
-        uid: memberId,
-        name: approvalForm.name.trim(),
-        email: approvalForm.email.trim(),
-        username: approvalForm.username.trim(),
-        department: approvalForm.department,
-        role: approvalForm.role || 'Officer',
-        phone: approvalForm.phone.trim(),
-        faculty: approvalForm.faculty.trim(),
-        skills: approvalForm.skills ? approvalForm.skills.split(',').map(s => s.trim()).filter(Boolean) : [],
-        telegram: selectedApp.telegram || '',
-        city: selectedApp.city || 'Tashkent',
-        branch: selectedApp.branch || 'Main Campus',
-        birthDate: selectedApp.birthDate || '',
-        currentSchool: selectedApp.currentSchool || '',
-        dreamUniversity: selectedApp.dreamUniversity || '',
-        major: selectedApp.major || approvalForm.faculty.trim() || '',
-        interests: selectedApp.interests || [],
-        socialLinks: selectedApp.socialLinks || { linkedin: '', instagram: '' },
-        avatar: selectedApp.avatar || '',
-        joinDate: selectedApp.joinDate || selectedApp.date || new Date().toISOString().split('T')[0],
-        status: 'active',
-        isAdmin: Boolean(approvalForm.role === 'Admin')
-      };
-      await saveMember(newMember);
+    try {
+      await approveMember(selectedApp.id, memberData);
+      setApprovalModalOpen(false);
+      setSelectedApp(null);
+    } catch (err) {
+      console.error('Approval failed:', err);
+      alert('Approval failed: ' + (err.message || 'Please try again.'));
     }
-
-    // Mark application as approved
-    await saveApplication({ ...selectedApp, status: 'approved' });
-    setApprovalModalOpen(false);
-    setSelectedApp(null);
   };
 
   const filtered = useMemo(() => {

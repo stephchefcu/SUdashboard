@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
-import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState } from '../firebase/auth';
+import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount } from '../firebase/auth';
 import {
   collection,
   doc,
@@ -127,7 +127,9 @@ export function DataProvider({ children }) {
   }, []);
 
   const currentUser = useMemo(() => {
-    if (!authState) {
+    // Only approved accounts count as "logged in" for the app. In cloud mode
+    // approval comes from the custom claim; local dev mode has no claims.
+    if (!authState || (isFirebaseConfigured && !authState.approved)) {
       return null;
     }
     const foundMember = members.find((m) => {
@@ -155,10 +157,12 @@ export function DataProvider({ children }) {
     };
   }, [authState, members]);
 
-  const login = useCallback(async (emailOrUsername, password) => {
-    const res = await loginAccount(emailOrUsername, password);
+  const login = useCallback(async (email, password) => {
+    const res = await loginAccount(email, password);
     return res.user;
   }, []);
+
+  const approveMember = useCallback((uid, memberData) => approveMemberAccount(uid, memberData), []);
 
   const register = useCallback(async (emailOrData, passwordArg, nameArg, additionalData = {}) => {
     let email, password, name, data;
@@ -392,10 +396,10 @@ export function DataProvider({ children }) {
     };
   }, []);
 
-  // The full members collection (with PII) is readable only when authenticated,
-  // so subscribe to it only once a user is logged in.
+  // The full members collection (with PII) is readable only by approved
+  // accounts, so subscribe to it only once the user is approved.
   useEffect(() => {
-    if (!isFirebaseConfigured || !db || !authState?.uid) {
+    if (!isFirebaseConfigured || !db || !authState?.approved) {
       return;
     }
 
@@ -412,7 +416,7 @@ export function DataProvider({ children }) {
     });
 
     return () => unsubMembers();
-  }, [authState?.uid]);
+  }, [authState?.approved]);
 
   // Applications and suggestions are admin-only reads (see firestore.rules).
   // Subscribe to them only for admins, so regular/logged-out users don't
@@ -687,6 +691,7 @@ export function DataProvider({ children }) {
     register,
     signUp: register,
     logout,
+    approveMember,
   }), [
     members, publicDirectory, projects, events, announcements, departments, eventTypes,
     applications, suggestions, meetings, settings, loading, error,
@@ -696,7 +701,7 @@ export function DataProvider({ children }) {
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
     subscribeTasks, saveTask, deleteTask, batchUpdateMembers, batchUpdateEvents,
-    login, register, logout,
+    login, register, logout, approveMember,
   ]);
 
   return (

@@ -195,10 +195,10 @@ export default function AdminPortal() {
 
           <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div className="form-group" style={{ margin: 0 }}>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Email or Username</label>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Email</label>
               <input
-                type="text"
-                placeholder="e.g. username or email@studentunion.edu"
+                type="email"
+                placeholder="you@university.edu"
                 value={username}
                 onChange={(e) => { setUsername(e.target.value); setAuthError(''); }}
                 style={{ margin: 0 }}
