@@ -55,9 +55,20 @@ export default function MemberProfile() {
   const currentAdmin = currentUser || DEFAULT_ADMIN_FALLBACK;
 
   const member = useMemo(() => {
-    if (isMyProfile) return currentAdmin;
-    return members.find((m) => m && (m.id === memberId || m.username === memberId)) || currentAdmin;
-  }, [members, memberId, isMyProfile, currentAdmin]);
+    if (isMyProfile) {
+      if (!currentUser) return DEFAULT_ADMIN_FALLBACK;
+      // ALWAYS extract info directly from database (members array)
+      const dbMember = members.find(m => m && (
+        m.id === currentUser.id ||
+        m.id === currentUser.uid ||
+        m.uid === currentUser.uid ||
+        (m.email && currentUser.email && m.email.toLowerCase() === currentUser.email.toLowerCase()) ||
+        (m.username && currentUser.username && m.username.toLowerCase() === currentUser.username.toLowerCase())
+      ));
+      return dbMember || currentUser || DEFAULT_ADMIN_FALLBACK;
+    }
+    return members.find((m) => m && (m.id === memberId || m.username === memberId || m.uid === memberId)) || currentAdmin;
+  }, [members, memberId, isMyProfile, currentUser, currentAdmin]);
 
   const canEdit = isMyProfile || currentUser?.isAdmin;
 
@@ -95,27 +106,35 @@ export default function MemberProfile() {
   const [avatarError, setAvatarError] = useState('');
 
   const handleOpenEdit = () => {
+    // Always extract latest info directly from db
+    const dbMember = members.find(m => m && (
+      m.id === member.id ||
+      m.uid === member.uid ||
+      (m.email && member.email && m.email.toLowerCase() === member.email.toLowerCase()) ||
+      (m.username && member.username && m.username.toLowerCase() === member.username.toLowerCase())
+    )) || member;
+
     setEditForm({
-      name: member.name || '',
-      username: member.username || '',
-      email: member.email || '',
-      phone: member.phone || '',
-      birthDate: member.birthDate || '',
-      department: member.department || availableDepartments[0] || 'General',
-      role: member.role || '',
-      reportsTo: member.reportsTo || null,
-      city: member.city || availableCities[0] || 'Tashkent',
-      branch: member.branch || availableBranches[0] || 'Main Campus',
-      currentSchool: member.currentSchool || '',
-      dreamUniversity: member.dreamUniversity || '',
-      major: member.major || member.faculty || '',
-      year: member.year || '',
-      level: member.level || '',
-      skills: Array.isArray(member.skills) ? member.skills.join(', ') : (member.skills || ''),
-      interests: Array.isArray(member.interests) ? member.interests.join(', ') : (member.interests || ''),
-      avatar: member.avatar || '',
-      socialLinkedin: member.socialLinks?.linkedin || member.linkedin || '',
-      socialInstagram: member.socialLinks?.instagram || member.instagram || ''
+      name: dbMember.name || '',
+      username: dbMember.username || '',
+      email: dbMember.email || '',
+      phone: dbMember.phone || '',
+      birthDate: dbMember.birthDate || '',
+      department: dbMember.department || availableDepartments[0] || 'General',
+      role: dbMember.role || '',
+      reportsTo: dbMember.reportsTo || null,
+      city: dbMember.city || availableCities[0] || 'Tashkent',
+      branch: dbMember.branch || availableBranches[0] || 'Main Campus',
+      currentSchool: dbMember.currentSchool || '',
+      dreamUniversity: dbMember.dreamUniversity || '',
+      major: dbMember.major || dbMember.faculty || '',
+      year: dbMember.year || '',
+      level: dbMember.level || '',
+      skills: Array.isArray(dbMember.skills) ? dbMember.skills.join(', ') : (dbMember.skills || ''),
+      interests: Array.isArray(dbMember.interests) ? dbMember.interests.join(', ') : (dbMember.interests || ''),
+      avatar: dbMember.avatar || '',
+      socialLinkedin: dbMember.socialLinks?.linkedin || dbMember.linkedin || '',
+      socialInstagram: dbMember.socialLinks?.instagram || dbMember.instagram || ''
     });
     setAvatarError('');
     setIsEditing(true);
