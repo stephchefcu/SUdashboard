@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState } from '../firebase/auth';
 import {
@@ -50,41 +50,41 @@ const defaultSuggestions = [
   { id: 'sug-2', name: 'Sarah Jenkins', email: 's.jenkins@uni.edu', topic: 'Events', message: 'Would love to see an inter-faculty sports tournament this spring!', date: new Date(Date.now() - 3600000 * 12).toISOString() }
 ];
 
+// Local-storage helpers (module scope: stable identity, no component state).
+const getLocal = (key, def) => {
+  try {
+    const purged = window.localStorage.getItem('su-storage-purged-v8');
+    if (!purged) {
+      window.localStorage.removeItem('su-members');
+      window.localStorage.removeItem('su-projects');
+      window.localStorage.removeItem('su-events');
+      window.localStorage.removeItem('su-announcements');
+      window.localStorage.removeItem('su-departments');
+      window.localStorage.removeItem('su-event-types');
+      window.localStorage.removeItem('su-applications');
+      window.localStorage.removeItem('su-suggestions');
+      window.localStorage.setItem('su-storage-purged-v8', 'true');
+      return def;
+    }
+    const item = window.localStorage.getItem(key);
+    if (item) {
+      return JSON.parse(item);
+    }
+    return def;
+  } catch {
+    return def;
+  }
+};
+
+const setLocal = (key, val) => {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(val));
+  } catch (err) {
+    console.warn('Error saving local:', err);
+  }
+};
+
 export function DataProvider({ children }) {
-  // Local fallback state
-  const getLocal = (key, def) => {
-    try {
-      const purged = window.localStorage.getItem('su-storage-purged-v8');
-      if (!purged) {
-        window.localStorage.removeItem('su-members');
-        window.localStorage.removeItem('su-projects');
-        window.localStorage.removeItem('su-events');
-        window.localStorage.removeItem('su-announcements');
-        window.localStorage.removeItem('su-departments');
-        window.localStorage.removeItem('su-event-types');
-        window.localStorage.removeItem('su-applications');
-        window.localStorage.removeItem('su-suggestions');
-        window.localStorage.setItem('su-storage-purged-v8', 'true');
-        return def;
-      }
-      const item = window.localStorage.getItem(key);
-      if (item) {
-        return JSON.parse(item);
-      }
-      return def;
-    } catch {
-      return def;
-    }
-  };
-
-  const setLocal = (key, val) => {
-    try {
-      window.localStorage.setItem(key, JSON.stringify(val));
-    } catch (err) {
-      console.warn('Error saving local:', err);
-    }
-  };
-
   const [members, setMembers] = useState(() => {
     const loaded = isFirebaseConfigured ? [] : getLocal('su-members', []);
     return loaded.map(m => {
@@ -154,12 +154,12 @@ export function DataProvider({ children }) {
     };
   }, [authState, members]);
 
-  const login = async (emailOrUsername, password) => {
+  const login = useCallback(async (emailOrUsername, password) => {
     const res = await loginAccount(emailOrUsername, password);
     return res.user;
-  };
+  }, []);
 
-  const register = async (emailOrData, passwordArg, nameArg, additionalData = {}) => {
+  const register = useCallback(async (emailOrData, passwordArg, nameArg, additionalData = {}) => {
     let email, password, name, data;
     if (typeof emailOrData === 'object' && emailOrData !== null) {
       email = emailOrData.email;
@@ -209,24 +209,24 @@ export function DataProvider({ children }) {
       const isMasterAdmin = Boolean(payload.email.toLowerCase() === 'admin@su.edu' || payload.username.toLowerCase() === 'admin');
       if (isMasterAdmin) {
         const adminMember = { ...payload, id: generateId('member'), role: 'Admin', isAdmin: true };
-        saveItem('members', adminMember, setMembers, members);
+        saveItem('members', adminMember, setMembers);
         setAuthState({ uid: adminMember.id, email: adminMember.email, displayName: adminMember.name, isAdmin: true });
         return { user: adminMember, status: 'active' };
       } else {
         const appDoc = { ...payload, id: generateId('app'), status: 'pending', date: new Date().toISOString().split('T')[0] };
-        saveItem('applications', appDoc, setApplications, applications);
+        saveItem('applications', appDoc, setApplications);
         return { user: appDoc, status: 'pending', message: 'Your registration has been submitted to the Applications queue for review.' };
       }
     }
 
     const res = await registerAccount(payload);
     return res;
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     await logoutAccount();
     setAuthState(null);
-  };
+  }, []);
 
   // Sync to localStorage when in fallback mode
   useEffect(() => {
@@ -413,7 +413,10 @@ export function DataProvider({ children }) {
   }, []);
 
   // ----- CRUD HELPERS -----
-  const saveItem = async (colName, item, localSetter) => {
+  // All handlers use functional state updates and stable setters, so they are
+  // wrapped in useCallback([]) to keep a stable identity across renders. This
+  // lets the context value memo below change only when actual data changes.
+  const saveItem = useCallback(async (colName, item, localSetter) => {
     localSetter((prev) => {
       const exists = prev.some((i) => i.id === item.id);
       const updated = exists
@@ -429,9 +432,9 @@ export function DataProvider({ children }) {
         console.warn(`Background Firestore save warning (${colName}):`, err);
       }
     }
-  };
+  }, []);
 
-  const deleteItem = async (colName, itemOrId, localSetter) => {
+  const deleteItem = useCallback(async (colName, itemOrId, localSetter) => {
     const id = typeof itemOrId === 'object' ? itemOrId.id : itemOrId;
     localSetter((prev) => {
       const updated = prev.filter((i) => i.id !== id);
@@ -445,14 +448,12 @@ export function DataProvider({ children }) {
         console.warn(`Background Firestore delete warning (${colName}):`, err);
       }
     }
-  };
+  }, []);
 
-  const saveMember = (m) => {
-    saveItem('members', m, setMembers, members);
-  };
-  const deleteMember = (m) => deleteItem('members', m, setMembers, members);
+  const saveMember = useCallback((m) => saveItem('members', m, setMembers), [saveItem]);
+  const deleteMember = useCallback((m) => deleteItem('members', m, setMembers), [deleteItem]);
 
-  const saveProject = (p) => {
+  const saveProject = useCallback((p) => {
     let updatedProject = p;
     if (p.status === 'done' && !p.completedAt) {
       updatedProject = { ...p, completedAt: new Date().toISOString() };
@@ -460,31 +461,31 @@ export function DataProvider({ children }) {
       const { completedAt: _, ...rest } = p;
       updatedProject = rest;
     }
-    saveItem('projects', updatedProject, setProjects, projects);
-  };
-  const deleteProject = (p) => deleteItem('projects', p, setProjects, projects);
+    saveItem('projects', updatedProject, setProjects);
+  }, [saveItem]);
+  const deleteProject = useCallback((p) => deleteItem('projects', p, setProjects), [deleteItem]);
 
-  const saveEvent = (e) => saveItem('events', e, setEvents, events);
-  const deleteEvent = (e) => deleteItem('events', e, setEvents, events);
+  const saveEvent = useCallback((e) => saveItem('events', e, setEvents), [saveItem]);
+  const deleteEvent = useCallback((e) => deleteItem('events', e, setEvents), [deleteItem]);
 
-  const saveAnnouncement = (a) => saveItem('announcements', a, setAnnouncements, announcements);
-  const deleteAnnouncement = (a) => deleteItem('announcements', a, setAnnouncements, announcements);
+  const saveAnnouncement = useCallback((a) => saveItem('announcements', a, setAnnouncements), [saveItem]);
+  const deleteAnnouncement = useCallback((a) => deleteItem('announcements', a, setAnnouncements), [deleteItem]);
 
-  const saveDepartment = (d) => saveItem('departments', d, setDepartments, departments);
-  const deleteDepartment = (d) => deleteItem('departments', d, setDepartments, departments);
+  const saveDepartment = useCallback((d) => saveItem('departments', d, setDepartments), [saveItem]);
+  const deleteDepartment = useCallback((d) => deleteItem('departments', d, setDepartments), [deleteItem]);
 
-  const saveEventType = (et) => saveItem('eventTypes', et, setEventTypes, eventTypes);
-  const deleteEventType = (et) => deleteItem('eventTypes', et, setEventTypes, eventTypes);
+  const saveEventType = useCallback((et) => saveItem('eventTypes', et, setEventTypes), [saveItem]);
+  const deleteEventType = useCallback((et) => deleteItem('eventTypes', et, setEventTypes), [deleteItem]);
 
-  const saveApplication = (app) => saveItem('applications', app, setApplications, applications);
-  const deleteApplication = (app) => deleteItem('applications', app, setApplications, applications);
+  const saveApplication = useCallback((app) => saveItem('applications', app, setApplications), [saveItem]);
+  const deleteApplication = useCallback((app) => deleteItem('applications', app, setApplications), [deleteItem]);
 
-  const saveSuggestion = (sug) => saveItem('suggestions', sug, setSuggestions);
-  const deleteSuggestion = (sug) => deleteItem('suggestions', sug, setSuggestions);
+  const saveSuggestion = useCallback((sug) => saveItem('suggestions', sug, setSuggestions), [saveItem]);
+  const deleteSuggestion = useCallback((sug) => deleteItem('suggestions', sug, setSuggestions), [deleteItem]);
 
-  const saveMeeting = (m) => saveItem('meetings', m, setMeetings);
+  const saveMeeting = useCallback((m) => saveItem('meetings', m, setMeetings), [saveItem]);
 
-  const saveSetting = async (docId, data) => {
+  const saveSetting = useCallback(async (docId, data) => {
     if (!isFirebaseConfigured || !db) {
       setSettings(prev => {
         const updated = { ...prev, [docId]: { ...(prev[docId] || {}), ...data } };
@@ -499,8 +500,8 @@ export function DataProvider({ children }) {
       console.error('Error saving setting:', err);
       throw err;
     }
-  };
-  const deleteMeeting = (m) => deleteItem('meetings', m, setMeetings);
+  }, []);
+  const deleteMeeting = useCallback((m) => deleteItem('meetings', m, setMeetings), [deleteItem]);
 
   useEffect(() => {
     if (departments && departments.length > 0) {
@@ -517,7 +518,7 @@ export function DataProvider({ children }) {
     }
   }, [departments]);
 
-  const subscribeTasks = (projectId, callback) => {
+  const subscribeTasks = useCallback((projectId, callback) => {
     if (isFirebaseConfigured && db) {
       return onSnapshot(collection(db, 'projects', String(projectId), 'tasks'), (snap) => {
         const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
@@ -531,9 +532,9 @@ export function DataProvider({ children }) {
       callback(localTasks.sort((a, b) => (a.order || 0) - (b.order || 0)));
       return () => {};
     }
-  };
+  }, []);
 
-  const saveTask = async (projectId, task) => {
+  const saveTask = useCallback(async (projectId, task) => {
     if (isFirebaseConfigured && db) {
       const docRef = doc(db, 'projects', String(projectId), 'tasks', String(task.id));
       await setDoc(docRef, task);
@@ -549,9 +550,9 @@ export function DataProvider({ children }) {
       }
       setLocal(`su-tasks-${projectId}`, nextTasks);
     }
-  };
+  }, []);
 
-  const deleteTask = async (projectId, taskId) => {
+  const deleteTask = useCallback(async (projectId, taskId) => {
     if (isFirebaseConfigured && db) {
       const docRef = doc(db, 'projects', String(projectId), 'tasks', String(taskId));
       await deleteDoc(docRef);
@@ -560,9 +561,9 @@ export function DataProvider({ children }) {
       const nextTasks = currentTasks.filter(t => t.id !== taskId);
       setLocal(`su-tasks-${projectId}`, nextTasks);
     }
-  };
+  }, []);
 
-  const batchUpdateItems = async (colName, itemsToUpdate, localSetter) => {
+  const batchUpdateItems = useCallback(async (colName, itemsToUpdate, localSetter) => {
     if (!itemsToUpdate || itemsToUpdate.length === 0) return;
     if (isFirebaseConfigured && db) {
       try {
@@ -586,63 +587,76 @@ export function DataProvider({ children }) {
         return updated;
       });
     }
-  };
+  }, []);
 
-  const batchUpdateMembers = (items) => batchUpdateItems('members', items, setMembers);
-  const batchUpdateEvents = (items) => batchUpdateItems('events', items, setEvents);
+  const batchUpdateMembers = useCallback((items) => batchUpdateItems('members', items, setMembers), [batchUpdateItems]);
+  const batchUpdateEvents = useCallback((items) => batchUpdateItems('events', items, setEvents), [batchUpdateItems]);
 
   // Note: auto-archiving of completed projects is handled server-side by the
   // archiveCompletedProjects scheduled Cloud Function (runs hourly), rather
   // than a client-side interval that fires in every open tab.
 
+  // Memoize the context value so consumers only re-render when actual data
+  // changes, not on every provider render. All handlers have stable identity
+  // (useCallback), so the value changes only when a state slice changes.
+  const value = useMemo(() => ({
+    members,
+    projects,
+    events,
+    announcements,
+    departments,
+    eventTypes,
+    applications,
+    loading,
+    error,
+    isCloudConnected: isFirebaseConfigured && !!db,
+    saveMember,
+    deleteMember,
+    saveProject,
+    deleteProject,
+    saveEvent,
+    deleteEvent,
+    saveAnnouncement,
+    deleteAnnouncement,
+    saveDepartment,
+    deleteDepartment,
+    saveEventType,
+    deleteEventType,
+    saveApplication,
+    deleteApplication,
+    suggestions,
+    saveSuggestion,
+    deleteSuggestion,
+    meetings,
+    saveMeeting,
+    deleteMeeting,
+    settings,
+    saveSetting,
+    subscribeTasks,
+    saveTask,
+    deleteTask,
+    batchUpdateMembers,
+    batchUpdateEvents,
+    currentUser,
+    authLoading,
+    login,
+    register,
+    signUp: register,
+    logout,
+  }), [
+    members, projects, events, announcements, departments, eventTypes,
+    applications, suggestions, meetings, settings, loading, error,
+    currentUser, authLoading,
+    saveMember, deleteMember, saveProject, deleteProject, saveEvent, deleteEvent,
+    saveAnnouncement, deleteAnnouncement, saveDepartment, deleteDepartment,
+    saveEventType, deleteEventType, saveApplication, deleteApplication,
+    saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
+    subscribeTasks, saveTask, deleteTask, batchUpdateMembers, batchUpdateEvents,
+    login, register, logout,
+  ]);
+
   return (
-    <DataContext.Provider
-      value={{
-        members,
-        projects,
-        events,
-        announcements,
-        departments,
-        eventTypes,
-        applications,
-        loading,
-        error,
-        isCloudConnected: isFirebaseConfigured && !!db,
-        saveMember,
-        deleteMember,
-        saveProject,
-        deleteProject,
-        saveEvent,
-        deleteEvent,
-        saveAnnouncement,
-        deleteAnnouncement,
-        saveDepartment,
-        deleteDepartment,
-        saveEventType,
-        deleteEventType,
-        saveApplication,
-        deleteApplication,
-        suggestions,
-        saveSuggestion,
-        deleteSuggestion,
-        meetings,
-        saveMeeting,
-        deleteMeeting,
-        settings,
-        saveSetting,
-        subscribeTasks,
-        saveTask,
-        deleteTask,
-        batchUpdateMembers,
-        batchUpdateEvents,
-        currentUser,
-        authLoading,
-        login,
-        register,
-        signUp: register,
-        logout,
-      }}
-    >
+    <DataContext.Provider value={value}>
       {children}
     </DataContext.Provider>
   );
