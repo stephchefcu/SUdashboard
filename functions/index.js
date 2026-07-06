@@ -6,6 +6,52 @@ const bcrypt = require("bcryptjs");
 admin.initializeApp();
 
 /**
+ * Keep a public `directory` collection in sync with `members`, holding only
+ * non-sensitive fields (name/role/department). This lets the logged-out
+ * registration page show a "reports to" manager picker WITHOUT exposing the
+ * full member documents (email, phone, birthDate, telegram, ...). The members
+ * collection itself is locked to authenticated reads in firestore.rules.
+ *
+ * Runs on a schedule (rather than a Firestore trigger) because this project's
+ * Firestore lives in a region where event-triggered functions aren't
+ * available; a scheduled function runs in us-central1 and reaches Firestore
+ * cross-region via the Admin SDK. A directory picker tolerates minutes of lag.
+ *
+ * Note: uses a single batch (500-write limit); fine for this org's size.
+ */
+exports.syncDirectory = onSchedule("every 30 minutes", async () => {
+  const db = admin.firestore();
+  const [membersSnap, directorySnap] = await Promise.all([
+    db.collection("members").get(),
+    db.collection("directory").get(),
+  ]);
+
+  const memberIds = new Set();
+  const batch = db.batch();
+
+  membersSnap.forEach((docSnap) => {
+    const m = docSnap.data() || {};
+    memberIds.add(docSnap.id);
+    batch.set(db.collection("directory").doc(docSnap.id), {
+      id: docSnap.id,
+      name: m.name || "",
+      role: m.role || "Member",
+      department: m.department || "General",
+    });
+  });
+
+  // Remove directory entries whose member no longer exists.
+  directorySnap.forEach((docSnap) => {
+    if (!memberIds.has(docSnap.id)) {
+      batch.delete(docSnap.ref);
+    }
+  });
+
+  await batch.commit();
+  console.log(`syncDirectory: synced ${membersSnap.size} member(s) into directory.`);
+});
+
+/**
  * Auto-archive projects that have been "done" for at least an hour.
  * Runs server-side on a schedule instead of a client-side setInterval, so it
  * happens exactly once per hour regardless of how many browsers are open.

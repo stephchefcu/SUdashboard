@@ -29,12 +29,22 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Public member profiles
+    // Member profiles contain PII (email, phone, birthDate, telegram, ...), so
+    // reads require authentication. Logged-out pages use the public `directory`
+    // collection below, which holds only non-sensitive fields.
     match /members/{uid} {
-      allow read: if true;
+      allow read: if isAuthenticated();
       allow create: if isAdmin() || isAuthenticated();
       allow update: if isAdmin() || (isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role']));
       allow delete: if isAdmin();
+    }
+
+    // Public, non-sensitive directory (name/role/department only), synced
+    // from members by the syncDirectory Cloud Function. Read-only to clients;
+    // only the Admin SDK writes to it.
+    match /directory/{uid} {
+      allow read: if true;
+      allow write: if false;
     }
 
     // Applications and Suggestions

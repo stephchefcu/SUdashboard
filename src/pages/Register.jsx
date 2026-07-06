@@ -4,31 +4,29 @@ import { useData } from '../context/DataContext';
 import { compressImage } from '../utils/helpers';
 
 export default function Register() {
-  const { departments = [], members = [], settings = {}, register } = useData();
+  const { departments = [], directory = [], settings = {}, register } = useData();
   const navigate = useNavigate();
 
-  // Dynamically get unique departments, cities, and branches from database (settings collection + existing docs)
+  // Dropdown options come from the public settings/departments collections
+  // (the members collection is not readable while logged out).
   const availableDepartments = useMemo(() => {
     const fromSettings = settings.registration?.departments || settings.departments || [];
     const fromDepts = departments.map(d => d && (d.name || d.title)).filter(Boolean);
-    const fromMembers = members.map(m => m && m.department).filter(Boolean);
-    const combined = Array.from(new Set([...fromSettings, ...fromDepts, ...fromMembers])).filter(Boolean);
+    const combined = Array.from(new Set([...fromSettings, ...fromDepts])).filter(Boolean);
     return combined.length > 0 ? combined : ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General'];
-  }, [settings, departments, members]);
+  }, [settings, departments]);
 
   const availableCities = useMemo(() => {
     const fromSettings = settings.registration?.cities || settings.cities || [];
-    const fromMembers = members.map(m => m && m.city).filter(Boolean);
-    const combined = Array.from(new Set([...fromSettings, ...fromMembers])).filter(Boolean);
+    const combined = Array.from(new Set([...fromSettings])).filter(Boolean);
     return combined.length > 0 ? combined : ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
-  }, [settings, members]);
+  }, [settings]);
 
   const availableBranches = useMemo(() => {
     const fromSettings = settings.registration?.branches || settings.branches || [];
-    const fromMembers = members.map(m => m && m.branch).filter(Boolean);
-    const combined = Array.from(new Set([...fromSettings, ...fromMembers])).filter(Boolean);
+    const combined = Array.from(new Set([...fromSettings])).filter(Boolean);
     return combined.length > 0 ? combined : ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
-  }, [settings, members]);
+  }, [settings]);
 
   const [form, setForm] = useState({
     name: '',
@@ -61,19 +59,19 @@ export default function Register() {
   const [showManagerDropdown, setShowManagerDropdown] = useState(false);
 
   const filteredManagers = useMemo(() => {
-    if (!managerSearch.trim()) return members;
+    if (!managerSearch.trim()) return directory;
     const q = managerSearch.toLowerCase();
-    return members.filter(m => 
+    return directory.filter(m =>
       (m.name && m.name.toLowerCase().includes(q)) ||
       (m.role && m.role.toLowerCase().includes(q)) ||
       (m.department && m.department.toLowerCase().includes(q))
     );
-  }, [members, managerSearch]);
+  }, [directory, managerSearch]);
 
   const selectedManager = useMemo(() => {
     if (!form.reportsTo) return null;
-    return members.find(m => m.id === form.reportsTo) || null;
-  }, [members, form.reportsTo]);
+    return directory.find(m => m.id === form.reportsTo) || null;
+  }, [directory, form.reportsTo]);
 
   const validate = () => {
     const newErrors = {};

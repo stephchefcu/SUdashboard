@@ -103,6 +103,7 @@ export function DataProvider({ children }) {
   const [applications, setApplications] = useState(() => isFirebaseConfigured ? [] : getLocal('su-applications', []));
   const [suggestions, setSuggestions] = useState(() => isFirebaseConfigured ? [] : getLocal('su-suggestions', []));
   const [meetings, setMeetings] = useState(() => isFirebaseConfigured ? [] : getLocal('su-meetings', defaultMeetings));
+  const [directory, setDirectory] = useState(() => isFirebaseConfigured ? [] : getLocal('su-directory', []));
   const [settings, setSettings] = useState(() => isFirebaseConfigured ? {} : getLocal('su-settings', {
     registration: {
       cities: ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'],
@@ -289,16 +290,15 @@ export function DataProvider({ children }) {
       return;
     }
 
-    const unsubMembers = onSnapshot(collection(db, 'members'), (snap) => {
-      const list = snap.docs.map((d) => {
-        const { year: _y, level: _l, bio: _b, ...cleanM } = d.data();
-        return { ...cleanM, id: d.id };
-      });
-      setMembers(list);
-      setLocal('su-members', list);
+    // Public, non-sensitive directory (mirrored from members by a Cloud
+    // Function). Used by the logged-out registration page. The full `members`
+    // collection is subscribed separately, only when authenticated.
+    const unsubDirectory = onSnapshot(collection(db, 'directory'), (snap) => {
+      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      setDirectory(list);
+      setLocal('su-directory', list);
     }, (err) => {
-      setError(err.message);
-      console.error('Firestore subscription error (members):', err);
+      console.error('Firestore subscription error (directory):', err);
     });
 
     const unsubProjects = onSnapshot(collection(db, 'projects'), (snap) => {
@@ -354,24 +354,6 @@ export function DataProvider({ children }) {
       console.error('Firestore subscription error (eventTypes):', err);
     });
 
-    const unsubApplications = onSnapshot(collection(db, 'applications'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      setApplications(list);
-      setLocal('su-applications', list);
-    }, (err) => {
-      setError(err.message);
-      console.error('Firestore subscription error (applications):', err);
-    });
-
-    const unsubSuggestions = onSnapshot(collection(db, 'suggestions'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      setSuggestions(list);
-      setLocal('su-suggestions', list);
-    }, (err) => {
-      setError(err.message);
-      console.error('Firestore subscription error (suggestions):', err);
-    });
-
     const unsubMeetings = onSnapshot(collection(db, 'meetings'), (snap) => {
       const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
       setMeetings(list);
@@ -399,18 +381,72 @@ export function DataProvider({ children }) {
     });
 
     return () => {
-      unsubMembers();
+      unsubDirectory();
       unsubProjects();
       unsubEvents();
       unsubAnnouncements();
       unsubDepartments();
       unsubEventTypes();
-      unsubApplications();
-      unsubSuggestions();
       unsubMeetings();
       unsubSettings();
     };
   }, []);
+
+  // The full members collection (with PII) is readable only when authenticated,
+  // so subscribe to it only once a user is logged in.
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || !authState?.uid) {
+      return;
+    }
+
+    const unsubMembers = onSnapshot(collection(db, 'members'), (snap) => {
+      const list = snap.docs.map((d) => {
+        const { year: _y, level: _l, bio: _b, ...cleanM } = d.data();
+        return { ...cleanM, id: d.id };
+      });
+      setMembers(list);
+      setLocal('su-members', list);
+    }, (err) => {
+      setError(err.message);
+      console.error('Firestore subscription error (members):', err);
+    });
+
+    return () => unsubMembers();
+  }, [authState?.uid]);
+
+  // Applications and suggestions are admin-only reads (see firestore.rules).
+  // Subscribe to them only for admins, so regular/logged-out users don't
+  // trigger repeated permission-denied errors or unnecessary reads.
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || !currentUser?.isAdmin) {
+      setApplications((prev) => (prev.length ? [] : prev));
+      setSuggestions((prev) => (prev.length ? [] : prev));
+      return;
+    }
+
+    const unsubApplications = onSnapshot(collection(db, 'applications'), (snap) => {
+      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      setApplications(list);
+      setLocal('su-applications', list);
+    }, (err) => {
+      setError(err.message);
+      console.error('Firestore subscription error (applications):', err);
+    });
+
+    const unsubSuggestions = onSnapshot(collection(db, 'suggestions'), (snap) => {
+      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      setSuggestions(list);
+      setLocal('su-suggestions', list);
+    }, (err) => {
+      setError(err.message);
+      console.error('Firestore subscription error (suggestions):', err);
+    });
+
+    return () => {
+      unsubApplications();
+      unsubSuggestions();
+    };
+  }, [currentUser?.isAdmin]);
 
   // ----- CRUD HELPERS -----
   // All handlers use functional state updates and stable setters, so they are
@@ -596,11 +632,19 @@ export function DataProvider({ children }) {
   // archiveCompletedProjects scheduled Cloud Function (runs hourly), rather
   // than a client-side interval that fires in every open tab.
 
+  // Expose the public directory to consumers. In local (no-Firebase) mode
+  // there is no directory collection, so derive it from members for dev parity.
+  const publicDirectory = useMemo(() => {
+    if (isFirebaseConfigured) return directory;
+    return members.map((m) => ({ id: m.id, name: m.name, role: m.role, department: m.department }));
+  }, [directory, members]);
+
   // Memoize the context value so consumers only re-render when actual data
   // changes, not on every provider render. All handlers have stable identity
   // (useCallback), so the value changes only when a state slice changes.
   const value = useMemo(() => ({
     members,
+    directory: publicDirectory,
     projects,
     events,
     announcements,
@@ -644,7 +688,7 @@ export function DataProvider({ children }) {
     signUp: register,
     logout,
   }), [
-    members, projects, events, announcements, departments, eventTypes,
+    members, publicDirectory, projects, events, announcements, departments, eventTypes,
     applications, suggestions, meetings, settings, loading, error,
     currentUser, authLoading,
     saveMember, deleteMember, saveProject, deleteProject, saveEvent, deleteEvent,
