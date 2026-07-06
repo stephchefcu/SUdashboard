@@ -31,19 +31,21 @@ exports.registerUser = onCall(async (request) => {
     const usernameClean = username.trim();
     const usernameLower = usernameClean.toLowerCase();
 
-    // Check existing email or username in members collection
+    // Check existing email or username in members and applications collections
     const existingEmail = await db.collection("members").where("emailLowerCase", "==", emailLower).get();
     const existingUsername = await db.collection("members").where("usernameLowerCase", "==", usernameLower).get();
     const existingEmailDirect = await db.collection("members").where("email", "==", emailClean).get();
     const existingUsernameDirect = await db.collection("members").where("username", "==", usernameClean).get();
+    const existingAppEmail = await db.collection("applications").where("emailLowerCase", "==", emailLower).get();
+    const existingAppUsername = await db.collection("applications").where("usernameLowerCase", "==", usernameLower).get();
 
-    if (!existingEmail.empty || !existingUsername.empty || !existingEmailDirect.empty || !existingUsernameDirect.empty) {
-      throw new HttpsError("already-exists", "An account with this email or username already exists.");
+    if (!existingEmail.empty || !existingUsername.empty || !existingEmailDirect.empty || !existingUsernameDirect.empty || !existingAppEmail.empty || !existingAppUsername.empty) {
+      throw new HttpsError("already-exists", "An account or application with this email or username already exists.");
     }
 
     // Generate unique UID
-    const memberRef = db.collection("members").doc();
-    const uid = memberRef.id;
+    const appRef = db.collection("applications").doc();
+    const uid = appRef.id;
 
     // Strip untrusted or sensitive fields from profileData
     const {
@@ -66,8 +68,8 @@ exports.registerUser = onCall(async (request) => {
       emailLowerCase: emailLower,
       username: usernameClean,
       usernameLowerCase: usernameLower,
-      role: "Member", // Force role to Member
-      isAdmin: false, // Force isAdmin to false
+      role: safeProfileData.role || "Member",
+      isAdmin: false,
       joinDate: safeProfileData.joinDate || new Date().toISOString().split("T")[0],
     };
 
@@ -75,7 +77,7 @@ exports.registerUser = onCall(async (request) => {
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(password, salt);
 
-    // Write private user record and public member record
+    // Write private user record
     await db.collection("users").doc(uid).set({
       email: emailLower,
       username: usernameLower,
@@ -83,20 +85,23 @@ exports.registerUser = onCall(async (request) => {
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 
-    await memberRef.set(cleanMemberData);
-
     // Check if registering master admin account
     const isMasterAdmin = Boolean(emailLower === "admin@su.edu" || usernameLower === "admin");
     if (isMasterAdmin) {
       cleanMemberData.role = "Admin";
       cleanMemberData.isAdmin = true;
+      await db.collection("members").doc(uid).set(cleanMemberData);
+      const token = await admin.auth().createCustomToken(uid, { admin: true });
+      return { token, user: cleanMemberData, status: "active" };
+    } else {
+      const applicationData = {
+        ...cleanMemberData,
+        status: "pending",
+        date: new Date().toISOString().split("T")[0]
+      };
+      await appRef.set(applicationData);
+      return { user: applicationData, status: "pending", message: "Your registration has been submitted to the Applications queue for review." };
     }
-
-    // Mint Firebase Custom Auth Token with admin claim if applicable
-    const customClaims = isMasterAdmin ? { admin: true } : {};
-    const token = await admin.auth().createCustomToken(uid, customClaims);
-
-    return { token, user: cleanMemberData };
   } catch (err) {
     console.error("registerUser error:", err);
     if (err instanceof HttpsError) {
@@ -176,6 +181,17 @@ exports.loginUser = onCall(async (request) => {
     }
 
     if (!uid || !memberDoc) {
+      // Check if they exist in pending applications
+      let appSnap = await db.collection("applications").where("emailLowerCase", "==", inputLower).limit(1).get();
+      if (appSnap.empty) {
+        appSnap = await db.collection("applications").where("usernameLowerCase", "==", inputLower).limit(1).get();
+      }
+      if (!appSnap.empty) {
+        const appData = appSnap.docs[0].data();
+        if (appData.status === "pending") {
+          throw new HttpsError("permission-denied", "Your account registration is currently pending review by the Student Union Executive Board. You will be able to log in once your application is approved.");
+        }
+      }
       await recordFailedAttempt();
       throw new HttpsError("unauthenticated", "Invalid email/username or password.");
     }

@@ -206,6 +206,20 @@ export function DataProvider({ children }) {
       joinDate: new Date().toISOString().split('T')[0]
     };
 
+    if (!isFirebaseConfigured) {
+      const isMasterAdmin = Boolean(payload.email.toLowerCase() === 'admin@su.edu' || payload.username.toLowerCase() === 'admin');
+      if (isMasterAdmin) {
+        const adminMember = { ...payload, id: generateId('member'), role: 'Admin', isAdmin: true };
+        saveItem('members', adminMember, setMembers, members);
+        setAuthState({ uid: adminMember.id, email: adminMember.email, displayName: adminMember.name, isAdmin: true });
+        return { user: adminMember, status: 'active' };
+      } else {
+        const appDoc = { ...payload, id: generateId('app'), status: 'pending', date: new Date().toISOString().split('T')[0] };
+        saveItem('applications', appDoc, setApplications, applications);
+        return { user: appDoc, status: 'pending', message: 'Your registration has been submitted to the Applications queue for review.' };
+      }
+    }
+
     const res = await registerAccount(payload);
     return res;
   };

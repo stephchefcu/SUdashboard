@@ -56,6 +56,7 @@ export default function Register() {
 
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [managerSearch, setManagerSearch] = useState('');
   const [showManagerDropdown, setShowManagerDropdown] = useState(false);
 
@@ -179,8 +180,12 @@ export default function Register() {
         avatar: form.avatar.trim()
       };
 
-      await register(form.email.trim(), form.password, form.name.trim(), additionalData);
-      navigate('/app');
+      const res = await register(form.email.trim(), form.password, form.name.trim(), additionalData);
+      if (res?.status === 'pending') {
+        setSubmitted(true);
+      } else {
+        navigate('/app');
+      }
     } catch (err) {
       console.error('Registration failed:', err);
       setErrors({ general: err.message || 'Failed to register account. Please try again.' });
@@ -188,6 +193,35 @@ export default function Register() {
       setSubmitting(false);
     }
   };
+
+  if (submitted) {
+    return (
+      <div style={{ padding: '48px 24px', minHeight: '100vh', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ maxWidth: '560px', width: '100%', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '24px', padding: '48px 36px', textAlign: 'center', boxShadow: '0 10px 30px -5px rgba(0,0,0,0.05)', animation: 'fadeIn 0.3s ease' }}>
+          <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: '#dcfce7', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.2rem', margin: '0 auto 24px' }}>
+            ✓
+          </div>
+          <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginBottom: '12px', fontFamily: 'var(--font-heading)' }}>
+            Application Submitted!
+          </h2>
+          <p style={{ fontSize: '1rem', color: '#475569', lineHeight: '1.6', marginBottom: '28px' }}>
+            Thank you for registering! Your application to join the Student Union has been successfully submitted to the <strong>Applications Queue</strong>.
+          </p>
+          <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '14px', border: '1px solid #e2e8f0', marginBottom: '32px', textAlign: 'left', fontSize: '0.9rem', color: '#334155' }}>
+            <div style={{ fontWeight: 700, marginBottom: '8px', color: '#0f172a' }}>What happens next?</div>
+            <ul style={{ margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <li>The Student Union Executive Board will review your application.</li>
+              <li>Once approved, your official member account will be activated.</li>
+              <li>You can then log into the portal using your email and password.</li>
+            </ul>
+          </div>
+          <Link to="/" className="btn-primary" style={{ display: 'inline-block', width: '100%', padding: '14px 28px', textDecoration: 'none', fontWeight: 700, borderRadius: '12px', background: '#9c1b2f', color: '#ffffff', textAlign: 'center', fontSize: '1rem' }}>
+            Return to Login Portal
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ padding: '48px 24px', minHeight: '100vh', background: '#f8fafc', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>

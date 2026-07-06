@@ -69,8 +69,11 @@ export default function Applications() {
       await saveMember(updatedMember);
     } else {
       // Create new member record
+      const memberId = selectedApp.id || selectedApp.uid || generateId('member');
       const newMember = {
-        id: generateId(),
+        ...selectedApp,
+        id: memberId,
+        uid: memberId,
         name: approvalForm.name.trim(),
         email: approvalForm.email.trim(),
         username: approvalForm.username.trim(),
@@ -79,9 +82,19 @@ export default function Applications() {
         phone: approvalForm.phone.trim(),
         faculty: approvalForm.faculty.trim(),
         skills: approvalForm.skills ? approvalForm.skills.split(',').map(s => s.trim()).filter(Boolean) : [],
-        socialLinks: { linkedin: '', instagram: '' },
-        avatar: '',
-        isAdmin: false
+        telegram: selectedApp.telegram || '',
+        city: selectedApp.city || 'Tashkent',
+        branch: selectedApp.branch || 'Main Campus',
+        birthDate: selectedApp.birthDate || '',
+        currentSchool: selectedApp.currentSchool || '',
+        dreamUniversity: selectedApp.dreamUniversity || '',
+        major: selectedApp.major || approvalForm.faculty.trim() || '',
+        interests: selectedApp.interests || [],
+        socialLinks: selectedApp.socialLinks || { linkedin: '', instagram: '' },
+        avatar: selectedApp.avatar || '',
+        joinDate: selectedApp.joinDate || selectedApp.date || new Date().toISOString().split('T')[0],
+        status: 'active',
+        isAdmin: Boolean(approvalForm.role === 'Admin' || approvalForm.role === 'President' || approvalForm.role === 'Master Admin')
       };
       await saveMember(newMember);
     }

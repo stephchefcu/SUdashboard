@@ -16,14 +16,18 @@ export async function registerAccount(data) {
   try {
     const registerFn = httpsCallable(functions, 'registerUser');
     const result = await registerFn(data);
-    const { token, user } = result.data || {};
+    const { token, user, status, message } = result.data || {};
     
+    if (status === 'pending' && !token) {
+      return { user, status: 'pending', message };
+    }
+
     if (!token) {
       throw new Error('Failed to generate authentication token.');
     }
     
     await signInWithCustomToken(auth, token);
-    return { user, token };
+    return { user, token, status: 'active' };
   } catch (err) {
     console.error('Registration error:', err);
     throw new Error(err.message || 'Registration failed. Please try again.');
