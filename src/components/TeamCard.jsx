@@ -76,6 +76,11 @@ export default function TeamCard({ member, onClick, onEdit, onDelete, onDropMemb
       <h3 className="team-card-name">{member.name}</h3>
       <p className="team-card-role">{member.role}</p>
       <span className="team-card-department">{member.department}</span>
+      {member.telegram && (
+        <div style={{ fontSize: '0.75rem', color: '#0088cc', marginTop: '8px', fontWeight: 600 }}>
+          {member.telegram.startsWith('@') ? member.telegram : '@' + member.telegram}
+        </div>
+      )}
     </div>
   );
 }
