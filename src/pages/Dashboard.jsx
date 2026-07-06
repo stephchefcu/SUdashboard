@@ -123,7 +123,7 @@ export default function Dashboard() {
     <div>
       <div className="welcome-hero">
         <h1>
-          {getGreeting()}!
+          {getGreeting()}{currentUser?.name ? `, ${currentUser.name}` : ''}!
         </h1>
         <p>
           {new Date().toLocaleDateString('en-GB', {

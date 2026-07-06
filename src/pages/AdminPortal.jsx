@@ -257,7 +257,7 @@ export default function AdminPortal() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '16px', marginBottom: '24px', borderBottom: '1px solid #f1f5f9' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              Student Union Workspace
+              {currentUser?.name ? `${currentUser.name}'s Workspace` : 'Student Union Workspace'}
             </div>
           </div>
           
