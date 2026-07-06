@@ -334,11 +334,11 @@ export default function MemberProfile() {
         </div>
       </div>
 
-      {/* Database Information Grid (All DB Info Displayed) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '24px', alignItems: 'start' }}>
+      {/* Database Information Grid (All DB Info Displayed - 3 Equal Boxes in 1 Row) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px', alignItems: 'stretch' }}>
         
         {/* Card 1: Identity & Contact */}
-        <div className="glass-panel" style={{ padding: '28px', borderRadius: '20px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+        <div className="glass-panel" style={{ padding: '28px', borderRadius: '20px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '18px', height: '100%' }}>
           <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0, borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <LuUser style={{ color: 'var(--accent-start)', fontSize: '1.3rem' }} /> 1. Identity &amp; Contact
           </h3>
@@ -372,18 +372,31 @@ export default function MemberProfile() {
             </div>
           </div>
 
-          {member.telegram && (
-            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', fontSize: '0.9rem' }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>Telegram Username</div>
-              <a href={`https://t.me/${member.telegram.replace('@', '')}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-accent)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <LuMessageSquare style={{ color: '#0088cc' }} /> @{member.telegram.replace('@', '')}
-              </a>
+          {/* Social Links & Contact */}
+          {(member.telegram || member.socialLinks?.linkedin || member.linkedin || member.socialLinks?.instagram || member.instagram) && (
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', fontSize: '0.9rem', display: 'flex', flexDirection: 'column', gap: '10px', marginTop: 'auto' }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Social &amp; Contact Links</div>
+              {member.telegram && (
+                <a href={`https://t.me/${member.telegram.replace('@', '')}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-accent)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <LuMessageSquare style={{ color: '#0088cc', fontSize: '1.1rem' }} /> @{member.telegram.replace('@', '')}
+                </a>
+              )}
+              {(member.socialLinks?.linkedin || member.linkedin) && (
+                <a href={member.socialLinks?.linkedin || member.linkedin} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-accent)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
+                  <LuLink style={{ color: '#0a66c2', fontSize: '1.1rem' }} /> LinkedIn Profile
+                </a>
+              )}
+              {(member.socialLinks?.instagram || member.instagram) && (
+                <a href={member.socialLinks?.instagram || member.instagram} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-accent)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
+                  <LuShare2 style={{ color: '#e1306c', fontSize: '1.1rem' }} /> Instagram Profile
+                </a>
+              )}
             </div>
           )}
         </div>
 
         {/* Card 2: Union Assignment & Location */}
-        <div className="glass-panel" style={{ padding: '28px', borderRadius: '20px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+        <div className="glass-panel" style={{ padding: '28px', borderRadius: '20px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '18px', height: '100%' }}>
           <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0, borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <LuBuilding style={{ color: 'var(--accent-start)', fontSize: '1.3rem' }} /> 2. Union Assignment &amp; Location
           </h3>
@@ -412,7 +425,7 @@ export default function MemberProfile() {
 
           {/* Reporting Structure */}
           {(reportsTo || directReports.length > 0) && (
-            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginTop: 'auto' }}>
               {reportsTo && (
                 <div>
                   <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>
@@ -484,7 +497,7 @@ export default function MemberProfile() {
         </div>
 
         {/* Card 3: Academic & Personal Background */}
-        <div className="glass-panel" style={{ padding: '28px', borderRadius: '20px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+        <div className="glass-panel" style={{ padding: '28px', borderRadius: '20px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '18px', height: '100%' }}>
           <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0, borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <LuGraduationCap style={{ color: 'var(--accent-start)', fontSize: '1.3rem' }} /> 3. Academic &amp; Personal Background
           </h3>
@@ -526,7 +539,7 @@ export default function MemberProfile() {
           )}
 
           {/* Skills & Competencies */}
-          <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px' }}>
+          <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', marginTop: 'auto' }}>
             <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>Skills &amp; Competencies</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               {skillsList.map((skill) => (
@@ -546,47 +559,6 @@ export default function MemberProfile() {
                 </span>
               ))}
             </div>
-          </div>
-        </div>
-
-        {/* Card 4: Profile Picture & Social Links */}
-        <div className="glass-panel" style={{ padding: '28px', borderRadius: '20px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0, borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <LuShare2 style={{ color: 'var(--accent-start)', fontSize: '1.3rem' }} /> 4. Profile Picture &amp; Social Links
-          </h3>
-          
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px', background: 'var(--bg-primary)', borderRadius: '16px', border: '1px solid var(--border-subtle)' }}>
-            <div style={{ width: '60px', height: '60px', borderRadius: '50%', background: 'var(--accent-start)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1.4rem', overflow: 'hidden', flexShrink: 0 }}>
-              {member.avatar ? <img src={member.avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : getInitials(member.name)}
-            </div>
-            <div>
-              <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.95rem' }}>Official Profile Picture</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Verified Student Union Identity</div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', borderTop: '1px solid var(--border-subtle)', paddingTop: '14px' }}>
-            {(member.socialLinks?.linkedin || member.linkedin) ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <LuLink style={{ color: '#0a66c2', fontSize: '1.2rem' }} />
-                <a href={member.socialLinks?.linkedin || member.linkedin} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-accent)', fontWeight: 700, textDecoration: 'none', wordBreak: 'break-all' }}>
-                  {member.socialLinks?.linkedin || member.linkedin}
-                </a>
-              </div>
-            ) : (
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No LinkedIn URL provided.</div>
-            )}
-
-            {(member.socialLinks?.instagram || member.instagram) ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '4px' }}>
-                <LuShare2 style={{ color: '#e1306c', fontSize: '1.2rem' }} />
-                <a href={member.socialLinks?.instagram || member.instagram} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-accent)', fontWeight: 700, textDecoration: 'none', wordBreak: 'break-all' }}>
-                  {member.socialLinks?.instagram || member.instagram}
-                </a>
-              </div>
-            ) : (
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No Instagram URL provided.</div>
-            )}
           </div>
         </div>
 
