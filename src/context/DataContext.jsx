@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState } from '../firebase/auth';
 import {
@@ -591,31 +591,9 @@ export function DataProvider({ children }) {
   const batchUpdateMembers = (items) => batchUpdateItems('members', items, setMembers);
   const batchUpdateEvents = (items) => batchUpdateItems('events', items, setEvents);
 
-  // Auto-archive done projects after 1 hour (CRIT-06 fix)
-  const projectsRef = useRef(projects);
-  useEffect(() => {
-    projectsRef.current = projects;
-  }, [projects]);
-
-  useEffect(() => {
-    const checkAndArchive = () => {
-      const now = Date.now();
-      const currentProjects = projectsRef.current;
-      currentProjects.forEach((p) => {
-        if (p && p.status === 'done' && p.completedAt) {
-          const completedTime = new Date(p.completedAt).getTime();
-          const diffMs = now - completedTime;
-          if (!isNaN(diffMs) && diffMs >= 3600000) {
-            const archivedProject = { ...p, status: 'archived' };
-            saveItem('projects', archivedProject, setProjects);
-          }
-        }
-      });
-    };
-
-    const intervalId = setInterval(checkAndArchive, 60000);
-    return () => clearInterval(intervalId);
-  }, []);
+  // Note: auto-archiving of completed projects is handled server-side by the
+  // archiveCompletedProjects scheduled Cloud Function (runs hourly), rather
+  // than a client-side interval that fires in every open tab.
 
   return (
     <DataContext.Provider

@@ -1,8 +1,36 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const admin = require("firebase-admin");
 const bcrypt = require("bcryptjs");
 
 admin.initializeApp();
+
+/**
+ * Auto-archive projects that have been "done" for at least an hour.
+ * Runs server-side on a schedule instead of a client-side setInterval, so it
+ * happens exactly once per hour regardless of how many browsers are open.
+ */
+exports.archiveCompletedProjects = onSchedule("every 60 minutes", async () => {
+  const db = admin.firestore();
+  const cutoff = Date.now() - 3600000; // 1 hour ago
+  const snap = await db.collection("projects").where("status", "==", "done").get();
+
+  const batch = db.batch();
+  let count = 0;
+  snap.forEach((docSnap) => {
+    const p = docSnap.data();
+    const completed = p.completedAt ? new Date(p.completedAt).getTime() : NaN;
+    if (!isNaN(completed) && completed <= cutoff) {
+      batch.update(docSnap.ref, { status: "archived" });
+      count += 1;
+    }
+  });
+
+  if (count > 0) {
+    await batch.commit();
+  }
+  console.log(`archiveCompletedProjects: archived ${count} project(s).`);
+});
 
 /**
  * Register a new user:

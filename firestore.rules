@@ -40,7 +40,10 @@ service cloud.firestore {
     // Applications and Suggestions
     // Anyone can submit (create), but only admins can read, update, or delete
     match /applications/{docId} {
-      allow create: if true;
+      // Applications are created only by the registerUser Cloud Function
+      // (Admin SDK bypasses these rules). No direct client creates, so this
+      // closes a public spam/abuse write vector.
+      allow create: if false;
       allow read, update, delete: if isAdmin();
     }
     match /suggestions/{docId} {
