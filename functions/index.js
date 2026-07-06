@@ -132,8 +132,17 @@ exports.loginUser = onCall(async (request) => {
     const inputLower = inputClean.toLowerCase();
     const db = admin.firestore();
 
-    // Rate Limiting Check
-    const attemptRef = db.collection("loginAttempts").doc(inputLower);
+    // Rate Limiting Check.
+    // Key the lock on (identifier + client IP) so an attacker cannot lock a
+    // victim out of their own account simply by spamming failed logins for
+    // their username from a different location.
+    const rawReq = request.rawRequest || {};
+    const forwarded = (rawReq.headers && (rawReq.headers["x-forwarded-for"] || rawReq.headers["X-Forwarded-For"])) || "";
+    const clientIp = (typeof forwarded === "string" && forwarded.split(",")[0].trim()) || rawReq.ip || "unknown";
+    const safeInput = inputLower.replace(/[^a-z0-9._@-]/g, "_");
+    const safeIp = clientIp.replace(/[^a-zA-Z0-9]/g, "_");
+    const attemptId = `${safeInput}__${safeIp}`.slice(0, 400);
+    const attemptRef = db.collection("loginAttempts").doc(attemptId);
     const attemptDoc = await attemptRef.get();
     const now = Date.now();
 
@@ -295,12 +304,13 @@ exports.changePassword = onCall(async (request) => {
       throw new HttpsError("not-found", "User account record not found.");
     }
 
-    if (currentPassword) {
-      const { passwordHash } = userDoc.data();
-      const isValid = await bcrypt.compare(currentPassword, passwordHash);
-      if (!isValid) {
-        throw new HttpsError("unauthenticated", "Current password is incorrect.");
-      }
+    if (!currentPassword) {
+      throw new HttpsError("invalid-argument", "Current password is required.");
+    }
+    const { passwordHash } = userDoc.data();
+    const isValid = await bcrypt.compare(currentPassword, passwordHash);
+    if (!isValid) {
+      throw new HttpsError("unauthenticated", "Current password is incorrect.");
     }
 
     const salt = await bcrypt.genSalt(10);

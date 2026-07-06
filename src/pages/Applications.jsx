@@ -27,6 +27,10 @@ export default function Applications() {
     saveApplication({ ...app, status });
   };
 
+  const handleApprovalChange = (field, value) => {
+    setApprovalForm((prev) => ({ ...prev, [field]: value }));
+  };
+
   const openApproveModal = (app) => {
     const emailPrefix = app.email ? app.email.split('@')[0].trim().toLowerCase() : '';
     const cleanName = app.name ? app.name.trim().toLowerCase().replace(/\s+/g, '.') : '';
@@ -94,7 +98,7 @@ export default function Applications() {
         avatar: selectedApp.avatar || '',
         joinDate: selectedApp.joinDate || selectedApp.date || new Date().toISOString().split('T')[0],
         status: 'active',
-        isAdmin: Boolean(approvalForm.role === 'Admin' || approvalForm.role === 'President' || approvalForm.role === 'Master Admin')
+        isAdmin: Boolean(approvalForm.role === 'Admin')
       };
       await saveMember(newMember);
     }

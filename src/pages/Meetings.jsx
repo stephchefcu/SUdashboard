@@ -16,6 +16,38 @@ import {
   LuUser,
 } from 'react-icons/lu';
 
+// Editable notes field with local state. Persists on blur (not on every
+// keystroke) to avoid a Firestore write per character and cursor-jump races
+// with the real-time snapshot listener.
+function MeetingNotes({ meeting, isOrganizer, onSave }) {
+  const [value, setValue] = React.useState(meeting.notes || '');
+  const [editing, setEditing] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!editing) setValue(meeting.notes || '');
+  }, [meeting.notes, editing]);
+
+  const commit = () => {
+    setEditing(false);
+    if ((meeting.notes || '') !== value) {
+      onSave({ ...meeting, notes: value });
+    }
+  };
+
+  return (
+    <textarea
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onFocus={() => setEditing(true)}
+      onBlur={commit}
+      readOnly={!isOrganizer}
+      placeholder={isOrganizer ? "Type post-meeting notes or action points here..." : "No post-meeting notes recorded yet."}
+      rows={3}
+      style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: isOrganizer ? 'var(--bg-primary)' : 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: '0.85rem', resize: 'vertical', fontFamily: 'inherit' }}
+    />
+  );
+}
+
 export default function Meetings() {
   const navigate = useNavigate();
   const { meetings = [], members = [], departments = [], currentUser, saveMeeting, deleteMeeting } = useData();
@@ -105,11 +137,6 @@ export default function Meetings() {
         ? prev.filter((id) => id !== memberId)
         : [...prev, memberId]
     );
-  };
-
-  // Quick note update directly from card
-  const handleQuickNoteUpdate = (m, newNotes) => {
-    saveMeeting({ ...m, notes: newNotes });
   };
 
   // Filter meetings based on user permissions and selected filters
@@ -300,14 +327,7 @@ export default function Meetings() {
                       <span>Post-Meeting Notes / Minutes</span>
                       <span style={{ fontSize: '0.7rem', color: 'var(--accent-start)', fontWeight: 500 }}>Editable</span>
                     </div>
-                    <textarea
-                      value={m.notes || ''}
-                      onChange={(e) => handleQuickNoteUpdate(m, e.target.value)}
-                      readOnly={!isOrganizer}
-                      placeholder={isOrganizer ? "Type post-meeting notes or action points here..." : "No post-meeting notes recorded yet."}
-                      rows={3}
-                      style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: isOrganizer ? 'var(--bg-primary)' : 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: '0.85rem', resize: 'vertical', fontFamily: 'inherit' }}
-                    />
+                    <MeetingNotes meeting={m} isOrganizer={isOrganizer} onSave={saveMeeting} />
                   </div>
                 </div>
 

@@ -18,6 +18,7 @@ import {
 } from '../data/eventsData';
 import { defaultMeetings } from '../data/meetingsData';
 import { defaultTasksByProject } from '../data/tasksData';
+import { generateId } from '../utils/helpers';
 
 const DataContext = createContext();
 
@@ -135,8 +136,6 @@ export function DataProvider({ children }) {
     });
     const isAdminRole = foundMember && (
       foundMember.role === 'Admin' ||
-      foundMember.role === 'President' ||
-      foundMember.role === 'Master Admin' ||
       foundMember.isAdmin === true ||
       foundMember.email?.toLowerCase() === 'admin@su.edu' ||
       foundMember.username?.toLowerCase() === 'admin'
@@ -557,6 +556,7 @@ export function DataProvider({ children }) {
       const docRef = doc(db, 'projects', String(projectId), 'tasks', String(taskId));
       await deleteDoc(docRef);
     } else {
+      const currentTasks = getLocal(`su-tasks-${projectId}`, defaultTasksByProject[projectId] || []);
       const nextTasks = currentTasks.filter(t => t.id !== taskId);
       setLocal(`su-tasks-${projectId}`, nextTasks);
     }
