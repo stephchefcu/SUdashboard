@@ -4,10 +4,9 @@
   "description": "Cloud Functions gatekeeper for SU Dashboard authentication and authorization",
   "main": "index.js",
   "engines": {
-    "node": ">=18"
+    "node": "24"
   },
   "dependencies": {
-    "3": "^2.1.0",
     "bcryptjs": "^2.4.3",
     "firebase-admin": "^12.0.0",
     "firebase-functions": "^5.0.0"
