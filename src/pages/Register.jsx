@@ -98,6 +98,7 @@ export default function Register() {
     }
 
     if (!form.phone.trim()) newErrors.phone = 'Phone number is required';
+    if (!form.telegram.trim()) newErrors.telegram = 'Telegram username is required';
     if (!form.birthDate) newErrors.birthDate = 'Birth date is required';
     if (!form.department) newErrors.department = 'Department is required';
     if (!form.role.trim()) newErrors.role = 'Role is required';
@@ -652,15 +653,17 @@ export default function Register() {
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
                 <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Telegram Username (Optional)</label>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Telegram Username *</label>
                   <input
+                    required
                     type="text"
                     placeholder="@username"
                     value={form.telegram}
                     onChange={(e) => handleChange('telegram', e.target.value)}
-                    className="form-input"
+                    className={`form-input ${errors.telegram ? 'input-error' : ''}`}
                     style={{ margin: 0 }}
                   />
+                  {errors.telegram && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.telegram}</span>}
                 </div>
 
                 <div className="form-group" style={{ margin: 0 }}>
