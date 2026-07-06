@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 
@@ -10,24 +10,22 @@ export default function Register() {
   const availableDepartments = useMemo(() => {
     const fromSettings = settings.registration?.departments || [];
     const fromDepts = departments.map(d => d.name).filter(Boolean);
-    const fromMembers = members.map(m => m.department).filter(Boolean);
-    const defaults = ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General'];
-    return Array.from(new Set([...fromSettings, ...fromDepts, ...fromMembers, ...defaults]));
-  }, [settings, departments, members]);
+    const combined = Array.from(new Set([...fromSettings, ...fromDepts]));
+    if (combined.length > 0) return combined;
+    return ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General'];
+  }, [settings, departments]);
 
   const availableCities = useMemo(() => {
     const fromSettings = settings.registration?.cities || [];
-    const fromMembers = members.map(m => m.city).filter(Boolean);
-    const defaults = ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
-    return Array.from(new Set([...fromSettings, ...fromMembers, ...defaults]));
-  }, [settings, members]);
+    if (fromSettings.length > 0) return Array.from(new Set(fromSettings));
+    return ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
+  }, [settings]);
 
   const availableBranches = useMemo(() => {
     const fromSettings = settings.registration?.branches || [];
-    const fromMembers = members.map(m => m.branch).filter(Boolean);
-    const defaults = ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
-    return Array.from(new Set([...fromSettings, ...fromMembers, ...defaults]));
-  }, [settings, members]);
+    if (fromSettings.length > 0) return Array.from(new Set(fromSettings));
+    return ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
+  }, [settings]);
 
   const [form, setForm] = useState({
     name: '',
@@ -56,6 +54,15 @@ export default function Register() {
   const [submitting, setSubmitting] = useState(false);
   const [managerSearch, setManagerSearch] = useState('');
   const [showManagerDropdown, setShowManagerDropdown] = useState(false);
+
+  useEffect(() => {
+    setForm(prev => ({
+      ...prev,
+      department: availableDepartments.includes(prev.department) ? prev.department : (availableDepartments[0] || 'General'),
+      city: availableCities.includes(prev.city) ? prev.city : (availableCities[0] || 'Tashkent'),
+      branch: availableBranches.includes(prev.branch) ? prev.branch : (availableBranches[0] || 'Main Campus')
+    }));
+  }, [availableDepartments, availableCities, availableBranches]);
 
   const filteredManagers = useMemo(() => {
     if (!managerSearch.trim()) return members;

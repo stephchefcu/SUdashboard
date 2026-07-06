@@ -124,13 +124,13 @@ export function DataProvider({ children }) {
 
   const currentUser = useMemo(() => {
     if (!sessionUser) {
-      const localAdmin = window.sessionStorage.getItem('su-admin-auth') === 'true';
+      const localAdmin = window.sessionStorage.getItem('su-admin-auth') === 'true' || window.localStorage.getItem('su-admin-auth') === 'true';
       if (localAdmin) {
         return { id: 'member-suadmin', uid: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu', role: 'Executive Admin' };
       }
       return null;
     }
-    if (sessionUser.uid === 'member-suadmin') {
+    if (sessionUser.uid === 'member-suadmin' || window.sessionStorage.getItem('su-admin-auth') === 'true' || window.localStorage.getItem('su-admin-auth') === 'true') {
       return { id: 'member-suadmin', uid: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu', role: 'Executive Admin' };
     }
     const foundMember = members.find((m) => {
@@ -151,6 +151,7 @@ export function DataProvider({ children }) {
     
     if ((input === 'admin' || input === 'admin@studentunion.edu') && password === 'suadmin2026') {
       window.sessionStorage.setItem('su-admin-auth', 'true');
+      window.localStorage.setItem('su-admin-auth', 'true');
       const adminObj = { id: 'member-suadmin', uid: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu', role: 'Executive Admin' };
       setSessionUser({ uid: 'member-suadmin', email: 'admin@studentunion.edu' });
       window.localStorage.setItem('su-auth-user', JSON.stringify({ uid: 'member-suadmin', email: 'admin@studentunion.edu' }));
@@ -236,6 +237,7 @@ export function DataProvider({ children }) {
 
   const logout = async () => {
     window.sessionStorage.removeItem('su-admin-auth');
+    window.localStorage.removeItem('su-admin-auth');
     window.localStorage.removeItem('su-auth-user');
     setSessionUser(null);
   };
