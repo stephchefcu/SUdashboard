@@ -1,4 +1,4 @@
-import { LuCalendarDays, LuPencil, LuTrash2, LuArchive } from 'react-icons/lu';
+import { LuCalendarDays, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX } from 'react-icons/lu';
 import { getInitials, formatDate } from '../utils/helpers';
 
 const priorityColors = {
@@ -10,7 +10,9 @@ const priorityColors = {
 
 const MAX_AVATARS = 3;
 
-export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onStatusChange, onClick }) {
+export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onStatusChange, onApprove, onDeny, onClick }) {
+  const isProposed = (project?.status || '').toLowerCase() === 'proposed';
+  const isDenied = (project?.status || '').toLowerCase() === 'denied';
   const assigneesList = project.assignedMembers || project.assignees || [];
   const assignedMembers = members.filter((m) =>
     assigneesList.includes(m.id)
@@ -80,6 +82,18 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
         </span>
       </div>
 
+      {(isProposed || isDenied) && (
+        <div style={{
+          display: 'inline-flex', alignItems: 'center', gap: '6px',
+          fontSize: '0.72rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px',
+          margin: '4px 0 8px',
+          background: isProposed ? 'rgba(245, 158, 11, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+          color: isProposed ? '#b45309' : '#b91c1c',
+        }}>
+          {isProposed ? '⏳ Proposed — Awaiting Approval' : '✕ Proposal Denied'}
+        </div>
+      )}
+
       <p className="project-card-desc">{project?.description || ''}</p>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', marginTop: '12px' }}>
@@ -140,6 +154,30 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
               </button>
             );
           })}
+        </div>
+      )}
+
+      {isProposed && (onApprove || onDeny) && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{ display: 'flex', gap: '8px', margin: '14px 0 10px' }}
+        >
+          {onApprove && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onApprove(project); }}
+              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: '#10b981', color: '#fff', border: 'none', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
+            >
+              <LuCircleCheck size={14} /> Approve
+            </button>
+          )}
+          {onDeny && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onDeny(project); }}
+              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.3)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
+            >
+              <LuCircleX size={14} /> Deny
+            </button>
+          )}
         </div>
       )}
 

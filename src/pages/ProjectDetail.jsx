@@ -83,11 +83,13 @@ export default function ProjectDetail() {
     );
   }
 
-  const isAssignedToUser = currentUser?.isAdmin || 
-    project.createdBy === currentUser?.id || 
-    project.createdBy === currentUser?.email || 
-    project.createdBy === currentUser?.uid || 
-    (project.assignedMembers || []).some(idOrName => 
+  const isAssignedToUser = currentUser?.isAdmin ||
+    project.createdBy === currentUser?.id ||
+    project.createdBy === currentUser?.email ||
+    project.createdBy === currentUser?.uid ||
+    (project.proposedBy && project.proposedBy === currentUser?.id) ||
+    (project.proposedTo && project.proposedTo === currentUser?.id) ||
+    (project.assignedMembers || []).some(idOrName =>
       idOrName === currentUser?.id || 
       idOrName === currentUser?.uid || 
       idOrName === currentUser?.name || 

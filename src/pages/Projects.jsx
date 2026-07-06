@@ -50,6 +50,9 @@ export default function Projects() {
     if (!p || !currentUser) return false;
     if (currentUser.isAdmin) return true;
     if (p.createdBy === currentUser.id || p.createdBy === currentUser.email || p.createdBy === currentUser.uid) return true;
+    // Proposer sees their own proposals; the manager it was proposed to can review it.
+    if (p.proposedBy && p.proposedBy === currentUser.id) return true;
+    if (p.proposedTo && p.proposedTo === currentUser.id) return true;
     const assigned = p.assignedMembers || [];
     if (!Array.isArray(assigned)) return false;
     return assigned.some(idOrName => 
@@ -61,15 +64,16 @@ export default function Projects() {
     );
   };
 
+  const isProposer = currentUser && !currentUser.isAdmin;
+
   const handleSave = () => {
     let assigned = Array.isArray(form.assignedMembers) ? [...form.assignedMembers] : [];
     if (currentUser && !currentUser.isAdmin && currentUser.id && !assigned.includes(currentUser.id)) {
       assigned.push(currentUser.id);
     }
-    const project = {
+    const base = {
       ...form,
       id: editingItem ? editingItem.id : generateId('project'),
-      status: form.status || 'todo',
       priority: form.priority || 'medium',
       progress: parseInt(form.progress) || 0,
       assignedMembers: assigned,
@@ -79,10 +83,33 @@ export default function Projects() {
         : form.tags || [],
       createdAt: form.createdAt || new Date().toISOString().split('T')[0],
     };
+
+    let project;
+    if (editingItem) {
+      // Editing preserves the existing status (including 'proposed').
+      project = { ...base, status: form.status || editingItem.status || 'todo' };
+    } else if (isProposer) {
+      // A member's new project is a proposal routed to their manager (reportsTo).
+      project = {
+        ...base,
+        status: 'proposed',
+        progress: 0,
+        proposedBy: currentUser.id,
+        proposedTo: currentUser.reportsTo || null,
+      };
+    } else {
+      // Admins create active projects directly.
+      project = { ...base, status: form.status || 'todo' };
+    }
+
     saveProjectCtx(project);
     setModalOpen(false);
     resetForm();
   };
+
+  const handleApproveProposal = (p) => saveProjectCtx({ ...p, status: 'todo' });
+  const handleDenyProposal = (p) => saveProjectCtx({ ...p, status: 'denied' });
+  const canApproveProposal = (p) => currentUser?.isAdmin || p.proposedTo === currentUser?.id;
 
   const handleDelete = () => {
     if (!deleteConfirm) return;
@@ -149,7 +176,7 @@ export default function Projects() {
             </div>
           </div>
 
-          {viewMode === 'active' && currentUser?.isAdmin && (
+          {viewMode === 'active' && currentUser && (
             <button
               onClick={openAdd}
               style={{
@@ -166,7 +193,7 @@ export default function Projects() {
                 cursor: 'pointer'
               }}
             >
-              <LuPlus /> Add Project
+              <LuPlus /> {currentUser.isAdmin ? 'Add Project' : 'Propose Project'}
             </button>
           )}
         </div>
@@ -244,21 +271,28 @@ export default function Projects() {
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '20px' }}>
-          {filtered.map((project) => (
+          {filtered.map((project) => {
+            const proposed = (project.status || '').toLowerCase() === 'proposed';
+            const canManage = currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) || project.proposedBy === currentUser?.id;
+            const canApprove = canApproveProposal(project);
+            return (
             <ProjectCard
               key={project.id}
               project={project}
               members={members}
-              onEdit={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? openEdit : undefined}
-              onDelete={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? setDeleteConfirm : undefined}
-              onArchive={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? (p) => saveProjectCtx({ ...p, status: 'archived' }) : undefined}
-              onStatusChange={currentUser ? (p, newStatus) => {
+              onEdit={canManage ? openEdit : undefined}
+              onDelete={canManage ? setDeleteConfirm : undefined}
+              onArchive={!proposed && canManage ? (p) => saveProjectCtx({ ...p, status: 'archived' }) : undefined}
+              onStatusChange={!proposed && currentUser ? (p, newStatus) => {
                 const newProgress = newStatus === 'done' ? 100 : (newStatus === 'in-progress' ? Math.max(50, p.progress || 50) : (newStatus === 'todo' ? 0 : (p.progress || 0)));
                 saveProjectCtx({ ...p, status: newStatus, progress: newProgress });
               } : undefined}
+              onApprove={proposed && canApprove ? handleApproveProposal : undefined}
+              onDeny={proposed && canApprove ? handleDenyProposal : undefined}
               onClick={() => navigate(`/app/projects/${project.id}`)}
             />
-          ))}
+            );
+          })}
           {filtered.length === 0 && (
             <div className="empty-state" style={{ gridColumn: '1 / -1', padding: '64px 0', textAlign: 'center', background: 'var(--bg-secondary)', borderRadius: '12px' }}>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>No active projects match your filters.</p>
@@ -274,6 +308,11 @@ export default function Projects() {
         title={`${editingItem ? 'Edit' : 'Add'} Project`}
       >
         <div className="modal-body">
+          {isProposer && !editingItem && (
+            <div style={{ background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#92400e', padding: '10px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, marginBottom: '14px' }}>
+              This will be sent to your manager{currentUser?.reportsTo ? '' : ' / an admin'} for approval before it becomes an active project.
+            </div>
+          )}
           <div className="form-group">
             <label>Title</label>
             <input className="form-input" value={form.title || ''} onChange={(e) => handleChange('title', e.target.value)} placeholder="Project title" />
@@ -283,14 +322,16 @@ export default function Projects() {
             <textarea className="form-textarea" value={form.description || ''} onChange={(e) => handleChange('description', e.target.value)} placeholder="Brief description..." />
           </div>
           <div className="form-row">
-            <div className="form-group">
-              <label>Status</label>
-              <select className="form-select" value={form.status || 'todo'} onChange={(e) => handleChange('status', e.target.value)}>
-                <option value="todo">To Do</option>
-                <option value="in-progress">In Progress</option>
-                <option value="done">Done</option>
-              </select>
-            </div>
+            {currentUser?.isAdmin && (
+              <div className="form-group">
+                <label>Status</label>
+                <select className="form-select" value={form.status || 'todo'} onChange={(e) => handleChange('status', e.target.value)}>
+                  <option value="todo">To Do</option>
+                  <option value="in-progress">In Progress</option>
+                  <option value="done">Done</option>
+                </select>
+              </div>
+            )}
             <div className="form-group">
               <label>Priority</label>
               <select className="form-select" value={form.priority || 'medium'} onChange={(e) => handleChange('priority', e.target.value)}>
@@ -355,7 +396,7 @@ export default function Projects() {
           <div className="form-actions">
             <button className="btn-secondary" onClick={() => { setModalOpen(false); resetForm(); }}>Cancel</button>
             <button className="btn-primary" onClick={handleSave}>
-              {editingItem ? 'Save Changes' : 'Add Project'}
+              {editingItem ? 'Save Changes' : (isProposer ? 'Submit Proposal' : 'Add Project')}
             </button>
           </div>
         </div>

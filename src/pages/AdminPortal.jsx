@@ -115,6 +115,18 @@ export default function AdminPortal() {
       });
     });
 
+    // 4b. Project proposals awaiting the current user's approval (manager/admin)
+    (projects || []).filter(p => p.status === 'proposed' && (currentUser?.isAdmin || p.proposedTo === currentUser?.id)).forEach(p => {
+      list.push({
+        id: `projprop-${p.id}`,
+        title: 'Project Proposal',
+        message: `${p.title || 'Untitled'} — awaiting your approval`,
+        read: readIds.includes(`projprop-${p.id}`),
+        time: 'Proposal',
+        path: '/app/projects'
+      });
+    });
+
     // 5. System status
     list.push({
       id: 'alert-db',
