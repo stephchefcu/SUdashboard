@@ -168,7 +168,6 @@ export default function Register() {
         major: form.major.trim(),
         faculty: form.major.trim(), // Combined Major and Faculty
         interests: interestsArray,
-        bio: `Student union member in ${form.department || 'General'}.`,
         skills: skillsArray,
         socialLinks: {
           linkedin: form.socialLinkedin.trim(),

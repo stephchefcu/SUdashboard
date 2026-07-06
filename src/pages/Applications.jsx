@@ -40,7 +40,6 @@ export default function Applications() {
       role: 'Officer',
       phone: app.phone || '',
       faculty: app.faculty || '',
-      bio: app.reason || app.experience || 'Active student union member.',
       skills: app.skills || ''
     });
     setSelectedApp(app);
@@ -65,7 +64,6 @@ export default function Applications() {
         role: approvalForm.role || 'Officer',
         phone: approvalForm.phone.trim() || existingMember.phone || '',
         faculty: approvalForm.faculty.trim() || existingMember.faculty || '',
-        bio: approvalForm.bio.trim() || existingMember.bio || '',
         skills: approvalForm.skills ? approvalForm.skills.split(',').map(s => s.trim()).filter(Boolean) : existingMember.skills || []
       };
       await saveMember(updatedMember);
@@ -80,7 +78,6 @@ export default function Applications() {
         role: approvalForm.role || 'Officer',
         phone: approvalForm.phone.trim(),
         faculty: approvalForm.faculty.trim(),
-        bio: approvalForm.bio.trim(),
         skills: approvalForm.skills ? approvalForm.skills.split(',').map(s => s.trim()).filter(Boolean) : [],
         socialLinks: { linkedin: '', instagram: '' },
         avatar: '',

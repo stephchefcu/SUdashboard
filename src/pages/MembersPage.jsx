@@ -655,11 +655,11 @@ export default function MembersPage() {
                 {/* Left Panel: Profile Control details */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                   
-                  {/* Biography & C                  {/* Card 1: Biography & General Info */}
+                  {/* Card 1: General Info & Contact */}
                   <div className="profile-section" style={{ background: '#ffffff', borderRadius: '14px', padding: '24px', border: '1px solid #e2e8f0', boxShadow: 'var(--shadow-sm)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                       <h3 className="profile-section-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1rem', fontWeight: 700 }}>
-                        <LuUser /> Biography & Contact
+                        <LuUser /> General Info & Contact
                       </h3>
                       <button
                         onClick={handleOpenEdit}
@@ -681,11 +681,8 @@ export default function MembersPage() {
                         <LuPencil size={12} /> Edit Profile
                       </button>
                     </div>
-                    <p style={{ fontSize: '0.88rem', color: '#475569', lineHeight: '1.6', margin: '0 0 20px' }}>
-                      {currentMember.bio || "No biography added yet. Click 'Edit Profile' to add yours."}
-                    </p>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                       {currentMember.username && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                           <span style={{ color: '#94a3b8', fontWeight: 500 }}>Username:</span>
@@ -1400,17 +1397,6 @@ export default function MembersPage() {
               value={editForm.skills || ''}
               onChange={(e) => handleFormChange('skills', e.target.value)}
               placeholder="React, Event Planning, Marketing"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Biography</label>
-            <textarea
-              className="form-textarea"
-              value={editForm.bio || ''}
-              onChange={(e) => handleFormChange('bio', e.target.value)}
-              placeholder="Tell other members about yourself..."
-              rows={3}
             />
           </div>
 
