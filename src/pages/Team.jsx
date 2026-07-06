@@ -15,9 +15,12 @@ export default function Team() {
     departments = [],
     saveDepartment,
     deleteDepartment,
-    seedDatabase,
+    settings = {},
     currentUser
   } = useData();
+
+  const cities = settings.registration?.cities || ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
+  const branches = settings.registration?.branches || ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
 
   const [activeDept, setActiveDept] = useState('All');
   const [search, setSearch] = useState('');
@@ -68,7 +71,7 @@ export default function Team() {
         >
           <TeamCard
             member={node}
-            onEdit={currentUser?.isAdmin ? openEdit : undefined}
+            onEdit={(currentUser?.isAdmin || currentUser?.id === node.id) ? openEdit : undefined}
             onDelete={currentUser?.isAdmin ? setDeleteConfirm : undefined}
             onClick={(m) => navigate(`/app/team/${m.id}`)}
           />
@@ -353,23 +356,8 @@ export default function Team() {
           <div style={{ fontSize: '2.5rem', marginBottom: '16px', color: 'var(--text-muted)' }}>👥</div>
           <h3 style={{ fontSize: '1.1rem', fontWeight: 650, color: 'var(--text-primary)', marginBottom: '8px' }}>Your Student Union Team is empty</h3>
           <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginBottom: '20px', lineHeight: 1.5 }}>
-            Seed the default team members (President, VPs, Department Heads, and Coordinators) to test the organizational tree structure.
+            No team members found matching your search or filters.
           </p>
-          {currentUser?.isAdmin && (
-            <button
-              className="btn-primary"
-              onClick={async () => {
-                try {
-                  await seedDatabase();
-                } catch (err) {
-                  console.error(err);
-                }
-              }}
-              style={{ padding: '10px 24px', fontSize: '0.85rem' }}
-            >
-              Seed Default Team
-            </button>
-          )}
         </div>
       ) : view === 'list' ? (
         <div className="glass-panel" style={{ padding: '0', overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
@@ -420,7 +408,7 @@ export default function Team() {
                       {parent && <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>Reports to: {parent.name}</div>}
                     </td>
                     <td style={{ padding: '14px 16px', textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                      {currentUser?.isAdmin ? (
+                      {(currentUser?.isAdmin || currentUser?.id === member.id) ? (
                         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                           <button
                             onClick={() => openEdit(member)}
@@ -430,17 +418,19 @@ export default function Team() {
                           >
                             <LuPencil />
                           </button>
-                          <button
-                            onClick={() => setDeleteConfirm(member)}
-                            className="btn-icon delete"
-                            title="Delete member"
-                            style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: '#ef4444' }}
-                          >
-                            <LuTrash2 />
-                          </button>
+                          {currentUser?.isAdmin && (
+                            <button
+                              onClick={() => setDeleteConfirm(member)}
+                              className="btn-icon delete"
+                              title="Delete member"
+                              style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: '#ef4444' }}
+                            >
+                              <LuTrash2 />
+                            </button>
+                          )}
                         </div>
                       ) : (
-                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>—</span>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>View Only</span>
                       )}
                     </td>
                   </tr>
@@ -462,7 +452,7 @@ export default function Team() {
             <TeamCard
               key={member.id}
               member={member}
-              onEdit={currentUser?.isAdmin ? openEdit : undefined}
+              onEdit={(currentUser?.isAdmin || currentUser?.id === member.id) ? openEdit : undefined}
               onDelete={currentUser?.isAdmin ? setDeleteConfirm : undefined}
               onClick={(m) => navigate(`/app/team/${m.id}`)}
               onDropMember={currentUser?.isAdmin ? handleDropMemberOnMember : undefined}
@@ -563,11 +553,17 @@ export default function Team() {
           <div className="form-row">
             <div className="form-group">
               <label>City</label>
-              <input className="form-input" value={form.city || ''} onChange={(e) => handleChange('city', e.target.value)} placeholder="e.g. Tashkent" />
+              <select className="form-select" value={form.city || ''} onChange={(e) => handleChange('city', e.target.value)}>
+                <option value="">Select City</option>
+                {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
             </div>
             <div className="form-group">
               <label>Branch</label>
-              <input className="form-input" value={form.branch || ''} onChange={(e) => handleChange('branch', e.target.value)} placeholder="e.g. Main Campus" />
+              <select className="form-select" value={form.branch || ''} onChange={(e) => handleChange('branch', e.target.value)}>
+                <option value="">Select Branch</option>
+                {branches.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
             </div>
           </div>
 
@@ -607,10 +603,6 @@ export default function Team() {
               <option value="">None (Top level)</option>
               {members.filter((m) => m.id !== form.id).map((m) => <option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
             </select>
-          </div>
-          <div className="form-group">
-            <label>Bio</label>
-            <textarea className="form-textarea" value={form.bio || ''} onChange={(e) => handleChange('bio', e.target.value)} placeholder="Brief description..." />
           </div>
           <div className="form-actions">
             <button className="btn-secondary" onClick={() => { setModalOpen(false); resetForm(); }}>Cancel</button>

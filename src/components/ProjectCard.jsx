@@ -82,11 +82,15 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
 
       <p className="project-card-desc">{project?.description || ''}</p>
 
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', marginTop: '12px' }}>
+        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Progress</span>
+        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>{Math.round(project.progress ?? 0)}%</span>
+      </div>
       <div className="project-card-progress">
         <div
           className="project-card-progress-bar"
           style={{
-            width: `${project.progress ?? 0}%`,
+            width: `${Math.min(100, Math.max(0, project.progress ?? 0))}%`,
             background: priorityColor,
           }}
         />

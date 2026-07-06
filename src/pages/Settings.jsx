@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useData } from '../context/DataContext';
 import { LuPlus, LuTrash2, LuSave, LuCheck, LuSettings, LuMapPin, LuBuilding2, LuBriefcase } from 'react-icons/lu';
+import { generateId } from '../utils/helpers';
 
 export default function Settings() {
-  const { settings = {}, saveSetting, isCloudConnected } = useData();
+  const { settings = {}, saveSetting, isCloudConnected, departments = [], saveDepartment, deleteDepartment } = useData();
 
   const regSettings = settings.registration || {
     cities: ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'],
@@ -13,7 +14,6 @@ export default function Settings() {
 
   const [cities, setCities] = useState([]);
   const [branches, setBranches] = useState([]);
-  const [departments, setDepartments] = useState([]);
 
   const [newCity, setNewCity] = useState('');
   const [newBranch, setNewBranch] = useState('');
@@ -26,7 +26,6 @@ export default function Settings() {
     if (regSettings) {
       setCities(regSettings.cities || []);
       setBranches(regSettings.branches || []);
-      setDepartments(regSettings.departments || []);
     }
   }, [settings]);
 
@@ -37,7 +36,7 @@ export default function Settings() {
       await saveSetting('registration', {
         cities: cities.filter(Boolean),
         branches: branches.filter(Boolean),
-        departments: departments.filter(Boolean)
+        departments: departments.map(d => d.name).filter(Boolean)
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
@@ -65,10 +64,15 @@ export default function Settings() {
       }
       setNewBranch('');
     } else if (type === 'dept' && newDepartment.trim()) {
-      if (!departments.includes(newDepartment.trim())) {
-        const updated = [...departments, newDepartment.trim()];
-        setDepartments(updated);
-        saveSetting('registration', { departments: updated });
+      const deptName = newDepartment.trim();
+      if (!departments.some(d => d.name.toLowerCase() === deptName.toLowerCase())) {
+        if (saveDepartment) {
+          saveDepartment({
+            id: generateId('dept'),
+            name: deptName,
+            description: 'Added via Settings'
+          });
+        }
       }
       setNewDepartment('');
     }
@@ -84,9 +88,10 @@ export default function Settings() {
       setBranches(updated);
       saveSetting('registration', { branches: updated });
     } else if (type === 'dept') {
-      const updated = departments.filter(d => d !== item);
-      setDepartments(updated);
-      saveSetting('registration', { departments: updated });
+      const found = departments.find(d => d.id === item || d.name === item);
+      if (found && deleteDepartment) {
+        deleteDepartment(found);
+      }
     }
   };
 
@@ -276,11 +281,11 @@ export default function Settings() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
             {departments.map((d) => (
-              <div key={d} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>{d}</span>
+              <div key={d.id || d.name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
+                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>{d.name}</span>
                 <button
                   type="button"
-                  onClick={() => removeItem('dept', d)}
+                  onClick={() => removeItem('dept', d.id || d.name)}
                   style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
                   onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
                   onMouseLeave={(e) => e.currentTarget.style.opacity = 0.7}

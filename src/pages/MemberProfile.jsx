@@ -26,7 +26,6 @@ const DEFAULT_ADMIN_FALLBACK = {
   department: 'Executive',
   faculty: 'Student Union Board',
   joinDate: '2025-01-01',
-  bio: 'Lead Administrator overseeing Student Union operations, team management, and campus initiatives.',
   skills: ['Leadership', 'Event Management', 'Governance', 'Budgeting']
 };
 
@@ -137,7 +136,9 @@ export default function MemberProfile() {
           <h3 className="profile-section-title">
             <LuUser /> About
           </h3>
-          <p>{member.bio}</p>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', margin: '0 0 12px 0' }}>
+            {member.role || 'Member'} in {member.department || 'General'} Department.
+          </p>
 
           {reportsTo && (
             <div style={{ marginTop: '16px' }}>

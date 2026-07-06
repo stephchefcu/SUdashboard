@@ -21,12 +21,13 @@ import { defaultTasksByProject } from '../data/tasksData';
 const DataContext = createContext();
 
 const defaultDepts = [
-  { id: 'dept-1', name: 'Executive' },
-  { id: 'dept-2', name: 'Events' },
-  { id: 'dept-3', name: 'Marketing' },
-  { id: 'dept-4', name: 'Finance' },
-  { id: 'dept-5', name: 'Welfare' },
-  { id: 'dept-6', name: 'Academic Affairs' }
+  { id: 'dept-1', name: 'Executive', description: 'Student Union leadership and overall governance.' },
+  { id: 'dept-2', name: 'Events', description: 'Organizes campus festivals, mixers, and cultural events.' },
+  { id: 'dept-3', name: 'Marketing', description: 'Handles social media, design, and campus communications.' },
+  { id: 'dept-4', name: 'Finance', description: 'Manages budgets, society grants, and financial planning.' },
+  { id: 'dept-5', name: 'Welfare', description: 'Dedicated to student well-being, mental health, and support.' },
+  { id: 'dept-6', name: 'Academic Affairs', description: 'Represents student voice in academic and faculty boards.' },
+  { id: 'dept-7', name: 'General', description: 'General members and flexible volunteer pool.' }
 ];
 
 const defaultEventTypes = [
@@ -82,11 +83,17 @@ export function DataProvider({ children }) {
     }
   };
 
-  const [members, setMembers] = useState(() => isFirebaseConfigured ? [] : getLocal('su-members', []));
+  const [members, setMembers] = useState(() => {
+    const loaded = isFirebaseConfigured ? [] : getLocal('su-members', []);
+    return loaded.map(m => {
+      const { year: _y, level: _l, bio: _b, ...cleanM } = m;
+      return cleanM;
+    });
+  });
   const [projects, setProjects] = useState(() => isFirebaseConfigured ? [] : getLocal('su-projects', []));
   const [events, setEvents] = useState(() => isFirebaseConfigured ? [] : getLocal('su-events', []));
   const [announcements, setAnnouncements] = useState(() => isFirebaseConfigured ? [] : getLocal('su-announcements', []));
-  const [departments, setDepartments] = useState(() => isFirebaseConfigured ? [] : getLocal('su-departments', []));
+  const [departments, setDepartments] = useState(() => isFirebaseConfigured ? [] : getLocal('su-departments', defaultDepts));
   const [eventTypes, setEventTypes] = useState(() => isFirebaseConfigured ? [] : getLocal('su-event-types', []));
   const [applications, setApplications] = useState(() => isFirebaseConfigured ? [] : getLocal('su-applications', []));
   const [suggestions, setSuggestions] = useState(() => isFirebaseConfigured ? [] : getLocal('su-suggestions', []));
@@ -196,11 +203,8 @@ export function DataProvider({ children }) {
       dreamUniversity: data.dreamUniversity || '',
       major: data.major || '',
       faculty: data.faculty || 'General',
-      level: data.level || 'Undergraduate',
-      year: data.year || 'Year 1',
       interests: Array.isArray(data.interests) ? data.interests : (data.interests ? data.interests.split(',').map(s => s.trim()).filter(Boolean) : []),
       skills: Array.isArray(data.skills) ? data.skills : (data.skills ? data.skills.split(',').map(s => s.trim()).filter(Boolean) : []),
-      bio: data.bio || 'Student Union member.',
       socialLinks: {
         linkedin: data.socialLinks?.linkedin || data.linkedin || '',
         instagram: data.socialLinks?.instagram || data.instagram || ''
@@ -296,7 +300,10 @@ export function DataProvider({ children }) {
 
     setLoading(true);
     const unsubMembers = onSnapshot(collection(db, 'members'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      const list = snap.docs.map((d) => {
+        const { year: _y, level: _l, bio: _b, ...cleanM } = d.data();
+        return { ...cleanM, id: d.id };
+      });
       setMembers(list);
       setLocal('su-members', list);
     }, (err) => {
@@ -333,8 +340,16 @@ export function DataProvider({ children }) {
 
     const unsubDepartments = onSnapshot(collection(db, 'departments'), (snap) => {
       const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      setDepartments(list);
-      setLocal('su-departments', list);
+      if (list.length === 0) {
+        defaultDepts.forEach(d => {
+          setDoc(doc(db, 'departments', String(d.id)), d).catch(() => {});
+        });
+        setDepartments(defaultDepts);
+        setLocal('su-departments', defaultDepts);
+      } else {
+        setDepartments(list);
+        setLocal('su-departments', list);
+      }
       setLoading(false);
     }, (err) => {
       setError(err.message);
@@ -449,7 +464,10 @@ export function DataProvider({ children }) {
     }
   };
 
-  const saveMember = (m) => saveItem('members', m, setMembers, members);
+  const saveMember = (m) => {
+    const { year: _y, level: _l, bio: _b, ...cleanM } = m;
+    saveItem('members', cleanM, setMembers, members);
+  };
   const deleteMember = (m) => deleteItem('members', m, setMembers, members);
 
   const saveProject = (p) => {
@@ -501,6 +519,21 @@ export function DataProvider({ children }) {
     }
   };
   const deleteMeeting = (m) => deleteItem('meetings', m, setMeetings);
+
+  useEffect(() => {
+    if (departments && departments.length > 0) {
+      const deptNames = departments.map(d => d.name).filter(Boolean);
+      setSettings(prev => {
+        const currentReg = prev.registration || {};
+        if (JSON.stringify(currentReg.departments) !== JSON.stringify(deptNames)) {
+          const updatedReg = { ...currentReg, departments: deptNames };
+          saveSetting('registration', { departments: deptNames });
+          return { ...prev, registration: updatedReg };
+        }
+        return prev;
+      });
+    }
+  }, [departments]);
 
   const subscribeTasks = (projectId, callback) => {
     if (isFirebaseConfigured && db) {
@@ -601,111 +634,6 @@ export function DataProvider({ children }) {
     return () => clearInterval(intervalId);
   }, []);
 
-  // ----- CLEAN DATABASE -----
-  const cleanDatabase = async () => {
-    if (!isFirebaseConfigured || !db) {
-      alert('Firebase is not configured yet. Add your VITE_FIREBASE_* keys to .env first.');
-      return;
-    }
-
-    if (!window.confirm('WARNING: This will completely wipe all documents from all collections in Firestore. Continue?')) {
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const colNames = ['members', 'projects', 'events', 'announcements', 'departments', 'eventTypes', 'applications', 'suggestions', 'meetings'];
-      for (const colName of colNames) {
-        const snap = await getDocs(collection(db, colName));
-        for (const d of snap.docs) {
-          if (colName === 'projects') {
-            const tasksSnap = await getDocs(collection(db, 'projects', d.id, 'tasks'));
-            for (const tDoc of tasksSnap.docs) {
-              await deleteDoc(tDoc.ref);
-            }
-          }
-          await deleteDoc(d.ref);
-        }
-      }
-
-      setMembers([]);
-      setProjects([]);
-      setEvents([]);
-      setAnnouncements([]);
-      setDepartments([]);
-      setEventTypes([]);
-      setApplications([]);
-      setSuggestions([]);
-      setMeetings([]);
-      alert('Database cleaned successfully! All collections are now completely empty.');
-    } catch (err) {
-      console.error('Error cleaning database:', err);
-      alert('Error cleaning database: ' + err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // ----- SEED DATABASE -----
-  const seedDatabase = async () => {
-    if (!isFirebaseConfigured || !db) {
-      alert('Firebase is not configured yet. Add your VITE_FIREBASE_* keys to .env first.');
-      return;
-    }
-
-    if (!window.confirm('This will clean up/delete existing database records and replace them with the default test data. Continue?')) {
-      return;
-    }
-
-    try {
-      setLoading(true);
-
-      // Step 1: Clean up existing database documents
-      const colNames = ['members', 'projects', 'events', 'announcements', 'departments', 'eventTypes', 'applications', 'suggestions', 'meetings'];
-      for (const colName of colNames) {
-        const snap = await getDocs(collection(db, colName));
-        for (const d of snap.docs) {
-          if (colName === 'projects') {
-            const tasksSnap = await getDocs(collection(db, 'projects', d.id, 'tasks'));
-            for (const tDoc of tasksSnap.docs) {
-              await deleteDoc(tDoc.ref);
-            }
-          }
-          await deleteDoc(d.ref);
-        }
-      }
-
-      // Step 2: Write default test data
-      const batch = writeBatch(db);
-
-      defaultTeamData.forEach((m) => batch.set(doc(db, 'members', String(m.id)), m));
-      defaultProjectsData.forEach((p) => batch.set(doc(db, 'projects', String(p.id)), p));
-      defaultEvents.forEach((e) => batch.set(doc(db, 'events', String(e.id)), e));
-      defaultAnnouncements.forEach((a) => batch.set(doc(db, 'announcements', String(a.id)), a));
-      defaultDepts.forEach((d) => batch.set(doc(db, 'departments', String(d.id)), d));
-      defaultEventTypes.forEach((et) => batch.set(doc(db, 'eventTypes', String(et.id)), et));
-      defaultApplications.forEach((app) => batch.set(doc(db, 'applications', String(app.id)), app));
-      defaultSuggestions.forEach((sug) => batch.set(doc(db, 'suggestions', String(sug.id)), sug));
-      defaultMeetings.forEach((m) => batch.set(doc(db, 'meetings', String(m.id)), m));
-      batch.set(doc(db, 'settings', 'registration'), {
-        cities: ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'],
-        branches: ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'],
-        departments: ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General']
-      });
-      Object.entries(defaultTasksByProject).forEach(([projId, tasks]) => {
-        tasks.forEach((t) => batch.set(doc(db, 'projects', String(projId), 'tasks', String(t.id)), t));
-      });
-
-      await batch.commit();
-      alert('Successfully cleaned up and seeded default mock data to Firebase Firestore!');
-      setLoading(false);
-    } catch (err) {
-      console.error('Seed error:', err);
-      alert(`Error seeding database: ${err.message}`);
-      setLoading(false);
-    }
-  };
-
   return (
     <DataContext.Provider
       value={{
@@ -746,8 +674,6 @@ export function DataProvider({ children }) {
         deleteTask,
         batchUpdateMembers,
         batchUpdateEvents,
-        cleanDatabase,
-        seedDatabase,
         currentUser,
         authLoading,
         login,

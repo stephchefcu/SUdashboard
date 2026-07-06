@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Routes, Route, Navigate, Link } from 'react-router-dom';
+import { Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
 import { LuBell } from 'react-icons/lu';
 import Sidebar from '../components/Sidebar';
 import Dashboard from './Dashboard';
@@ -16,48 +16,116 @@ import Settings from './Settings';
 import { useData } from '../context/DataContext';
 
 export default function AdminPortal() {
-  const { applications = [], suggestions = [], currentUser, authLoading, login, register, logout, seedDatabase, cleanDatabase } = useData();
+  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], currentUser, authLoading, login, register, logout } = useData();
+  const navigate = useNavigate();
 
   // Notification States
   const [showNotifications, setShowNotifications] = useState(false);
-  const [readIds, setReadIds] = useState([]);
+  const [readIds, setReadIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem('su-read-notifications');
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      return [];
+    }
+  });
+  const [clearedIds, setClearedIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem('su-cleared-notifications');
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('su-read-notifications', JSON.stringify(readIds));
+    } catch (e) {}
+  }, [readIds]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('su-cleared-notifications', JSON.stringify(clearedIds));
+    } catch (e) {}
+  }, [clearedIds]);
 
   const derivedNotifications = useMemo(() => {
     const list = [];
     
-    // Unresolved applications
-    (applications || []).filter(a => a.status === 'pending').forEach(a => {
+    // 1. Admin-only notifications (Pending Applications & Suggestions)
+    if (currentUser?.isAdmin) {
+      (applications || []).filter(a => a.status === 'pending').forEach(a => {
+        list.push({
+          id: `app-${a.id}`,
+          title: 'Pending Registration',
+          message: `${a.name} applied for ${a.department}.`,
+          read: readIds.includes(`app-${a.id}`),
+          time: 'Pending',
+          path: '/app/applications'
+        });
+      });
+
+      (suggestions || []).forEach(s => {
+        list.push({
+          id: `sug-${s.id}`,
+          title: `Feedback: ${s.topic}`,
+          message: `${s.name}: "${s.message.substring(0, 45)}${s.message.length > 45 ? '...' : ''}"`,
+          read: readIds.includes(`sug-${s.id}`),
+          time: 'Feedback',
+          path: '/app/suggestions'
+        });
+      });
+    }
+
+    // 2. Announcements (for everyone)
+    (announcements || []).slice(0, 5).forEach(ann => {
       list.push({
-        id: `app-${a.id}`,
-        title: 'Pending Registration',
-        message: `${a.name} applied for ${a.department}.`,
-        read: readIds.includes(`app-${a.id}`),
-        time: 'Pending'
+        id: `ann-${ann.id}`,
+        title: `Announcement: ${ann.title || 'New Notice'}`,
+        message: `${(ann.content || ann.message || '').substring(0, 55)}...`,
+        read: readIds.includes(`ann-${ann.id}`),
+        time: 'Announcement',
+        path: '/app/announcements'
       });
     });
 
-    // Unresolved suggestions
-    (suggestions || []).forEach(s => {
+    // 3. Upcoming Meetings (for everyone or attendees)
+    (meetings || []).slice(0, 4).forEach(m => {
       list.push({
-        id: `sug-${s.id}`,
-        title: `Feedback: ${s.topic}`,
-        message: `${s.name}: "${s.message.substring(0, 45)}${s.message.length > 45 ? '...' : ''}"`,
-        read: readIds.includes(`sug-${s.id}`),
-        time: 'Feedback'
+        id: `meet-${m.id}`,
+        title: `Meeting: ${m.title}`,
+        message: `${m.date || 'Upcoming'} at ${m.time || ''} • ${m.location || 'Campus'}`,
+        read: readIds.includes(`meet-${m.id}`),
+        time: 'Meeting',
+        path: '/app/meetings'
       });
     });
 
-    // Default status alert
+    // 4. Assigned Projects (for current user)
+    (projects || []).filter(p => p.status !== 'done' && (p.assignedMembers?.includes(currentUser?.id) || p.assignedMembers?.includes(currentUser?.name))).forEach(p => {
+      list.push({
+        id: `proj-${p.id}`,
+        title: `Assigned Project: ${p.title}`,
+        message: `Status: ${p.status || 'in-progress'} • Priority: ${p.priority || 'medium'}`,
+        read: readIds.includes(`proj-${p.id}`),
+        time: 'Project',
+        path: `/app/projects`
+      });
+    });
+
+    // 5. System status
     list.push({
       id: 'alert-db',
       title: 'Database Synced',
       message: 'Connection to Firestore cloud is active.',
       read: readIds.includes('alert-db'),
-      time: 'System'
+      time: 'System',
+      path: null
     });
 
-    return list;
-  }, [applications, suggestions, readIds]);
+    return list.filter(n => !clearedIds.includes(n.id));
+  }, [applications, suggestions, announcements, meetings, projects, currentUser, readIds, clearedIds]);
 
   const unreadCount = useMemo(() => derivedNotifications.filter(n => !n.read).length, [derivedNotifications]);
 
@@ -191,50 +259,6 @@ export default function AdminPortal() {
             <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Student Union Workspace
             </div>
-            {currentUser?.isAdmin && (
-              <>
-                <button
-                  onClick={cleanDatabase}
-                  title="Completely wipe all collections in Firestore"
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: '8px',
-                    background: 'rgba(239, 68, 68, 0.15)',
-                    color: '#dc2626',
-                    border: '1px solid rgba(239, 68, 68, 0.4)',
-                    fontWeight: 600,
-                    fontSize: '0.78rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    transition: 'all 0.2s'
-                  }}
-                >
-                  🗑️ Wipe Database
-                </button>
-                <button
-                  onClick={seedDatabase}
-                  title="Clean up database and seed default test data"
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: '8px',
-                    background: 'rgba(239, 68, 68, 0.1)',
-                    color: '#ef4444',
-                    border: '1px solid rgba(239, 68, 68, 0.3)',
-                    fontWeight: 600,
-                    fontSize: '0.78rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    transition: 'all 0.2s'
-                  }}
-                >
-                  ⚡ Reset & Seed Database
-                </button>
-              </>
-            )}
           </div>
           
           {/* Notification Button and dropdown */}
@@ -296,14 +320,24 @@ export default function AdminPortal() {
               }}>
                 <div style={{ padding: '0 16px 8px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>Notifications</span>
-                  {unreadCount > 0 && (
-                    <button
-                      onClick={() => setReadIds(prev => Array.from(new Set([...prev, ...derivedNotifications.map(n => n.id)])))}
-                      style={{ background: 'none', border: 'none', color: 'var(--accent-start)', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer' }}
-                    >
-                      Mark all read
-                    </button>
-                  )}
+                  <div style={{ display: 'flex', gap: '10px' }}>
+                    {unreadCount > 0 && (
+                      <button
+                        onClick={() => setReadIds(prev => Array.from(new Set([...prev, ...derivedNotifications.map(n => n.id)])))}
+                        style={{ background: 'none', border: 'none', color: 'var(--accent-start)', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                    {derivedNotifications.length > 0 && (
+                      <button
+                        onClick={() => setClearedIds(prev => Array.from(new Set([...prev, ...derivedNotifications.map(n => n.id)])))}
+                        style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        Clear all
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div style={{ maxHeight: '280px', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
@@ -315,7 +349,11 @@ export default function AdminPortal() {
                     derivedNotifications.map((n) => (
                       <div
                         key={n.id}
-                        onClick={() => markAsRead(n.id)}
+                        onClick={() => {
+                          markAsRead(n.id);
+                          if (n.path) navigate(n.path);
+                          setShowNotifications(false);
+                        }}
                         style={{
                           padding: '10px 16px',
                           borderBottom: '1px solid var(--border-subtle)',
@@ -346,6 +384,7 @@ export default function AdminPortal() {
           <Route path="profile" element={<MemberProfile />} />
           <Route path="team" element={<Team />} />
           <Route path="team/:memberId" element={<MemberProfile />} />
+          <Route path="members/*" element={<Navigate to="/app/team" replace />} />
           <Route path="projects" element={<Projects />} />
           <Route path="projects/:projectId" element={<ProjectDetail />} />
           <Route path="events" element={<Events />} />

@@ -6,7 +6,7 @@ const projectsData = [
     status: 'in-progress',
     priority: 'urgent',
     dueDate: '2026-09-14',
-    progress: 62,
+    progress: 25,
     assignedMembers: ['member-2', 'member-4', 'member-9', 'member-13'],
     createdAt: '2026-05-01',
     tags: ['planning', 'logistics', 'freshers', 'engagement']
@@ -18,7 +18,7 @@ const projectsData = [
     status: 'review',
     priority: 'high',
     dueDate: '2026-07-15',
-    progress: 85,
+    progress: 67,
     assignedMembers: ['member-3', 'member-6', 'member-11'],
     createdAt: '2026-04-10',
     tags: ['budget', 'finance', 'governance']
@@ -30,7 +30,7 @@ const projectsData = [
     status: 'in-progress',
     priority: 'high',
     dueDate: '2026-08-20',
-    progress: 45,
+    progress: 33,
     assignedMembers: ['member-7', 'member-12', 'member-5', 'member-10'],
     createdAt: '2026-05-15',
     tags: ['welfare', 'campaign', 'mental-health', 'design']

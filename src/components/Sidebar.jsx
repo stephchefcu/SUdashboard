@@ -17,7 +17,7 @@ import { useData } from '../context/DataContext';
 
 const navItems = [
   { label: 'Overview', icon: <LuLayoutDashboard />, route: '/app' },
-  { label: 'Team', icon: <LuUsers />, route: '/app/team' },
+  { label: 'Members / Team', icon: <LuUsers />, route: '/app/team' },
   { label: 'Projects', icon: <LuKanban />, route: '/app/projects' },
   { label: 'Events', icon: <LuCalendarDays />, route: '/app/events' },
   { label: 'Meetings', icon: <LuClock />, route: '/app/meetings' },
@@ -100,7 +100,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
           </span>
         </div>
         
-        {!collapsed ? (
+        {!collapsed && (
           <button
             className="sidebar-toggle"
             onClick={onToggle}
@@ -125,30 +125,6 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
             title="Collapse sidebar"
           >
             <LuChevronsLeft />
-          </button>
-        ) : (
-          <button
-            onClick={onToggle}
-            aria-label="Expand sidebar"
-            style={{ 
-              background: 'none', 
-              border: 'none', 
-              cursor: 'pointer', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center',
-              color: 'var(--text-secondary)',
-              fontSize: '1.15rem',
-              padding: '4px',
-              borderRadius: '6px',
-              transition: 'all 0.25s ease',
-              marginTop: '6px'
-            }}
-            onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(15, 23, 42, 0.06)'}
-            onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
-            title="Expand sidebar"
-          >
-            <LuChevronsRight />
           </button>
         )}
       </div>
