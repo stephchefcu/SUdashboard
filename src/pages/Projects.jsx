@@ -197,6 +197,10 @@ export default function Projects() {
                 project={project}
                 members={members}
                 onDelete={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? setDeleteConfirm : undefined}
+                onStatusChange={currentUser ? (p, newStatus) => {
+                  const newProgress = newStatus === 'done' ? 100 : (newStatus === 'in-progress' ? Math.max(50, p.progress || 50) : (newStatus === 'todo' ? 0 : (p.progress || 0)));
+                  saveProjectCtx({ ...p, status: newStatus, progress: newProgress });
+                } : undefined}
                 onClick={() => navigate(`/app/projects/${project.id}`)}
               />
               <div style={{ padding: '10px 16px', background: 'var(--bg-secondary)', borderTop: '1px solid var(--border-subtle)', borderBottomLeftRadius: '10px', borderBottomRightRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '-8px' }}>
@@ -228,6 +232,10 @@ export default function Projects() {
               onEdit={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? openEdit : undefined}
               onDelete={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? setDeleteConfirm : undefined}
               onArchive={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? (p) => saveProjectCtx({ ...p, status: 'archived' }) : undefined}
+              onStatusChange={currentUser ? (p, newStatus) => {
+                const newProgress = newStatus === 'done' ? 100 : (newStatus === 'in-progress' ? Math.max(50, p.progress || 50) : (newStatus === 'todo' ? 0 : (p.progress || 0)));
+                saveProjectCtx({ ...p, status: newStatus, progress: newProgress });
+              } : undefined}
               onClick={() => navigate(`/app/projects/${project.id}`)}
             />
           ))}

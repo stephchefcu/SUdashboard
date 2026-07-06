@@ -10,7 +10,7 @@ const priorityColors = {
 
 const MAX_AVATARS = 3;
 
-export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onClick }) {
+export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onStatusChange, onClick }) {
   const assigneesList = project.assignedMembers || project.assignees || [];
   const assignedMembers = members.filter((m) =>
     assigneesList.includes(m.id)
@@ -95,6 +95,53 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
           }}
         />
       </div>
+
+      {/* Quick Status Buttons */}
+      {onStatusChange && (
+        <div 
+          onClick={(e) => e.stopPropagation()} 
+          style={{ 
+            display: 'grid', 
+            gridTemplateColumns: '1fr 1fr 1fr', 
+            gap: '6px', 
+            margin: '14px 0 10px',
+            background: 'var(--bg-secondary)', 
+            padding: '5px', 
+            borderRadius: '8px',
+            border: '1px solid var(--border-subtle)'
+          }}
+        >
+          {['todo', 'in-progress', 'done'].map((st) => {
+            const isCurrent = (project?.status || 'todo').toLowerCase() === st;
+            const labels = { 'todo': 'To Do', 'in-progress': 'In Progress', 'done': 'Done' };
+            const activeColors = { 'todo': '#64748b', 'in-progress': '#3b82f6', 'done': '#10b981' };
+            return (
+              <button
+                key={st}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onStatusChange(project, st);
+                }}
+                style={{
+                  padding: '6px 4px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  fontSize: '0.72rem',
+                  fontWeight: 650,
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                  background: isCurrent ? activeColors[st] : 'transparent',
+                  color: isCurrent ? '#ffffff' : 'var(--text-secondary)',
+                  boxShadow: isCurrent ? '0 1px 3px rgba(0,0,0,0.15)' : 'none',
+                  textAlign: 'center'
+                }}
+              >
+                {labels[st]}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="project-card-footer">
         <div className="project-card-avatars">
