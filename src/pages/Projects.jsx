@@ -46,14 +46,34 @@ export default function Projects() {
 
   const generateId = (prefix) => `${prefix}-${Date.now()}`;
 
+  const isUserAssigned = (p) => {
+    if (!p || !currentUser) return false;
+    if (currentUser.isAdmin) return true;
+    if (p.createdBy === currentUser.id || p.createdBy === currentUser.email || p.createdBy === currentUser.uid) return true;
+    const assigned = p.assignedMembers || [];
+    if (!Array.isArray(assigned)) return false;
+    return assigned.some(idOrName => 
+      idOrName === currentUser.id ||
+      idOrName === currentUser.uid ||
+      idOrName === currentUser.name ||
+      idOrName === currentUser.username ||
+      idOrName === currentUser.email
+    );
+  };
+
   const handleSave = () => {
+    let assigned = Array.isArray(form.assignedMembers) ? [...form.assignedMembers] : [];
+    if (currentUser && !currentUser.isAdmin && currentUser.id && !assigned.includes(currentUser.id)) {
+      assigned.push(currentUser.id);
+    }
     const project = {
       ...form,
       id: editingItem ? editingItem.id : generateId('project'),
       status: form.status || 'todo',
       priority: form.priority || 'medium',
       progress: parseInt(form.progress) || 0,
-      assignedMembers: Array.isArray(form.assignedMembers) ? form.assignedMembers : [],
+      assignedMembers: assigned,
+      createdBy: editingItem ? (editingItem.createdBy || currentUser?.id || null) : (currentUser?.id || null),
       tags: typeof form.tags === 'string'
         ? form.tags.split(',').map((s) => s.trim()).filter(Boolean)
         : form.tags || [],
@@ -72,13 +92,14 @@ export default function Projects() {
 
   const archivedCount = useMemo(() => {
     const safeProjects = Array.isArray(projects) ? projects : [];
-    return safeProjects.filter((p) => p && (p.status || '').toLowerCase() === 'archived').length;
-  }, [projects]);
+    return safeProjects.filter((p) => p && (p.status || '').toLowerCase() === 'archived' && isUserAssigned(p)).length;
+  }, [projects, currentUser]);
 
   const filtered = useMemo(() => {
     const safeProjects = Array.isArray(projects) ? projects : [];
     return safeProjects.filter((p) => {
       if (!p) return false;
+      if (!isUserAssigned(p)) return false;
       const isArchived = (p.status || '').toLowerCase() === 'archived';
       if (viewMode === 'active' && isArchived) return false;
       if (viewMode === 'archived' && !isArchived) return false;
@@ -90,7 +111,7 @@ export default function Projects() {
       const matchesSearch = (p.title || '').toLowerCase().includes(search.toLowerCase());
       return matchesPriority && matchesStatus && matchesSearch;
     });
-  }, [projects, filterPriority, filterStatus, search, viewMode]);
+  }, [projects, filterPriority, filterStatus, search, viewMode, currentUser]);
 
   return (
     <div>

@@ -83,8 +83,43 @@ export default function ProjectDetail() {
     );
   }
 
+  const isAssignedToUser = currentUser?.isAdmin || 
+    project.createdBy === currentUser?.id || 
+    project.createdBy === currentUser?.email || 
+    project.createdBy === currentUser?.uid || 
+    (project.assignedMembers || []).some(idOrName => 
+      idOrName === currentUser?.id || 
+      idOrName === currentUser?.uid || 
+      idOrName === currentUser?.name || 
+      idOrName === currentUser?.username || 
+      idOrName === currentUser?.email
+    );
+
+  if (!isAssignedToUser) {
+    return (
+      <div style={{ padding: '48px 24px', textAlign: 'center', minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ background: '#ffffff', padding: '40px', borderRadius: '16px', boxShadow: 'var(--shadow-md)', maxWidth: '440px', border: '1px solid #e2e8f0' }}>
+          <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#fee2e2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: '28px' }}>
+            🔒
+          </div>
+          <h2 style={{ margin: '0 0 12px', color: '#0f172a', fontSize: '1.5rem', fontWeight: 700 }}>Access Denied</h2>
+          <p style={{ color: '#64748b', fontSize: '0.95rem', lineHeight: 1.6, margin: '0 0 24px' }}>
+            You do not have permission to view this project because you are not assigned to it.
+          </p>
+          <button
+            onClick={() => navigate('/app/projects')}
+            className="btn-primary"
+            style={{ padding: '10px 20px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+          >
+            <LuArrowLeft /> Back to Projects
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const assignedMembers = members.filter((m) => (project.assignedMembers || []).includes(m.id));
-  const canEdit = currentUser?.isAdmin || (project.assignedMembers || []).includes(currentUser?.id);
+  const canEdit = isAssignedToUser;
 
   const handleOpenNewTask = (defaultStatus = 'todo') => {
     setEditingTask(null);

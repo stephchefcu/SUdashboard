@@ -48,7 +48,7 @@ export default function Meetings() {
     setAgenda('');
     setAttendees(currentUser?.id ? [currentUser.id] : []);
     setNotes('');
-    setStatus('upcoming');
+    setStatus(currentUser?.isAdmin ? 'upcoming' : 'proposed');
     setShowModal(true);
   };
 
@@ -83,6 +83,8 @@ export default function Meetings() {
       agenda: agenda.trim(),
       attendees,
       organizer: editingMeeting ? editingMeeting.organizer : (currentUser?.id || 'admin'),
+      proposedBy: editingMeeting ? (editingMeeting.proposedBy || currentUser?.id) : (currentUser?.id || null),
+      proposedTo: editingMeeting ? (editingMeeting.proposedTo || currentUser?.reportsTo || null) : (currentUser?.reportsTo || null),
       notes: notes.trim(),
       status,
     };
@@ -112,15 +114,24 @@ export default function Meetings() {
 
   // Filter meetings based on user permissions and selected filters
   const visibleMeetings = meetings.filter((m) => {
-    // Permission check: Admin or matching department or in attendees or General/All Departments
-    const canView =
-      currentUser?.isAdmin ||
-      m.section === 'All Departments' ||
-      m.section === 'General' ||
-      m.section === currentUser?.department ||
-      (m.attendees && m.attendees.includes(currentUser?.id));
-
-    if (!canView) return false;
+    if (m.status === 'proposed') {
+      const isProposerOrManager =
+        currentUser?.isAdmin ||
+        m.proposedBy === currentUser?.id ||
+        m.organizer === currentUser?.id ||
+        m.proposedTo === currentUser?.id ||
+        m.proposedTo === currentUser?.email ||
+        m.proposedTo === currentUser?.uid;
+      if (!isProposerOrManager) return false;
+    } else {
+      const canView =
+        currentUser?.isAdmin ||
+        m.section === 'All Departments' ||
+        m.section === 'General' ||
+        m.section === currentUser?.department ||
+        (m.attendees && m.attendees.includes(currentUser?.id));
+      if (!canView) return false;
+    }
 
     if (filterSection !== 'ALL' && m.section !== filterSection) return false;
     if (filterStatus !== 'ALL' && m.status !== filterStatus) return false;
@@ -143,21 +154,19 @@ export default function Meetings() {
             Schedule department syncs, record agendas, and maintain editable post-meeting notes.
           </p>
         </div>
-        {currentUser?.isAdmin && (
-          <button
-            onClick={handleOpenNew}
-            className="btn-primary"
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)' }}
-          >
-            <LuPlus /> Schedule Meeting
-          </button>
-        )}
+        <button
+          onClick={handleOpenNew}
+          className="btn-primary"
+          style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)' }}
+        >
+          <LuPlus /> {currentUser?.isAdmin ? 'Schedule Meeting' : 'Propose Meeting'}
+        </button>
       </div>
 
       {/* Filter Bar */}
       <div className="glass-panel" style={{ padding: '16px 20px', borderRadius: '12px', marginBottom: '24px', display: 'flex', gap: '16px', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-          {['ALL', 'upcoming', 'completed', 'cancelled'].map((tab) => (
+          {['ALL', 'upcoming', 'proposed', 'completed', 'cancelled'].map((tab) => (
             <button
               key={tab}
               onClick={() => setFilterStatus(tab)}
@@ -174,26 +183,23 @@ export default function Meetings() {
                 textTransform: 'capitalize'
               }}
             >
-              {tab === 'ALL' ? 'All Meetings' : tab === 'completed' ? 'Completed / Past' : tab}
+              {tab === 'ALL' ? 'All Meetings' : tab === 'completed' ? 'Completed / Past' : tab === 'proposed' ? 'Proposed' : tab}
             </button>
           ))}
         </div>
 
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Department Section:</label>
+          <LuFilter style={{ color: 'var(--text-secondary)', fontSize: '1rem' }} />
           <select
             value={filterSection}
             onChange={(e) => setFilterSection(e.target.value)}
-            style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 600 }}
+            style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 600 }}
           >
-            <option value="ALL">All Sections</option>
+            <option value="ALL">All Departments</option>
             <option value="General">General</option>
-            <option value="Executive">Executive</option>
-            <option value="Events">Events</option>
-            <option value="Marketing">Marketing</option>
-            <option value="Finance">Finance</option>
-            <option value="Welfare">Welfare</option>
-            <option value="Academic">Academic</option>
+            {departments.map((dep) => (
+              <option key={dep} value={dep}>{dep}</option>
+            ))}
           </select>
         </div>
       </div>
@@ -208,9 +214,10 @@ export default function Meetings() {
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
           {visibleMeetings.map((m) => {
-            const isOrganizer = m.organizer === currentUser?.id || currentUser?.isAdmin;
+            const isOrganizer = m.organizer === currentUser?.id || m.proposedBy === currentUser?.id || currentUser?.isAdmin;
+            const canApproveDeny = currentUser?.isAdmin || m.proposedTo === currentUser?.id || m.proposedTo === currentUser?.email || m.proposedTo === currentUser?.uid;
             return (
-              <div key={m.id} className="glass-panel" style={{ padding: '20px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderTop: `4px solid ${m.status === 'completed' ? '#10b981' : m.status === 'cancelled' ? '#ef4444' : 'var(--accent-start)'}` }}>
+              <div key={m.id} className="glass-panel" style={{ padding: '20px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderTop: `4px solid ${m.status === 'completed' ? '#10b981' : m.status === 'cancelled' ? '#ef4444' : m.status === 'proposed' ? '#f59e0b' : 'var(--accent-start)'}` }}>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
                     <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '4px 10px', borderRadius: '12px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', letterSpacing: '0.5px' }}>
@@ -221,8 +228,8 @@ export default function Meetings() {
                       fontWeight: 700, 
                       padding: '4px 10px', 
                       borderRadius: '12px', 
-                      background: m.status === 'completed' ? 'rgba(16, 185, 129, 0.15)' : m.status === 'cancelled' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(59, 130, 246, 0.15)',
-                      color: m.status === 'completed' ? '#10b981' : m.status === 'cancelled' ? '#ef4444' : '#3b82f6',
+                      background: m.status === 'completed' ? 'rgba(16, 185, 129, 0.15)' : m.status === 'cancelled' ? 'rgba(239, 68, 68, 0.15)' : m.status === 'proposed' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(59, 130, 246, 0.15)',
+                      color: m.status === 'completed' ? '#10b981' : m.status === 'cancelled' ? '#ef4444' : m.status === 'proposed' ? '#f59e0b' : '#3b82f6',
                       textTransform: 'capitalize'
                     }}>
                       {m.status}
@@ -266,7 +273,7 @@ export default function Meetings() {
                       <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <LuFileText /> Agenda
                       </div>
-                      <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-primary)', whiteSpace: 'pre-line', lineHeight: 1.5 }}>
+                      <p style={{ margin: '0', fontSize: '0.85rem', color: 'var(--text-primary)', whiteSpace: 'pre-line', lineHeight: 1.5 }}>
                         {m.agenda}
                       </p>
                     </div>
@@ -304,6 +311,25 @@ export default function Meetings() {
                 </div>
 
                 {/* Actions */}
+                {m.status === 'proposed' && canApproveDeny && (
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)', marginBottom: '8px', background: 'rgba(245, 158, 11, 0.08)', padding: '12px', borderRadius: '8px' }}>
+                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#d97706', marginRight: 'auto', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      ⏳ Needs Approval
+                    </span>
+                    <button
+                      onClick={() => saveMeeting({ ...m, status: 'upcoming' })}
+                      style={{ padding: '6px 14px', borderRadius: '6px', background: '#10b981', color: '#fff', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <LuCircleCheck /> Approve
+                    </button>
+                    <button
+                      onClick={() => saveMeeting({ ...m, status: 'cancelled' })}
+                      style={{ padding: '6px 14px', borderRadius: '6px', background: '#ef4444', color: '#fff', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <LuCircleX /> Deny
+                    </button>
+                  </div>
+                )}
                 {isOrganizer && (
                   <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)' }}>
                     {m.status !== 'completed' && (
@@ -342,7 +368,7 @@ export default function Meetings() {
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
           <div className="glass-panel" style={{ width: '100%', maxWidth: '600px', maxHeight: '90vh', overflowY: 'auto', padding: '28px', borderRadius: '16px', background: 'var(--bg-primary)' }}>
             <h2 style={{ margin: '0 0 20px', fontSize: '1.4rem', color: 'var(--text-primary)' }}>
-              {editingMeeting ? 'Edit Meeting' : 'Schedule New Meeting'}
+              {editingMeeting ? 'Edit Meeting' : currentUser?.isAdmin ? 'Schedule New Meeting' : 'Propose New Meeting'}
             </h2>
 
             <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -506,7 +532,7 @@ export default function Meetings() {
                   className="btn-primary"
                   style={{ padding: '10px 22px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600 }}
                 >
-                  Save Meeting
+                  {editingMeeting ? 'Save Changes' : currentUser?.isAdmin ? 'Schedule Meeting' : 'Submit Proposal'}
                 </button>
               </div>
             </form>
