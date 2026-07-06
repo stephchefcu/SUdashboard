@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { compressImage } from '../utils/helpers';
@@ -61,11 +61,12 @@ export default function Register() {
   const filteredManagers = useMemo(() => {
     if (!managerSearch.trim()) return directory;
     const q = managerSearch.toLowerCase();
-    return directory.filter(m =>
-      (m.name && m.name.toLowerCase().includes(q)) ||
-      (m.role && m.role.toLowerCase().includes(q)) ||
-      (m.department && m.department.toLowerCase().includes(q))
-    );
+    return directory.filter(m => {
+      if (!m) return false;
+      return (m.name && m.name.toLowerCase().includes(q)) ||
+        (m.role && m.role.toLowerCase().includes(q)) ||
+        (m.department && m.department.toLowerCase().includes(q));
+    });
   }, [directory, managerSearch]);
 
   const selectedManager = useMemo(() => {

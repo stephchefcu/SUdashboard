@@ -2,11 +2,7 @@ import { useState, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   LuChevronRight,
-  LuMail,
-  LuPhone,
-  LuCalendar,
   LuGraduationCap,
-  LuBookOpen,
   LuUser,
   LuBriefcase,
   LuLink,
@@ -17,7 +13,6 @@ import {
   LuMessageSquare,
   LuBuilding,
   LuShare2,
-  LuUpload,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 import { getInitials, formatDate, compressImage } from '../utils/helpers';
@@ -154,10 +149,10 @@ export default function MemberProfile() {
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     const skillsArray = editForm.skills
-      ? editForm.skills.split(',').map(s => s.trim()).filter(Boolean)
+      ? String(editForm.skills).split(',').map(s => s.trim()).filter(Boolean)
       : ['Management'];
     const interestsArray = editForm.interests
-      ? editForm.interests.split(',').map(s => s.trim()).filter(Boolean)
+      ? String(editForm.interests).split(',').map(s => s.trim()).filter(Boolean)
       : [];
 
     const updatedMember = {
@@ -367,8 +362,8 @@ export default function MemberProfile() {
             <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', fontSize: '0.9rem', display: 'flex', flexDirection: 'column', gap: '10px', marginTop: 'auto' }}>
               <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Social &amp; Contact Links</div>
               {member.telegram && (
-                <a href={`https://t.me/${member.telegram.replace('@', '')}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-accent)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <LuMessageSquare style={{ color: '#0088cc', fontSize: '1.1rem' }} /> @{member.telegram.replace('@', '')}
+                <a href={`https://t.me/${String(member.telegram).replace('@', '')}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-accent)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <LuMessageSquare style={{ color: '#0088cc', fontSize: '1.1rem' }} /> @{String(member.telegram).replace('@', '')}
                 </a>
               )}
               {(member.socialLinks?.linkedin || member.linkedin) && (

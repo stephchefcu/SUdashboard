@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useData } from '../context/DataContext';
-import { LuPlus, LuTrash2, LuSave, LuCheck, LuSettings, LuMapPin, LuBuilding2, LuBriefcase } from 'react-icons/lu';
+import { LuPlus, LuTrash2, LuSave, LuCheck, LuMapPin, LuBuilding2, LuBriefcase } from 'react-icons/lu';
 import { generateId } from '../utils/helpers';
 
 export default function Settings() {
@@ -43,7 +43,7 @@ export default function Settings() {
       await saveSetting('registration', {
         cities: cities.filter(Boolean),
         branches: branches.filter(Boolean),
-        departments: departments.map(d => d.name).filter(Boolean)
+        departments: departments.map(d => d?.name).filter(Boolean)
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
@@ -95,7 +95,7 @@ export default function Settings() {
       setBranches(updated);
       saveSetting('registration', { branches: updated });
     } else if (type === 'dept') {
-      const found = departments.find(d => d.id === item || d.name === item);
+      const found = departments.find(d => d && (d.id === item || d.name === item));
       if (found && deleteDepartment) {
         deleteDepartment(found);
       }

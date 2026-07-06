@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LuPin, LuPlus, LuTriangleAlert, LuPencil, LuTrash2 } from 'react-icons/lu';
+import { LuPin, LuPlus, LuPencil, LuTrash2 } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
@@ -59,8 +59,8 @@ export default function Announcements() {
   const sortedAnnouncements = useMemo(() => {
     const safeAnnouncements = Array.isArray(announcements) ? announcements : [];
     return [...safeAnnouncements].filter(Boolean).sort((a, b) => {
-      if (a.pinned !== b.pinned) return b.pinned ? 1 : -1;
-      return new Date(b.date) - new Date(a.date);
+      if (a?.pinned !== b?.pinned) return b?.pinned ? 1 : -1;
+      return new Date(b?.date || 0) - new Date(a?.date || 0);
     });
   }, [announcements]);
 

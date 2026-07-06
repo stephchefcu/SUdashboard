@@ -4,7 +4,7 @@ import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 
 export default function Suggestions() {
-  const { suggestions = [], deleteSuggestion, saveSuggestion, currentUser } = useData();
+  const { suggestions = [], deleteSuggestion, saveSuggestion, currentUser, departments = [] } = useData();
   const [search, setSearch] = useState('');
   const [topicFilter, setTopicFilter] = useState('All');
   const [selectedSuggestion, setSelectedSuggestion] = useState(null);
@@ -29,9 +29,11 @@ export default function Suggestions() {
   };
 
   const topics = useMemo(() => {
-    const list = Array.isArray(suggestions) ? suggestions.map(s => s.topic).filter(Boolean) : [];
-    return ['All', ...Array.from(new Set(list))];
-  }, [suggestions]);
+    const sugList = Array.isArray(suggestions) ? suggestions.map(s => s?.topic).filter(Boolean) : [];
+    const deptList = Array.isArray(departments) ? departments.map(d => d?.name).filter(Boolean) : [];
+    const combined = Array.from(new Set([...deptList, ...sugList]));
+    return ['All', ...(combined.length > 0 ? combined : ['General'])];
+  }, [suggestions, departments]);
 
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
@@ -343,11 +345,9 @@ export default function Suggestions() {
           <div className="form-group">
             <label>Topic Category</label>
             <select className="form-select" value={sugForm.topic} onChange={(e) => setSugForm({ ...sugForm, topic: e.target.value })}>
-              <option value="General">General</option>
-              <option value="Events">Events</option>
-              <option value="Academic">Academic</option>
-              <option value="Facilities">Facilities</option>
-              <option value="Clubs">Clubs</option>
+              {topics.filter(t => t !== 'All').map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
             </select>
           </div>
           <div className="form-group">

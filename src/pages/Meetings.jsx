@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import {
@@ -20,10 +20,10 @@ import {
 // keystroke) to avoid a Firestore write per character and cursor-jump races
 // with the real-time snapshot listener.
 function MeetingNotes({ meeting, isOrganizer, onSave }) {
-  const [value, setValue] = React.useState(meeting.notes || '');
-  const [editing, setEditing] = React.useState(false);
+  const [value, setValue] = useState(meeting.notes || '');
+  const [editing, setEditing] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!editing) setValue(meeting.notes || '');
   }, [meeting.notes, editing]);
 
@@ -141,6 +141,7 @@ export default function Meetings() {
 
   // Filter meetings based on user permissions and selected filters
   const visibleMeetings = meetings.filter((m) => {
+    if (!m) return false;
     if (m.status === 'proposed') {
       const isProposerOrManager =
         currentUser?.isAdmin ||

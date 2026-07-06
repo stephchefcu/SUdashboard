@@ -40,7 +40,7 @@ export default function Applications() {
       name: app.name || '',
       email: app.email || '',
       username: autoUsername,
-      department: app.department || (departments[0] ? departments[0].name : 'Events'),
+      department: app.department || (departments[0] ? departments[0].name : 'General'),
       role: 'Officer',
       phone: app.phone || '',
       faculty: app.faculty || '',
@@ -136,19 +136,19 @@ export default function Applications() {
               className={`view-toggle-btn ${activeTab === 'pending' ? 'active' : ''}`}
               onClick={() => setActiveTab('pending')}
             >
-              Pending ({applications.filter(a => a.status === 'pending').length})
+              Pending ({applications.filter(a => a?.status === 'pending').length})
             </button>
             <button
               className={`view-toggle-btn ${activeTab === 'approved' ? 'active' : ''}`}
               onClick={() => setActiveTab('approved')}
             >
-              Approved ({applications.filter(a => a.status === 'approved').length})
+              Approved ({applications.filter(a => a?.status === 'approved').length})
             </button>
             <button
               className={`view-toggle-btn ${activeTab === 'rejected' ? 'active' : ''}`}
               onClick={() => setActiveTab('rejected')}
             >
-              Rejected ({applications.filter(a => a.status === 'rejected').length})
+              Rejected ({applications.filter(a => a?.status === 'rejected').length})
             </button>
           </div>
 

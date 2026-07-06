@@ -1,12 +1,11 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LuSearch, LuPlus, LuTriangleAlert, LuArchive, LuRotateCcw, LuFilter } from 'react-icons/lu';
+import { LuSearch, LuPlus, LuTriangleAlert, LuArchive, LuRotateCcw } from 'react-icons/lu';
 import ProjectCard from '../components/ProjectCard';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
-const statuses = ['All', 'todo', 'in-progress', 'done'];
 
 export default function Projects() {
   const { members, projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, currentUser } = useData();

@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LuPlus, LuTriangleAlert, LuPencil, LuTrash2 } from 'react-icons/lu';
+import { LuPlus, LuPencil, LuTrash2 } from 'react-icons/lu';
 import Calendar from '../components/Calendar';
 import EventCard from '../components/EventCard';
 import Modal from '../components/Modal';
@@ -77,6 +77,7 @@ export default function Events() {
 
     if (newDate && newStart && newEnd) {
       const overlaps = events.filter(e => {
+        if (!e) return false;
         if (editingEvent && e.id === editingEvent.id) return false;
         if (e.date !== newDate) return false;
         const existingStart = e.time;

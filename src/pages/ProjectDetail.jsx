@@ -8,8 +8,6 @@ import {
   LuTrash2,
   LuCalendar,
   LuUsers,
-  LuCircleCheck,
-  LuClock,
   LuCircleAlert,
 } from 'react-icons/lu';
 
@@ -194,9 +192,9 @@ export default function ProjectDetail() {
   };
 
   const tasksByColumn = {
-    todo: tasks.filter((t) => t.status === 'todo'),
-    'in-progress': tasks.filter((t) => t.status === 'in-progress'),
-    done: tasks.filter((t) => t.status === 'done'),
+    todo: tasks.filter((t) => t?.status === 'todo'),
+    'in-progress': tasks.filter((t) => t?.status === 'in-progress'),
+    done: tasks.filter((t) => t?.status === 'done'),
   };
 
   return (
