@@ -6,7 +6,7 @@ import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
-const statuses = ['All', 'todo', 'in-progress', 'review', 'done'];
+const statuses = ['All', 'todo', 'in-progress', 'done'];
 
 export default function Projects() {
   const { members, projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, currentUser } = useData();
@@ -123,7 +123,6 @@ export default function Projects() {
                 <option value="All">All Statuses</option>
                 <option value="todo">To Do</option>
                 <option value="in-progress">In Progress</option>
-                <option value="review">Review</option>
                 <option value="done">Done</option>
               </select>
             </div>
@@ -268,7 +267,6 @@ export default function Projects() {
               <select className="form-select" value={form.status || 'todo'} onChange={(e) => handleChange('status', e.target.value)}>
                 <option value="todo">To Do</option>
                 <option value="in-progress">In Progress</option>
-                <option value="review">Review</option>
                 <option value="done">Done</option>
               </select>
             </div>

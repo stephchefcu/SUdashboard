@@ -976,7 +976,7 @@ export default function MembersPage() {
                         </div>
 
                         {/* Interactive Project Controls */}
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #f1f5f9' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #f1f5f9', marginBottom: '16px' }}>
                           
                           {/* Manual Progress Slider */}
                           <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -1001,38 +1001,45 @@ export default function MembersPage() {
                                 />
                               )}
                             </div>
-
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '4px' }}>
-                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>Status:</span>
-                              <select
-                                value={p.status}
-                                onChange={(e) => handleProjectStatusChange(p, e.target.value)}
-                                style={{
-                                  padding: '4px 8px',
-                                  borderRadius: '6px',
-                                  border: '1px solid #cbd5e1',
-                                  background: '#ffffff',
-                                  fontSize: '0.8rem',
-                                  color: '#0f172a',
-                                  outline: 'none',
-                                  cursor: 'pointer'
-                                }}
-                              >
-                                <option value="todo">To Do</option>
-                                <option value="in-progress">In Progress</option>
-                                <option value="review">In Review</option>
-                                <option value="done">Completed</option>
-                              </select>
-                            </div>
                           </div>
 
-                          {/* Subtask Checklist Section */}
-                          <div style={{ border: '1px solid #e2e8f0', padding: '16px', borderRadius: '10px', background: '#ffffff', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <LuListTodo style={{ color: '#9c1b2f' }} /> Project Checklist
+                          {/* Status Selector */}
+                          <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px', justifyContent: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>
+                                Update Status:
+                              </span>
                             </div>
+                            <select
+                              value={p.status || 'todo'}
+                              onChange={(e) => handleProjectStatusChange(p, e.target.value)}
+                              style={{
+                                padding: '8px 12px',
+                                borderRadius: '8px',
+                                border: '1px solid #cbd5e1',
+                                background: '#ffffff',
+                                fontSize: '0.85rem',
+                                color: '#0f172a',
+                                outline: 'none',
+                                cursor: 'pointer',
+                                width: '100%',
+                                fontWeight: 600
+                              }}
+                            >
+                              <option value="todo">To Do</option>
+                              <option value="in-progress">In Progress</option>
+                              <option value="done">Completed</option>
+                            </select>
+                          </div>
+                        </div>
 
-                            {/* Subtask list */}
+                        {/* Subtask Checklist Section */}
+                        <div style={{ border: '1px solid #e2e8f0', padding: '16px', borderRadius: '10px', background: '#ffffff', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                          <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <LuListTodo style={{ color: '#9c1b2f' }} /> Project Checklist
+                          </div>
+
+                          {/* Subtask list */}
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxH: '120px', overflowY: 'auto' }}>
                               {projectSubtasks.map((st) => (
                                 <div key={st.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>

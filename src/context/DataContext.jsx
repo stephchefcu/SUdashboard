@@ -90,7 +90,10 @@ export function DataProvider({ children }) {
       return cleanM;
     });
   });
-  const [projects, setProjects] = useState(() => isFirebaseConfigured ? [] : getLocal('su-projects', []));
+  const [projects, setProjects] = useState(() => {
+    const loaded = isFirebaseConfigured ? [] : getLocal('su-projects', []);
+    return loaded.map(p => ({ ...p, status: p.status === 'review' ? 'in-progress' : p.status }));
+  });
   const [events, setEvents] = useState(() => isFirebaseConfigured ? [] : getLocal('su-events', []));
   const [announcements, setAnnouncements] = useState(() => isFirebaseConfigured ? [] : getLocal('su-announcements', []));
   const [departments, setDepartments] = useState(() => isFirebaseConfigured ? [] : getLocal('su-departments', defaultDepts));
@@ -310,7 +313,10 @@ export function DataProvider({ children }) {
     });
 
     const unsubProjects = onSnapshot(collection(db, 'projects'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      const list = snap.docs.map((d) => {
+        const data = d.data();
+        return { ...data, status: data.status === 'review' ? 'in-progress' : data.status, id: d.id };
+      });
       setProjects(list);
       setLocal('su-projects', list);
     }, (err) => {
