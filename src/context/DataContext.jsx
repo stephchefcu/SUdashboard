@@ -308,9 +308,6 @@ export function DataProvider({ children }) {
     const unsubDepartments = onSnapshot(collection(db, 'departments'), (snap) => {
       const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
       if (list.length === 0) {
-        defaultDepts.forEach(d => {
-          setDoc(doc(db, 'departments', String(d.id)), d).catch(() => {});
-        });
         setDepartments(defaultDepts);
         setLocal('su-departments', defaultDepts);
       } else {
@@ -368,9 +365,6 @@ export function DataProvider({ children }) {
           branches: ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'],
           departments: ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General']
         };
-        if (db) {
-          setDoc(doc(db, 'settings', 'registration'), map.registration, { merge: true }).catch(console.error);
-        }
       }
       setSettings(map);
       setLocal('su-settings', map);
