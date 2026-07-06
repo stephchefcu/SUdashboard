@@ -196,6 +196,7 @@ export function DataProvider({ children }) {
       username: generatedUsername,
       isAdmin: false,
       role: data.role || 'Member',
+      reportsTo: data.reportsTo || null,
       department: data.department || 'General',
       branch: data.branch || 'Main Campus',
       city: data.city || 'Tashkent',

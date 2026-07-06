@@ -39,6 +39,7 @@ export default function Register() {
     birthDate: '',
     department: 'Events',
     role: 'Member',
+    reportsTo: null,
     city: 'Tashkent',
     branch: 'Main Campus',
     currentSchool: '',
@@ -53,6 +54,23 @@ export default function Register() {
 
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [managerSearch, setManagerSearch] = useState('');
+  const [showManagerDropdown, setShowManagerDropdown] = useState(false);
+
+  const filteredManagers = useMemo(() => {
+    if (!managerSearch.trim()) return members;
+    const q = managerSearch.toLowerCase();
+    return members.filter(m => 
+      (m.name && m.name.toLowerCase().includes(q)) ||
+      (m.role && m.role.toLowerCase().includes(q)) ||
+      (m.department && m.department.toLowerCase().includes(q))
+    );
+  }, [members, managerSearch]);
+
+  const selectedManager = useMemo(() => {
+    if (!form.reportsTo) return null;
+    return members.find(m => m.id === form.reportsTo) || null;
+  }, [members, form.reportsTo]);
 
   const validate = () => {
     const newErrors = {};
@@ -137,6 +155,7 @@ export default function Register() {
         name: form.name.trim(),
         department: form.department || availableDepartments[0] || 'General',
         role: form.role.trim() || 'Member',
+        reportsTo: form.reportsTo || null,
         phone: form.phone.trim(),
         birthDate: form.birthDate,
         city: form.city || availableCities[0] || 'Tashkent',
@@ -343,6 +362,147 @@ export default function Register() {
                     style={{ margin: 0 }}
                   />
                 </div>
+              </div>
+
+              {/* Reports To Searchable Dropdown */}
+              <div className="form-group" style={{ margin: 0 }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                  Reports To (Manager / Lead)
+                </label>
+                {selectedManager ? (
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '12px 16px',
+                    background: '#f8fafc',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '12px',
+                    width: '100%'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '50%',
+                        background: '#9c1b2f',
+                        color: '#ffffff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 700,
+                        fontSize: '0.9rem'
+                      }}>
+                        {selectedManager.name ? selectedManager.name.charAt(0).toUpperCase() : 'M'}
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>{selectedManager.name}</div>
+                        <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{selectedManager.role || 'Member'} • {selectedManager.department || 'General'}</div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleChange('reportsTo', null)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#9c1b2f',
+                        cursor: 'pointer',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        padding: '6px 12px',
+                        borderRadius: '6px',
+                        textDecoration: 'underline'
+                      }}
+                    >
+                      Change / Clear
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type="text"
+                      placeholder="🔍 Search people by name, role, or department... (Leave blank if None / Executive Board)"
+                      value={managerSearch}
+                      onChange={(e) => { setManagerSearch(e.target.value); setShowManagerDropdown(true); }}
+                      onFocus={() => setShowManagerDropdown(true)}
+                      onBlur={() => setTimeout(() => setShowManagerDropdown(false), 250)}
+                      className="form-input"
+                      style={{ margin: 0, width: '100%', paddingLeft: '14px', background: '#ffffff' }}
+                    />
+                    {showManagerDropdown && (
+                      <div style={{
+                        position: 'absolute',
+                        top: '100%',
+                        left: 0,
+                        right: 0,
+                        background: '#ffffff',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '12px',
+                        boxShadow: '0 12px 30px rgba(0,0,0,0.12)',
+                        zIndex: 100,
+                        maxHeight: '240px',
+                        overflowY: 'auto',
+                        marginTop: '6px'
+                      }}>
+                        <div
+                          onClick={() => {
+                            handleChange('reportsTo', null);
+                            setShowManagerDropdown(false);
+                            setManagerSearch('');
+                          }}
+                          style={{
+                            padding: '12px 16px',
+                            cursor: 'pointer',
+                            borderBottom: '1px solid #f1f5f9',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            background: '#fffcfc',
+                            color: '#9c1b2f',
+                            fontWeight: 700,
+                            fontSize: '0.84rem'
+                          }}
+                        >
+                          <span>🏢 None / Executive Leadership (Report directly to Board)</span>
+                        </div>
+                        {filteredManagers.map(m => (
+                          <div
+                            key={m.id}
+                            onClick={() => {
+                              handleChange('reportsTo', m.id);
+                              setShowManagerDropdown(false);
+                              setManagerSearch('');
+                            }}
+                            style={{
+                              padding: '12px 16px',
+                              cursor: 'pointer',
+                              borderBottom: '1px solid #f1f5f9',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              background: '#ffffff',
+                              transition: 'background 0.15s'
+                            }}
+                            onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
+                            onMouseLeave={(e) => e.currentTarget.style.background = '#ffffff'}
+                          >
+                            <div>
+                              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a' }}>{m.name}</div>
+                              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{m.role || 'Member'} • {m.department || 'General'}</div>
+                            </div>
+                            <span style={{ fontSize: '0.72rem', background: '#f1f5f9', padding: '4px 10px', borderRadius: '12px', color: '#475569', fontWeight: 700 }}>Select</span>
+                          </div>
+                        ))}
+                        {filteredManagers.length === 0 && (
+                          <div style={{ padding: '16px', fontSize: '0.85rem', color: '#94a3b8', fontStyle: 'italic', textAlign: 'center' }}>
+                            No matching team members found.
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
