@@ -150,7 +150,6 @@ export default function MembersPage() {
     if (!currentMember) return;
     setEditForm({
       phone: currentMember.phone || '',
-      bio: currentMember.bio || '',
       skills: Array.isArray(currentMember.skills) ? currentMember.skills.join(', ') : currentMember.skills || '',
       faculty: currentMember.faculty || '',
       linkedin: currentMember.socialLinks?.linkedin || '',
@@ -172,7 +171,6 @@ export default function MembersPage() {
     const updatedMember = {
       ...currentMember,
       phone: editForm.phone,
-      bio: editForm.bio,
       faculty: editForm.faculty,
       skills: typeof editForm.skills === 'string'
         ? editForm.skills.split(',').map((s) => s.trim()).filter(Boolean)

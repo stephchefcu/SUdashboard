@@ -36,8 +36,6 @@ const DEFAULT_ADMIN_FALLBACK = {
   currentSchool: 'King\'s College London',
   dreamUniversity: 'Oxford University',
   major: 'Philosophy, Politics and Economics (PPE)',
-  year: 'Year 3',
-  level: 'Senior Executive',
   skills: ['Leadership', 'Event Management', 'Governance', 'Budgeting'],
   interests: ['Student Welfare', 'Public Speaking', 'Strategic Planning'],
   socialLinks: {
@@ -125,8 +123,6 @@ export default function MemberProfile() {
       currentSchool: dbMember.currentSchool || '',
       dreamUniversity: dbMember.dreamUniversity || '',
       major: dbMember.major || dbMember.faculty || '',
-      year: dbMember.year || '',
-      level: dbMember.level || '',
       skills: Array.isArray(dbMember.skills) ? dbMember.skills.join(', ') : (dbMember.skills || ''),
       interests: Array.isArray(dbMember.interests) ? dbMember.interests.join(', ') : (dbMember.interests || ''),
       avatar: dbMember.avatar || '',
@@ -284,11 +280,6 @@ export default function MemberProfile() {
                 <h1 style={{ fontSize: '2.4rem', fontWeight: 800, color: '#ffffff', margin: 0, letterSpacing: '-0.5px' }}>
                   {member.name}
                 </h1>
-                {member.year && (
-                  <span style={{ fontSize: '0.78rem', padding: '4px 10px', borderRadius: '6px', background: 'rgba(255, 255, 255, 0.15)', color: '#ffffff', fontWeight: 600, border: '1px solid rgba(255, 255, 255, 0.2)' }}>
-                    {member.year}
-                  </span>
-                )}
               </div>
               
               {/* Union Title / Role */}
@@ -512,14 +503,10 @@ export default function MemberProfile() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', fontSize: '0.9rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '14px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '16px', fontSize: '0.9rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '14px' }}>
             <div>
               <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>Major / Faculty</div>
               <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{member.major || member.faculty || '—'}</div>
-            </div>
-            <div>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>Academic Year / Level</div>
-              <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{member.year || member.level || '—'}</div>
             </div>
           </div>
 
