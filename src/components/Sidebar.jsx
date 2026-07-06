@@ -179,84 +179,11 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
         ))}
       </nav>
 
-      {/* Account Section at the bottom */}
+      {/* Bottom Section */}
       <div style={{ marginTop: 'auto', padding: collapsed ? '0 8px' : '0 16px' }}>
         <div style={{ height: '1px', background: 'var(--border-subtle)', marginBottom: '16px' }} />
-        
-        <div 
-          onClick={() => navigate('/app/profile')}
-          style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            gap: collapsed ? '0px' : '12px', 
-            padding: collapsed ? '10px 0' : '10px 12px', 
-            borderRadius: '8px', 
-            background: isProfileActive ? 'var(--bg-tertiary)' : (collapsed ? 'transparent' : 'var(--bg-secondary)'),
-            border: (collapsed || isProfileActive) ? 'none' : '1px solid var(--border-subtle)',
-            marginBottom: '10px',
-            cursor: 'pointer',
-            transition: 'all 0.25s ease',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            position: 'relative'
-          }}
-          onMouseEnter={(e) => {
-            if (!isProfileActive) e.currentTarget.style.background = 'var(--bg-tertiary)';
-          }}
-          onMouseLeave={(e) => {
-            if (!isProfileActive) e.currentTarget.style.background = collapsed ? 'transparent' : 'var(--bg-secondary)';
-          }}
-          title={collapsed ? 'View Profile' : undefined}
-        >
-          {isProfileActive && (
-            <div style={{
-              position: 'absolute',
-              left: 0,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              width: '3px',
-              height: '60%',
-              borderRadius: '0 3px 3px 0',
-              background: 'var(--text-primary)'
-            }} />
-          )}
-          {/* Member Avatar */}
-          <div style={{
-            width: '32px',
-            height: '32px',
-            minWidth: '32px',
-            borderRadius: '50%',
-            background: 'var(--accent-start)',
-            color: '#ffffff',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '0.85rem',
-            fontWeight: 700,
-            flexShrink: 0
-          }}>
-            {getInitials(currentMember.name)}
-          </div>
-          
-          <div style={{ 
-            overflow: 'hidden', 
-            textOverflow: 'ellipsis', 
-            whiteSpace: 'nowrap', 
-            opacity: collapsed ? 0 : 1,
-            width: collapsed ? 0 : 'auto',
-            transition: 'opacity 0.2s ease'
-          }}>
-            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.2 }}>
-              {currentMember.name}
-            </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-              {currentMember.role}
-            </div>
-          </div>
-        </div>
 
-        {/* Sign Out Button below it */}
+        {/* Sign Out Button */}
         <button
           onClick={onSignOut}
           style={{
