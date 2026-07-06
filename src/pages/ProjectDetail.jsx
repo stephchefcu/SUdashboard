@@ -250,7 +250,13 @@ export default function ProjectDetail() {
             </span>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {assignedMembers.map((m) => (
-                <span key={m.id} style={{ fontSize: '0.78rem', padding: '4px 10px', borderRadius: '8px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontWeight: 500 }}>
+                <span
+                  key={m.id}
+                  onClick={() => navigate(`/app/profile/${m.id}`)}
+                  className="hover-card-bg"
+                  style={{ fontSize: '0.78rem', padding: '4px 10px', borderRadius: '8px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontWeight: 500, cursor: 'pointer', border: '1px solid var(--border-subtle)' }}
+                  title={`View ${m.name}'s Profile`}
+                >
                   {m.name}
                 </span>
               ))}

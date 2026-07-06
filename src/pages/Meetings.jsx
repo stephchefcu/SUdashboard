@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import {
   LuPlus,
@@ -16,6 +17,7 @@ import {
 } from 'react-icons/lu';
 
 export default function Meetings() {
+  const navigate = useNavigate();
   const { meetings = [], members = [], departments = [], currentUser, saveMeeting, deleteMeeting } = useData();
   const [filterSection, setFilterSection] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
@@ -246,7 +248,16 @@ export default function Meetings() {
                     )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <LuUser style={{ color: 'var(--accent-start)' }} />
-                      <span>Organizer: <strong>{getMemberName(m.organizer)}</strong></span>
+                      <span>
+                        Organizer:{' '}
+                        <strong
+                          onClick={() => navigate(`/app/profile/${m.organizer}`)}
+                          style={{ color: 'var(--accent-start)', cursor: 'pointer', textDecoration: 'underline' }}
+                          title="View Organizer Profile"
+                        >
+                          {getMemberName(m.organizer)}
+                        </strong>
+                      </span>
                     </div>
                   </div>
 

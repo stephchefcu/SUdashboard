@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
 import { LuBell } from 'react-icons/lu';
+import { getInitials } from '../utils/helpers';
 import Sidebar from '../components/Sidebar';
 import Dashboard from './Dashboard';
 import Team from './Team';
@@ -261,8 +262,10 @@ export default function AdminPortal() {
             </div>
           </div>
           
-          {/* Notification Button and dropdown */}
-          <div id="notification-wrapper" style={{ position: 'relative' }}>
+          {/* Header Right Actions */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            {/* Notification Button and dropdown */}
+            <div id="notification-wrapper" style={{ position: 'relative' }}>
             <button
               onClick={() => setShowNotifications(!showNotifications)}
               style={{
@@ -376,12 +379,55 @@ export default function AdminPortal() {
                 </div>
               </div>
             )}
+            </div>
+
+            {/* Clickable Profile Badge */}
+            <div
+              onClick={() => navigate('/app/profile')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                padding: '4px 12px 4px 4px',
+                background: 'var(--bg-secondary)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: '24px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+              }}
+              className="hover-card-bg"
+              title="View Profile"
+            >
+              <div style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '50%',
+                background: 'var(--accent-start)',
+                color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 700,
+                fontSize: '0.8rem',
+                overflow: 'hidden'
+              }}>
+                {currentUser?.avatar ? (
+                  <img src={currentUser.avatar} alt={currentUser.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                ) : (
+                  getInitials(currentUser?.name || 'SU')
+                )}
+              </div>
+              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                {currentUser?.name || 'Profile'}
+              </span>
+            </div>
           </div>
         </div>
 
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="profile" element={<MemberProfile />} />
+          <Route path="profile/:memberId" element={<MemberProfile />} />
           <Route path="team" element={<Team />} />
           <Route path="team/:memberId" element={<MemberProfile />} />
           <Route path="members/*" element={<Navigate to="/app/team" replace />} />

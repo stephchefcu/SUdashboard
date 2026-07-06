@@ -123,15 +123,17 @@ export function DataProvider({ children }) {
   const [authLoading, setAuthLoading] = useState(false);
 
   const currentUser = useMemo(() => {
+    const foundAdmin = members.find(m => m.id === 'member-suadmin' || m.id === 'admin-suadmin' || m.email === 'admin@studentunion.edu' || m.role === 'Administrator' || m.role === 'Executive Admin');
+    const localAdmin = window.sessionStorage.getItem('su-admin-auth') === 'true' || window.localStorage.getItem('su-admin-auth') === 'true';
+    
     if (!sessionUser) {
-      const localAdmin = window.sessionStorage.getItem('su-admin-auth') === 'true' || window.localStorage.getItem('su-admin-auth') === 'true';
       if (localAdmin) {
-        return { id: 'member-suadmin', uid: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu', role: 'Executive Admin' };
+        return { id: 'member-suadmin', uid: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu', role: 'Executive Admin', ...foundAdmin, isAdmin: true };
       }
       return null;
     }
-    if (sessionUser.uid === 'member-suadmin' || window.sessionStorage.getItem('su-admin-auth') === 'true' || window.localStorage.getItem('su-admin-auth') === 'true') {
-      return { id: 'member-suadmin', uid: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu', role: 'Executive Admin' };
+    if (sessionUser.uid === 'member-suadmin' || localAdmin) {
+      return { id: 'member-suadmin', uid: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu', role: 'Executive Admin', ...foundAdmin, isAdmin: true };
     }
     const foundMember = members.find((m) => {
       return (m.email && m.email.toLowerCase() === sessionUser.email?.toLowerCase()) ||
@@ -470,8 +472,7 @@ export function DataProvider({ children }) {
   };
 
   const saveMember = (m) => {
-    const { year: _y, level: _l, bio: _b, ...cleanM } = m;
-    saveItem('members', cleanM, setMembers, members);
+    saveItem('members', m, setMembers, members);
   };
   const deleteMember = (m) => deleteItem('members', m, setMembers, members);
 
