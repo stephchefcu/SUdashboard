@@ -138,7 +138,7 @@ export function DataProvider({ children }) {
       uid: authState.uid,
       email: authState.email,
       ...foundMember,
-      isAdmin: authState.isAdmin === true
+      isAdmin: Boolean((foundMember && foundMember.isAdmin === true) || authState.isAdmin === true)
     };
   }, [authState, members]);
 
