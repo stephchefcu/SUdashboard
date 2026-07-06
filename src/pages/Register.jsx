@@ -37,6 +37,7 @@ export default function Register() {
     password: '',
     confirmPassword: '',
     phone: '',
+    telegram: '',
     birthDate: '',
     department: 'Events',
     role: 'Member',
@@ -156,6 +157,7 @@ export default function Register() {
       const additionalData = {
         username: form.username.trim(),
         name: form.name.trim(),
+        telegram: form.telegram.trim(),
         department: form.department || availableDepartments[0] || 'General',
         role: form.role.trim() || 'Member',
         reportsTo: form.reportsTo || null,
@@ -648,7 +650,19 @@ export default function Register() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Telegram Username (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="@username"
+                    value={form.telegram}
+                    onChange={(e) => handleChange('telegram', e.target.value)}
+                    className="form-input"
+                    style={{ margin: 0 }}
+                  />
+                </div>
+
                 <div className="form-group" style={{ margin: 0 }}>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>LinkedIn URL (Optional)</label>
                   <input
