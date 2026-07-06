@@ -133,12 +133,25 @@ export function DataProvider({ children }) {
              (m.id && m.id === authState.uid) ||
              (m.email && m.email.toLowerCase() === authState.email?.toLowerCase());
     });
+    const isAdminRole = foundMember && (
+      foundMember.role === 'Admin' ||
+      foundMember.role === 'President' ||
+      foundMember.role === 'Master Admin' ||
+      foundMember.isAdmin === true ||
+      foundMember.email?.toLowerCase() === 'admin@su.edu' ||
+      foundMember.username?.toLowerCase() === 'admin'
+    );
+    const isAuthAdmin = authState.isAdmin === true ||
+      authState.email?.toLowerCase() === 'admin@su.edu' ||
+      authState.username?.toLowerCase() === 'admin' ||
+      authState.role === 'Admin';
+
     return {
       id: authState.uid,
       uid: authState.uid,
       email: authState.email,
       ...foundMember,
-      isAdmin: Boolean((foundMember && foundMember.isAdmin === true) || authState.isAdmin === true)
+      isAdmin: Boolean(isAdminRole || isAuthAdmin)
     };
   }, [authState, members]);
 
@@ -388,38 +401,36 @@ export function DataProvider({ children }) {
 
   // ----- CRUD HELPERS -----
   const saveItem = async (colName, item, localSetter) => {
+    localSetter((prev) => {
+      const exists = prev.some((i) => i.id === item.id);
+      const updated = exists
+        ? prev.map((i) => (i.id === item.id ? item : i))
+        : [...prev, item];
+      setLocal(`su-${colName}`, updated);
+      return updated;
+    });
     if (isFirebaseConfigured && db) {
       try {
         await setDoc(doc(db, colName, String(item.id)), item);
       } catch (err) {
         console.warn(`Background Firestore save warning (${colName}):`, err);
       }
-    } else {
-      localSetter((prev) => {
-        const exists = prev.some((i) => i.id === item.id);
-        const updated = exists
-          ? prev.map((i) => (i.id === item.id ? item : i))
-          : [...prev, item];
-        setLocal(`su-${colName}`, updated);
-        return updated;
-      });
     }
   };
 
   const deleteItem = async (colName, itemOrId, localSetter) => {
     const id = typeof itemOrId === 'object' ? itemOrId.id : itemOrId;
+    localSetter((prev) => {
+      const updated = prev.filter((i) => i.id !== id);
+      setLocal(`su-${colName}`, updated);
+      return updated;
+    });
     if (isFirebaseConfigured && db) {
       try {
         await deleteDoc(doc(db, colName, String(id)));
       } catch (err) {
         console.warn(`Background Firestore delete warning (${colName}):`, err);
       }
-    } else {
-      localSetter((prev) => {
-        const updated = prev.filter((i) => i.id !== id);
-        setLocal(`su-${colName}`, updated);
-        return updated;
-      });
     }
   };
 
