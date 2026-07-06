@@ -198,7 +198,7 @@ export default function AdminPortal() {
               <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Email or Username</label>
               <input
                 type="text"
-                placeholder="e.g. admin or admin@studentunion.edu"
+                placeholder="e.g. username or email@studentunion.edu"
                 value={username}
                 onChange={(e) => { setUsername(e.target.value); setAuthError(''); }}
                 style={{ margin: 0 }}

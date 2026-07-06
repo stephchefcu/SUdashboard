@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
+import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState } from '../firebase/auth';
 import {
   collection,
   doc,
@@ -112,63 +113,38 @@ export function DataProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const [sessionUser, setSessionUser] = useState(() => {
-    try {
-      const saved = window.localStorage.getItem('su-auth-user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [authLoading, setAuthLoading] = useState(false);
+  const [authState, setAuthState] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  useEffect(() => {
+    const unsub = subscribeToAuthState((state) => {
+      setAuthState(state);
+      setAuthLoading(false);
+    });
+    return () => unsub();
+  }, []);
 
   const currentUser = useMemo(() => {
-    const foundAdmin = members.find(m => m.id === 'member-suadmin' || m.id === 'admin-suadmin' || m.email === 'admin@studentunion.edu' || m.role === 'Administrator' || m.role === 'Executive Admin');
-    const localAdmin = window.sessionStorage.getItem('su-admin-auth') === 'true' || window.localStorage.getItem('su-admin-auth') === 'true';
-    
-    if (!sessionUser) {
-      if (localAdmin) {
-        return { id: 'member-suadmin', uid: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu', role: 'Executive Admin', ...foundAdmin, isAdmin: true };
-      }
+    if (!authState) {
       return null;
     }
-    if (sessionUser.uid === 'member-suadmin' || localAdmin) {
-      return { id: 'member-suadmin', uid: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu', role: 'Executive Admin', ...foundAdmin, isAdmin: true };
-    }
     const foundMember = members.find((m) => {
-      return (m.email && m.email.toLowerCase() === sessionUser.email?.toLowerCase()) ||
-             (m.uid && m.uid === sessionUser.uid) ||
-             (m.id && m.id === sessionUser.uid);
+      return (m.uid && m.uid === authState.uid) ||
+             (m.id && m.id === authState.uid) ||
+             (m.email && m.email.toLowerCase() === authState.email?.toLowerCase());
     });
     return {
-      uid: sessionUser.uid,
-      email: sessionUser.email,
+      id: authState.uid,
+      uid: authState.uid,
+      email: authState.email,
       ...foundMember,
-      isAdmin: foundMember ? !!foundMember.isAdmin : false
+      isAdmin: authState.isAdmin === true
     };
-  }, [sessionUser, members]);
+  }, [authState, members]);
 
   const login = async (emailOrUsername, password) => {
-    const input = (emailOrUsername || '').trim().toLowerCase();
-    
-    if ((input === 'admin' || input === 'admin@studentunion.edu') && password === 'suadmin2026') {
-      window.sessionStorage.setItem('su-admin-auth', 'true');
-      window.localStorage.setItem('su-admin-auth', 'true');
-      const adminObj = { id: 'member-suadmin', uid: 'member-suadmin', name: 'SU Administrator', isAdmin: true, email: 'admin@studentunion.edu', role: 'Executive Admin' };
-      setSessionUser({ uid: 'member-suadmin', email: 'admin@studentunion.edu' });
-      window.localStorage.setItem('su-auth-user', JSON.stringify({ uid: 'member-suadmin', email: 'admin@studentunion.edu' }));
-      return adminObj;
-    }
-
-    const foundMember = members.find(m => (m.email && m.email.toLowerCase() === input) || (m.username && m.username.toLowerCase() === input));
-
-    if (foundMember) {
-      const userObj = { uid: foundMember.uid || foundMember.id, email: foundMember.email };
-      setSessionUser(userObj);
-      window.localStorage.setItem('su-auth-user', JSON.stringify(userObj));
-      return foundMember;
-    }
-    throw new Error('Member account not found in database. Please check your credentials or register.');
+    const res = await loginAccount(emailOrUsername, password);
+    return res.user;
   };
 
   const register = async (emailOrData, passwordArg, nameArg, additionalData = {}) => {
@@ -189,15 +165,12 @@ export function DataProvider({ children }) {
     const cleanName = (name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const generatedUsername = (data.username && data.username.trim()) || emailPrefix || cleanName || 'member';
 
-    const mockId = 'user-' + Date.now();
-
-    const newMember = {
-      id: mockId,
-      uid: mockId,
+    const payload = {
+      ...data,
+      email: email.trim(),
+      password,
       name: (name || emailPrefix || 'Member').trim(),
-      email: email.trim().toLowerCase(),
       username: generatedUsername,
-      isAdmin: false,
       role: data.role || 'Member',
       reportsTo: data.reportsTo || null,
       department: data.department || 'General',
@@ -220,28 +193,13 @@ export function DataProvider({ children }) {
       joinDate: new Date().toISOString().split('T')[0]
     };
 
-    if (isFirebaseConfigured && db) {
-      try {
-        await setDoc(doc(db, 'members', mockId), newMember);
-      } catch (dbErr) {
-        console.error('Direct Firestore save failed, using local storage:', dbErr);
-        saveMember(newMember);
-      }
-    } else {
-      saveMember(newMember);
-    }
-
-    const userObj = { uid: mockId, email: newMember.email };
-    setSessionUser(userObj);
-    window.localStorage.setItem('su-auth-user', JSON.stringify(userObj));
-    return { user: userObj };
+    const res = await registerAccount(payload);
+    return res;
   };
 
   const logout = async () => {
-    window.sessionStorage.removeItem('su-admin-auth');
-    window.localStorage.removeItem('su-admin-auth');
-    window.localStorage.removeItem('su-auth-user');
-    setSessionUser(null);
+    await logoutAccount();
+    setAuthState(null);
   };
 
   // Sync to localStorage when in fallback mode

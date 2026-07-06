@@ -189,9 +189,7 @@ export default function MembersPage() {
       dreamUniversity: editForm.dreamUniversity,
       major: editForm.major,
       interests: editForm.interests
-    };
     saveMember(updatedMember);
-    window.sessionStorage.setItem('su-member-user', JSON.stringify(updatedMember));
     setEditModalOpen(false);
     showToast('Your profile has been updated!');
   };

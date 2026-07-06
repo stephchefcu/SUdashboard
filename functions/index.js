@@ -1,0 +1,254 @@
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const admin = require("firebase-admin");
+const bcrypt = require("bcryptjs");
+
+admin.initializeApp();
+
+/**
+ * Register a new user:
+ * - Validates credentials and profile data.
+ * - Strips untrusted client-supplied fields (isAdmin, role, password, passwordHash).
+ * - Stores hashed password in private users/{uid} collection.
+ * - Stores clean profile in members/{uid} collection.
+ * - Returns custom auth token for signInWithCustomToken.
+ */
+exports.registerUser = onCall(async (request) => {
+  const data = request.data || {};
+  const { email, password, name, username, ...profileData } = data;
+
+  if (!email || !password || !name || !username) {
+    throw new HttpsError("invalid-argument", "Email, username, name, and password are required.");
+  }
+  if (password.length < 6) {
+    throw new HttpsError("invalid-argument", "Password must be at least 6 characters long.");
+  }
+
+  const db = admin.firestore();
+  const emailClean = email.trim();
+  const emailLower = emailClean.toLowerCase();
+  const usernameClean = username.trim();
+  const usernameLower = usernameClean.toLowerCase();
+
+  // Check existing email or username in members collection
+  const existingEmail = await db.collection("members").where("emailLowerCase", "==", emailLower).get();
+  const existingUsername = await db.collection("members").where("usernameLowerCase", "==", usernameLower).get();
+  const existingEmailDirect = await db.collection("members").where("email", "==", emailClean).get();
+  const existingUsernameDirect = await db.collection("members").where("username", "==", usernameClean).get();
+
+  if (!existingEmail.empty || !existingUsername.empty || !existingEmailDirect.empty || !existingUsernameDirect.empty) {
+    throw new HttpsError("already-exists", "An account with this email or username already exists.");
+  }
+
+  // Generate unique UID
+  const memberRef = db.collection("members").doc();
+  const uid = memberRef.id;
+
+  // Strip untrusted or sensitive fields from profileData
+  const {
+    password: _p,
+    passwordHash: _ph,
+    confirmPassword: _cp,
+    isAdmin: _isAdmin,
+    role: _role,
+    uid: _u,
+    id: _id,
+    ...safeProfileData
+  } = profileData;
+
+  const cleanMemberData = {
+    ...safeProfileData,
+    id: uid,
+    uid: uid,
+    name: nameClean,
+    email: emailClean,
+    emailLowerCase: emailLower,
+    username: usernameClean,
+    usernameLowerCase: usernameLower,
+    role: "Member", // Force role to Member
+    isAdmin: false, // Force isAdmin to false
+    joinDate: safeProfileData.joinDate || new Date().toISOString().split("T")[0],
+  };
+
+  // Hash password
+  const salt = await bcrypt.genSalt(10);
+  const passwordHash = await bcrypt.hash(password, salt);
+
+  // Write private user record and public member record
+  await db.collection("users").doc(uid).set({
+    email: emailLower,
+    username: usernameLower,
+    passwordHash: passwordHash,
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+  });
+
+  await memberRef.set(cleanMemberData);
+
+  // Mint Firebase Custom Auth Token
+  const token = await admin.auth().createCustomToken(uid);
+
+  return { token, user: cleanMemberData };
+});
+
+/**
+ * Login user:
+ * - Implements rate limiting / attempt counter.
+ * - Looks up member by email or username.
+ * - Verifies bcrypt password hash against private users/{uid} record.
+ * - Returns identical generic error for invalid email/username vs wrong password.
+ * - Mints custom auth token on success.
+ */
+exports.loginUser = onCall(async (request) => {
+  const data = request.data || {};
+  const { emailOrUsername, password } = data;
+
+  if (!emailOrUsername || !password) {
+    throw new HttpsError("invalid-argument", "Email/username and password are required.");
+  }
+
+  const inputClean = emailOrUsername.trim();
+  const inputLower = inputClean.toLowerCase();
+  const db = admin.firestore();
+
+  // Rate Limiting Check
+  const attemptRef = db.collection("loginAttempts").doc(inputLower);
+  const attemptDoc = await attemptRef.get();
+  const now = Date.now();
+
+  if (attemptDoc.exists) {
+    const { count = 0, lockUntil = 0 } = attemptDoc.data();
+    if (now < lockUntil) {
+      const waitMinutes = Math.ceil((lockUntil - now) / 60000);
+      throw new HttpsError("resource-exhausted", `Account temporarily locked due to too many failed login attempts. Please try again in ${waitMinutes} minute(s).`);
+    }
+  }
+
+  const recordFailedAttempt = async () => {
+    const currentCount = attemptDoc.exists ? (attemptDoc.data().count || 0) + 1 : 1;
+    const lockUntil = currentCount >= 5 ? now + 15 * 60 * 1000 : 0; // Lock for 15 minutes after 5 failed attempts
+    await attemptRef.set({ count: currentCount, lockUntil, lastAttempt: now }, { merge: true }).catch(() => {});
+  };
+
+  // Lookup member in members collection
+  let memberDoc = null;
+  let uid = null;
+
+  let snap = await db.collection("members").where("email", "==", inputClean).limit(1).get();
+  if (snap.empty) {
+    snap = await db.collection("members").where("username", "==", inputClean).limit(1).get();
+  }
+  if (snap.empty) {
+    snap = await db.collection("members").where("emailLowerCase", "==", inputLower).limit(1).get();
+  }
+  if (snap.empty) {
+    snap = await db.collection("members").where("usernameLowerCase", "==", inputLower).limit(1).get();
+  }
+  if (snap.empty) {
+    const allMembers = await db.collection("members").get();
+    for (const d of allMembers.docs) {
+      const m = d.data();
+      if ((m.email && m.email.toLowerCase() === inputLower) || (m.username && m.username.toLowerCase() === inputLower)) {
+        memberDoc = m;
+        uid = d.id;
+        break;
+      }
+    }
+  } else {
+    memberDoc = snap.docs[0].data();
+    uid = snap.docs[0].id;
+  }
+
+  if (!uid || !memberDoc) {
+    await recordFailedAttempt();
+    throw new HttpsError("unauthenticated", "Invalid email/username or password.");
+  }
+
+  // Lookup private password hash
+  const userDocRef = db.collection("users").doc(uid);
+  const userDoc = await userDocRef.get();
+
+  if (!userDoc.exists || !userDoc.data().passwordHash) {
+    await recordFailedAttempt();
+    throw new HttpsError("unauthenticated", "Invalid email/username or password.");
+  }
+
+  const { passwordHash } = userDoc.data();
+  const isValid = await bcrypt.compare(password, passwordHash);
+
+  if (!isValid) {
+    await recordFailedAttempt();
+    throw new HttpsError("unauthenticated", "Invalid email/username or password.");
+  }
+
+  // Reset attempt counter on success
+  if (attemptDoc.exists) {
+    await attemptRef.delete().catch(() => {});
+  }
+
+  // Mint Firebase Custom Auth Token
+  const token = await admin.auth().createCustomToken(uid);
+
+  return { token, user: memberDoc };
+});
+
+/**
+ * Promote an existing member to administrator:
+ * - Requires caller to be an authenticated admin (verified custom claim).
+ * - Sets { admin: true } custom claim on target UID via Admin SDK.
+ * - Updates isAdmin: true on member document for UI consistency.
+ */
+exports.promoteToAdmin = onCall(async (request) => {
+  if (!request.auth || !request.auth.token.admin) {
+    throw new HttpsError("permission-denied", "Only administrators can promote members to admin.");
+  }
+  const { targetUid } = request.data || {};
+  if (!targetUid) {
+    throw new HttpsError("invalid-argument", "Target UID is required.");
+  }
+
+  const db = admin.firestore();
+  await admin.auth().setCustomUserClaims(targetUid, { admin: true });
+  
+  await db.collection("members").doc(targetUid).update({ isAdmin: true }).catch((err) => {
+    console.warn(`Could not update member doc isAdmin flag for ${targetUid}:`, err);
+  });
+
+  return { success: true, message: `User ${targetUid} promoted to admin.` };
+});
+
+/**
+ * Change account password:
+ * - Requires caller to be authenticated.
+ * - Hashes new password and stores in users/{uid}.
+ */
+exports.changePassword = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Must be logged in to change password.");
+  }
+  const { currentPassword, newPassword } = request.data || {};
+  if (!newPassword || newPassword.length < 6) {
+    throw new HttpsError("invalid-argument", "New password must be at least 6 characters long.");
+  }
+
+  const uid = request.auth.uid;
+  const db = admin.firestore();
+  const userDocRef = db.collection("users").doc(uid);
+  const userDoc = await userDocRef.get();
+
+  if (!userDoc.exists) {
+    throw new HttpsError("not-found", "User account record not found.");
+  }
+
+  if (currentPassword) {
+    const { passwordHash } = userDoc.data();
+    const isValid = await bcrypt.compare(currentPassword, passwordHash);
+    if (!isValid) {
+      throw new HttpsError("unauthenticated", "Current password is incorrect.");
+    }
+  }
+
+  const salt = await bcrypt.genSalt(10);
+  const newHash = await bcrypt.hash(newPassword, salt);
+  await userDocRef.update({ passwordHash: newHash, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+
+  return { success: true, message: "Password updated successfully." };
+});

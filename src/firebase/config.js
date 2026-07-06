@@ -1,5 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
+import { getAuth } from 'firebase/auth';
+import { getFunctions } from 'firebase/functions';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -15,14 +17,18 @@ export const isFirebaseConfigured =
 
 let app;
 let db = null;
+let auth = null;
+let functions = null;
 
 if (isFirebaseConfigured) {
   try {
     app = initializeApp(firebaseConfig);
     db = getFirestore(app);
+    auth = getAuth(app);
+    functions = getFunctions(app);
   } catch (err) {
     console.error('Firebase initialization error:', err);
   }
 }
 
-export { db };
+export { db, auth, functions };
