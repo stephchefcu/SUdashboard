@@ -68,26 +68,27 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
     match /suggestions/{docId} {
-      allow create: if true;
+      allow create: if isApproved();
       allow read, update, delete: if isAdmin();
     }
 
-    // Core organizational collections
+    // Core organizational collections. Reads require an approved account; only
+    // departments/settings (registration dropdowns) and directory stay public.
     match /projects/{docId} {
-      allow read: if true;
+      allow read: if isApproved();
       allow write: if isApproved();
 
       match /tasks/{taskId} {
-        allow read: if true;
+        allow read: if isApproved();
         allow write: if isApproved();
       }
     }
     match /events/{docId} {
-      allow read: if true;
+      allow read: if isApproved();
       allow write: if isAdmin();
     }
     match /announcements/{docId} {
-      allow read: if true;
+      allow read: if isApproved();
       allow write: if isAdmin();
     }
     match /departments/{docId} {
@@ -95,11 +96,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /eventTypes/{docId} {
-      allow read: if true;
+      allow read: if isApproved();
       allow write: if isAdmin();
     }
     match /meetings/{docId} {
-      allow read: if true;
+      allow read: if isApproved();
       allow create, update: if isApproved();
       allow delete: if isAdmin() || (isApproved() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
     }

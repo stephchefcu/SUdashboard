@@ -5,16 +5,18 @@ import { getInitials } from '../utils/helpers';
 
 export default function LandingPage() {
   const navigate = useNavigate();
-  const { currentUser, login, logout } = useData();
+  const { currentUser, login, logout, resetPassword } = useData();
 
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [loginNotice, setLoginNotice] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
 
   const handleLandingLogin = async (e) => {
     e.preventDefault();
     setLoginError('');
+    setLoginNotice('');
     if (!loginEmail || !loginPassword) {
       setLoginError('Please enter email and password');
       return;
@@ -25,10 +27,25 @@ export default function LandingPage() {
       navigate('/app');
     } catch (err) {
       console.error('Login error:', err);
-      setLoginError('Invalid email or password. Please try again.');
+      setLoginError(err.message || 'Invalid email or password. Please try again.');
     } finally {
       setLoginLoading(false);
     }
+  };
+
+  const handleForgotPassword = async () => {
+    setLoginError('');
+    setLoginNotice('');
+    if (!loginEmail.trim()) {
+      setLoginError('Enter your email above first, then click "Forgot password".');
+      return;
+    }
+    try {
+      await resetPassword(loginEmail.trim());
+    } catch (err) {
+      console.error('Password reset error:', err);
+    }
+    setLoginNotice(`If an account exists for ${loginEmail.trim()}, a password reset email has been sent.`);
   };
 
   return (
@@ -163,6 +180,22 @@ export default function LandingPage() {
                     {loginError}
                   </div>
                 )}
+
+                {loginNotice && (
+                  <div style={{ padding: '12px 16px', background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#047857', borderRadius: '10px', fontSize: '0.85rem', fontWeight: 600 }}>
+                    {loginNotice}
+                  </div>
+                )}
+
+                <div style={{ textAlign: 'right' }}>
+                  <button
+                    type="button"
+                    onClick={handleForgotPassword}
+                    style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}
+                  >
+                    Forgot password?
+                  </button>
+                </div>
 
                 <button
                   type="submit"

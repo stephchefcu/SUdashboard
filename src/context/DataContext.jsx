@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
-import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount } from '../firebase/auth';
+import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, sendPasswordReset, changeAccountPassword } from '../firebase/auth';
 import {
   collection,
   doc,
@@ -163,6 +163,8 @@ export function DataProvider({ children }) {
   }, []);
 
   const approveMember = useCallback((uid, memberData) => approveMemberAccount(uid, memberData), []);
+  const resetPassword = useCallback((email) => sendPasswordReset(email), []);
+  const changePassword = useCallback((currentPassword, newPassword) => changeAccountPassword(currentPassword, newPassword), []);
 
   const register = useCallback(async (emailOrData, passwordArg, nameArg, additionalData = {}) => {
     let email, password, name, data;
@@ -305,6 +307,65 @@ export function DataProvider({ children }) {
       console.error('Firestore subscription error (directory):', err);
     });
 
+    const unsubDepartments = onSnapshot(collection(db, 'departments'), (snap) => {
+      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      if (list.length === 0) {
+        setDepartments(defaultDepts);
+        setLocal('su-departments', defaultDepts);
+      } else {
+        setDepartments(list);
+        setLocal('su-departments', list);
+      }
+    }, (err) => {
+      setError(err.message);
+      console.error('Firestore subscription error (departments):', err);
+    });
+
+    const unsubSettings = onSnapshot(collection(db, 'settings'), (snap) => {
+      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      const map = list.reduce((acc, curr) => ({ ...acc, [curr.id]: curr }), {});
+      
+      if (!map.registration) {
+        map.registration = {
+          cities: ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'],
+          branches: ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'],
+          departments: ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General']
+        };
+      }
+      setSettings(map);
+      setLocal('su-settings', map);
+    }, (err) => {
+      console.error('Firestore subscription error (settings):', err);
+    });
+
+    return () => {
+      unsubDirectory();
+      unsubDepartments();
+      unsubSettings();
+    };
+  }, []);
+
+  // Member PII plus the internal collections (projects, meetings, events,
+  // announcements, event types) are readable only by approved accounts, so
+  // subscribe to them only once the user is approved. This also avoids
+  // permission-denied noise for logged-out visitors.
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || !authState?.approved) {
+      return;
+    }
+
+    const unsubMembers = onSnapshot(collection(db, 'members'), (snap) => {
+      const list = snap.docs.map((d) => {
+        const { year: _y, level: _l, bio: _b, ...cleanM } = d.data();
+        return { ...cleanM, id: d.id };
+      });
+      setMembers(list);
+      setLocal('su-members', list);
+    }, (err) => {
+      setError(err.message);
+      console.error('Firestore subscription error (members):', err);
+    });
+
     const unsubProjects = onSnapshot(collection(db, 'projects'), (snap) => {
       const list = snap.docs.map((d) => {
         const data = d.data();
@@ -335,20 +396,6 @@ export function DataProvider({ children }) {
       console.error('Firestore subscription error (announcements):', err);
     });
 
-    const unsubDepartments = onSnapshot(collection(db, 'departments'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      if (list.length === 0) {
-        setDepartments(defaultDepts);
-        setLocal('su-departments', defaultDepts);
-      } else {
-        setDepartments(list);
-        setLocal('su-departments', list);
-      }
-    }, (err) => {
-      setError(err.message);
-      console.error('Firestore subscription error (departments):', err);
-    });
-
     const unsubEventTypes = onSnapshot(collection(db, 'eventTypes'), (snap) => {
       const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
       setEventTypes(list);
@@ -367,55 +414,14 @@ export function DataProvider({ children }) {
       console.error('Firestore subscription error (meetings):', err);
     });
 
-    const unsubSettings = onSnapshot(collection(db, 'settings'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      const map = list.reduce((acc, curr) => ({ ...acc, [curr.id]: curr }), {});
-      
-      if (!map.registration) {
-        map.registration = {
-          cities: ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'],
-          branches: ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'],
-          departments: ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General']
-        };
-      }
-      setSettings(map);
-      setLocal('su-settings', map);
-    }, (err) => {
-      console.error('Firestore subscription error (settings):', err);
-    });
-
     return () => {
-      unsubDirectory();
+      unsubMembers();
       unsubProjects();
       unsubEvents();
       unsubAnnouncements();
-      unsubDepartments();
       unsubEventTypes();
       unsubMeetings();
-      unsubSettings();
     };
-  }, []);
-
-  // The full members collection (with PII) is readable only by approved
-  // accounts, so subscribe to it only once the user is approved.
-  useEffect(() => {
-    if (!isFirebaseConfigured || !db || !authState?.approved) {
-      return;
-    }
-
-    const unsubMembers = onSnapshot(collection(db, 'members'), (snap) => {
-      const list = snap.docs.map((d) => {
-        const { year: _y, level: _l, bio: _b, ...cleanM } = d.data();
-        return { ...cleanM, id: d.id };
-      });
-      setMembers(list);
-      setLocal('su-members', list);
-    }, (err) => {
-      setError(err.message);
-      console.error('Firestore subscription error (members):', err);
-    });
-
-    return () => unsubMembers();
   }, [authState?.approved]);
 
   // Applications and suggestions are admin-only reads (see firestore.rules).
@@ -692,6 +698,8 @@ export function DataProvider({ children }) {
     signUp: register,
     logout,
     approveMember,
+    resetPassword,
+    changePassword,
   }), [
     members, publicDirectory, projects, events, announcements, departments, eventTypes,
     applications, suggestions, meetings, settings, loading, error,
@@ -701,7 +709,7 @@ export function DataProvider({ children }) {
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
     subscribeTasks, saveTask, deleteTask, batchUpdateMembers, batchUpdateEvents,
-    login, register, logout, approveMember,
+    login, register, logout, approveMember, resetPassword, changePassword,
   ]);
 
   return (

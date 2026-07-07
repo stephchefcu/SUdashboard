@@ -42,7 +42,7 @@ const DEFAULT_ADMIN_FALLBACK = {
 export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
-  const { members = [], currentUser, saveMember, settings, departments = [] } = useData();
+  const { members = [], currentUser, saveMember, settings, departments = [], changePassword } = useData();
 
   const isMyProfile = !memberId || memberId === 'profile' || memberId === 'me' || memberId === currentUser?.id || memberId === currentUser?.uid;
   const currentAdmin = currentUser || DEFAULT_ADMIN_FALLBACK;
@@ -94,6 +94,37 @@ export default function MemberProfile() {
   const [managerSearch, setManagerSearch] = useState('');
   const [showManagerDropdown, setShowManagerDropdown] = useState(false);
   const [avatarError, setAvatarError] = useState('');
+
+  // Change-password modal state
+  const [showPwModal, setShowPwModal] = useState(false);
+  const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' });
+  const [pwError, setPwError] = useState('');
+  const [pwDone, setPwDone] = useState(false);
+  const [pwSaving, setPwSaving] = useState(false);
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPwError('');
+    if (pwForm.next.length < 6) {
+      setPwError('New password must be at least 6 characters.');
+      return;
+    }
+    if (pwForm.next !== pwForm.confirm) {
+      setPwError('New passwords do not match.');
+      return;
+    }
+    setPwSaving(true);
+    try {
+      await changePassword(pwForm.current, pwForm.next);
+      setPwDone(true);
+      setPwForm({ current: '', next: '', confirm: '' });
+      setTimeout(() => { setShowPwModal(false); setPwDone(false); }, 1500);
+    } catch (err) {
+      setPwError(err.message || 'Failed to change password.');
+    } finally {
+      setPwSaving(false);
+    }
+  };
 
   const handleOpenEdit = () => {
     // Always extract latest info directly from db
@@ -313,6 +344,14 @@ export default function MemberProfile() {
                 style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', borderRadius: '12px', background: '#ffffff', color: '#9c1b2f', border: 'none', fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.2)' }}
               >
                 <LuPencil /> Edit Profile
+              </button>
+            )}
+            {isMyProfile && (
+              <button
+                onClick={() => { setShowPwModal(true); setPwError(''); setPwDone(false); }}
+                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: 'rgba(255,255,255,0.15)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.4)', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Change Password
               </button>
             )}
           </div>
@@ -1015,6 +1054,26 @@ export default function MemberProfile() {
                 </button>
               </div>
 
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Change Password Modal (own profile only) */}
+      {showPwModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }} onClick={() => setShowPwModal(false)}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '420px', background: 'var(--bg-primary, #fff)', borderRadius: '16px', padding: '28px' }}>
+            <h2 style={{ margin: '0 0 16px', fontSize: '1.3rem', color: 'var(--text-primary)' }}>Change Password</h2>
+            <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <input type="password" required placeholder="Current password" value={pwForm.current} onChange={(e) => setPwForm((p) => ({ ...p, current: e.target.value }))} className="form-input" style={{ width: '100%' }} />
+              <input type="password" required placeholder="New password (min 6 characters)" value={pwForm.next} onChange={(e) => setPwForm((p) => ({ ...p, next: e.target.value }))} className="form-input" style={{ width: '100%' }} />
+              <input type="password" required placeholder="Confirm new password" value={pwForm.confirm} onChange={(e) => setPwForm((p) => ({ ...p, confirm: e.target.value }))} className="form-input" style={{ width: '100%' }} />
+              {pwError && <p style={{ color: 'var(--color-urgent, #ef4444)', fontSize: '0.82rem', margin: 0, fontWeight: 500 }}>{pwError}</p>}
+              {pwDone && <p style={{ color: 'var(--color-done, #10b981)', fontSize: '0.82rem', margin: 0, fontWeight: 600 }}>Password updated!</p>}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
+                <button type="button" onClick={() => setShowPwModal(false)} style={{ padding: '10px 18px', borderRadius: '8px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', cursor: 'pointer', fontWeight: 600 }}>Cancel</button>
+                <button type="submit" disabled={pwSaving} className="btn-primary" style={{ padding: '10px 22px', borderRadius: '8px', background: '#9c1b2f', color: '#fff', border: 'none', cursor: pwSaving ? 'not-allowed' : 'pointer', fontWeight: 700 }}>{pwSaving ? 'Saving…' : 'Update Password'}</button>
+              </div>
             </form>
           </div>
         </div>

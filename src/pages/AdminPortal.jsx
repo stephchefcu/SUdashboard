@@ -1,23 +1,25 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
 import { LuBell } from 'react-icons/lu';
 import { getInitials } from '../utils/helpers';
 import Sidebar from '../components/Sidebar';
-import Dashboard from './Dashboard';
-import Team from './Team';
-import Projects from './Projects';
-import Events from './Events';
-import Announcements from './Announcements';
-import Applications from './Applications';
-import Suggestions from './Suggestions';
-import MemberProfile from './MemberProfile';
-import Meetings from './Meetings';
-import ProjectDetail from './ProjectDetail';
-import Settings from './Settings';
 import { useData } from '../context/DataContext';
 
+// Lazy-load route pages so they are code-split out of the initial bundle.
+const Dashboard = lazy(() => import('./Dashboard'));
+const Team = lazy(() => import('./Team'));
+const Projects = lazy(() => import('./Projects'));
+const Events = lazy(() => import('./Events'));
+const Announcements = lazy(() => import('./Announcements'));
+const Applications = lazy(() => import('./Applications'));
+const Suggestions = lazy(() => import('./Suggestions'));
+const MemberProfile = lazy(() => import('./MemberProfile'));
+const Meetings = lazy(() => import('./Meetings'));
+const ProjectDetail = lazy(() => import('./ProjectDetail'));
+const Settings = lazy(() => import('./Settings'));
+
 export default function AdminPortal() {
-  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], currentUser, authLoading, login, register, logout } = useData();
+  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], currentUser, authLoading, login, register, logout, resetPassword } = useData();
   const navigate = useNavigate();
 
   // Notification States
@@ -127,16 +129,6 @@ export default function AdminPortal() {
       });
     });
 
-    // 5. System status
-    list.push({
-      id: 'alert-db',
-      title: 'Database Synced',
-      message: 'Connection to Firestore cloud is active.',
-      read: readIds.includes('alert-db'),
-      time: 'System',
-      path: null
-    });
-
     return list.filter(n => !clearedIds.includes(n.id));
   }, [applications, suggestions, announcements, meetings, projects, currentUser, readIds, clearedIds]);
 
@@ -163,16 +155,35 @@ export default function AdminPortal() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [collapsed, setCollapsed] = useState(false);
 
   const handleAuth = async (e) => {
     e.preventDefault();
     try {
       setAuthError('');
+      setAuthNotice('');
       await login(username.trim(), password);
     } catch (err) {
       console.error('Auth error:', err);
       setAuthError(err.message || 'Invalid email or password. Please try again.');
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    setAuthError('');
+    setAuthNotice('');
+    const email = (username || '').trim();
+    if (!email) {
+      setAuthError('Enter your email above first, then click "Forgot password".');
+      return;
+    }
+    try {
+      await resetPassword(email);
+      setAuthNotice(`Password reset email sent to ${email}. Check your inbox.`);
+    } catch (err) {
+      console.error('Password reset error:', err);
+      setAuthNotice(`If an account exists for ${email}, a reset email has been sent.`);
     }
   };
 
@@ -239,12 +250,26 @@ export default function AdminPortal() {
               </p>
             )}
 
+            {authNotice && (
+              <p style={{ fontSize: '0.82rem', color: 'var(--color-done, #10b981)', margin: 0, fontWeight: 500, textAlign: 'center' }}>
+                {authNotice}
+              </p>
+            )}
+
             <button
               type="submit"
               className="btn-primary admin-login-btn"
               style={{ width: '100%', padding: '12px', background: 'var(--accent-start)', color: '#ffffff', fontWeight: 600, fontSize: '0.9rem', border: 'none', cursor: 'pointer', marginTop: '4px', borderRadius: '8px' }}
             >
               Sign In
+            </button>
+
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', marginTop: '-4px' }}
+            >
+              Forgot password?
             </button>
           </form>
 
@@ -436,23 +461,25 @@ export default function AdminPortal() {
           </div>
         </div>
 
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="profile" element={<MemberProfile />} />
-          <Route path="profile/:memberId" element={<MemberProfile />} />
-          <Route path="team" element={<Team />} />
-          <Route path="team/:memberId" element={<MemberProfile />} />
-          <Route path="members/*" element={<Navigate to="/app/team" replace />} />
-          <Route path="projects" element={<Projects />} />
-          <Route path="projects/:projectId" element={<ProjectDetail />} />
-          <Route path="events" element={<Events />} />
-          <Route path="meetings" element={<Meetings />} />
-          <Route path="announcements" element={<Announcements />} />
-          <Route path="applications" element={currentUser?.isAdmin ? <Applications /> : <Navigate to="" replace />} />
-          <Route path="suggestions" element={currentUser?.isAdmin ? <Suggestions /> : <Navigate to="" replace />} />
-          <Route path="settings" element={currentUser?.isAdmin ? <Settings /> : <Navigate to="" replace />} />
-          <Route path="*" element={<Navigate to="" replace />} />
-        </Routes>
+        <Suspense fallback={<div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: 600 }}>Loading…</div>}>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="profile" element={<MemberProfile />} />
+            <Route path="profile/:memberId" element={<MemberProfile />} />
+            <Route path="team" element={<Team />} />
+            <Route path="team/:memberId" element={<MemberProfile />} />
+            <Route path="members/*" element={<Navigate to="/app/team" replace />} />
+            <Route path="projects" element={<Projects />} />
+            <Route path="projects/:projectId" element={<ProjectDetail />} />
+            <Route path="events" element={<Events />} />
+            <Route path="meetings" element={<Meetings />} />
+            <Route path="announcements" element={<Announcements />} />
+            <Route path="applications" element={currentUser?.isAdmin ? <Applications /> : <Navigate to="" replace />} />
+            <Route path="suggestions" element={currentUser?.isAdmin ? <Suggestions /> : <Navigate to="" replace />} />
+            <Route path="settings" element={currentUser?.isAdmin ? <Settings /> : <Navigate to="" replace />} />
+            <Route path="*" element={<Navigate to="" replace />} />
+          </Routes>
+        </Suspense>
       </main>
     </div>
   );
