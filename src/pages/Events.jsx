@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LuPlus, LuPencil, LuTrash2 } from 'react-icons/lu';
+import { LuPlus, LuPencil, LuTrash2, LuTriangleAlert } from 'react-icons/lu';
 import Calendar from '../components/Calendar';
 import EventCard from '../components/EventCard';
 import Modal from '../components/Modal';

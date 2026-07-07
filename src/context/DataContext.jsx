@@ -6,9 +6,10 @@ import {
   doc,
   setDoc,
   deleteDoc,
-  getDocs,
   onSnapshot,
   writeBatch,
+  query,
+  where,
 } from 'firebase/firestore';
 import defaultTeamData from '../data/teamData';
 import defaultProjectsData from '../data/projectsData';
@@ -77,10 +78,31 @@ const getLocal = (key, def) => {
 };
 
 const setLocal = (key, val) => {
+  // In cloud mode the app never reads these back (state initializes empty and is
+  // hydrated from Firestore), so persisting here is pointless AND would leak
+  // member PII (email/phone/birthDate/telegram) into localStorage. Only cache in
+  // the local/offline fallback mode where it is actually the source of truth.
+  if (isFirebaseConfigured) return;
   try {
     window.localStorage.setItem(key, JSON.stringify(val));
   } catch (err) {
     console.warn('Error saving local:', err);
+  }
+};
+
+// Remove any cached app data (including PII cached by a previous offline-mode
+// session) from localStorage. Preserves the purge sentinel so the one-time
+// migration in getLocal doesn't re-run.
+const clearLocalData = () => {
+  try {
+    const toRemove = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith('su-') && k !== 'su-storage-purged-v8') toRemove.push(k);
+    }
+    toRemove.forEach((k) => window.localStorage.removeItem(k));
+  } catch (err) {
+    console.warn('Error clearing local data:', err);
   }
 };
 
@@ -234,6 +256,7 @@ export function DataProvider({ children }) {
   const logout = useCallback(async () => {
     await logoutAccount();
     setAuthState(null);
+    clearLocalData();
   }, []);
 
   // Sync to localStorage when in fallback mode
@@ -425,39 +448,44 @@ export function DataProvider({ children }) {
     };
   }, [authState?.approved]);
 
-  // Applications and suggestions are admin-only reads (see firestore.rules).
-  // Subscribe to them only for admins, so regular/logged-out users don't
-  // trigger repeated permission-denied errors or unnecessary reads.
+  // Applications are admin-only reads (see firestore.rules). Subscribe only for
+  // admins so regular/logged-out users don't trigger permission-denied errors.
   useEffect(() => {
     if (!isFirebaseConfigured || !db || !currentUser?.isAdmin) {
       setApplications((prev) => (prev.length ? [] : prev));
-      setSuggestions((prev) => (prev.length ? [] : prev));
       return;
     }
-
-    const unsubApplications = onSnapshot(collection(db, 'applications'), (snap) => {
+    const unsub = onSnapshot(collection(db, 'applications'), (snap) => {
       const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
       setApplications(list);
-      setLocal('su-applications', list);
     }, (err) => {
       setError(err.message);
       console.error('Firestore subscription error (applications):', err);
     });
+    return () => unsub();
+  }, [currentUser?.isAdmin]);
 
-    const unsubSuggestions = onSnapshot(collection(db, 'suggestions'), (snap) => {
+  // Suggestions: admins read the whole queue; a regular member reads (and can
+  // track) only their own submissions. The client query is constrained to
+  // author == uid so it satisfies the matching firestore.rules read condition.
+  // currentUser is non-null only for approved accounts, so visitors stay quiet.
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || !currentUser) {
+      setSuggestions((prev) => (prev.length ? [] : prev));
+      return;
+    }
+    const ref = currentUser.isAdmin
+      ? collection(db, 'suggestions')
+      : query(collection(db, 'suggestions'), where('author', '==', currentUser.id));
+    const unsub = onSnapshot(ref, (snap) => {
       const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
       setSuggestions(list);
-      setLocal('su-suggestions', list);
     }, (err) => {
       setError(err.message);
       console.error('Firestore subscription error (suggestions):', err);
     });
-
-    return () => {
-      unsubApplications();
-      unsubSuggestions();
-    };
-  }, [currentUser?.isAdmin]);
+    return () => unsub();
+  }, [currentUser?.isAdmin, currentUser?.id]);
 
   // ----- CRUD HELPERS -----
   // All handlers use functional state updates and stable setters, so they are
@@ -550,20 +578,22 @@ export function DataProvider({ children }) {
   }, []);
   const deleteMeeting = useCallback((m) => deleteItem('meetings', m, setMeetings), [deleteItem]);
 
+  // Keep settings.registration.departments (used by the public registration
+  // dropdowns) in sync with the departments collection. Only admins may write
+  // settings (firestore.rules), so gate on admin — otherwise regular and
+  // logged-out visitors hit permission-denied + an unhandled promise rejection.
+  // saveSetting updates the settings state itself, so no in-place setState here.
   useEffect(() => {
-    if (departments && departments.length > 0) {
-      const deptNames = departments.map(d => d.name).filter(Boolean);
-      setSettings(prev => {
-        const currentReg = prev.registration || {};
-        if (JSON.stringify(currentReg.departments) !== JSON.stringify(deptNames)) {
-          const updatedReg = { ...currentReg, departments: deptNames };
-          saveSetting('registration', { departments: deptNames });
-          return { ...prev, registration: updatedReg };
-        }
-        return prev;
+    if (!currentUser?.isAdmin) return;
+    if (!departments || departments.length === 0) return;
+    const deptNames = departments.map(d => d.name).filter(Boolean);
+    const currentReg = settings.registration || {};
+    if (JSON.stringify(currentReg.departments) !== JSON.stringify(deptNames)) {
+      saveSetting('registration', { departments: deptNames }).catch((err) => {
+        console.warn('Failed to sync departments into settings:', err);
       });
     }
-  }, [departments]);
+  }, [departments, settings, currentUser?.isAdmin, saveSetting]);
 
   const subscribeTasks = useCallback((projectId, callback) => {
     if (isFirebaseConfigured && db) {

@@ -70,10 +70,11 @@ export default function AdminPortal() {
       });
 
       (suggestions || []).forEach(s => {
+        const msg = s.message || '';
         list.push({
           id: `sug-${s.id}`,
-          title: `Feedback: ${s.topic}`,
-          message: `${s.name}: "${s.message.substring(0, 45)}${s.message.length > 45 ? '...' : ''}"`,
+          title: `Feedback: ${s.topic || 'General'}`,
+          message: `${s.name || 'Someone'}: "${msg.substring(0, 45)}${msg.length > 45 ? '...' : ''}"`,
           read: readIds.includes(`sug-${s.id}`),
           time: 'Feedback',
           path: '/app/suggestions'
@@ -97,7 +98,7 @@ export default function AdminPortal() {
     (meetings || []).slice(0, 4).forEach(m => {
       list.push({
         id: `meet-${m.id}`,
-        title: `Meeting: ${m.title}`,
+        title: `Meeting: ${m.title || 'Untitled'}`,
         message: `${m.date || 'Upcoming'} at ${m.time || ''} • ${m.location || 'Campus'}`,
         read: readIds.includes(`meet-${m.id}`),
         time: 'Meeting',
@@ -109,7 +110,7 @@ export default function AdminPortal() {
     (projects || []).filter(p => p.status !== 'done' && (p.assignedMembers?.includes(currentUser?.id) || p.assignedMembers?.includes(currentUser?.name))).forEach(p => {
       list.push({
         id: `proj-${p.id}`,
-        title: `Assigned Project: ${p.title}`,
+        title: `Assigned Project: ${p.title || 'Untitled'}`,
         message: `Status: ${p.status || 'in-progress'} • Priority: ${p.priority || 'medium'}`,
         read: readIds.includes(`proj-${p.id}`),
         time: 'Project',

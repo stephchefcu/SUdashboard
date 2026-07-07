@@ -69,7 +69,10 @@ service cloud.firestore {
     }
     match /suggestions/{docId} {
       allow create: if isApproved();
-      allow read, update, delete: if isAdmin();
+      // Admins read every suggestion; a member may read only their own (the
+      // client query is constrained to author == uid to satisfy this rule).
+      allow read: if isAdmin() || (isApproved() && resource.data.author == request.auth.uid);
+      allow update, delete: if isAdmin();
     }
 
     // Outbound email queue processed by the Trigger Email extension. Written

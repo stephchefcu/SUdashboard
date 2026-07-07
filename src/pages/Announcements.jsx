@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LuPin, LuPlus, LuPencil, LuTrash2 } from 'react-icons/lu';
+import { LuPin, LuPlus, LuPencil, LuTrash2, LuTriangleAlert } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
