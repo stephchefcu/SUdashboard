@@ -1,8 +1,14 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
+const nodemailer = require("nodemailer");
 
 admin.initializeApp();
+
+// Gmail app password, stored in Secret Manager (not in the repo). The sender
+// address is in functions/.env (MAIL_USER / MAIL_FROM), also gitignored.
+const SMTP_PASSWORD = defineSecret("SMTP_PASSWORD");
 
 /** Escape user-provided text before embedding it in an HTML email. */
 function escapeHtml(str) {
@@ -12,17 +18,29 @@ function escapeHtml(str) {
 }
 
 /**
- * Queue an email by writing to the `mail` collection, which the Firebase
- * "Trigger Email" extension delivers (once installed with an SMTP/SendGrid
- * connection). No-op-safe: if there's no recipient or the write fails, it just
- * logs — it must never break the calling operation.
+ * Send a transactional email via SMTP (Gmail). No-op-safe: if SMTP isn't
+ * configured or there's no recipient, it just logs — it must never break the
+ * calling operation (approval/rejection still succeeds).
  */
-async function queueEmail(db, to, message) {
+async function sendEmail(to, subject, html) {
   if (!to) return;
+  const user = process.env.MAIL_USER;
+  const pass = SMTP_PASSWORD.value();
+  if (!user || !pass) {
+    console.warn("SMTP not configured; skipping email to", to);
+    return;
+  }
   try {
-    await db.collection("mail").add({ to: [to], message });
+    const transporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: { user, pass },
+    });
+    await transporter.sendMail({ from: process.env.MAIL_FROM || user, to, subject, html });
+    console.log("Email sent to", to);
   } catch (err) {
-    console.warn("queueEmail failed:", err);
+    console.warn("sendEmail failed:", err);
   }
 }
 
@@ -108,7 +126,7 @@ exports.archiveCompletedProjects = onSchedule("every 60 minutes", async () => {
  * Authentication itself is handled by Firebase Auth; this function only manages
  * authorization (claims) and the member profile.
  */
-exports.approveMember = onCall(async (request) => {
+exports.approveMember = onCall({ secrets: [SMTP_PASSWORD] }, async (request) => {
   if (!request.auth || !request.auth.token.admin) {
     throw new HttpsError("permission-denied", "Only administrators can approve members.");
   }
@@ -136,15 +154,15 @@ exports.approveMember = onCall(async (request) => {
   await admin.auth().setCustomUserClaims(uid, { approved: true, admin: isAdmin });
   await db.collection("applications").doc(uid).set({ status: "approved" }, { merge: true });
 
-  // Queue an approval email (delivered by the Trigger Email extension, if
-  // installed). Failure here must not fail the approval.
-  await queueEmail(db, memberData.email, {
-    subject: "Your Student Union account has been approved 🎉",
-    html: `<p>Hi ${escapeHtml(memberData.name) || "there"},</p>`
+  // Email the applicant that they're approved. Failure must not fail approval.
+  await sendEmail(
+    memberData.email,
+    "Your Student Union account has been approved 🎉",
+    `<p>Hi ${escapeHtml(memberData.name) || "there"},</p>`
       + `<p>Good news — your registration has been approved. You can now sign in to the `
       + `Student Union dashboard with your email and password.</p>`
       + `<p>— Student Union Team</p>`,
-  });
+  );
 
   return { success: true, message: `Member ${uid} approved.` };
 });
@@ -153,7 +171,7 @@ exports.approveMember = onCall(async (request) => {
  * Reject a pending application (admin only): records the decision + an optional
  * reason and emails the applicant.
  */
-exports.rejectApplication = onCall(async (request) => {
+exports.rejectApplication = onCall({ secrets: [SMTP_PASSWORD] }, async (request) => {
   if (!request.auth || !request.auth.token.admin) {
     throw new HttpsError("permission-denied", "Only administrators can reject applications.");
   }
@@ -169,14 +187,15 @@ exports.rejectApplication = onCall(async (request) => {
 
   await appRef.set({ status: "rejected", rejectionReason: reason || "" }, { merge: true });
 
-  await queueEmail(db, appData.email, {
-    subject: "Update on your Student Union application",
-    html: `<p>Hi ${escapeHtml(appData.name) || "there"},</p>`
+  await sendEmail(
+    appData.email,
+    "Update on your Student Union application",
+    `<p>Hi ${escapeHtml(appData.name) || "there"},</p>`
       + `<p>Thank you for your interest in the Student Union. After review, your application `
       + `was not approved at this time.</p>`
       + (reason ? `<p><strong>Note from the team:</strong> ${escapeHtml(reason)}</p>` : "")
       + `<p>— Student Union Team</p>`,
-  });
+  );
 
   return { success: true };
 });
