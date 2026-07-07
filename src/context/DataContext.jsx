@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
-import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, sendPasswordReset, changeAccountPassword } from '../firebase/auth';
+import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword } from '../firebase/auth';
 import {
   collection,
   doc,
@@ -163,6 +163,7 @@ export function DataProvider({ children }) {
   }, []);
 
   const approveMember = useCallback((uid, memberData) => approveMemberAccount(uid, memberData), []);
+  const rejectApplication = useCallback((uid, reason) => rejectApplicationAccount(uid, reason), []);
   const resetPassword = useCallback((email) => sendPasswordReset(email), []);
   const changePassword = useCallback((currentPassword, newPassword) => changeAccountPassword(currentPassword, newPassword), []);
 
@@ -698,6 +699,7 @@ export function DataProvider({ children }) {
     signUp: register,
     logout,
     approveMember,
+    rejectApplication,
     resetPassword,
     changePassword,
   }), [
@@ -709,7 +711,7 @@ export function DataProvider({ children }) {
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
     subscribeTasks, saveTask, deleteTask, batchUpdateMembers, batchUpdateEvents,
-    login, register, logout, approveMember, resetPassword, changePassword,
+    login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
   ]);
 
   return (

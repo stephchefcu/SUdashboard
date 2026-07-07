@@ -4,6 +4,28 @@ const admin = require("firebase-admin");
 
 admin.initializeApp();
 
+/** Escape user-provided text before embedding it in an HTML email. */
+function escapeHtml(str) {
+  return String(str || "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+/**
+ * Queue an email by writing to the `mail` collection, which the Firebase
+ * "Trigger Email" extension delivers (once installed with an SMTP/SendGrid
+ * connection). No-op-safe: if there's no recipient or the write fails, it just
+ * logs — it must never break the calling operation.
+ */
+async function queueEmail(db, to, message) {
+  if (!to) return;
+  try {
+    await db.collection("mail").add({ to: [to], message });
+  } catch (err) {
+    console.warn("queueEmail failed:", err);
+  }
+}
+
 /**
  * Keep a public `directory` collection in sync with `members`, holding only
  * non-sensitive fields (name/role/department). This lets the logged-out
@@ -114,7 +136,49 @@ exports.approveMember = onCall(async (request) => {
   await admin.auth().setCustomUserClaims(uid, { approved: true, admin: isAdmin });
   await db.collection("applications").doc(uid).set({ status: "approved" }, { merge: true });
 
+  // Queue an approval email (delivered by the Trigger Email extension, if
+  // installed). Failure here must not fail the approval.
+  await queueEmail(db, memberData.email, {
+    subject: "Your Student Union account has been approved 🎉",
+    html: `<p>Hi ${escapeHtml(memberData.name) || "there"},</p>`
+      + `<p>Good news — your registration has been approved. You can now sign in to the `
+      + `Student Union dashboard with your email and password.</p>`
+      + `<p>— Student Union Team</p>`,
+  });
+
   return { success: true, message: `Member ${uid} approved.` };
+});
+
+/**
+ * Reject a pending application (admin only): records the decision + an optional
+ * reason and emails the applicant.
+ */
+exports.rejectApplication = onCall(async (request) => {
+  if (!request.auth || !request.auth.token.admin) {
+    throw new HttpsError("permission-denied", "Only administrators can reject applications.");
+  }
+  const { uid, reason } = request.data || {};
+  if (!uid) {
+    throw new HttpsError("invalid-argument", "uid is required.");
+  }
+
+  const db = admin.firestore();
+  const appRef = db.collection("applications").doc(uid);
+  const appSnap = await appRef.get();
+  const appData = appSnap.exists ? appSnap.data() : {};
+
+  await appRef.set({ status: "rejected", rejectionReason: reason || "" }, { merge: true });
+
+  await queueEmail(db, appData.email, {
+    subject: "Update on your Student Union application",
+    html: `<p>Hi ${escapeHtml(appData.name) || "there"},</p>`
+      + `<p>Thank you for your interest in the Student Union. After review, your application `
+      + `was not approved at this time.</p>`
+      + (reason ? `<p><strong>Note from the team:</strong> ${escapeHtml(reason)}</p>` : "")
+      + `<p>— Student Union Team</p>`,
+  });
+
+  return { success: true };
 });
 
 /**

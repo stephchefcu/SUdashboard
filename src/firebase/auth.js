@@ -140,6 +140,19 @@ export async function approveMemberAccount(uid, memberData) {
 }
 
 /**
+ * Reject a pending application (records reason + emails the applicant) via the
+ * admin-only rejectApplication Cloud Function.
+ */
+export async function rejectApplicationAccount(uid, reason) {
+  if (!isFirebaseConfigured || !functions) {
+    throw new Error('Firebase is not configured.');
+  }
+  const rejectFn = httpsCallable(functions, 'rejectApplication');
+  const result = await rejectFn({ uid, reason });
+  return result.data;
+}
+
+/**
  * Promote an existing member to administrator via Cloud Function.
  */
 export async function promoteMemberToAdmin(targetUid) {

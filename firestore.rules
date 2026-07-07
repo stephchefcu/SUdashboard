@@ -72,6 +72,13 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    // Outbound email queue processed by the Trigger Email extension. Written
+    // only by Cloud Functions / the extension (Admin SDK bypasses rules);
+    // clients can neither read nor inject emails.
+    match /mail/{docId} {
+      allow read, write: if false;
+    }
+
     // Core organizational collections. Reads require an approved account; only
     // departments/settings (registration dropdowns) and directory stay public.
     match /projects/{docId} {

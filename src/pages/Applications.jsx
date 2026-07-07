@@ -8,9 +8,9 @@ import { generateId } from '../utils/helpers';
 export default function Applications() {
   const {
     applications = [],
-    saveApplication,
     members = [],
     approveMember,
+    rejectApplication,
     departments = [],
     currentUser
   } = useData();
@@ -23,8 +23,16 @@ export default function Applications() {
   const [approvalModalOpen, setApprovalModalOpen] = useState(false);
   const [approvalForm, setApprovalForm] = useState({});
 
-  const handleStatusChange = (app, status) => {
-    saveApplication({ ...app, status });
+  const handleReject = async (app) => {
+    const reason = window.prompt('Optional: add a reason for rejection (the applicant will be emailed). Leave blank to skip.', '');
+    if (reason === null) return; // cancelled
+    try {
+      await rejectApplication(app.id, reason.trim());
+      setSelectedApp(null);
+    } catch (err) {
+      console.error('Reject failed:', err);
+      alert('Failed to reject: ' + (err.message || 'Please try again.'));
+    }
   };
 
   const handleApprovalChange = (field, value) => {
@@ -245,7 +253,7 @@ export default function Applications() {
                           <LuCheck size={14} /> Approve
                         </button>
                         <button
-                          onClick={() => handleStatusChange(app, 'rejected')}
+                          onClick={() => handleReject(app)}
                           style={{
                             background: '#ffffff',
                             color: 'var(--text-secondary)',
@@ -359,7 +367,7 @@ export default function Applications() {
               {selectedApp.status === 'pending' && (
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button
-                    onClick={() => handleStatusChange(selectedApp, 'rejected')}
+                    onClick={() => handleReject(selectedApp)}
                     style={{
                       background: '#ffffff',
                       color: 'var(--color-urgent)',
