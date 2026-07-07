@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import { getFirestore } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 import { getFunctions } from 'firebase/functions';
@@ -23,6 +24,22 @@ let functions = null;
 if (isFirebaseConfigured) {
   try {
     app = initializeApp(firebaseConfig);
+
+    // App Check (bot/abuse protection) — enabled only if a reCAPTCHA v3 site
+    // key is configured. Safe to run before enforcement is turned on: it just
+    // starts attaching App Check tokens to requests.
+    const appCheckKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
+    if (appCheckKey) {
+      try {
+        initializeAppCheck(app, {
+          provider: new ReCaptchaV3Provider(appCheckKey),
+          isTokenAutoRefreshEnabled: true,
+        });
+      } catch (err) {
+        console.warn('App Check initialization failed:', err);
+      }
+    }
+
     db = getFirestore(app);
     auth = getAuth(app);
     functions = getFunctions(app);
