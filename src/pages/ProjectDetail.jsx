@@ -17,6 +17,22 @@ const taskColumns = [
   { key: 'done', label: 'Done', color: '#10b981' },
 ];
 
+const statusStyles = {
+  'todo': { bg: 'rgba(59,130,246,0.12)', color: '#2563eb', label: 'To Do' },
+  'in-progress': { bg: 'rgba(245,158,11,0.15)', color: '#b45309', label: 'In Progress' },
+  'done': { bg: 'rgba(16,185,129,0.15)', color: '#047857', label: 'Done' },
+  'archived': { bg: 'rgba(100,116,139,0.15)', color: '#475569', label: 'Archived' },
+  'proposed': { bg: 'rgba(245,158,11,0.15)', color: '#b45309', label: 'Proposed' },
+  'denied': { bg: 'rgba(239,68,68,0.15)', color: '#b91c1c', label: 'Denied' },
+};
+
+const priorityStyles = {
+  urgent: { bg: 'rgba(156,27,47,0.12)', color: '#9c1b2f' },
+  high: { bg: 'rgba(184,29,51,0.12)', color: '#b81d33' },
+  medium: { bg: 'rgba(239,68,68,0.10)', color: '#ef4444' },
+  low: { bg: 'rgba(148,163,184,0.18)', color: '#475569' },
+};
+
 export default function ProjectDetail() {
   const { projectId } = useParams();
   const navigate = useNavigate();
@@ -197,6 +213,9 @@ export default function ProjectDetail() {
     done: tasks.filter((t) => t?.status === 'done'),
   };
 
+  const statusStyle = statusStyles[(project.status || 'todo').toLowerCase()] || statusStyles.todo;
+  const priorityStyle = priorityStyles[(project.priority || 'medium').toLowerCase()] || priorityStyles.medium;
+
   return (
     <div className="admin-page animate-fade-in" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
       {/* Top Nav */}
@@ -208,15 +227,17 @@ export default function ProjectDetail() {
       </button>
 
       {/* Project Banner Card */}
-      <div className="glass-panel" style={{ padding: '28px', borderRadius: '16px', marginBottom: '28px', position: 'relative' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '16px' }}>
+      <div className="glass-panel" style={{ padding: '28px', borderRadius: '16px', marginBottom: '28px', position: 'relative', overflow: 'hidden' }}>
+        {/* Gradient accent strip */}
+        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '5px', background: 'linear-gradient(90deg, var(--accent-start), #ef4444)' }} />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '16px', marginTop: '6px' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '4px 12px', borderRadius: '12px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', letterSpacing: '0.5px' }}>
-                Priority: {project.priority || 'medium'}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '5px 12px', borderRadius: '20px', background: priorityStyle.bg, color: priorityStyle.color, textTransform: 'capitalize', letterSpacing: '0.3px' }}>
+                {project.priority || 'medium'} priority
               </span>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '4px 12px', borderRadius: '12px', background: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6' }}>
-                Status: {project.status || 'todo'}
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '5px 12px', borderRadius: '20px', background: statusStyle.bg, color: statusStyle.color }}>
+                {statusStyle.label}
               </span>
             </div>
             <h1 style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 8px' }}>{project.title}</h1>

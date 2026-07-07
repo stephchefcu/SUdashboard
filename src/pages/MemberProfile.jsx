@@ -95,6 +95,11 @@ export default function MemberProfile() {
   const [showManagerDropdown, setShowManagerDropdown] = useState(false);
   const [avatarError, setAvatarError] = useState('');
 
+  // Profile-save feedback state
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileSaved, setProfileSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
+
   // Change-password modal state
   const [showPwModal, setShowPwModal] = useState(false);
   const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' });
@@ -199,10 +204,21 @@ export default function MemberProfile() {
       }
     };
 
-    if (saveMember) {
-      await saveMember(updatedMember);
+    setSaveError('');
+    setSavingProfile(true);
+    try {
+      if (saveMember) {
+        await saveMember(updatedMember);
+      }
+      setIsEditing(false);
+      setProfileSaved(true);
+      setTimeout(() => setProfileSaved(false), 2600);
+    } catch (err) {
+      console.error('Failed to save profile:', err);
+      setSaveError(err.message || 'Failed to save changes. Please try again.');
+    } finally {
+      setSavingProfile(false);
     }
-    setIsEditing(false);
   };
 
   const reportsTo = useMemo(() => {
@@ -1038,24 +1054,36 @@ export default function MemberProfile() {
               </div>
 
               {/* Modal Save/Cancel Buttons */}
+              {saveError && (
+                <p style={{ color: '#ef4444', fontSize: '0.85rem', fontWeight: 600, textAlign: 'right', margin: '0 0 12px' }}>{saveError}</p>
+              )}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '14px', borderTop: '1px solid #e2e8f0', paddingTop: '24px' }}>
                 <button
                   type="button"
                   onClick={() => setIsEditing(false)}
-                  style={{ padding: '12px 24px', borderRadius: '12px', background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', fontWeight: 700, cursor: 'pointer', fontSize: '0.95rem' }}
+                  disabled={savingProfile}
+                  style={{ padding: '12px 24px', borderRadius: '12px', background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', fontWeight: 700, cursor: savingProfile ? 'not-allowed' : 'pointer', fontSize: '0.95rem' }}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 32px', borderRadius: '12px', background: '#9c1b2f', color: '#ffffff', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.95rem', boxShadow: '0 4px 16px rgba(156, 27, 47, 0.3)' }}
+                  disabled={savingProfile}
+                  style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 32px', borderRadius: '12px', background: '#9c1b2f', color: '#ffffff', border: 'none', fontWeight: 700, cursor: savingProfile ? 'not-allowed' : 'pointer', fontSize: '0.95rem', opacity: savingProfile ? 0.75 : 1, boxShadow: '0 4px 16px rgba(156, 27, 47, 0.3)' }}
                 >
-                  <LuCheck size={18} /> Save Profile Changes
+                  <LuCheck size={18} /> {savingProfile ? 'Saving…' : 'Save Profile Changes'}
                 </button>
               </div>
 
             </form>
           </div>
+        </div>
+      )}
+
+      {/* Success toast after saving profile changes */}
+      {profileSaved && (
+        <div style={{ position: 'fixed', top: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 2000, background: '#10b981', color: '#ffffff', padding: '13px 26px', borderRadius: '12px', boxShadow: '0 10px 30px rgba(16,185,129,0.35)', display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 700, fontSize: '0.92rem', animation: 'fadeIn 0.3s ease' }}>
+          <LuCheck size={18} /> Profile changes saved successfully!
         </div>
       )}
 

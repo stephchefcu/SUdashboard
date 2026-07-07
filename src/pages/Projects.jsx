@@ -118,20 +118,23 @@ export default function Projects() {
 
   const archivedCount = useMemo(() => {
     const safeProjects = Array.isArray(projects) ? projects : [];
-    return safeProjects.filter((p) => p && (p.status || '').toLowerCase() === 'archived' && isUserAssigned(p)).length;
-  }, [projects, currentUser]);
+    return safeProjects.filter((p) => p && (p.status || '').toLowerCase() === 'archived').length;
+  }, [projects]);
 
   const filtered = useMemo(() => {
     const safeProjects = Array.isArray(projects) ? projects : [];
     return safeProjects.filter((p) => {
       if (!p) return false;
-      if (!isUserAssigned(p)) return false;
-      const isArchived = (p.status || '').toLowerCase() === 'archived';
+      const pStatus = (p.status || 'todo').toLowerCase();
+      // Proposals and denied drafts are visible only to the people involved.
+      // Every other project is visible to all members (the project's own detail
+      // page still gates who can open the task board).
+      if ((pStatus === 'proposed' || pStatus === 'denied') && !isUserAssigned(p)) return false;
+      const isArchived = pStatus === 'archived';
       if (viewMode === 'active' && isArchived) return false;
       if (viewMode === 'archived' && !isArchived) return false;
 
       const pPriority = (p.priority || 'medium').toLowerCase();
-      const pStatus = (p.status || 'todo').toLowerCase();
       const matchesPriority = filterPriority === 'All' || pPriority === filterPriority.toLowerCase();
       const matchesStatus = filterStatus === 'All' || pStatus === filterStatus.toLowerCase();
       const matchesSearch = (p.title || '').toLowerCase().includes(search.toLowerCase());
@@ -243,7 +246,7 @@ export default function Projects() {
                 project={project}
                 members={members}
                 onDelete={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? setDeleteConfirm : undefined}
-                onStatusChange={currentUser ? (p, newStatus) => {
+                onStatusChange={(currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id)) ? (p, newStatus) => {
                   const newProgress = newStatus === 'done' ? 100 : (newStatus === 'in-progress' ? Math.max(50, p.progress || 50) : (newStatus === 'todo' ? 0 : (p.progress || 0)));
                   saveProjectCtx({ ...p, status: newStatus, progress: newProgress });
                 } : undefined}
@@ -282,7 +285,7 @@ export default function Projects() {
               onEdit={canManage ? openEdit : undefined}
               onDelete={canManage ? setDeleteConfirm : undefined}
               onArchive={!proposed && canManage ? (p) => saveProjectCtx({ ...p, status: 'archived' }) : undefined}
-              onStatusChange={!proposed && currentUser ? (p, newStatus) => {
+              onStatusChange={!proposed && canManage ? (p, newStatus) => {
                 const newProgress = newStatus === 'done' ? 100 : (newStatus === 'in-progress' ? Math.max(50, p.progress || 50) : (newStatus === 'todo' ? 0 : (p.progress || 0)));
                 saveProjectCtx({ ...p, status: newStatus, progress: newProgress });
               } : undefined}
