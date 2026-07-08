@@ -86,7 +86,14 @@ service cloud.firestore {
     // departments/settings (registration dropdowns) and directory stay public.
     match /projects/{docId} {
       allow read: if isApproved();
-      allow write: if isApproved();
+      allow create, update: if isApproved();
+      // Deletion is limited to an admin, the creator, or an assigned member
+      // (matching the UI) — so a member can't delete a project they have no
+      // involvement in. Uses .get() so missing fields don't error the rule.
+      allow delete: if isAdmin() || (isApproved() && (
+        resource.data.get('createdBy', '') == request.auth.uid ||
+        request.auth.uid in resource.data.get('assignedMembers', [])
+      ));
 
       match /tasks/{taskId} {
         allow read: if isApproved();

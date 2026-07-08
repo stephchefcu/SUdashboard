@@ -768,7 +768,7 @@ export default function MemberProfile() {
                         className="form-select"
                         style={{ margin: 0, width: '100%' }}
                       >
-                        {availableDepartments.map((d) => (
+                        {Array.from(new Set([editForm.department, ...availableDepartments].filter(Boolean))).map((d) => (
                           <option key={d} value={d}>{d}</option>
                         ))}
                       </select>
@@ -932,7 +932,7 @@ export default function MemberProfile() {
                         className="form-select"
                         style={{ margin: 0, width: '100%' }}
                       >
-                        {availableCities.map((c) => (
+                        {Array.from(new Set([editForm.city, ...availableCities].filter(Boolean))).map((c) => (
                           <option key={c} value={c}>{c}</option>
                         ))}
                       </select>
@@ -947,7 +947,7 @@ export default function MemberProfile() {
                         className="form-select"
                         style={{ margin: 0, width: '100%' }}
                       >
-                        {availableBranches.map((b) => (
+                        {Array.from(new Set([editForm.branch, ...availableBranches].filter(Boolean))).map((b) => (
                           <option key={b} value={b}>{b}</option>
                         ))}
                       </select>

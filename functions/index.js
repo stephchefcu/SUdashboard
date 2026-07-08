@@ -339,8 +339,11 @@ exports.telegramWebhook = onRequest(
  *   data: { text, recipientIds?: string[], audience?: 'admins' | 'all' }
  */
 exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
-  if (!request.auth) {
-    throw new HttpsError("unauthenticated", "Sign in required.");
+  // Must be an approved member (a bare Firebase Auth account isn't enough) —
+  // otherwise an unapproved registrant could spam members directly.
+  const approved = request.auth && (request.auth.token.approved === true || request.auth.token.admin === true);
+  if (!approved) {
+    throw new HttpsError("permission-denied", "Approved account required.");
   }
   const { text, recipientIds = [], audience } = request.data || {};
   if (!text || typeof text !== "string") {
@@ -350,11 +353,16 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
   const db = admin.firestore();
   const uids = new Set(Array.isArray(recipientIds) ? recipientIds.filter(Boolean) : []);
 
-  if (audience === "all" || audience === "admins") {
+  // Broadcasting to *everyone* is limited to admins; a non-admin's "all"
+  // request is downgraded to admins-only (needed for normal CRUD notices).
+  const isAdmin = request.auth.token.admin === true;
+  const effectiveAudience = (audience === "all" && !isAdmin) ? "admins" : audience;
+
+  if (effectiveAudience === "all" || effectiveAudience === "admins") {
     const snap = await db.collection("members").get();
     snap.forEach((d) => {
       const m = d.data() || {};
-      if (audience === "all" || m.isAdmin === true || m.role === "Admin") uids.add(d.id);
+      if (effectiveAudience === "all" || m.isAdmin === true || m.role === "Admin") uids.add(d.id);
     });
   }
 
