@@ -1,19 +1,18 @@
 import { useState, useMemo } from 'react';
-import { LuTrash2, LuSearch, LuCalendarDays, LuMessageSquare, LuTag, LuImage } from 'react-icons/lu';
+import { LuTrash2, LuSearch, LuCalendarDays, LuMessageSquare, LuImage } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { compressImage } from '../utils/helpers';
 
 export default function Suggestions() {
-  const { suggestions = [], deleteSuggestion, saveSuggestion, currentUser, departments = [] } = useData();
+  const { suggestions = [], deleteSuggestion, saveSuggestion, currentUser } = useData();
   const [search, setSearch] = useState('');
-  const [topicFilter, setTopicFilter] = useState('All');
   const [selectedSuggestion, setSelectedSuggestion] = useState(null);
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
-  const [sugForm, setSugForm] = useState({ topic: 'General', title: '', message: '', photo: '' });
+  const [sugForm, setSugForm] = useState({ title: '', message: '', photo: '' });
   const [photoError, setPhotoError] = useState('');
 
-  const resetSugForm = () => { setSugForm({ topic: 'General', title: '', message: '', photo: '' }); setPhotoError(''); };
+  const resetSugForm = () => { setSugForm({ title: '', message: '', photo: '' }); setPhotoError(''); };
 
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -39,7 +38,6 @@ export default function Suggestions() {
       name: currentUser?.name || 'Member',
       email: currentUser?.email || 'No email',
       author: currentUser?.id,
-      topic: sugForm.topic || 'General',
       title: sugForm.title.trim(),
       message: sugForm.message.trim(),
       photo: sugForm.photo || '',
@@ -50,13 +48,6 @@ export default function Suggestions() {
     setSubmitModalOpen(false);
     resetSugForm();
   };
-
-  const topics = useMemo(() => {
-    const sugList = Array.isArray(suggestions) ? suggestions.map(s => s?.topic).filter(Boolean) : [];
-    const deptList = Array.isArray(departments) ? departments.map(d => d?.name).filter(Boolean) : [];
-    const combined = Array.from(new Set([...deptList, ...sugList]));
-    return ['All', ...(combined.length > 0 ? combined : ['General'])];
-  }, [suggestions, departments]);
 
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
@@ -72,14 +63,14 @@ export default function Suggestions() {
       if (!currentUser?.isAdmin && sug.email !== currentUser?.email && sug.author !== currentUser?.id) {
         return false;
       }
-      const matchesTopic = topicFilter === 'All' || sug.topic === topicFilter;
       const matchesSearch =
         (sug.name || '').toLowerCase().includes(search.toLowerCase()) ||
         (sug.email || '').toLowerCase().includes(search.toLowerCase()) ||
+        (sug.title || '').toLowerCase().includes(search.toLowerCase()) ||
         (sug.message || '').toLowerCase().includes(search.toLowerCase());
-      return matchesTopic && matchesSearch;
+      return matchesSearch;
     }).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-  }, [suggestions, topicFilter, search, currentUser]);
+  }, [suggestions, search, currentUser]);
 
   const formatDateTime = (dateStr) => {
     if (!dateStr) return '';
@@ -132,25 +123,7 @@ export default function Suggestions() {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
-          {/* Topic Filters */}
-          <div className="team-filters" style={{ margin: 0 }}>
-            {topics.map((t) => (
-              <button
-                key={t}
-                className={`filter-btn ${topicFilter === t ? 'active' : ''}`}
-                onClick={() => setTopicFilter(t)}
-                style={{
-                  background: topicFilter === t ? 'var(--accent-start)' : 'white',
-                  borderColor: topicFilter === t ? 'var(--accent-start)' : 'var(--border-subtle)',
-                  color: topicFilter === t ? 'white' : 'var(--text-secondary)'
-                }}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
           {/* Search bar */}
           <div className="search-input">
             <LuSearch />
@@ -204,20 +177,6 @@ export default function Suggestions() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{
-                  fontSize: '0.68rem',
-                  fontWeight: 650,
-                  background: 'var(--bg-secondary)',
-                  border: '1px solid var(--border-subtle)',
-                  color: 'var(--text-secondary)',
-                  padding: '2px 8px',
-                  borderRadius: '4px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}>
-                  <LuTag size={10} /> {sug.topic}
-                </span>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <LuCalendarDays size={12} /> {formatDateTime(sug.date)}
                 </span>
@@ -300,7 +259,6 @@ export default function Suggestions() {
             )}
 
             <div style={{ display: 'flex', gap: '16px', background: 'var(--bg-secondary)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '18px', fontSize: '0.8rem', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
-              <div><strong>Topic:</strong> {selectedSuggestion.topic}</div>
               <div><strong>Submitted:</strong> {formatDateTime(selectedSuggestion.date)}</div>
               {selectedSuggestion.ip && (
                 <div><strong>IP:</strong> <span style={{ fontFamily: 'monospace' }}>{selectedSuggestion.ip}</span></div>
@@ -393,14 +351,6 @@ export default function Suggestions() {
               onChange={(e) => setSugForm({ ...sugForm, title: e.target.value })}
               placeholder="A short headline for your feedback"
             />
-          </div>
-          <div className="form-group">
-            <label>Topic Category</label>
-            <select className="form-select" value={sugForm.topic} onChange={(e) => setSugForm({ ...sugForm, topic: e.target.value })}>
-              {topics.filter(t => t !== 'All').map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
           </div>
           <div className="form-group">
             <label>Description *</label>
