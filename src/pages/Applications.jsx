@@ -4,12 +4,7 @@ import { LuCheck, LuX, LuSearch, LuUserCheck, LuMapPin, LuCalendarDays } from 'r
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
-import { generateId, getInitials } from '../utils/helpers';
-
-// Normalize a comma-string-or-array field (interests/skills) into an array.
-const toList = (v) => (Array.isArray(v)
-  ? v.filter(Boolean)
-  : (typeof v === 'string' && v.trim() ? v.split(',').map((s) => s.trim()).filter(Boolean) : []));
+import { generateId, getInitials, toList, buildApprovedMemberData } from '../utils/helpers';
 
 // A single label/value row in the applicant detail grid. Renders nothing when
 // the value is empty so the modal only shows what the applicant actually filled.
@@ -105,34 +100,7 @@ export default function Applications() {
     // The applicant's uid == their application id (Firebase Auth uid). The
     // approveMember Cloud Function creates the member profile and grants access
     // (sets the `approved` custom claim). Access is impossible before this.
-    const memberData = {
-      ...approvingApp,
-      name: approvalForm.name.trim(),
-      email: approvalForm.email.trim(),
-      username: approvalForm.username.trim(),
-      department: approvalForm.department,
-      role: approvalForm.role || 'Officer',
-      phone: approvalForm.phone.trim(),
-      faculty: approvalForm.faculty.trim(),
-      reportsTo: approvalForm.reportsTo || approvingApp.reportsTo || null,
-      skills: toList(approvalForm.skills).length ? toList(approvalForm.skills) : toList(approvingApp.skills),
-      telegram: approvingApp.telegram || '',
-      city: approvingApp.city || 'Tashkent',
-      branch: approvingApp.branch || 'Main Campus',
-      birthDate: approvingApp.birthDate || '',
-      currentSchool: approvingApp.currentSchool || '',
-      dreamUniversity: approvingApp.dreamUniversity || '',
-      major: approvingApp.major || approvalForm.faculty.trim() || '',
-      interests: Array.isArray(approvingApp.interests) ? approvingApp.interests : [],
-      socialLinks: approvingApp.socialLinks || { linkedin: '', instagram: '' },
-      avatar: approvingApp.avatar || '',
-      joinDate: approvingApp.joinDate || approvingApp.date || new Date().toISOString().split('T')[0],
-    };
-    // These are set server-side by approveMember; don't send them.
-    delete memberData.status;
-    delete memberData.isAdmin;
-    delete memberData.createdAt;
-    delete memberData.emailLowerCase;
+    const memberData = buildApprovedMemberData(approvingApp, approvalForm);
 
     setApproving(true);
     try {

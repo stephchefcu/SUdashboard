@@ -30,6 +30,69 @@ export const formatDateTime = (dateStr) => {
 
 export const generateId = (prefix = 'id') => `${prefix}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
+/**
+ * Normalize a field that may be a comma-separated string or an array into a
+ * clean array of trimmed, non-empty strings. Used for interests/skills, which
+ * arrive as arrays from registration but as comma strings from admin edits.
+ */
+export const toList = (v) => (
+  Array.isArray(v)
+    ? v.filter(Boolean)
+    : (typeof v === 'string' && v.trim() ? v.split(',').map((s) => s.trim()).filter(Boolean) : [])
+);
+
+/**
+ * Return `value` if it is one of `options`, otherwise fall back to the first
+ * option. Guards the controlled-<select> trap: a value that isn't among the
+ * <option>s is silently kept in state while the browser shows the first option,
+ * which previously caused registrations to save a default the user never picked.
+ */
+export const snapToOption = (value, options) => {
+  if (!Array.isArray(options) || options.length === 0) return value;
+  return options.includes(value) ? value : options[0];
+};
+
+/**
+ * Build the member profile document from an approved application plus the
+ * admin's edits in the approval form. Pure (no React/Firestore) so the approval
+ * mapping — which previously mis-set the role and crashed on array skills — can
+ * be unit-tested. Privilege/status fields are stripped; approveMember sets them
+ * server-side from the trusted custom claim.
+ */
+export const buildApprovedMemberData = (app = {}, form = {}) => {
+  const trim = (v) => (v == null ? '' : String(v).trim());
+  const skills = toList(form.skills).length ? toList(form.skills) : toList(app.skills);
+  const member = {
+    ...app,
+    name: trim(form.name),
+    email: trim(form.email),
+    username: trim(form.username),
+    department: form.department,
+    role: form.role || 'Officer',
+    phone: trim(form.phone),
+    faculty: trim(form.faculty),
+    reportsTo: form.reportsTo || app.reportsTo || null,
+    skills,
+    telegram: app.telegram || '',
+    city: app.city || 'Tashkent',
+    branch: app.branch || 'Main Campus',
+    birthDate: app.birthDate || '',
+    currentSchool: app.currentSchool || '',
+    dreamUniversity: app.dreamUniversity || '',
+    major: app.major || trim(form.faculty) || '',
+    interests: Array.isArray(app.interests) ? app.interests : [],
+    socialLinks: app.socialLinks || { linkedin: '', instagram: '' },
+    avatar: app.avatar || '',
+    joinDate: app.joinDate || app.date || new Date().toISOString().split('T')[0],
+  };
+  // Never sent from the client — approveMember derives these from the claim.
+  delete member.status;
+  delete member.isAdmin;
+  delete member.createdAt;
+  delete member.emailLowerCase;
+  return member;
+};
+
 export const categoryColors = {
   Social: '#3b82f6',    // Vibrant Blue
   Academic: '#8b5cf6',  // Purple

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getInitials, formatDate, generateId } from './helpers';
+import { getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData } from './helpers';
 
 describe('getInitials', () => {
   it('returns ?? for empty/nullish', () => {
@@ -35,5 +35,107 @@ describe('generateId', () => {
   });
   it('produces distinct ids on successive calls', () => {
     expect(generateId('x')).not.toBe(generateId('x'));
+  });
+});
+
+describe('toList', () => {
+  it('returns [] for empty/nullish/blank', () => {
+    expect(toList(null)).toEqual([]);
+    expect(toList(undefined)).toEqual([]);
+    expect(toList('')).toEqual([]);
+    expect(toList('   ')).toEqual([]);
+  });
+  it('splits and trims a comma string, dropping blanks', () => {
+    expect(toList('a, b ,, c ')).toEqual(['a', 'b', 'c']);
+  });
+  it('passes through an array, dropping falsy entries', () => {
+    expect(toList(['x', '', 'y', null])).toEqual(['x', 'y']);
+  });
+});
+
+describe('snapToOption', () => {
+  it('keeps the value when it is a valid option', () => {
+    expect(snapToOption('Events', ['Executive', 'Events', 'Finance'])).toBe('Events');
+  });
+  it('falls back to the first option when the value is absent (the select trap)', () => {
+    // Regression: registration defaulted department to "Events" but the options
+    // were ["Operations"], so "Events" got silently saved. Now it snaps.
+    expect(snapToOption('Events', ['Operations'])).toBe('Operations');
+    expect(snapToOption('Main Campus', ['Drujba', 'Shahriston'])).toBe('Drujba');
+  });
+  it('leaves the value untouched when there are no options yet', () => {
+    expect(snapToOption('Tashkent', [])).toBe('Tashkent');
+    expect(snapToOption('Tashkent', undefined)).toBe('Tashkent');
+  });
+});
+
+describe('buildApprovedMemberData', () => {
+  const app = {
+    id: 'uid-1',
+    name: 'Azamat Kasimov',
+    email: 'azamat@uni.edu',
+    role: 'Data analyst',
+    department: 'Events',
+    city: 'Samarkand',
+    branch: 'North Campus',
+    telegram: '@azyk',
+    skills: ['Researching', 'Analyzing'],
+    interests: ['Football'],
+    status: 'pending',
+    isAdmin: true,
+    createdAt: '2026-07-01T00:00:00Z',
+    emailLowerCase: 'azamat@uni.edu',
+  };
+
+  it('keeps the applicant-submitted role (was hardcoded to "Officer")', () => {
+    const form = { name: 'Azamat Kasimov', email: 'azamat@uni.edu', username: 'azyk', department: 'Operations', role: 'Data analyst', phone: '', faculty: '', skills: '' };
+    expect(buildApprovedMemberData(app, form).role).toBe('Data analyst');
+  });
+
+  it('defaults role to "Officer" only when none is provided', () => {
+    const form = { name: 'X', email: 'x@x.co', username: 'x', department: 'Operations', role: '', skills: '' };
+    expect(buildApprovedMemberData({}, form).role).toBe('Officer');
+  });
+
+  it('does not crash and preserves array skills (the .split regression)', () => {
+    const form = { name: 'Azamat', email: 'a@a.co', username: 'a', department: 'Operations', role: 'x', skills: '' };
+    expect(buildApprovedMemberData(app, form).skills).toEqual(['Researching', 'Analyzing']);
+  });
+
+  it('parses admin-edited comma skills over the applicant array', () => {
+    const form = { name: 'A', email: 'a@a.co', username: 'a', department: 'Operations', role: 'x', skills: 'leadership, comms' };
+    expect(buildApprovedMemberData(app, form).skills).toEqual(['leadership', 'comms']);
+  });
+
+  it('strips server-managed / privilege fields', () => {
+    const form = { name: 'A', email: 'a@a.co', username: 'a', department: 'Operations', role: 'x', skills: '' };
+    const out = buildApprovedMemberData(app, form);
+    expect(out.status).toBeUndefined();
+    expect(out.isAdmin).toBeUndefined();
+    expect(out.createdAt).toBeUndefined();
+    expect(out.emailLowerCase).toBeUndefined();
+  });
+
+  it('carries city/branch from the application', () => {
+    const form = { name: 'A', email: 'a@a.co', username: 'a', department: 'Operations', role: 'x', skills: '' };
+    const out = buildApprovedMemberData(app, form);
+    expect(out.city).toBe('Samarkand');
+    expect(out.branch).toBe('North Campus');
+  });
+
+  it('falls back to defaults when the application lacks city/branch', () => {
+    const form = { name: 'A', email: 'a@a.co', username: 'a', department: 'Operations', role: 'x', skills: '' };
+    const out = buildApprovedMemberData({ id: 'u2' }, form);
+    expect(out.city).toBe('Tashkent');
+    expect(out.branch).toBe('Main Campus');
+    expect(out.interests).toEqual([]);
+  });
+
+  it('trims admin-entered name/email and applies the edited department', () => {
+    const form = { name: '  Azamat  ', email: ' a@a.co ', username: 'a', department: 'Operations', role: 'x', skills: '' };
+    const out = buildApprovedMemberData(app, form);
+    expect(out.name).toBe('Azamat');
+    expect(out.email).toBe('a@a.co');
+    expect(out.department).toBe('Operations');
   });
 });

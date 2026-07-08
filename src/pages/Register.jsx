@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
-import { compressImage } from '../utils/helpers';
+import { compressImage, snapToOption } from '../utils/helpers';
 
 export default function Register() {
   const { departments = [], directory = [], settings = {}, register } = useData();
@@ -121,12 +121,11 @@ export default function Register() {
   // (e.g. "Events") the applicant never picked. Snap each field to a valid option.
   useEffect(() => {
     setForm(prev => {
-      const next = { ...prev };
-      let changed = false;
-      if (availableDepartments.length && !availableDepartments.includes(prev.department)) { next.department = availableDepartments[0]; changed = true; }
-      if (availableCities.length && !availableCities.includes(prev.city)) { next.city = availableCities[0]; changed = true; }
-      if (availableBranches.length && !availableBranches.includes(prev.branch)) { next.branch = availableBranches[0]; changed = true; }
-      return changed ? next : prev;
+      const department = snapToOption(prev.department, availableDepartments);
+      const city = snapToOption(prev.city, availableCities);
+      const branch = snapToOption(prev.branch, availableBranches);
+      if (department === prev.department && city === prev.city && branch === prev.branch) return prev;
+      return { ...prev, department, city, branch };
     });
   }, [availableDepartments, availableCities, availableBranches]);
 
