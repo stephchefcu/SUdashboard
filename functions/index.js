@@ -71,6 +71,26 @@ async function sendEmail(to, subject, html) {
   }
 }
 
+// Public dashboard URL used in email call-to-action buttons.
+const SITE_URL = "https://su-dashboard-e7250.web.app";
+
+/** Wrap email body content in a simple, branded, email-client-safe HTML shell. */
+function emailShell({ heading, bodyHtml, ctaText, ctaUrl }) {
+  const cta = ctaText && ctaUrl
+    ? `<tr><td style="padding:20px 0 4px;"><a href="${ctaUrl}" style="display:inline-block;background:#9c1b2f;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 28px;border-radius:8px;">${ctaText}</a></td></tr>`
+    : "";
+  return `<!doctype html><html><body style="margin:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">`
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:24px 0;"><tr><td align="center">`
+    + `<table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;">`
+    + `<tr><td style="background:#9c1b2f;padding:18px 32px;color:#ffffff;font-size:16px;font-weight:800;letter-spacing:.3px;">Student Union Team</td></tr>`
+    + `<tr><td style="padding:28px 32px 4px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">`
+    + `<tr><td style="font-size:20px;font-weight:800;padding-bottom:14px;">${heading}</td></tr>`
+    + `<tr><td style="font-size:14px;line-height:1.6;color:#334155;">${bodyHtml}</td></tr>${cta}`
+    + `</table></td></tr>`
+    + `<tr><td style="padding:20px 32px 24px;color:#94a3b8;font-size:12px;">This is an automated message from the Student Union Team dashboard.</td></tr>`
+    + `</table></td></tr></table></body></html>`;
+}
+
 /**
  * Keep a public `directory` collection in sync with `members`, holding only
  * non-sensitive fields (name/role/department). This lets the logged-out
@@ -185,11 +205,15 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] },
   // Email the applicant that they're approved. Failure must not fail approval.
   await sendEmail(
     memberData.email,
-    "Your Student Union account has been approved 🎉",
-    `<p>Hi ${escapeHtml(memberData.name) || "there"},</p>`
-      + `<p>Good news — your registration has been approved. You can now sign in to the `
-      + `Student Union dashboard with your email and password.</p>`
-      + `<p>— Student Union Team</p>`,
+    "You're approved — welcome to the Student Union Team 🎉",
+    emailShell({
+      heading: `Welcome, ${escapeHtml(memberData.name) || "there"}! 🎉`,
+      bodyHtml: `<p style="margin:0 0 12px;">Good news — your registration has been <strong>approved</strong> and your account is now active.</p>`
+        + `<p style="margin:0 0 12px;">Sign in with your email <strong>${escapeHtml(memberData.email)}</strong> and the password you chose when registering.</p>`
+        + `<p style="margin:0;">Tip: once you're in, open your profile and <strong>Connect Telegram</strong> to get instant notifications.</p>`,
+      ctaText: "Sign in to the dashboard",
+      ctaUrl: SITE_URL,
+    }),
   );
 
   // Also DM them on Telegram — but only if they've already linked their account
@@ -231,11 +255,13 @@ exports.rejectApplication = onCall({ secrets: [SMTP_PASSWORD] }, async (request)
   await sendEmail(
     appData.email,
     "Update on your Student Union application",
-    `<p>Hi ${escapeHtml(appData.name) || "there"},</p>`
-      + `<p>Thank you for your interest in the Student Union. After review, your application `
-      + `was not approved at this time.</p>`
-      + (reason ? `<p><strong>Note from the team:</strong> ${escapeHtml(reason)}</p>` : "")
-      + `<p>— Student Union Team</p>`,
+    emailShell({
+      heading: "Update on your application",
+      bodyHtml: `<p style="margin:0 0 12px;">Hi ${escapeHtml(appData.name) || "there"},</p>`
+        + `<p style="margin:0 0 12px;">Thank you for your interest in the Student Union Team. After review, your application was not approved at this time.</p>`
+        + (reason ? `<p style="margin:0 0 12px;"><strong>Note from the team:</strong> ${escapeHtml(reason)}</p>` : "")
+        + `<p style="margin:0;">You're welcome to apply again in the future.</p>`,
+    }),
   );
 
   return { success: true };
