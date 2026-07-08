@@ -338,6 +338,41 @@ exports.telegramWebhook = onRequest(
  * and the actor themselves are skipped.
  *   data: { text, recipientIds?: string[], audience?: 'admins' | 'all' }
  */
+/**
+ * Announce a brand-new registration to admins via Telegram. Called by the client
+ * during sign-up while the applicant is still (briefly) authenticated but NOT yet
+ * approved — hence it can't use notifyTelegram (which requires an approved
+ * account). Safe to allow an unapproved caller: it only sends a fixed-format
+ * message about the CALLER'S OWN pending application (looked up server-side), so
+ * it can't be used to send arbitrary content to members.
+ */
+exports.notifyNewRegistration = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in required.");
+  }
+  const db = admin.firestore();
+  const appSnap = await db.collection("applications").doc(request.auth.uid).get();
+  if (!appSnap.exists) return { sent: 0 };
+  const a = appSnap.data() || {};
+  if (a.status !== "pending") return { sent: 0 };
+
+  const who = escapeHtml(a.name || a.email || "Someone");
+  const dept = a.department ? ` (${escapeHtml(a.department)})` : "";
+  const text = `📝 <b>New registration:</b> ${who}${dept} — awaiting review in Applications.`;
+
+  const membersSnap = await db.collection("members").get();
+  let sent = 0;
+  await Promise.all(membersSnap.docs.map(async (d) => {
+    const m = d.data() || {};
+    const isAdmin = m.isAdmin === true || m.role === "Admin";
+    if (isAdmin && m.telegramChatId) {
+      const ok = await tgSend(m.telegramChatId, text);
+      if (ok) sent += 1;
+    }
+  }));
+  return { sent };
+});
+
 exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
   // Must be an approved member (a bare Firebase Auth account isn't enough) —
   // otherwise an unapproved registrant could spam members directly.

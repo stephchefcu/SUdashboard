@@ -132,14 +132,10 @@ const buildTelegramNotice = (colName, item = {}, action = 'updated') => {
       return { text: `🕒 Meeting ${action}: <b>${t}</b>${item.status ? ` (${item.status})` : ''}`, recipientIds: ids([...(item.attendees || []), item.organizer, item.proposedBy, item.proposedTo]), audience: 'admins' };
     case 'announcements':
       return { text: `📣 Announcement ${action}: <b>${t}</b>`, recipientIds: [], audience: 'all' };
-    case 'members':
-      return { text: `👤 Member ${action}: <b>${t}</b>`, recipientIds: ids([item.id]), audience: 'admins' };
-    case 'departments':
-      return { text: `🏢 Department ${action}: <b>${t}</b>`, recipientIds: [], audience: 'admins' };
-    case 'eventTypes':
-      return { text: `🏷️ Event type ${action}: <b>${t}</b>`, recipientIds: [], audience: 'admins' };
-    case 'applications':
-      return { text: `📝 Application ${action}: <b>${t}</b>`, recipientIds: [], audience: 'admins' };
+    // members / departments / eventTypes are routine config or profile edits —
+    // deliberately NOT announced, to keep admins' Telegram from getting noisy.
+    // (New registrations are announced separately via notifyNewRegistration, and
+    // new members are added through the approveMember flow.)
     case 'suggestions':
       return { text: `💡 Suggestion ${action}: <b>${t}</b>`, recipientIds: [], audience: 'admins' };
     default:

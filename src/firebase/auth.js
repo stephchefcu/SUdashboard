@@ -53,6 +53,17 @@ export async function registerAccount(data) {
 
   try {
     await setDoc(doc(db, 'applications', uid), applicationData);
+    // Best-effort Telegram ping to admins about the new application. Done here
+    // while the applicant is still (briefly) authenticated; the Cloud Function
+    // only announces the caller's own pending application, so it's safe to allow
+    // an unapproved account to call it. Never block or fail registration.
+    if (functions) {
+      try {
+        await httpsCallable(functions, 'notifyNewRegistration')({});
+      } catch (err) {
+        console.debug('notifyNewRegistration skipped:', err?.message || err);
+      }
+    }
   } finally {
     // Access is granted only after approval, so end the session now.
     await signOut(auth).catch(() => {});
