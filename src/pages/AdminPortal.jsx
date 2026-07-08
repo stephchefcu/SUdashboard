@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
-import { Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { LuBell } from 'react-icons/lu';
 import { getInitials } from '../utils/helpers';
 import Sidebar from '../components/Sidebar';
@@ -20,7 +20,7 @@ const Settings = lazy(() => import('./Settings'));
 const Analytics = lazy(() => import('./Analytics'));
 
 export default function AdminPortal() {
-  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], events = [], currentUser, authLoading, login, register, logout, resetPassword } = useData();
+  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], events = [], currentUser, authLoading, logout } = useData();
   const navigate = useNavigate();
 
   // Notification States
@@ -185,40 +185,7 @@ export default function AdminPortal() {
     return () => document.removeEventListener('click', handleOutsideClick);
   }, [showNotifications]);
 
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [authError, setAuthError] = useState('');
-  const [authNotice, setAuthNotice] = useState('');
   const [collapsed, setCollapsed] = useState(false);
-
-  const handleAuth = async (e) => {
-    e.preventDefault();
-    try {
-      setAuthError('');
-      setAuthNotice('');
-      await login(username.trim(), password);
-    } catch (err) {
-      console.error('Auth error:', err);
-      setAuthError(err.message || 'Invalid email or password. Please try again.');
-    }
-  };
-
-  const handleForgotPassword = async () => {
-    setAuthError('');
-    setAuthNotice('');
-    const email = (username || '').trim();
-    if (!email) {
-      setAuthError('Enter your email above first, then click "Forgot password".');
-      return;
-    }
-    try {
-      await resetPassword(email);
-      setAuthNotice(`Password reset email sent to ${email}. Check your inbox.`);
-    } catch (err) {
-      console.error('Password reset error:', err);
-      setAuthNotice(`If an account exists for ${email}, a reset email has been sent.`);
-    }
-  };
 
   const handleLogout = async () => {
     try {
@@ -237,86 +204,10 @@ export default function AdminPortal() {
   }
 
 
+  // Unauthenticated visitors are sent to the public landing page, which hosts
+  // the single sign-in form. (No separate login card here.)
   if (!currentUser) {
-    return (
-      <div className="admin-login-wrapper">
-        <div className="admin-login-card glass-panel">
-          <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-            <div className="admin-login-logo">
-              <img src="/logo.png" alt="Logo" />
-            </div>
-            <h2 className="admin-login-title">Workspace Sign In</h2>
-            <p className="admin-login-subtitle">Student Union Team Control Center</p>
-          </div>
-
-          <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div className="form-group" style={{ margin: 0 }}>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Email</label>
-              <input
-                type="email"
-                placeholder="you@university.edu"
-                value={username}
-                onChange={(e) => { setUsername(e.target.value); setAuthError(''); }}
-                style={{ margin: 0 }}
-                className={`form-input ${authError ? 'input-error' : ''}`}
-                autoFocus
-                required
-              />
-            </div>
-
-            <div className="form-group" style={{ margin: 0 }}>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Password</label>
-              <input
-                type="password"
-                placeholder="Enter password"
-                value={password}
-                onChange={(e) => { setPassword(e.target.value); setAuthError(''); }}
-                style={{ margin: 0 }}
-                className={`form-input ${authError ? 'input-error' : ''}`}
-                required
-              />
-            </div>
-
-            {authError && (
-              <p style={{ fontSize: '0.82rem', color: 'var(--color-urgent)', margin: 0, fontWeight: 500, textAlign: 'center', animation: 'shake 0.3s' }}>
-                {typeof authError === 'string' ? authError : 'Invalid email or password. Please try again.'}
-              </p>
-            )}
-
-            {authNotice && (
-              <p style={{ fontSize: '0.82rem', color: 'var(--color-done, #10b981)', margin: 0, fontWeight: 500, textAlign: 'center' }}>
-                {authNotice}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="btn-primary admin-login-btn"
-              style={{ width: '100%', padding: '12px', background: 'var(--accent-start)', color: '#ffffff', fontWeight: 600, fontSize: '0.9rem', border: 'none', cursor: 'pointer', marginTop: '4px', borderRadius: '8px' }}
-            >
-              Sign In
-            </button>
-
-            <button
-              type="button"
-              onClick={handleForgotPassword}
-              style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', marginTop: '-4px' }}
-            >
-              Forgot password?
-            </button>
-          </form>
-
-          <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-subtle)', textAlign: 'center' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              Don't have an account?{' '}
-              <Link to="/register" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'underline' }}>
-                Register Here
-              </Link>
-            </span>
-          </div>
-        </div>
-      </div>
-    );
+    return <Navigate to="/" replace />;
   }
 
   return (
