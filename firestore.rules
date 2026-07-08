@@ -9,12 +9,12 @@ service cloud.firestore {
     // by the approveMember / promoteToAdmin Cloud Functions and the seed
     // script). The member document's isAdmin/role fields are UI-only and are
     // deliberately NOT trusted here, so editing them cannot grant access.
-    // The admin@su.edu email is a master fallback (that account is seeded with
-    // the claim anyway).
+    // The master-admin email is a defensive fallback (that account carries the
+    // claim anyway).
     function isAdmin() {
       return isAuthenticated() && (
         request.auth.token.admin == true ||
-        request.auth.token.email == 'admin@su.edu'
+        request.auth.token.email == 'behapro04@gmail.com'
       );
     }
     function isOwner(uid) {
