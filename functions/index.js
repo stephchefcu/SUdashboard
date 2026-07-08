@@ -212,17 +212,20 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] },
   };
 
   // Core operations are independent — run them concurrently so the client isn't
-  // waiting on three sequential round-trips.
-  await Promise.all([
+  // waiting on three sequential round-trips. The member-doc read (for an
+  // existing telegramChatId, e.g. a re-approval of a linked member) is safe to
+  // run alongside the merge write because the write never touches that field.
+  const [, , , existingSnap] = await Promise.all([
     db.collection("members").doc(uid).set(memberDoc, { merge: true }),
     admin.auth().setCustomUserClaims(uid, { approved: true, admin: isAdmin }),
     db.collection("applications").doc(uid).set({ status: "approved" }, { merge: true }),
+    db.collection("members").doc(uid).get(),
   ]);
 
   // Notify the applicant: email always; Telegram only if they've already linked
   // (a brand-new member can't link before approval, so it's usually a no-op).
   // Sent concurrently; a failed notification must never fail the approval.
-  const chatId = safe.telegramChatId;
+  const chatId = safe.telegramChatId || existingSnap.data()?.telegramChatId;
   await Promise.allSettled([
     sendEmail(
       memberData.email,
