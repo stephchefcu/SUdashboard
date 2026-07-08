@@ -467,6 +467,16 @@ input, select, textarea {
   color: var(--accent-end);
 }
 
+/* Shared card/panel surface used across the app. Elements may still override any
+   of these inline (background, radius, etc.); this just guarantees every panel
+   has a visible surface instead of relying on ad-hoc inline styles. */
+.glass-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
 /* Widget items */
 .widget-item {
   display: flex;

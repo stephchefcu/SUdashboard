@@ -1,5 +1,4 @@
 import { Component } from 'react';
-import * as Sentry from '@sentry/react';
 
 /**
  * Top-level error boundary. Catches render/lifecycle errors anywhere in the
@@ -17,7 +16,13 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error('Uncaught UI error:', error, info);
-    Sentry.captureException(error, { extra: { componentStack: info?.componentStack } });
+    // Report to Sentry only if it's configured; loaded lazily so the SDK isn't
+    // in the initial bundle. Never let reporting throw.
+    if (import.meta.env.VITE_SENTRY_DSN) {
+      import('@sentry/react')
+        .then((Sentry) => Sentry.captureException(error, { extra: { componentStack: info?.componentStack } }))
+        .catch(() => {});
+    }
   }
 
   handleReload = () => {

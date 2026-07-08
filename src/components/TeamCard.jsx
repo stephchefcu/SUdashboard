@@ -36,6 +36,7 @@ export default function TeamCard({ member, onClick, onEdit, onDelete, onDropMemb
               }}
               className="card-action-btn"
               title="Edit"
+              aria-label={`Edit ${member.name || 'member'}`}
             >
               <LuPencil style={{ fontSize: '0.8rem' }} />
             </button>
@@ -48,6 +49,7 @@ export default function TeamCard({ member, onClick, onEdit, onDelete, onDropMemb
               }}
               className="card-action-btn hover-danger"
               title="Delete"
+              aria-label={`Delete ${member.name || 'member'}`}
             >
               <LuTrash2 style={{ fontSize: '0.8rem' }} />
             </button>

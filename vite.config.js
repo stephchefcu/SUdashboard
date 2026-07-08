@@ -11,6 +11,9 @@ export default defineConfig({
           if (id.includes('node_modules')) {
             if (id.includes('firebase')) return 'firebase';
             if (id.includes('react-icons')) return 'icons';
+            // Keep Sentry in its own chunk so, being imported only dynamically,
+            // it loads lazily instead of riding along in the eager vendor chunk.
+            if (id.includes('@sentry')) return 'sentry';
             return 'vendor';
           }
         }

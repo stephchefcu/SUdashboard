@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { LuCircleCheck, LuCircleX, LuInfo, LuTriangleAlert } from 'react-icons/lu';
 
 // App-wide notifications: replaces native alert/confirm/prompt with styled,
@@ -57,6 +57,15 @@ export function NotificationProvider({ children }) {
     setDialog(null);
   };
 
+  // Escape cancels the confirm/prompt dialog (dialog behaviour for keyboard users).
+  useEffect(() => {
+    if (!dialog) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') settle(dialog.kind === 'prompt' ? null : false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dialog]);
+
   const danger = dialog?.tone === 'danger';
 
   return (
@@ -102,7 +111,7 @@ export function NotificationProvider({ children }) {
       {/* Confirm / prompt dialog */}
       {dialog && (
         <div className="modal-overlay modal-overlay-active" onClick={() => settle(dialog.kind === 'prompt' ? null : false)}>
-          <div className="modal-content modal-content-active" style={{ maxWidth: '440px' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content modal-content-active" style={{ maxWidth: '440px' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={dialog.title || (dialog.kind === 'prompt' ? 'Enter details' : 'Please confirm')}>
             <div className="modal-header">
               <h2>{dialog.title || (dialog.kind === 'prompt' ? 'Enter details' : 'Please confirm')}</h2>
               <button className="modal-close" onClick={() => settle(dialog.kind === 'prompt' ? null : false)} aria-label="Close">

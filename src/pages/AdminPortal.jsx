@@ -338,6 +338,9 @@ export default function AdminPortal() {
             <div id="notification-wrapper" style={{ position: 'relative' }}>
             <button
               onClick={() => setShowNotifications(!showNotifications)}
+              aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
+              aria-haspopup="true"
+              aria-expanded={showNotifications}
               style={{
                 background: 'none',
                 border: 'none',

@@ -21,18 +21,33 @@ export default function Modal({ isOpen, onClose, title, children }) {
     }
   }, [isOpen]);
 
+  // Close on Escape while open — expected dialog behaviour for keyboard users.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!visible) return null;
 
   const handleOverlayClick = (e) => {
     if (e.target === e.currentTarget) onClose?.();
   };
 
+  const dialogTitle = isOpen ? title : cachedRef.current.title;
+
   return (
     <div
       className={`modal-overlay${animating ? ' modal-overlay-active' : ''}`}
       onClick={handleOverlayClick}
     >
-      <div className={`modal-content${animating ? ' modal-content-active' : ''}`}>
+      <div
+        className={`modal-content${animating ? ' modal-content-active' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof dialogTitle === 'string' ? dialogTitle : undefined}
+      >
         <div className="modal-header">
           <h2>{isOpen ? title : cachedRef.current.title}</h2>
           <button className="modal-close" onClick={onClose} aria-label="Close">
