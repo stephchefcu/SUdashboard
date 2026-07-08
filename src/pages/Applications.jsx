@@ -45,6 +45,7 @@ export default function Applications() {
   const [approvalModalOpen, setApprovalModalOpen] = useState(false);
   const [approvingApp, setApprovingApp] = useState(null);
   const [approvalForm, setApprovalForm] = useState({});
+  const [approving, setApproving] = useState(false);
 
   const closeApprovalModal = () => {
     setApprovalModalOpen(false);
@@ -84,8 +85,11 @@ export default function Applications() {
       name: app.name || '',
       email: app.email || '',
       username: autoUsername,
-      department: app.department || (departments[0] ? departments[0].name : 'General'),
-      role: 'Officer',
+      // Snap to a valid department option so a stale value (e.g. an applicant's
+      // saved "Events" that no longer exists) doesn't silently approve wrong.
+      department: (departments.find((d) => d.name === app.department)?.name)
+        || (departments[0] ? departments[0].name : 'General'),
+      role: app.role || 'Officer',
       phone: app.phone || '',
       faculty: app.faculty || '',
       skills: app.skills || ''
@@ -96,7 +100,7 @@ export default function Applications() {
 
   const handleConfirmApproval = async (e) => {
     e.preventDefault();
-    if (!approvingApp) return;
+    if (!approvingApp || approving) return;
 
     // The applicant's uid == their application id (Firebase Auth uid). The
     // approveMember Cloud Function creates the member profile and grants access
@@ -130,6 +134,7 @@ export default function Applications() {
     delete memberData.createdAt;
     delete memberData.emailLowerCase;
 
+    setApproving(true);
     try {
       await approveMember(approvingApp.id, memberData);
       closeApprovalModal();
@@ -138,6 +143,8 @@ export default function Applications() {
     } catch (err) {
       console.error('Approval failed:', err);
       notify('Approval failed: ' + (err.message || 'Please try again.'), 'error');
+    } finally {
+      setApproving(false);
     }
   };
 
@@ -596,13 +603,14 @@ export default function Applications() {
           </div>
 
           <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', marginTop: '16px' }}>
-            <button className="btn-secondary" onClick={closeApprovalModal}>Cancel</button>
+            <button className="btn-secondary" onClick={closeApprovalModal} disabled={approving}>Cancel</button>
             <button
               className="btn-primary"
               onClick={handleConfirmApproval}
-              style={{ background: 'var(--accent-start)', border: 'none', color: 'white' }}
+              disabled={approving}
+              style={{ background: 'var(--accent-start)', border: 'none', color: 'white', opacity: approving ? 0.7 : 1, cursor: approving ? 'not-allowed' : 'pointer' }}
             >
-              Complete Approval
+              {approving ? 'Approving…' : 'Complete Approval'}
             </button>
           </div>
         </div>

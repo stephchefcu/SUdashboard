@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { compressImage } from '../utils/helpers';
@@ -114,6 +114,21 @@ export default function Register() {
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
+
+  // Keep the dropdown selections in sync with the actual available options.
+  // A controlled <select> whose value isn't among its <option>s shows the first
+  // option but keeps the stale state value, which would silently save a default
+  // (e.g. "Events") the applicant never picked. Snap each field to a valid option.
+  useEffect(() => {
+    setForm(prev => {
+      const next = { ...prev };
+      let changed = false;
+      if (availableDepartments.length && !availableDepartments.includes(prev.department)) { next.department = availableDepartments[0]; changed = true; }
+      if (availableCities.length && !availableCities.includes(prev.city)) { next.city = availableCities[0]; changed = true; }
+      if (availableBranches.length && !availableBranches.includes(prev.branch)) { next.branch = availableBranches[0]; changed = true; }
+      return changed ? next : prev;
+    });
+  }, [availableDepartments, availableCities, availableBranches]);
 
   const handleChange = (field, value) => {
     setForm(prev => ({ ...prev, [field]: value }));
