@@ -74,7 +74,7 @@ export default function AdminPortal() {
         const msg = s.message || '';
         list.push({
           id: `sug-${s.id}`,
-          title: `Feedback: ${s.topic || 'General'}`,
+          title: `Feedback: ${s.title || 'New suggestion'}`,
           message: `${s.name || 'Someone'}: "${msg.substring(0, 45)}${msg.length > 45 ? '...' : ''}"`,
           read: readIds.includes(`sug-${s.id}`),
           time: 'Feedback',
@@ -95,9 +95,15 @@ export default function AdminPortal() {
       });
     });
 
-    // 3. Upcoming Meetings (for everyone or attendees). Proposals are handled
-    // separately below so they only reach the person who must approve them.
-    (meetings || []).filter(m => m.status !== 'proposed').slice(0, 4).forEach(m => {
+    // 3. Upcoming Meetings — only ones the user is actually part of (attendee,
+    // organizer, proposer, or admin), matching the Meetings page visibility.
+    // Proposals are handled separately below so they only reach the approver.
+    (meetings || []).filter(m => m.status !== 'proposed' && (
+      currentUser?.isAdmin ||
+      m.organizer === currentUser?.id ||
+      m.proposedBy === currentUser?.id ||
+      (Array.isArray(m.attendees) && m.attendees.includes(currentUser?.id))
+    )).slice(0, 4).forEach(m => {
       list.push({
         id: `meet-${m.id}`,
         title: `Meeting: ${m.title || 'Untitled'}`,
