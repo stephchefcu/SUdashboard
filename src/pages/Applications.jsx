@@ -459,10 +459,10 @@ export default function Applications() {
             {(selectedApp.socialLinks?.linkedin || selectedApp.linkedin || selectedApp.socialLinks?.instagram || selectedApp.instagram) && (
               <div style={{ display: 'flex', gap: '16px', marginBottom: '20px', flexWrap: 'wrap' }}>
                 {(selectedApp.socialLinks?.linkedin || selectedApp.linkedin) && (
-                  <a href={selectedApp.socialLinks?.linkedin || selectedApp.linkedin} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.82rem', color: 'var(--text-accent)', fontWeight: 600, textDecoration: 'none' }}>LinkedIn ↗</a>
+                  <a href={selectedApp.socialLinks?.linkedin || selectedApp.linkedin} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.82rem', color: 'var(--accent-start)', fontWeight: 600, textDecoration: 'none' }}>LinkedIn ↗</a>
                 )}
                 {(selectedApp.socialLinks?.instagram || selectedApp.instagram) && (
-                  <a href={selectedApp.socialLinks?.instagram || selectedApp.instagram} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.82rem', color: 'var(--text-accent)', fontWeight: 600, textDecoration: 'none' }}>Instagram ↗</a>
+                  <a href={selectedApp.socialLinks?.instagram || selectedApp.instagram} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.82rem', color: 'var(--accent-start)', fontWeight: 600, textDecoration: 'none' }}>Instagram ↗</a>
                 )}
               </div>
             )}

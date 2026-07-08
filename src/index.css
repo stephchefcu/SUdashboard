@@ -609,7 +609,7 @@ input, select, textarea {
 
 .team-card-role {
   font-size: 0.8rem;
-  color: var(--text-accent);
+  color: var(--accent-start);
   font-weight: 500;
   margin-bottom: var(--space-sm);
 }

@@ -449,17 +449,17 @@ export default function MemberProfile() {
             <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', fontSize: '0.9rem', display: 'flex', flexDirection: 'column', gap: '10px', marginTop: 'auto' }}>
               <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Social &amp; Contact Links</div>
               {member.telegram && (
-                <a href={`https://t.me/${String(member.telegram).replace('@', '')}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-accent)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <a href={`https://t.me/${String(member.telegram).replace('@', '')}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <LuMessageSquare style={{ color: '#0088cc', fontSize: '1.1rem' }} /> @{String(member.telegram).replace('@', '')}
                 </a>
               )}
               {(member.socialLinks?.linkedin || member.linkedin) && (
-                <a href={member.socialLinks?.linkedin || member.linkedin} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-accent)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
+                <a href={member.socialLinks?.linkedin || member.linkedin} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
                   <LuLink style={{ color: '#0a66c2', fontSize: '1.1rem' }} /> LinkedIn Profile
                 </a>
               )}
               {(member.socialLinks?.instagram || member.instagram) && (
-                <a href={member.socialLinks?.instagram || member.instagram} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-accent)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
+                <a href={member.socialLinks?.instagram || member.instagram} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
                   <LuShare2 style={{ color: '#e1306c', fontSize: '1.1rem' }} /> Instagram Profile
                 </a>
               )}
