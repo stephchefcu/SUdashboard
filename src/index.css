@@ -102,13 +102,17 @@ html {
 
 body {
   font-family: var(--font-body);
-  background: var(--bg-primary);
+  background: var(--bg-secondary);
   color: var(--text-primary);
   line-height: 1.6;
-  min-height: 100vh;
+  min-height: 125vh; /* 125vh × 0.8 zoom = 100vh visible (fills the screen) */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
+  /* Global platform scale — renders the whole UI at ~80% for a denser,
+     more minimal feel. Uses `zoom` (not transform) so layout still reflows
+     and fixed overlays keep covering the viewport. */
+  zoom: 0.8;
 }
 
 /* No background blobs for ultra clean minimalism */
@@ -199,7 +203,7 @@ input, select, textarea {
 /* ---------- App Layout ---------- */
 .app-layout {
   display: flex;
-  min-height: 100vh;
+  min-height: 125vh; /* 125vh × 0.8 zoom = 100vh visible */
 }
 
 .main-content {
@@ -220,7 +224,7 @@ input, select, textarea {
   top: 0;
   left: 0;
   width: var(--sidebar-width);
-  height: 100vh;
+  height: 125vh; /* 125vh × 0.8 zoom = 100vh visible */
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border-subtle);
   display: flex;
@@ -2190,7 +2194,7 @@ input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  min-height: 125vh; /* 125vh × 0.8 zoom = 100vh visible */
   background: var(--bg-secondary);
   padding: 24px;
 }
@@ -2304,7 +2308,7 @@ input, select, textarea {
 .split-hero-container {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  min-height: 100vh;
+  min-height: 125vh; /* 125vh × 0.8 zoom = 100vh visible */
   width: 100%;
 }
 

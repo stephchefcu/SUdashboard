@@ -95,7 +95,11 @@ service cloud.firestore {
     }
     match /events/{docId} {
       allow read: if isApproved();
-      allow write: if isAdmin();
+      // Approved members may create/update events (member submissions are
+      // 'proposed' and must be approved by their manager/admin before going
+      // live). Deletes are limited to admins, the organizer, or the proposer.
+      allow create, update: if isApproved();
+      allow delete: if isAdmin() || (isApproved() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
     }
     match /announcements/{docId} {
       allow read: if isApproved();

@@ -12,6 +12,7 @@ import {
   LuLogOut,
   LuClock,
   LuSettings,
+  LuChartColumn,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 
@@ -24,6 +25,7 @@ const navItems = [
   { label: 'Announcements', icon: <LuMegaphone />, route: '/app/announcements' },
   { label: 'Applications', icon: <LuUserCheck />, route: '/app/applications', adminOnly: true },
   { label: 'Suggestions', icon: <LuMessageSquare />, route: '/app/suggestions', adminOnly: true },
+  { label: 'Analytics', icon: <LuChartColumn />, route: '/app/analytics', adminOnly: true },
   { label: 'Settings', icon: <LuSettings />, route: '/app/settings', adminOnly: true },
 ];
 

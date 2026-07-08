@@ -1,4 +1,4 @@
-const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
@@ -9,6 +9,33 @@ admin.initializeApp();
 // Gmail app password, stored in Secret Manager (not in the repo). The sender
 // address is in functions/.env (MAIL_USER / MAIL_FROM), also gitignored.
 const SMTP_PASSWORD = defineSecret("SMTP_PASSWORD");
+
+// Telegram bot token (from @BotFather) and a webhook secret used to verify that
+// incoming webhook calls really came from Telegram. Both stored in Secret Manager.
+const TELEGRAM_BOT_TOKEN = defineSecret("TELEGRAM_BOT_TOKEN");
+const TELEGRAM_WEBHOOK_SECRET = defineSecret("TELEGRAM_WEBHOOK_SECRET");
+
+/** Send a Telegram message to a chat. No-op-safe: never throws to the caller. */
+async function tgSend(chatId, text) {
+  if (!chatId) return false;
+  const token = TELEGRAM_BOT_TOKEN.value();
+  if (!token) {
+    console.warn("TELEGRAM_BOT_TOKEN not set; skipping Telegram message.");
+    return false;
+  }
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true }),
+    });
+    if (!res.ok) console.warn("tgSend failed:", res.status, await res.text().catch(() => ""));
+    return res.ok;
+  } catch (err) {
+    console.warn("tgSend error:", err);
+    return false;
+  }
+}
 
 /** Escape user-provided text before embedding it in an HTML email. */
 function escapeHtml(str) {
@@ -222,4 +249,128 @@ exports.promoteToAdmin = onCall(async (request) => {
   });
 
   return { success: true, message: `User ${targetUid} promoted to admin.` };
+});
+
+/* ============================================================================
+   TELEGRAM NOTIFICATIONS (per-member direct messages)
+   ----------------------------------------------------------------------------
+   A member links their Telegram once (Profile → Connect Telegram), which opens
+   t.me/<bot>?start=<code>; the bot's webhook stores their chat id on their
+   member doc. Afterwards the app sends targeted DMs via notifyTelegram.
+   ========================================================================== */
+
+/**
+ * Generate a one-time link code for the signed-in member and return the
+ * deep-link payload. The member opens t.me/<bot>?start=<code>; the webhook then
+ * ties their Telegram chat to their account.
+ */
+exports.telegramLinkCode = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "You must be signed in to link Telegram.");
+  }
+  const uid = request.auth.uid;
+  const code = `su${uid.slice(0, 6)}${Math.random().toString(36).slice(2, 10)}`;
+  const db = admin.firestore();
+  await db.collection("telegramLinks").doc(code).set({
+    uid,
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+  });
+  return { code };
+});
+
+/**
+ * Telegram webhook. Handles /start <code> (link), /stop (unsubscribe) and plain
+ * messages. Verifies the secret header so only Telegram can call it.
+ */
+exports.telegramWebhook = onRequest(
+  { secrets: [TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET] },
+  async (req, res) => {
+    const expected = TELEGRAM_WEBHOOK_SECRET.value();
+    if (expected && req.get("X-Telegram-Bot-Api-Secret-Token") !== expected) {
+      res.status(403).send("forbidden");
+      return;
+    }
+    try {
+      const msg = req.body && req.body.message;
+      const chatId = msg && msg.chat && msg.chat.id;
+      const text = (msg && msg.text) || "";
+      if (!chatId) { res.status(200).send("ok"); return; }
+
+      const db = admin.firestore();
+
+      if (text.startsWith("/start")) {
+        const code = text.split(/\s+/)[1];
+        if (code) {
+          const linkRef = db.collection("telegramLinks").doc(code);
+          const linkSnap = await linkRef.get();
+          if (linkSnap.exists) {
+            const { uid } = linkSnap.data();
+            const memberRef = db.collection("members").doc(uid);
+            const memberSnap = await memberRef.get();
+            const name = memberSnap.exists ? (memberSnap.data().name || "there") : "there";
+            await memberRef.set({ telegramChatId: String(chatId), telegramLinkedAt: new Date().toISOString() }, { merge: true });
+            await linkRef.delete().catch(() => {});
+            await tgSend(chatId, `✅ Connected, <b>${name}</b>! You'll now receive Student Union notifications here. Send /stop to unsubscribe.`);
+          } else {
+            await tgSend(chatId, "This link has expired. Open the Student Union dashboard → your profile → <b>Connect Telegram</b> to get a fresh link.");
+          }
+        } else {
+          await tgSend(chatId, "👋 Welcome to the Student Union bot. To receive notifications, open the dashboard → your profile → <b>Connect Telegram</b>.");
+        }
+      } else if (text.startsWith("/stop")) {
+        const found = await db.collection("members").where("telegramChatId", "==", String(chatId)).get();
+        const batch = db.batch();
+        found.forEach((d) => batch.update(d.ref, { telegramChatId: admin.firestore.FieldValue.delete() }));
+        await batch.commit().catch(() => {});
+        await tgSend(chatId, "🔕 You've been unsubscribed from Student Union notifications. Re-connect anytime from your profile.");
+      }
+      res.status(200).send("ok");
+    } catch (err) {
+      console.warn("telegramWebhook error:", err);
+      res.status(200).send("ok");
+    }
+  }
+);
+
+/**
+ * Send a Telegram DM to a set of members. Called by the app whenever something
+ * happens. Recipients are resolved to their linked chat ids; unlinked members
+ * and the actor themselves are skipped.
+ *   data: { text, recipientIds?: string[], audience?: 'admins' | 'all' }
+ */
+exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in required.");
+  }
+  const { text, recipientIds = [], audience } = request.data || {};
+  if (!text || typeof text !== "string") {
+    throw new HttpsError("invalid-argument", "text is required.");
+  }
+
+  const db = admin.firestore();
+  const uids = new Set(Array.isArray(recipientIds) ? recipientIds.filter(Boolean) : []);
+
+  if (audience === "all" || audience === "admins") {
+    const snap = await db.collection("members").get();
+    snap.forEach((d) => {
+      const m = d.data() || {};
+      if (audience === "all" || m.isAdmin === true || m.role === "Admin") uids.add(d.id);
+    });
+  }
+
+  uids.delete(request.auth.uid); // don't notify the person who triggered it
+  if (uids.size === 0) return { sent: 0 };
+
+  // Resolve chat ids and send.
+  let sent = 0;
+  await Promise.all([...uids].map(async (uid) => {
+    const snap = await db.collection("members").doc(uid).get();
+    const chatId = snap.exists && snap.data().telegramChatId;
+    if (chatId) {
+      const ok = await tgSend(chatId, text);
+      if (ok) sent += 1;
+    }
+  }));
+
+  return { sent };
 });

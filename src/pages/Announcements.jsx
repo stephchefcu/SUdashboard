@@ -18,17 +18,32 @@ export default function Announcements() {
   const [editingAnnouncement, setEditingAnnouncement] = useState(null);
   const [deleteAnnouncementConfirm, setDeleteAnnouncementConfirm] = useState(null);
   const [announcementForm, setAnnouncementForm] = useState({});
+  const [authorSearch, setAuthorSearch] = useState('');
+
+  // Authors filtered by the search box (name / role / department).
+  const authorOptions = useMemo(() => {
+    const list = Array.isArray(members) ? members : [];
+    const q = authorSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((m) => m && (
+      (m.name || '').toLowerCase().includes(q) ||
+      (m.role || '').toLowerCase().includes(q) ||
+      (m.department || '').toLowerCase().includes(q)
+    ));
+  }, [members, authorSearch]);
 
   // ANNOUNCEMENT CRUD HANDLERS
   const openAddAnnouncement = () => {
     setEditingAnnouncement(null);
     setAnnouncementForm({});
+    setAuthorSearch('');
     setAnnouncementModalOpen(true);
   };
 
   const openEditAnnouncement = (ann) => {
     setEditingAnnouncement(ann);
     setAnnouncementForm({ ...ann });
+    setAuthorSearch('');
     setAnnouncementModalOpen(true);
   };
 
@@ -197,10 +212,20 @@ export default function Announcements() {
           </div>
           <div className="form-group">
             <label>Author</label>
+            <input
+              className="form-input"
+              value={authorSearch}
+              onChange={(e) => setAuthorSearch(e.target.value)}
+              placeholder="Search author by name, role, or department..."
+              style={{ marginBottom: '8px' }}
+            />
             <select className="form-select" value={announcementForm.author || ''} onChange={(e) => handleAnnouncementFormChange('author', e.target.value)}>
               <option value="">Select author</option>
-              {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              {authorOptions.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? ` — ${m.role}` : ''}</option>)}
             </select>
+            {authorSearch && authorOptions.length === 0 && (
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>No members match “{authorSearch}”.</span>
+            )}
           </div>
           <div className="form-actions">
             <button className="btn-secondary" onClick={() => setAnnouncementModalOpen(false)}>Cancel</button>

@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
+import CompletionReportModal from '../components/CompletionReportModal';
 import {
   LuPlus,
   LuCalendar,
@@ -50,7 +51,7 @@ function MeetingNotes({ meeting, isOrganizer, onSave }) {
 
 export default function Meetings() {
   const navigate = useNavigate();
-  const { meetings = [], members = [], departments = [], currentUser, saveMeeting, deleteMeeting } = useData();
+  const { meetings = [], members = [], departments = [], settings = {}, currentUser, saveMeeting, deleteMeeting } = useData();
   const [filterSection, setFilterSection] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [showModal, setShowModal] = useState(false);
@@ -58,27 +59,68 @@ export default function Meetings() {
 
   // Form State
   const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
   const [section, setSection] = useState('General');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [startTime, setStartTime] = useState('10:00');
   const [endTime, setEndTime] = useState('11:00');
+  const [city, setCity] = useState('');
+  const [branch, setBranch] = useState('');
   const [location, setLocation] = useState('');
   const [agenda, setAgenda] = useState('');
   const [attendees, setAttendees] = useState([]);
+  const [attendeeSearch, setAttendeeSearch] = useState('');
   const [notes, setNotes] = useState('');
   const [status, setStatus] = useState('upcoming');
+
+  const cityOptions = useMemo(() => {
+    const fromSettings = settings?.registration?.cities || settings?.cities || [];
+    return fromSettings.length ? fromSettings : ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
+  }, [settings]);
+
+  const branchOptions = useMemo(() => {
+    const fromSettings = settings?.registration?.branches || settings?.branches || [];
+    return fromSettings.length ? fromSettings : ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
+  }, [settings]);
+
+  // Attendees filtered by the picker search box (name / role / department).
+  const attendeeOptions = useMemo(() => {
+    const list = Array.isArray(members) ? members : [];
+    const q = attendeeSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((m) => m && (
+      (m.name || '').toLowerCase().includes(q) ||
+      (m.role || '').toLowerCase().includes(q) ||
+      (m.department || '').toLowerCase().includes(q)
+    ));
+  }, [members, attendeeSearch]);
+
+  const addMyDepartmentAttendees = () => {
+    const dept = currentUser?.department;
+    if (!dept) return;
+    const deptIds = (Array.isArray(members) ? members : []).filter((m) => m && m.department === dept).map((m) => m.id);
+    setAttendees((prev) => Array.from(new Set([...prev, ...deptIds])));
+  };
+
+  const addAllAttendees = () => {
+    setAttendees((Array.isArray(members) ? members : []).map((m) => m.id));
+  };
 
   // Open modal for new meeting
   const handleOpenNew = () => {
     setEditingMeeting(null);
     setTitle('');
+    setDescription('');
     setSection(currentUser?.department || 'General');
     setDate(new Date().toISOString().split('T')[0]);
     setStartTime('10:00');
     setEndTime('11:00');
+    setCity(currentUser?.city || '');
+    setBranch(currentUser?.branch || '');
     setLocation('Student Union Hall');
     setAgenda('');
     setAttendees(currentUser?.id ? [currentUser.id] : []);
+    setAttendeeSearch('');
     setNotes('');
     setStatus(currentUser?.isAdmin ? 'upcoming' : 'proposed');
     setShowModal(true);
@@ -88,13 +130,17 @@ export default function Meetings() {
   const handleEdit = (m) => {
     setEditingMeeting(m);
     setTitle(m.title || '');
+    setDescription(m.description || '');
     setSection(m.section || 'General');
     setDate(m.date || new Date().toISOString().split('T')[0]);
     setStartTime(m.startTime || '10:00');
     setEndTime(m.endTime || '11:00');
+    setCity(m.city || '');
+    setBranch(m.branch || '');
     setLocation(m.location || '');
     setAgenda(m.agenda || '');
     setAttendees(m.attendees || []);
+    setAttendeeSearch('');
     setNotes(m.notes || '');
     setStatus(m.status || 'upcoming');
     setShowModal(true);
@@ -107,10 +153,13 @@ export default function Meetings() {
     const meetingData = {
       id: editingMeeting ? editingMeeting.id : 'meeting-' + Date.now(),
       title: title.trim(),
+      description: description.trim(),
       section,
       date,
       startTime,
       endTime,
+      city: city.trim(),
+      branch: branch.trim(),
       location: location.trim(),
       agenda: agenda.trim(),
       attendees,
@@ -129,6 +178,15 @@ export default function Meetings() {
     if (window.confirm(`Are you sure you want to delete "${m.title}"?`)) {
       deleteMeeting(m);
     }
+  };
+
+  // Completion report
+  const [reportMeeting, setReportMeeting] = useState(null);
+
+  const handleReportSubmit = (report) => {
+    if (!reportMeeting) return;
+    saveMeeting({ ...reportMeeting, status: 'completed', report });
+    setReportMeeting(null);
   };
 
   const toggleAttendee = (memberId) => {
@@ -152,12 +210,13 @@ export default function Meetings() {
         m.proposedTo === currentUser?.uid;
       if (!isProposerOrManager) return false;
     } else {
+      // Meetings are visible only to their assigned attendees (plus the
+      // organizer/proposer and admins) — not broadcast to a whole department.
       const canView =
         currentUser?.isAdmin ||
-        m.section === 'All Departments' ||
-        m.section === 'General' ||
-        m.section === currentUser?.department ||
-        (m.attendees && m.attendees.includes(currentUser?.id));
+        m.organizer === currentUser?.id ||
+        m.proposedBy === currentUser?.id ||
+        (Array.isArray(m.attendees) && m.attendees.includes(currentUser?.id));
       if (!canView) return false;
     }
 
@@ -267,6 +326,10 @@ export default function Meetings() {
 
                   <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 12px' }}>{m.title}</h3>
 
+                  {m.description && (
+                    <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0 0 12px', lineHeight: 1.5 }}>{m.description}</p>
+                  )}
+
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '16px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <LuCalendar style={{ color: 'var(--accent-start)' }} />
@@ -276,10 +339,10 @@ export default function Meetings() {
                       <LuClock style={{ color: 'var(--accent-start)' }} />
                       <span>{m.startTime} - {m.endTime}</span>
                     </div>
-                    {m.location && (
+                    {(m.city || m.branch || m.location) && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <LuMapPin style={{ color: 'var(--accent-start)' }} />
-                        <span>{m.location}</span>
+                        <span>{[[m.city, m.branch].filter(Boolean).join(' · '), m.location].filter(Boolean).join(' — ')}</span>
                       </div>
                     )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -353,14 +416,23 @@ export default function Meetings() {
                   </div>
                 )}
                 {isOrganizer && (
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)' }}>
-                    {m.status !== 'completed' && (
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
+                    {m.status !== 'completed' && m.status !== 'proposed' && (
                       <button
-                        onClick={() => saveMeeting({ ...m, status: 'completed' })}
-                        title="Mark Completed"
+                        onClick={() => setReportMeeting(m)}
+                        title="Mark Completed & file report"
                         style={{ padding: '6px 12px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                       >
                         <LuCircleCheck /> Complete
+                      </button>
+                    )}
+                    {m.status === 'completed' && (
+                      <button
+                        onClick={() => setReportMeeting(m)}
+                        title={m.report ? 'View / edit report' : 'File completion report'}
+                        style={{ padding: '6px 12px', borderRadius: '6px', background: m.report ? 'rgba(156,27,47,0.08)' : 'var(--bg-secondary)', color: m.report ? 'var(--accent-start)' : 'var(--text-primary)', border: '1px solid var(--border-subtle)', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                      >
+                        <LuFileText /> {m.report ? `Report (${m.report.satisfaction || 0}/10)` : 'Add Report'}
                       </button>
                     )}
                     <button
@@ -404,6 +476,18 @@ export default function Meetings() {
                   placeholder="e.g. Budget Review & Event Planning"
                   className="form-input"
                   style={{ width: '100%' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Description</label>
+                <textarea
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="What is this meeting about?"
+                  rows={2}
+                  className="form-input"
+                  style={{ width: '100%', resize: 'vertical' }}
                 />
               </div>
 
@@ -477,8 +561,25 @@ export default function Meetings() {
                 </div>
               </div>
 
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>City</label>
+                  <select value={city} onChange={(e) => setCity(e.target.value)} className="form-input" style={{ width: '100%' }}>
+                    <option value="">Select city</option>
+                    {cityOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Branch</label>
+                  <select value={branch} onChange={(e) => setBranch(e.target.value)} className="form-input" style={{ width: '100%' }}>
+                    <option value="">Select branch</option>
+                    {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
+                  </select>
+                </div>
+              </div>
+
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Location or Zoom Link</label>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Room / Zoom Link (optional)</label>
                 <input
                   type="text"
                   value={location}
@@ -503,8 +604,36 @@ export default function Meetings() {
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Attendees ({attendees.length} selected)</label>
-                <div style={{ maxHeight: '140px', overflowY: 'auto', padding: '10px', border: '1px solid var(--border-subtle)', borderRadius: '8px', background: 'var(--bg-secondary)', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                  {members.map((m) => {
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    value={attendeeSearch}
+                    onChange={(e) => setAttendeeSearch(e.target.value)}
+                    placeholder="Search attendees by name, role, or department..."
+                    className="form-input"
+                    style={{ flex: 1, minWidth: '200px', margin: 0 }}
+                  />
+                  {currentUser?.department && (
+                    <button type="button" onClick={addMyDepartmentAttendees} style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'rgba(156,27,47,0.06)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }} title={`Add everyone in ${currentUser.department}`}>
+                      + My Department
+                    </button>
+                  )}
+                  {currentUser?.isAdmin && (
+                    <button type="button" onClick={addAllAttendees} style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'rgba(156,27,47,0.06)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }} title="Add every member">
+                      + All Members
+                    </button>
+                  )}
+                  {attendees.length > 0 && (
+                    <button type="button" onClick={() => setAttendees([])} style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-primary)', color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <div style={{ maxHeight: '160px', overflowY: 'auto', padding: '10px', border: '1px solid var(--border-subtle)', borderRadius: '8px', background: 'var(--bg-secondary)', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  {attendeeOptions.length === 0 && (
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No members match “{attendeeSearch}”.</span>
+                  )}
+                  {attendeeOptions.map((m) => {
                     const isSelected = attendees.includes(m.id);
                     return (
                       <button
@@ -562,6 +691,14 @@ export default function Meetings() {
           </div>
         </div>
       )}
+
+      <CompletionReportModal
+        open={!!reportMeeting}
+        type="meeting"
+        initial={reportMeeting?.report || null}
+        onClose={() => setReportMeeting(null)}
+        onSubmit={handleReportSubmit}
+      />
     </div>
   );
 }

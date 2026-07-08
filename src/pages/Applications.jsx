@@ -1,9 +1,9 @@
 import { useState, useMemo } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { LuCheck, LuX, LuSearch, LuUserCheck, LuMail, LuCalendarDays } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
-import { generateId } from '../utils/helpers';
+import { generateId, getInitials } from '../utils/helpers';
 
 export default function Applications() {
   const {
@@ -15,7 +15,8 @@ export default function Applications() {
     currentUser
   } = useData();
 
-  const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'approved' | 'rejected'
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'approved' | 'rejected' | 'members'
   const [search, setSearch] = useState('');
   const [selectedApp, setSelectedApp] = useState(null);
 
@@ -119,6 +120,17 @@ export default function Applications() {
     }).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   }, [applications, activeTab, search]);
 
+  const filteredMembers = useMemo(() => {
+    const list = Array.isArray(members) ? members : [];
+    const q = search.toLowerCase();
+    return list.filter((m) => m && (
+      (m.name || '').toLowerCase().includes(q) ||
+      (m.email || '').toLowerCase().includes(q) ||
+      (m.department || '').toLowerCase().includes(q) ||
+      (m.role || '').toLowerCase().includes(q)
+    )).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  }, [members, search]);
+
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
     const d = new Date(dateStr);
@@ -158,6 +170,12 @@ export default function Applications() {
             >
               Rejected ({applications.filter(a => a?.status === 'rejected').length})
             </button>
+            <button
+              className={`view-toggle-btn ${activeTab === 'members' ? 'active' : ''}`}
+              onClick={() => setActiveTab('members')}
+            >
+              Members ({members.length})
+            </button>
           </div>
 
           {/* Search */}
@@ -165,7 +183,7 @@ export default function Applications() {
             <LuSearch />
             <input
               type="text"
-              placeholder="Search applications..."
+              placeholder={activeTab === 'members' ? 'Search members...' : 'Search applications...'}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -173,6 +191,7 @@ export default function Applications() {
         </div>
       </div>
 
+      {activeTab !== 'members' ? (
       <div className="admin-table-container">
         <table className="admin-table">
           <thead className="admin-table-header">
@@ -297,6 +316,54 @@ export default function Applications() {
           </tbody>
         </table>
       </div>
+      ) : (
+      <div className="admin-table-container">
+        <table className="admin-table">
+          <thead className="admin-table-header">
+            <tr>
+              <th>Avatar</th>
+              <th>Name</th>
+              <th>Department</th>
+              <th>Branch</th>
+              <th>Number</th>
+              <th>Major</th>
+              <th>Dream Uni</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredMembers.map((m) => (
+              <tr key={m.id} className="admin-table-row" style={{ cursor: 'pointer' }} onClick={() => navigate(`/app/profile/${m.id}`)}>
+                <td>
+                  {m.avatar ? (
+                    <img src={m.avatar} alt={m.name} style={{ width: '34px', height: '34px', borderRadius: '50%', objectFit: 'cover', display: 'block' }} />
+                  ) : (
+                    <div style={{ width: '34px', height: '34px', borderRadius: '50%', background: 'var(--accent-start)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.8rem' }}>
+                      {getInitials(m.name)}
+                    </div>
+                  )}
+                </td>
+                <td>
+                  <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{m.name}</div>
+                  {m.role && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{m.role}</div>}
+                </td>
+                <td>{m.department || 'General'}</td>
+                <td>{m.branch || '-'}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{m.phone || '-'}</td>
+                <td>{m.major || m.faculty || '-'}</td>
+                <td>{m.dreamUniversity || '-'}</td>
+              </tr>
+            ))}
+            {filteredMembers.length === 0 && (
+              <tr>
+                <td colSpan="7" style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
+                  No members found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      )}
 
       {/* Inspect Application Modal */}
       <Modal

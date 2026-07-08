@@ -42,7 +42,23 @@ const DEFAULT_ADMIN_FALLBACK = {
 export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
-  const { members = [], currentUser, saveMember, settings, departments = [], changePassword } = useData();
+  const { members = [], currentUser, saveMember, settings, departments = [], changePassword, connectTelegram } = useData();
+  const [tgMsg, setTgMsg] = useState('');
+  const [tgBusy, setTgBusy] = useState(false);
+
+  const handleConnectTelegram = async () => {
+    setTgMsg('');
+    setTgBusy(true);
+    try {
+      const url = await connectTelegram();
+      window.open(url, '_blank', 'noopener');
+      setTgMsg('Opening Telegram… tap START in the chat to finish linking.');
+    } catch (err) {
+      setTgMsg(err.message || 'Could not start Telegram linking.');
+    } finally {
+      setTgBusy(false);
+    }
+  };
 
   const isMyProfile = !memberId || memberId === 'profile' || memberId === 'me' || memberId === currentUser?.id || memberId === currentUser?.uid;
   const currentAdmin = currentUser || DEFAULT_ADMIN_FALLBACK;
@@ -370,7 +386,22 @@ export default function MemberProfile() {
                 Change Password
               </button>
             )}
+            {isMyProfile && (
+              <button
+                onClick={handleConnectTelegram}
+                disabled={tgBusy}
+                title="Receive Student Union notifications on Telegram"
+                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: member.telegramChatId ? 'rgba(16,185,129,0.9)' : 'rgba(255,255,255,0.15)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.4)', fontWeight: 700, cursor: tgBusy ? 'not-allowed' : 'pointer' }}
+              >
+                {member.telegramChatId ? '✓ Telegram Connected' : (tgBusy ? 'Connecting…' : 'Connect Telegram')}
+              </button>
+            )}
           </div>
+          {isMyProfile && tgMsg && (
+            <div style={{ marginTop: '10px', fontSize: '0.82rem', color: '#ffffff', background: 'rgba(0,0,0,0.18)', padding: '8px 12px', borderRadius: '8px', display: 'inline-block' }}>
+              {tgMsg}
+            </div>
+          )}
         </div>
       </div>
 

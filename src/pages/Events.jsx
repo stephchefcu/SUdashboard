@@ -10,6 +10,8 @@ export default function Events() {
   const {
     events,
     members = [],
+    projects = [],
+    settings = {},
     saveEvent: saveEventCtx,
     deleteEvent: delEventCtx,
     batchUpdateEvents,
@@ -19,7 +21,8 @@ export default function Events() {
     currentUser
   } = useData();
 
-  const [view, setView] = useState('calendar');
+  const [view, setView] = useState('calendar'); // 'calendar' | 'list'
+  const [scope, setScope] = useState('all');     // 'all' | 'mine' | 'archived'
   const [filterCat, setFilterCat] = useState('All');
   const [selectedDate, setSelectedDate] = useState(null);
 
@@ -28,6 +31,7 @@ export default function Events() {
   const [editingEvent, setEditingEvent] = useState(null);
   const [deleteEventConfirm, setDeleteEventConfirm] = useState(null);
   const [eventForm, setEventForm] = useState({});
+  const [memberSearch, setMemberSearch] = useState('');
 
   // Event Types Modal & Form State
   const [eventTypeModalOpen, setEventTypeModalOpen] = useState(false);
@@ -37,22 +41,59 @@ export default function Events() {
   // Conflict warning state hooks
   const [conflictModalOpen, setConflictModalOpen] = useState(false);
   const [conflictingEvents, setConflictingEvents] = useState([]);
+  const [pendingEvent, setPendingEvent] = useState(null);
 
   const categories = useMemo(() => {
     const list = Array.isArray(eventTypes) ? eventTypes.map((et) => et.name) : [];
     return ['All', ...list];
   }, [eventTypes]);
 
+  const cityOptions = useMemo(() => {
+    const fromSettings = settings?.registration?.cities || settings?.cities || [];
+    return fromSettings.length ? fromSettings : ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
+  }, [settings]);
+
+  const branchOptions = useMemo(() => {
+    const fromSettings = settings?.registration?.branches || settings?.branches || [];
+    return fromSettings.length ? fromSettings : ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
+  }, [settings]);
+
+  // Projects the current user can turn into an event.
+  const myProjects = useMemo(() => {
+    return (Array.isArray(projects) ? projects : []).filter((p) => p && (
+      currentUser?.isAdmin ||
+      p.createdBy === currentUser?.id ||
+      p.proposedBy === currentUser?.id ||
+      (Array.isArray(p.assignedMembers) && p.assignedMembers.includes(currentUser?.id))
+    ));
+  }, [projects, currentUser]);
+
+  // Members filtered by the assigned-picker search box.
+  const memberOptions = useMemo(() => {
+    const list = Array.isArray(members) ? members : [];
+    const q = memberSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((m) => m && (
+      (m.name || '').toLowerCase().includes(q) ||
+      (m.role || '').toLowerCase().includes(q) ||
+      (m.department || '').toLowerCase().includes(q)
+    ));
+  }, [members, memberSearch]);
+
   // EVENT CRUD HANDLERS
+  const closeEventModal = () => { setEventModalOpen(false); setEventForm({}); setMemberSearch(''); };
+
   const openAddEvent = () => {
     setEditingEvent(null);
-    setEventForm({});
+    setEventForm({ assignedMembers: currentUser?.id ? [currentUser.id] : [] });
+    setMemberSearch('');
     setEventModalOpen(true);
   };
 
   const openEditEvent = (ev) => {
     setEditingEvent(ev);
-    setEventForm({ ...ev });
+    setEventForm({ ...ev, assignedMembers: Array.isArray(ev.assignedMembers) ? ev.assignedMembers : [] });
+    setMemberSearch('');
     setEventModalOpen(true);
   };
 
@@ -60,59 +101,81 @@ export default function Events() {
     setEventForm((prev) => ({ ...prev, [field]: val }));
   };
 
-  const handleSaveEvent = () => {
-    const event = {
+  const assignMyDepartment = () => {
+    const dept = currentUser?.department;
+    if (!dept) return;
+    const deptIds = (Array.isArray(members) ? members : []).filter((m) => m && m.department === dept).map((m) => m.id);
+    const current = Array.isArray(eventForm.assignedMembers) ? eventForm.assignedMembers : [];
+    handleEventFormChange('assignedMembers', Array.from(new Set([...current, ...deptIds])));
+  };
+
+  const handlePickProject = (projectId) => {
+    if (!projectId) { handleEventFormChange('linkedProjectId', ''); handleEventFormChange('linkedProjectTitle', ''); return; }
+    const p = (Array.isArray(projects) ? projects : []).find((pr) => pr.id === projectId);
+    if (!p) return;
+    setEventForm((prev) => ({
+      ...prev,
+      title: prev.title || p.title || '',
+      description: prev.description || p.description || '',
+      assignedMembers: Array.from(new Set([...(Array.isArray(prev.assignedMembers) ? prev.assignedMembers : []), ...((p.assignedMembers) || [])])),
+      linkedProjectId: p.id,
+      linkedProjectTitle: p.title || '',
+    }));
+  };
+
+  // Build the final event object from the form + routing rules.
+  const buildEvent = () => {
+    const base = {
       ...eventForm,
       id: editingEvent ? editingEvent.id : generateId('event'),
-      organizer: editingEvent ? editingEvent.organizer : (currentUser?.id || 'admin'),
-      attendees: parseInt(eventForm.attendees) || 0,
-      maxAttendees: parseInt(eventForm.maxAttendees) || 100,
       category: eventForm.category || 'General',
+      assignedMembers: Array.isArray(eventForm.assignedMembers) ? eventForm.assignedMembers : [],
+      city: eventForm.city || '',
+      branch: eventForm.branch || '',
+      createdAt: eventForm.createdAt || new Date().toISOString().split('T')[0],
     };
+    if (editingEvent) {
+      return { ...base, status: eventForm.status || editingEvent.status || 'upcoming', organizer: editingEvent.organizer || currentUser?.id || 'admin' };
+    }
+    if (!currentUser?.isAdmin) {
+      // A member's new event is a proposal routed to their manager (reportsTo).
+      return { ...base, status: 'proposed', organizer: currentUser?.id, proposedBy: currentUser?.id, proposedTo: currentUser?.reportsTo || null };
+    }
+    return { ...base, status: eventForm.status || 'upcoming', organizer: currentUser?.id || 'admin', proposedBy: currentUser?.id || null };
+  };
 
-    // Conflict Check
-    const newDate = event.date;
-    const newStart = event.time;
-    const newEnd = event.endTime;
+  const handleSaveEvent = () => {
+    if (!(eventForm.title || '').trim()) return;
+    const event = buildEvent();
 
-    if (newDate && newStart && newEnd) {
-      const overlaps = events.filter(e => {
+    // Conflict check (same date + overlapping time)
+    if (event.date && event.time && event.endTime) {
+      const overlaps = (Array.isArray(events) ? events : []).filter((e) => {
         if (!e) return false;
         if (editingEvent && e.id === editingEvent.id) return false;
-        if (e.date !== newDate) return false;
-        const existingStart = e.time;
-        const existingEnd = e.endTime;
-        if (existingStart && existingEnd) {
-          return (newStart < existingEnd) && (newEnd > existingStart);
-        }
+        if ((e.status || '').toLowerCase() === 'archived') return false;
+        if (e.date !== event.date) return false;
+        if (e.time && e.endTime) return (event.time < e.endTime) && (event.endTime > e.time);
         return false;
       });
-
       if (overlaps.length > 0) {
+        setPendingEvent(event);
         setConflictingEvents(overlaps);
         setConflictModalOpen(true);
-        return; // Intercept & halt save
+        return;
       }
     }
 
     saveEventCtx(event);
-    setEventModalOpen(false);
-    setEventForm({});
+    closeEventModal();
   };
 
   const forceSaveEvent = () => {
-    const event = {
-      ...eventForm,
-      id: editingEvent ? editingEvent.id : generateId('event'),
-      attendees: parseInt(eventForm.attendees) || 0,
-      maxAttendees: parseInt(eventForm.maxAttendees) || 100,
-      category: eventForm.category || 'General',
-    };
-    saveEventCtx(event);
+    if (pendingEvent) saveEventCtx(pendingEvent);
     setConflictModalOpen(false);
-    setEventModalOpen(false);
-    setEventForm({});
     setConflictingEvents([]);
+    setPendingEvent(null);
+    closeEventModal();
   };
 
   const handleDeleteEvent = () => {
@@ -121,33 +184,46 @@ export default function Events() {
     setDeleteEventConfirm(null);
   };
 
+  // Proposal / lifecycle helpers
+  const canManageEvent = (e) => currentUser?.isAdmin || e.organizer === currentUser?.id || e.proposedBy === currentUser?.id;
+  const canApproveEvent = (e) => currentUser?.isAdmin || e.proposedTo === currentUser?.id;
+  const handleApproveEvent = (e) => saveEventCtx({ ...e, status: 'upcoming' });
+  const handleDenyEvent = (e) => saveEventCtx({ ...e, status: 'denied' });
+  const handleFinishEvent = (e) => saveEventCtx({ ...e, status: 'archived' });
+  const handleRestoreEvent = (e) => saveEventCtx({ ...e, status: 'upcoming' });
+
+  const isMine = (e) => e.organizer === currentUser?.id || e.proposedBy === currentUser?.id ||
+    (Array.isArray(e.assignedMembers) && e.assignedMembers.includes(currentUser?.id));
+
+  // Who can see an event at all.
+  const canSee = (e) => {
+    const s = (e.status || 'upcoming').toLowerCase();
+    if (currentUser?.isAdmin) return true;
+    if (s === 'proposed' || s === 'denied') {
+      return e.proposedBy === currentUser?.id || e.proposedTo === currentUser?.id ||
+        e.organizer === currentUser?.id ||
+        (Array.isArray(e.assignedMembers) && e.assignedMembers.includes(currentUser?.id));
+    }
+    return true; // upcoming / archived visible to all approved members
+  };
+
   // EVENT TYPE CRUD HANDLERS
   const handleSaveEventType = () => {
     if (!eventTypeNameForm.trim()) return;
     const newName = eventTypeNameForm.trim();
-
     if (editingEventType && editingEventType.name !== newName) {
       const affectedEvents = events
         .filter((e) => e.category === editingEventType.name)
         .map((e) => ({ ...e, category: newName }));
-      if (affectedEvents.length > 0) {
-        batchUpdateEvents(affectedEvents);
-      }
+      if (affectedEvents.length > 0) batchUpdateEvents(affectedEvents);
     }
-
-    const et = {
-      id: editingEventType ? editingEventType.id : generateId('et'),
-      name: newName
-    };
+    const et = { id: editingEventType ? editingEventType.id : generateId('et'), name: newName };
     saveEventType(et);
     setEditingEventType(null);
     setEventTypeNameForm('');
   };
 
-  const handleEditEventType = (et) => {
-    setEditingEventType(et);
-    setEventTypeNameForm(et.name);
-  };
+  const handleEditEventType = (et) => { setEditingEventType(et); setEventTypeNameForm(et.name); };
 
   const handleDeleteEventType = (etId) => {
     const typeToDelete = eventTypes.find((et) => et.id === etId);
@@ -155,20 +231,13 @@ export default function Events() {
       const affectedEvents = events
         .filter((e) => e.category === typeToDelete.name)
         .map((e) => ({ ...e, category: 'General' }));
-      if (affectedEvents.length > 0) {
-        batchUpdateEvents(affectedEvents);
-      }
+      if (affectedEvents.length > 0) batchUpdateEvents(affectedEvents);
     }
     deleteEventType(etId);
   };
 
   const handleDateClick = (date) => {
-    setSelectedDate((prev) => {
-      if (prev && prev.getTime() === date.getTime()) {
-        return null; // toggle clear filter
-      }
-      return date;
-    });
+    setSelectedDate((prev) => (prev && prev.getTime() === date.getTime() ? null : date));
   };
 
   const filtered = useMemo(() => {
@@ -176,10 +245,16 @@ export default function Events() {
     return safeEvents
       .filter((e) => {
         if (!e) return false;
+        if (!canSee(e)) return false;
+        const s = (e.status || 'upcoming').toLowerCase();
+        if (scope === 'archived') {
+          if (s !== 'archived') return false;
+        } else {
+          if (s === 'archived') return false;
+          if (scope === 'mine' && !isMine(e)) return false;
+        }
         const eCat = (e.category || 'General').toLowerCase();
-        const matchesCat = filterCat === 'All' || eCat === filterCat.toLowerCase();
-        if (!matchesCat) return false;
-        
+        if (filterCat !== 'All' && eCat !== filterCat.toLowerCase()) return false;
         if (selectedDate) {
           const eDate = new Date(e.date);
           return (
@@ -191,7 +266,16 @@ export default function Events() {
         return true;
       })
       .sort((a, b) => new Date(a.date) - new Date(b.date));
-  }, [events, filterCat, selectedDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, filterCat, selectedDate, scope, currentUser]);
+
+  const cardHandlers = (event) => ({
+    onEdit: canManageEvent(event) ? openEditEvent : undefined,
+    onDelete: canManageEvent(event) ? setDeleteEventConfirm : undefined,
+    onApprove: (event.status === 'proposed' && canApproveEvent(event)) ? handleApproveEvent : undefined,
+    onDeny: (event.status === 'proposed' && canApproveEvent(event)) ? handleDenyEvent : undefined,
+    onFinished: canManageEvent(event) ? handleFinishEvent : undefined,
+  });
 
   return (
     <div>
@@ -202,31 +286,16 @@ export default function Events() {
         </div>
         <div style={{ display: 'flex', gap: 'var(--space-md)', alignItems: 'center' }}>
           {currentUser?.isAdmin && (
-            <button
-              onClick={() => setEventTypeModalOpen(true)}
-              className="btn-manage-depts"
-            >
+            <button onClick={() => setEventTypeModalOpen(true)} className="btn-manage-depts">
               Manage Event Types
             </button>
           )}
           {currentUser && (
             <button
               onClick={openAddEvent}
-              style={{
-                background: 'var(--accent-start)',
-                color: '#ffffff',
-                padding: '8px 16px',
-                borderRadius: '6px',
-                fontWeight: 500,
-                fontSize: '0.85rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                border: 'none',
-                cursor: 'pointer'
-              }}
+              style={{ background: 'var(--accent-start)', color: '#ffffff', padding: '8px 16px', borderRadius: '6px', fontWeight: 500, fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px', border: 'none', cursor: 'pointer' }}
             >
-              <LuPlus /> Add Event
+              <LuPlus /> {currentUser.isAdmin ? 'Add Event' : 'Propose Event'}
             </button>
           )}
         </div>
@@ -235,77 +304,49 @@ export default function Events() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
         <div className="team-filters" style={{ margin: 0 }}>
           {categories.map((cat) => (
-            <button
-              key={cat}
-              className={`filter-btn ${filterCat === cat ? 'active' : ''}`}
-              onClick={() => setFilterCat(cat)}
-            >
+            <button key={cat} className={`filter-btn ${filterCat === cat ? 'active' : ''}`} onClick={() => setFilterCat(cat)}>
               {cat}
             </button>
           ))}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
+          {/* Scope: All / My Events / Archive */}
           <div className="view-toggle" style={{ margin: 0 }}>
-            <button
-              className={`view-toggle-btn ${view === 'calendar' ? 'active' : ''}`}
-              onClick={() => setView('calendar')}
-            >
-              Calendar
-            </button>
-            <button
-              className={`view-toggle-btn ${view === 'list' ? 'active' : ''}`}
-              onClick={() => setView('list')}
-            >
-              List
-            </button>
+            <button className={`view-toggle-btn ${scope === 'all' ? 'active' : ''}`} onClick={() => setScope('all')}>All Events</button>
+            <button className={`view-toggle-btn ${scope === 'mine' ? 'active' : ''}`} onClick={() => setScope('mine')}>My Events</button>
+            <button className={`view-toggle-btn ${scope === 'archived' ? 'active' : ''}`} onClick={() => setScope('archived')}>Archive</button>
+          </div>
+
+          <div className="view-toggle" style={{ margin: 0 }}>
+            <button className={`view-toggle-btn ${view === 'calendar' ? 'active' : ''}`} onClick={() => setView('calendar')}>Calendar</button>
+            <button className={`view-toggle-btn ${view === 'list' ? 'active' : ''}`} onClick={() => setView('list')}>List</button>
           </div>
         </div>
       </div>
 
       {view === 'calendar' ? (
         <div className="events-layout">
-          <Calendar
-            events={filtered}
-            onDateClick={handleDateClick}
-            selectedDate={selectedDate}
-          />
+          <Calendar events={filtered} onDateClick={handleDateClick} selectedDate={selectedDate} />
           <div className="events-list">
             {selectedDate && (
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '12px',
-                background: '#f8fafc',
-                padding: '10px 14px',
-                borderRadius: '6px',
-                border: '1px solid #e2e8f0',
-                fontSize: '0.8rem',
-                color: '#334155'
-              }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', background: '#f8fafc', padding: '10px 14px', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '0.8rem', color: '#334155' }}>
                 <span>Showing events on <strong>{selectedDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</strong></span>
-                <button
-                  onClick={() => setSelectedDate(null)}
-                  style={{ color: '#ef4444', fontWeight: 600, border: 'none', background: 'none', cursor: 'pointer' }}
-                >
-                  Clear Filter
-                </button>
+                <button onClick={() => setSelectedDate(null)} style={{ color: '#ef4444', fontWeight: 600, border: 'none', background: 'none', cursor: 'pointer' }}>Clear Filter</button>
               </div>
             )}
             {filtered.map((event, i) => (
-              <EventCard
-                key={event.id}
-                event={event}
-                onEdit={currentUser?.isAdmin || event.organizer === currentUser?.id ? openEditEvent : undefined}
-                onDelete={currentUser?.isAdmin || event.organizer === currentUser?.id ? setDeleteEventConfirm : undefined}
-                style={{ animationDelay: `${i * 60}ms` }}
-              />
+              <div key={event.id} style={{ position: 'relative' }}>
+                <EventCard event={event} members={members} {...cardHandlers(event)} style={{ animationDelay: `${i * 60}ms` }} />
+                {scope === 'archived' && canManageEvent(event) && (
+                  <button onClick={() => handleRestoreEvent(event)} style={{ marginTop: '6px', width: '100%', padding: '7px', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer' }}>Restore Event</button>
+                )}
+              </div>
             ))}
             {filtered.length === 0 && (
               <div className="empty-state" style={{ padding: '2rem 0' }}>
                 <h3>No events found</h3>
-                <p>{selectedDate ? 'There are no events scheduled on this day.' : 'Try changing the category filter.'}</p>
+                <p>{selectedDate ? 'There are no events scheduled on this day.' : 'Nothing here for this view yet.'}</p>
               </div>
             )}
           </div>
@@ -313,18 +354,17 @@ export default function Events() {
       ) : (
         <div className="events-list">
           {filtered.map((event, i) => (
-            <EventCard
-              key={event.id}
-              event={event}
-              onEdit={currentUser?.isAdmin || event.organizer === currentUser?.id ? openEditEvent : undefined}
-              onDelete={currentUser?.isAdmin || event.organizer === currentUser?.id ? setDeleteEventConfirm : undefined}
-              style={{ animationDelay: `${i * 60}ms` }}
-            />
+            <div key={event.id} style={{ position: 'relative' }}>
+              <EventCard event={event} members={members} {...cardHandlers(event)} style={{ animationDelay: `${i * 60}ms` }} />
+              {scope === 'archived' && canManageEvent(event) && (
+                <button onClick={() => handleRestoreEvent(event)} style={{ marginTop: '6px', width: '100%', padding: '7px', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer' }}>Restore Event</button>
+              )}
+            </div>
           ))}
           {filtered.length === 0 && (
             <div className="empty-state">
               <h3>No events found</h3>
-              <p>Try changing the category filter.</p>
+              <p>Nothing here for this view yet.</p>
             </div>
           )}
         </div>
@@ -333,14 +373,35 @@ export default function Events() {
       {/* Add / Edit Event Modal */}
       <Modal
         isOpen={eventModalOpen}
-        onClose={() => setEventModalOpen(false)}
-        title={`${editingEvent ? 'Edit' : 'Add'} Event`}
+        onClose={closeEventModal}
+        title={`${editingEvent ? 'Edit' : (currentUser?.isAdmin ? 'Add' : 'Propose')} Event`}
       >
         <div className="modal-body">
+          {!currentUser?.isAdmin && !editingEvent && (
+            <div style={{ background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#92400e', padding: '10px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, marginBottom: '14px' }}>
+              This event will be sent to your manager{currentUser?.reportsTo ? '' : ' / an admin'} for approval before it goes live.
+            </div>
+          )}
+
+          {!editingEvent && myProjects.length > 0 && (
+            <div className="form-group">
+              <label>Create from one of your projects (optional)</label>
+              <select className="form-select" value={eventForm.linkedProjectId || ''} onChange={(e) => handlePickProject(e.target.value)}>
+                <option value="">— Start blank —</option>
+                {myProjects.map((p) => <option key={p.id} value={p.id}>{p.title || 'Untitled project'}</option>)}
+              </select>
+            </div>
+          )}
+
           <div className="form-group">
             <label>Title</label>
             <input className="form-input" value={eventForm.title || ''} onChange={(e) => handleEventFormChange('title', e.target.value)} placeholder="Event title" />
           </div>
+          <div className="form-group">
+            <label>Description</label>
+            <textarea className="form-textarea" value={eventForm.description || ''} onChange={(e) => handleEventFormChange('description', e.target.value)} placeholder="Event description..." />
+          </div>
+
           <div className="form-row">
             <div className="form-group">
               <label>Date</label>
@@ -354,6 +415,24 @@ export default function Events() {
               </select>
             </div>
           </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>City</label>
+              <select className="form-select" value={eventForm.city || ''} onChange={(e) => handleEventFormChange('city', e.target.value)}>
+                <option value="">Select city</option>
+                {cityOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Branch</label>
+              <select className="form-select" value={eventForm.branch || ''} onChange={(e) => handleEventFormChange('branch', e.target.value)}>
+                <option value="">Select branch</option>
+                {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </div>
+          </div>
+
           <div className="form-row">
             <div className="form-group">
               <label>Start Time</label>
@@ -364,46 +443,70 @@ export default function Events() {
               <input className="form-input" type="time" value={eventForm.endTime || ''} onChange={(e) => handleEventFormChange('endTime', e.target.value)} />
             </div>
           </div>
-          <div className="form-group">
-            <label>Location</label>
-            <input className="form-input" value={eventForm.location || ''} onChange={(e) => handleEventFormChange('location', e.target.value)} placeholder="Venue name" />
-          </div>
-          <div className="form-group">
-            <label>Description</label>
-            <textarea className="form-textarea" value={eventForm.description || ''} onChange={(e) => handleEventFormChange('description', e.target.value)} placeholder="Event description..." />
-          </div>
-          <div className="form-row">
+
+          {currentUser?.isAdmin && (
             <div className="form-group">
-              <label>Current Attendees</label>
-              <input className="form-input" type="number" min="0" value={eventForm.attendees ?? 0} onChange={(e) => handleEventFormChange('attendees', e.target.value)} />
+              <label>Status</label>
+              <select className="form-select" value={eventForm.status || 'upcoming'} onChange={(e) => handleEventFormChange('status', e.target.value)}>
+                <option value="upcoming">Upcoming</option>
+                <option value="proposed">Proposed (Needs Approval)</option>
+                <option value="archived">Archived</option>
+              </select>
             </div>
-            <div className="form-group">
-              <label>Max Attendees</label>
-              <input className="form-input" type="number" min="1" value={eventForm.maxAttendees ?? 100} onChange={(e) => handleEventFormChange('maxAttendees', e.target.value)} />
-            </div>
-          </div>
+          )}
+
+          {/* Assigned Members (search + My Department) */}
           <div className="form-group">
-            <label>Organizer</label>
-            <select className="form-select" value={eventForm.organizer || ''} onChange={(e) => handleEventFormChange('organizer', e.target.value)}>
-              <option value="">Select organizer</option>
-              {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-            </select>
+            <label>Assigned Members {Array.isArray(eventForm.assignedMembers) && eventForm.assignedMembers.length > 0 && (
+              <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>({eventForm.assignedMembers.length} selected)</span>
+            )}</label>
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <input className="form-input" placeholder="Search members by name, role, or department..." value={memberSearch} onChange={(e) => setMemberSearch(e.target.value)} style={{ flex: 1, minWidth: '200px', margin: 0 }} />
+              {currentUser?.department && (
+                <button type="button" onClick={assignMyDepartment} style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'rgba(156,27,47,0.06)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }} title={`Assign everyone in ${currentUser.department}`}>
+                  + My Department
+                </button>
+              )}
+              {Array.isArray(eventForm.assignedMembers) && eventForm.assignedMembers.length > 0 && (
+                <button type="button" onClick={() => handleEventFormChange('assignedMembers', [])} style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>Clear</button>
+              )}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '10px', background: 'var(--bg-secondary)', borderRadius: '6px', border: '1px solid var(--border-subtle)', maxHeight: '180px', overflowY: 'auto' }}>
+              {(!Array.isArray(members) || members.length === 0) && <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No team members available.</span>}
+              {Array.isArray(members) && members.length > 0 && memberOptions.length === 0 && (
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No members match “{memberSearch}”.</span>
+              )}
+              {memberOptions.map((m) => {
+                const assignedList = Array.isArray(eventForm.assignedMembers) ? eventForm.assignedMembers : [];
+                const isSelected = assignedList.includes(m.id);
+                return (
+                  <button
+                    type="button"
+                    key={m.id}
+                    onClick={() => {
+                      const newList = isSelected ? assignedList.filter((id) => id !== m.id) : [...assignedList, m.id];
+                      handleEventFormChange('assignedMembers', newList);
+                    }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '20px', fontSize: '0.8rem', cursor: 'pointer', border: isSelected ? '1px solid var(--accent-start)' : '1px solid var(--border-color)', background: isSelected ? 'var(--accent-start)' : 'var(--bg-primary)', color: isSelected ? '#ffffff' : 'var(--text-primary)', transition: 'all 0.15s ease' }}
+                  >
+                    <span>{m.name}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
           <div className="form-actions">
-            <button className="btn-secondary" onClick={() => setEventModalOpen(false)}>Cancel</button>
+            <button className="btn-secondary" onClick={closeEventModal}>Cancel</button>
             <button className="btn-primary" onClick={handleSaveEvent}>
-              {editingEvent ? 'Save Changes' : 'Add Event'}
+              {editingEvent ? 'Save Changes' : (currentUser?.isAdmin ? 'Add Event' : 'Submit Proposal')}
             </button>
           </div>
         </div>
       </Modal>
 
       {/* Delete Event Confirmation Modal */}
-      <Modal
-        isOpen={!!deleteEventConfirm}
-        onClose={() => setDeleteEventConfirm(null)}
-        title="Confirm Delete"
-      >
+      <Modal isOpen={!!deleteEventConfirm} onClose={() => setDeleteEventConfirm(null)} title="Confirm Delete">
         <div className="confirm-dialog">
           <div className="confirm-dialog-icon"><LuTriangleAlert /></div>
           <h3>Are you sure?</h3>
@@ -426,62 +529,23 @@ export default function Events() {
       >
         <div className="modal-body" style={{ minWidth: '320px' }}>
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-            <input
-              className="form-input"
-              value={eventTypeNameForm}
-              onChange={(e) => setEventTypeNameForm(e.target.value)}
-              placeholder={editingEventType ? "Update name" : "New event type name"}
-              style={{ margin: 0 }}
-            />
-            <button
-              onClick={handleSaveEventType}
-              style={{
-                background: 'var(--accent-start)',
-                color: '#ffffff',
-                padding: '0 16px',
-                borderRadius: '6px',
-                fontWeight: 500,
-                fontSize: '0.85rem',
-                border: 'none',
-                cursor: 'pointer'
-              }}
-            >
+            <input className="form-input" value={eventTypeNameForm} onChange={(e) => setEventTypeNameForm(e.target.value)} placeholder={editingEventType ? 'Update name' : 'New event type name'} style={{ margin: 0 }} />
+            <button onClick={handleSaveEventType} style={{ background: 'var(--accent-start)', color: '#ffffff', padding: '0 16px', borderRadius: '6px', fontWeight: 500, fontSize: '0.85rem', border: 'none', cursor: 'pointer' }}>
               {editingEventType ? 'Update' : 'Add'}
             </button>
             {editingEventType && (
-              <button
-                onClick={() => { setEditingEventType(null); setEventTypeNameForm(''); }}
-                style={{
-                  background: '#f1f5f9',
-                  color: '#0f172a',
-                  border: '1px solid #cbd5e1',
-                  padding: '0 12px',
-                  borderRadius: '6px',
-                  cursor: 'pointer'
-                }}
-              >
-                Cancel
-              </button>
+              <button onClick={() => { setEditingEventType(null); setEventTypeNameForm(''); }} style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1', padding: '0 12px', borderRadius: '6px', cursor: 'pointer' }}>Cancel</button>
             )}
           </div>
-
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '250px', overflowY: 'auto', paddingRight: '4px' }}>
             {eventTypes.map((et) => (
               <div key={et.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', border: '1px solid #e2e8f0', borderRadius: '6px', background: '#f8fafc' }}>
                 <span style={{ fontSize: '0.9rem', fontWeight: 500, color: '#0f172a' }}>{et.name}</span>
                 <div style={{ display: 'flex', gap: '4px' }}>
-                  <button
-                    onClick={() => handleEditEventType(et)}
-                    style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#64748b' }}
-                    title="Edit"
-                  >
+                  <button onClick={() => handleEditEventType(et)} style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#64748b' }} title="Edit">
                     <LuPencil style={{ fontSize: '0.72rem' }} />
                   </button>
-                  <button
-                    onClick={() => handleDeleteEventType(et.id)}
-                    style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#64748b' }}
-                    title="Delete"
-                  >
+                  <button onClick={() => handleDeleteEventType(et.id)} style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#64748b' }} title="Delete">
                     <LuTrash2 style={{ fontSize: '0.72rem' }} />
                   </button>
                 </div>
@@ -495,34 +559,16 @@ export default function Events() {
       </Modal>
 
       {/* Conflict Warning Modal */}
-      <Modal
-        isOpen={conflictModalOpen}
-        onClose={() => setConflictModalOpen(false)}
-        title="Scheduling Conflict Warning"
-      >
+      <Modal isOpen={conflictModalOpen} onClose={() => setConflictModalOpen(false)} title="Scheduling Conflict Warning">
         <div className="modal-body" style={{ minWidth: '320px', maxWidth: '440px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', textAlign: 'center', padding: '10px 0' }}>
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '50%',
-              background: 'rgba(156, 27, 47, 0.1)',
-              color: 'var(--accent-start)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto',
-              fontSize: '1.5rem',
-              fontWeight: 700
-            }}>
-              ⚠️
-            </div>
+            <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'rgba(156, 27, 47, 0.1)', color: 'var(--accent-start)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', fontSize: '1.5rem', fontWeight: 700 }}>⚠️</div>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Overlapping Event Detected</h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
               The selected time overlaps with one or more existing events on <strong>{eventForm.date}</strong>.
             </p>
             <div style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '12px', fontSize: '0.82rem', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {conflictingEvents.map(e => (
+              {conflictingEvents.map((e) => (
                 <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', marginBottom: '2px' }}>
                   <span style={{ fontWeight: 650, color: 'var(--text-primary)' }}>{e.title}</span>
                   <span style={{ color: 'var(--accent-start)', fontWeight: 600 }}>{e.time} - {e.endTime || 'N/A'}</span>
@@ -531,20 +577,8 @@ export default function Events() {
             </div>
           </div>
           <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', marginTop: '16px' }}>
-            <button
-              className="btn-secondary"
-              onClick={() => setConflictModalOpen(false)}
-              style={{ flex: 1 }}
-            >
-              Change Time
-            </button>
-            <button
-              className="btn-primary"
-              onClick={forceSaveEvent}
-              style={{ flex: 1, background: 'var(--accent-start)', color: 'white', border: 'none' }}
-            >
-              Submit Anyway
-            </button>
+            <button className="btn-secondary" onClick={() => setConflictModalOpen(false)} style={{ flex: 1 }}>Change Time</button>
+            <button className="btn-primary" onClick={forceSaveEvent} style={{ flex: 1, background: 'var(--accent-start)', color: 'white', border: 'none' }}>Submit Anyway</button>
           </div>
         </div>
       </Modal>

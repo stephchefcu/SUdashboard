@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react';
-import { LuTrash2, LuSearch, LuCalendarDays, LuMessageSquare, LuTag } from 'react-icons/lu';
+import { LuTrash2, LuSearch, LuCalendarDays, LuMessageSquare, LuTag, LuImage } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
+import { compressImage } from '../utils/helpers';
 
 export default function Suggestions() {
   const { suggestions = [], deleteSuggestion, saveSuggestion, currentUser, departments = [] } = useData();
@@ -9,23 +10,45 @@ export default function Suggestions() {
   const [topicFilter, setTopicFilter] = useState('All');
   const [selectedSuggestion, setSelectedSuggestion] = useState(null);
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
-  const [sugForm, setSugForm] = useState({ topic: 'General', message: '' });
+  const [sugForm, setSugForm] = useState({ topic: 'General', title: '', message: '', photo: '' });
+  const [photoError, setPhotoError] = useState('');
+
+  const resetSugForm = () => { setSugForm({ topic: 'General', title: '', message: '', photo: '' }); setPhotoError(''); };
+
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError('Image must be under 5MB');
+      return;
+    }
+    setPhotoError('');
+    try {
+      const compressed = await compressImage(file, 800, 0.7);
+      setSugForm((prev) => ({ ...prev, photo: compressed }));
+    } catch (err) {
+      console.error('Suggestion photo error:', err);
+      setPhotoError('Failed to process image');
+    }
+  };
 
   const handleCreateSuggestion = () => {
-    if (!sugForm.message.trim()) return;
+    if (!sugForm.title.trim() || !sugForm.message.trim()) return;
     const newSug = {
       id: `sug-${Date.now()}`,
       name: currentUser?.name || 'Member',
       email: currentUser?.email || 'No email',
       author: currentUser?.id,
       topic: sugForm.topic || 'General',
+      title: sugForm.title.trim(),
       message: sugForm.message.trim(),
+      photo: sugForm.photo || '',
       date: new Date().toISOString(),
       status: 'pending'
     };
     saveSuggestion(newSug);
     setSubmitModalOpen(false);
-    setSugForm({ topic: 'General', message: '' });
+    resetSugForm();
   };
 
   const topics = useMemo(() => {
@@ -218,18 +241,21 @@ export default function Suggestions() {
               </div>
             </div>
 
-            <p style={{
-              margin: 0,
-              fontSize: '0.86rem',
-              color: 'var(--text-secondary)',
-              lineHeight: 1.5,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              maxWidth: '90%'
-            }}>
-              {sug.message}
-            </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              {sug.photo && (
+                <img src={sug.photo} alt="" style={{ width: '44px', height: '44px', borderRadius: '8px', objectFit: 'cover', border: '1px solid var(--border-subtle)', flexShrink: 0 }} />
+              )}
+              <div style={{ minWidth: 0, flex: 1 }}>
+                {sug.title && (
+                  <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)', marginBottom: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {sug.title}
+                  </div>
+                )}
+                <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {sug.message}
+                </p>
+              </div>
+            </div>
           </div>
         ))}
 
@@ -267,6 +293,10 @@ export default function Suggestions() {
               </div>
             </div>
 
+            {selectedSuggestion.title && (
+              <h2 style={{ fontSize: '1.2rem', fontWeight: 750, color: 'var(--text-primary)', margin: '0 0 14px' }}>{selectedSuggestion.title}</h2>
+            )}
+
             <div style={{ display: 'flex', gap: '16px', background: 'var(--bg-secondary)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '18px', fontSize: '0.8rem', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
               <div><strong>Topic:</strong> {selectedSuggestion.topic}</div>
               <div><strong>Submitted:</strong> {formatDateTime(selectedSuggestion.date)}</div>
@@ -293,6 +323,15 @@ export default function Suggestions() {
                 {selectedSuggestion.message}
               </div>
             </div>
+
+            {selectedSuggestion.photo && (
+              <div style={{ marginBottom: '24px' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px', letterSpacing: '0.5px' }}>
+                  Attached Photo
+                </label>
+                <img src={selectedSuggestion.photo} alt="Suggestion attachment" style={{ width: '100%', borderRadius: '10px', border: '1px solid var(--border-subtle)', display: 'block' }} />
+              </div>
+            )}
 
             <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
               <button
@@ -338,10 +377,19 @@ export default function Suggestions() {
       {/* Submit Suggestion Modal */}
       <Modal
         isOpen={submitModalOpen}
-        onClose={() => setSubmitModalOpen(false)}
+        onClose={() => { setSubmitModalOpen(false); resetSugForm(); }}
         title="Submit Suggestion"
       >
         <div className="modal-body">
+          <div className="form-group">
+            <label>Title *</label>
+            <input
+              className="form-input"
+              value={sugForm.title}
+              onChange={(e) => setSugForm({ ...sugForm, title: e.target.value })}
+              placeholder="A short headline for your feedback"
+            />
+          </div>
           <div className="form-group">
             <label>Topic Category</label>
             <select className="form-select" value={sugForm.topic} onChange={(e) => setSugForm({ ...sugForm, topic: e.target.value })}>
@@ -351,7 +399,7 @@ export default function Suggestions() {
             </select>
           </div>
           <div className="form-group">
-            <label>Message / Suggestion</label>
+            <label>Description *</label>
             <textarea
               className="form-textarea"
               value={sugForm.message}
@@ -360,8 +408,24 @@ export default function Suggestions() {
               style={{ minHeight: '120px' }}
             />
           </div>
+          <div className="form-group">
+            <label>Photo (optional)</label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', padding: '8px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
+                <LuImage size={16} /> {sugForm.photo ? 'Change photo' : 'Attach photo'}
+                <input type="file" accept="image/*" onChange={handlePhotoUpload} style={{ display: 'none' }} />
+              </label>
+              {sugForm.photo && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <img src={sugForm.photo} alt="Preview" style={{ width: '52px', height: '52px', borderRadius: '8px', objectFit: 'cover', border: '1px solid var(--border-subtle)' }} />
+                  <button type="button" onClick={() => setSugForm((prev) => ({ ...prev, photo: '' }))} style={{ background: 'none', border: 'none', color: 'var(--color-urgent, #ef4444)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>Remove</button>
+                </div>
+              )}
+            </div>
+            {photoError && <span style={{ fontSize: '0.78rem', color: 'var(--color-urgent, #ef4444)', marginTop: '6px', display: 'block', fontWeight: 600 }}>{photoError}</span>}
+          </div>
           <div className="form-actions" style={{ justifyContent: 'flex-end', gap: '12px', marginTop: '16px' }}>
-            <button className="btn-secondary" onClick={() => setSubmitModalOpen(false)}>Cancel</button>
+            <button className="btn-secondary" onClick={() => { setSubmitModalOpen(false); resetSugForm(); }}>Cancel</button>
             <button className="btn-primary" onClick={handleCreateSuggestion} style={{ background: 'var(--accent-start)', color: 'white', border: 'none' }}>Submit</button>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword } from '../firebase/auth';
+import { notifyTelegram, connectTelegram as connectTelegramFn } from '../firebase/telegram';
 import {
   collection,
   doc,
@@ -106,6 +107,41 @@ const clearLocalData = () => {
   }
 };
 
+// Build a targeted Telegram notice for a CRUD action. Returns { text, recipientIds,
+// audience } or null for collections we don't announce. Admins always get every
+// notice (audience 'admins'); the people involved (assignees/attendees/proposer/
+// manager/organizer) get it too. The Cloud Function skips the actor themselves.
+const buildTelegramNotice = (colName, item = {}, action = 'updated') => {
+  const t = item.title || item.name || item.topic || 'item';
+  const ids = (arr) => arr.filter(Boolean);
+  switch (colName) {
+    case 'projects': {
+      const label = (item.status || '').toLowerCase() === 'proposed'
+        ? `📋 <b>Project proposal:</b> ${t} — awaiting approval`
+        : `📋 Project ${action}: <b>${t}</b>${item.status ? ` (${item.status})` : ''}`;
+      return { text: label, recipientIds: ids([...(item.assignedMembers || []), item.proposedBy, item.proposedTo]), audience: 'admins' };
+    }
+    case 'events':
+      return { text: `📅 Event ${action}: <b>${t}</b>${item.status ? ` (${item.status})` : ''}`, recipientIds: ids([...(item.assignedMembers || []), item.organizer, item.proposedBy, item.proposedTo]), audience: 'admins' };
+    case 'meetings':
+      return { text: `🕒 Meeting ${action}: <b>${t}</b>${item.status ? ` (${item.status})` : ''}`, recipientIds: ids([...(item.attendees || []), item.organizer, item.proposedBy, item.proposedTo]), audience: 'admins' };
+    case 'announcements':
+      return { text: `📣 Announcement ${action}: <b>${t}</b>`, recipientIds: [], audience: 'all' };
+    case 'members':
+      return { text: `👤 Member ${action}: <b>${t}</b>`, recipientIds: ids([item.id]), audience: 'admins' };
+    case 'departments':
+      return { text: `🏢 Department ${action}: <b>${t}</b>`, recipientIds: [], audience: 'admins' };
+    case 'eventTypes':
+      return { text: `🏷️ Event type ${action}: <b>${t}</b>`, recipientIds: [], audience: 'admins' };
+    case 'applications':
+      return { text: `📝 Application ${action}: <b>${t}</b>`, recipientIds: [], audience: 'admins' };
+    case 'suggestions':
+      return { text: `💡 Suggestion ${action}: <b>${t}</b>`, recipientIds: [], audience: 'admins' };
+    default:
+      return null;
+  }
+};
+
 export function DataProvider({ children }) {
   const [members, setMembers] = useState(() => {
     const loaded = isFirebaseConfigured ? [] : getLocal('su-members', []);
@@ -188,6 +224,7 @@ export function DataProvider({ children }) {
   const rejectApplication = useCallback((uid, reason) => rejectApplicationAccount(uid, reason), []);
   const resetPassword = useCallback((email) => sendPasswordReset(email), []);
   const changePassword = useCallback((currentPassword, newPassword) => changeAccountPassword(currentPassword, newPassword), []);
+  const connectTelegram = useCallback(() => connectTelegramFn(), []);
 
   const register = useCallback(async (emailOrData, passwordArg, nameArg, additionalData = {}) => {
     let email, password, name, data;
@@ -491,9 +528,11 @@ export function DataProvider({ children }) {
   // All handlers use functional state updates and stable setters, so they are
   // wrapped in useCallback([]) to keep a stable identity across renders. This
   // lets the context value memo below change only when actual data changes.
-  const saveItem = useCallback(async (colName, item, localSetter) => {
+  const saveItem = useCallback(async (colName, item, localSetter, opts = {}) => {
+    let wasCreate = false;
     localSetter((prev) => {
       const exists = prev.some((i) => i.id === item.id);
+      wasCreate = !exists;
       const updated = exists
         ? prev.map((i) => (i.id === item.id ? item : i))
         : [...prev, item];
@@ -505,6 +544,12 @@ export function DataProvider({ children }) {
         await setDoc(doc(db, colName, String(item.id)), item);
       } catch (err) {
         console.warn(`Background Firestore save warning (${colName}):`, err);
+      }
+      // Telegram DM to the people involved (fire-and-forget). `silent` skips
+      // noisy internal writes such as automatic progress recalculation.
+      if (!opts.silent) {
+        const notice = buildTelegramNotice(colName, item, wasCreate ? 'created' : 'updated');
+        if (notice) notifyTelegram(notice);
       }
     }
   }, []);
@@ -522,13 +567,17 @@ export function DataProvider({ children }) {
       } catch (err) {
         console.warn(`Background Firestore delete warning (${colName}):`, err);
       }
+      if (typeof itemOrId === 'object') {
+        const notice = buildTelegramNotice(colName, itemOrId, 'deleted');
+        if (notice) notifyTelegram(notice);
+      }
     }
   }, []);
 
   const saveMember = useCallback((m) => saveItem('members', m, setMembers), [saveItem]);
   const deleteMember = useCallback((m) => deleteItem('members', m, setMembers), [deleteItem]);
 
-  const saveProject = useCallback((p) => {
+  const saveProject = useCallback((p, opts = {}) => {
     let updatedProject = p;
     if (p.status === 'done' && !p.completedAt) {
       updatedProject = { ...p, completedAt: new Date().toISOString() };
@@ -536,7 +585,7 @@ export function DataProvider({ children }) {
       const { completedAt: _, ...rest } = p;
       updatedProject = rest;
     }
-    saveItem('projects', updatedProject, setProjects);
+    saveItem('projects', updatedProject, setProjects, opts);
   }, [saveItem]);
   const deleteProject = useCallback((p) => deleteItem('projects', p, setProjects), [deleteItem]);
 
@@ -732,6 +781,7 @@ export function DataProvider({ children }) {
     rejectApplication,
     resetPassword,
     changePassword,
+    connectTelegram,
   }), [
     members, publicDirectory, projects, events, announcements, departments, eventTypes,
     applications, suggestions, meetings, settings, loading, error,
@@ -741,7 +791,7 @@ export function DataProvider({ children }) {
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
     subscribeTasks, saveTask, deleteTask, batchUpdateMembers, batchUpdateEvents,
-    login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
+    login, register, logout, approveMember, rejectApplication, resetPassword, changePassword, connectTelegram,
   ]);
 
   return (

@@ -20,8 +20,9 @@ export default function Projects() {
   const [editingItem, setEditingItem] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [form, setForm] = useState({});
+  const [memberSearch, setMemberSearch] = useState('');
 
-  const resetForm = () => setForm({});
+  const resetForm = () => { setForm({}); setMemberSearch(''); };
 
   const openAdd = () => {
     setEditingItem(null);
@@ -31,6 +32,7 @@ export default function Projects() {
 
   const openEdit = (item) => {
     setEditingItem(item);
+    setMemberSearch('');
     setForm({
       ...item,
       assignedMembers: Array.isArray(item.assignedMembers) ? item.assignedMembers : [],
@@ -41,6 +43,29 @@ export default function Projects() {
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  // Members filtered by the picker search box (name / role / department).
+  const memberOptions = useMemo(() => {
+    const list = Array.isArray(members) ? members : [];
+    const q = memberSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((m) => m && (
+      (m.name || '').toLowerCase().includes(q) ||
+      (m.role || '').toLowerCase().includes(q) ||
+      (m.department || '').toLowerCase().includes(q)
+    ));
+  }, [members, memberSearch]);
+
+  // Assign every member of the current user's department in one click.
+  const assignMyDepartment = () => {
+    const dept = currentUser?.department;
+    if (!dept) return;
+    const deptIds = (Array.isArray(members) ? members : [])
+      .filter((m) => m && m.department === dept)
+      .map((m) => m.id);
+    const current = Array.isArray(form.assignedMembers) ? form.assignedMembers : [];
+    handleChange('assignedMembers', Array.from(new Set([...current, ...deptIds])));
   };
 
   const generateId = (prefix) => `${prefix}-${Date.now()}`;
@@ -355,10 +380,43 @@ export default function Projects() {
             </div>
           </div>
           <div className="form-group">
-            <label>Assigned Members</label>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '10px', background: 'var(--bg-secondary)', borderRadius: '6px', border: '1px solid var(--border-subtle)', maxHeight: '160px', overflowY: 'auto' }}>
-              {members.length === 0 && <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No team members available.</span>}
-              {members.map((m) => {
+            <label>Assigned Members {Array.isArray(form.assignedMembers) && form.assignedMembers.length > 0 && (
+              <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>({form.assignedMembers.length} selected)</span>
+            )}</label>
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                className="form-input"
+                placeholder="Search members by name, role, or department..."
+                value={memberSearch}
+                onChange={(e) => setMemberSearch(e.target.value)}
+                style={{ flex: 1, minWidth: '200px', margin: 0 }}
+              />
+              {currentUser?.department && (
+                <button
+                  type="button"
+                  onClick={assignMyDepartment}
+                  style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'rgba(156,27,47,0.06)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                  title={`Assign everyone in ${currentUser.department}`}
+                >
+                  + My Department
+                </button>
+              )}
+              {Array.isArray(form.assignedMembers) && form.assignedMembers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleChange('assignedMembers', [])}
+                  style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '10px', background: 'var(--bg-secondary)', borderRadius: '6px', border: '1px solid var(--border-subtle)', maxHeight: '180px', overflowY: 'auto' }}>
+              {(!Array.isArray(members) || members.length === 0) && <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No team members available.</span>}
+              {Array.isArray(members) && members.length > 0 && memberOptions.length === 0 && (
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No members match “{memberSearch}”.</span>
+              )}
+              {memberOptions.map((m) => {
                 const assignedList = Array.isArray(form.assignedMembers) ? form.assignedMembers : [];
                 const isSelected = assignedList.includes(m.id);
                 return (

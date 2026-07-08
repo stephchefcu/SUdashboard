@@ -17,9 +17,10 @@ const MemberProfile = lazy(() => import('./MemberProfile'));
 const Meetings = lazy(() => import('./Meetings'));
 const ProjectDetail = lazy(() => import('./ProjectDetail'));
 const Settings = lazy(() => import('./Settings'));
+const Analytics = lazy(() => import('./Analytics'));
 
 export default function AdminPortal() {
-  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], currentUser, authLoading, login, register, logout, resetPassword } = useData();
+  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], events = [], currentUser, authLoading, login, register, logout, resetPassword } = useData();
   const navigate = useNavigate();
 
   // Notification States
@@ -94,14 +95,27 @@ export default function AdminPortal() {
       });
     });
 
-    // 3. Upcoming Meetings (for everyone or attendees)
-    (meetings || []).slice(0, 4).forEach(m => {
+    // 3. Upcoming Meetings (for everyone or attendees). Proposals are handled
+    // separately below so they only reach the person who must approve them.
+    (meetings || []).filter(m => m.status !== 'proposed').slice(0, 4).forEach(m => {
       list.push({
         id: `meet-${m.id}`,
         title: `Meeting: ${m.title || 'Untitled'}`,
-        message: `${m.date || 'Upcoming'} at ${m.time || ''} • ${m.location || 'Campus'}`,
+        message: `${m.date || 'Upcoming'} at ${m.startTime || ''} • ${m.location || 'Campus'}`,
         read: readIds.includes(`meet-${m.id}`),
         time: 'Meeting',
+        path: '/app/meetings'
+      });
+    });
+
+    // 3b. Meeting proposals awaiting the current user's approval (manager/admin).
+    (meetings || []).filter(m => m.status === 'proposed' && (currentUser?.isAdmin || m.proposedTo === currentUser?.id)).forEach(m => {
+      list.push({
+        id: `meetprop-${m.id}`,
+        title: 'Meeting Proposal',
+        message: `${m.title || 'Untitled'} — awaiting your approval`,
+        read: readIds.includes(`meetprop-${m.id}`),
+        time: 'Proposal',
         path: '/app/meetings'
       });
     });
@@ -130,8 +144,20 @@ export default function AdminPortal() {
       });
     });
 
+    // 5. Event proposals awaiting the current user's approval (manager/admin)
+    (events || []).filter(ev => ev.status === 'proposed' && (currentUser?.isAdmin || ev.proposedTo === currentUser?.id)).forEach(ev => {
+      list.push({
+        id: `evtprop-${ev.id}`,
+        title: 'Event Proposal',
+        message: `${ev.title || 'Untitled'} — awaiting your approval`,
+        read: readIds.includes(`evtprop-${ev.id}`),
+        time: 'Proposal',
+        path: '/app/events'
+      });
+    });
+
     return list.filter(n => !clearedIds.includes(n.id));
-  }, [applications, suggestions, announcements, meetings, projects, currentUser, readIds, clearedIds]);
+  }, [applications, suggestions, announcements, meetings, projects, events, currentUser, readIds, clearedIds]);
 
   const unreadCount = useMemo(() => derivedNotifications.filter(n => !n.read).length, [derivedNotifications]);
 
@@ -477,6 +503,7 @@ export default function AdminPortal() {
             <Route path="announcements" element={<Announcements />} />
             <Route path="applications" element={currentUser?.isAdmin ? <Applications /> : <Navigate to="" replace />} />
             <Route path="suggestions" element={currentUser?.isAdmin ? <Suggestions /> : <Navigate to="" replace />} />
+            <Route path="analytics" element={currentUser?.isAdmin ? <Analytics /> : <Navigate to="" replace />} />
             <Route path="settings" element={currentUser?.isAdmin ? <Settings /> : <Navigate to="" replace />} />
             <Route path="*" element={<Navigate to="" replace />} />
           </Routes>
