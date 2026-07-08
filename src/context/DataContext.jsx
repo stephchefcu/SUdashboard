@@ -370,14 +370,12 @@ export function DataProvider({ children }) {
     });
 
     const unsubDepartments = onSnapshot(collection(db, 'departments'), (snap) => {
+      // Reflect Firestore exactly — an empty collection stays empty. (We no
+      // longer inject default departments when empty; that made deliberately
+      // removed departments reappear as un-deletable phantoms.)
       const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      if (list.length === 0) {
-        setDepartments(defaultDepts);
-        setLocal('su-departments', defaultDepts);
-      } else {
-        setDepartments(list);
-        setLocal('su-departments', list);
-      }
+      setDepartments(list);
+      setLocal('su-departments', list);
     }, (err) => {
       setError(err.message);
       console.error('Firestore subscription error (departments):', err);
