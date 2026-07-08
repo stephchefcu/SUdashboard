@@ -87,7 +87,11 @@ export default function Applications() {
       role: app.role || 'Officer',
       phone: app.phone || '',
       faculty: app.faculty || '',
-      skills: app.skills || ''
+      skills: app.skills || '',
+      // Pre-fill the manager the applicant chose during registration so the
+      // "Reports To" dropdown reflects their selection instead of defaulting to
+      // "None". Only keep it if that manager is still an actual member.
+      reportsTo: members.some((m) => m && m.id === app.reportsTo) ? app.reportsTo : ''
     });
     setApprovingApp(app);
     setApprovalModalOpen(true);

@@ -369,16 +369,9 @@ exports.notifyNewRegistration = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async 
   const a = appSnap.data() || {};
   if (a.status !== "pending") return { sent: 0 };
 
-  // Resolve who the applicant said they'd report to (reportsTo is a member id).
-  let reportsToName = "";
-  if (a.reportsTo) {
-    const mgr = await db.collection("members").doc(a.reportsTo).get();
-    reportsToName = mgr.exists ? (mgr.data().name || "") : "";
-  }
   const who = escapeHtml(a.name || a.email || "Someone");
   const dept = a.department ? ` (${escapeHtml(a.department)})` : "";
-  const reportsLine = reportsToName ? ` — reports to <b>${escapeHtml(reportsToName)}</b>` : "";
-  const text = `📝 <b>New registration:</b> ${who}${dept}${reportsLine} — awaiting review in Applications.`;
+  const text = `📝 <b>New registration:</b> ${who}${dept} — awaiting review in Applications.`;
 
   const membersSnap = await db.collection("members").get();
   let sent = 0;
