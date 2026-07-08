@@ -111,8 +111,13 @@ const clearLocalData = () => {
 // audience } or null for collections we don't announce. Admins always get every
 // notice (audience 'admins'); the people involved (assignees/attendees/proposer/
 // manager/organizer) get it too. The Cloud Function skips the actor themselves.
+// Escape user text before embedding in Telegram's HTML parse mode; otherwise a
+// title containing <, & or > makes Telegram reject the message and the whole
+// notification silently fails to send.
+const escTg = (s) => String(s || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
 const buildTelegramNotice = (colName, item = {}, action = 'updated') => {
-  const t = item.title || item.name || item.topic || 'item';
+  const t = escTg(item.title || item.name || item.topic || 'item');
   const ids = (arr) => arr.filter(Boolean);
   switch (colName) {
     case 'projects': {
