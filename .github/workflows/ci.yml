@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 # Public client config — these VITE_ values are Firebase web identifiers and are
 # already shipped in the browser bundle, so they are safe to keep in the repo.
