@@ -160,6 +160,7 @@ export default function MemberProfile() {
       name: dbMember.name || '',
       username: dbMember.username || '',
       email: dbMember.email || '',
+      telegram: dbMember.telegram || '',
       phone: dbMember.phone || '',
       birthDate: dbMember.birthDate || '',
       department: dbMember.department || availableDepartments[0] || 'General',
@@ -713,16 +714,30 @@ export default function MemberProfile() {
                     </div>
                   </div>
 
-                  <div className="form-group" style={{ margin: 0 }}>
-                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Email Address *</label>
-                    <input
-                      required
-                      type="email"
-                      value={editForm.email}
-                      onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                      className="form-input"
-                      style={{ margin: 0 }}
-                    />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Email Address *</label>
+                      <input
+                        required
+                        type="email"
+                        value={editForm.email}
+                        onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                        className="form-input"
+                        style={{ margin: 0 }}
+                      />
+                    </div>
+
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Telegram *</label>
+                      <input
+                        type="text"
+                        placeholder="@username"
+                        value={editForm.telegram}
+                        onChange={(e) => setEditForm({ ...editForm, telegram: e.target.value })}
+                        className="form-input"
+                        style={{ margin: 0 }}
+                      />
+                    </div>
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
