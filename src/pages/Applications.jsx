@@ -6,6 +6,23 @@ import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { generateId, getInitials } from '../utils/helpers';
 
+// Normalize a comma-string-or-array field (interests/skills) into an array.
+const toList = (v) => (Array.isArray(v)
+  ? v.filter(Boolean)
+  : (typeof v === 'string' && v.trim() ? v.split(',').map((s) => s.trim()).filter(Boolean) : []));
+
+// A single label/value row in the applicant detail grid. Renders nothing when
+// the value is empty so the modal only shows what the applicant actually filled.
+function Detail({ label, value }) {
+  if (value === undefined || value === null || value === '' || value === '—') return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{label}</span>
+      <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: 500, wordBreak: 'break-word' }}>{value}</span>
+    </div>
+  );
+}
+
 export default function Applications() {
   const {
     applications = [],
@@ -94,9 +111,7 @@ export default function Applications() {
       phone: approvalForm.phone.trim(),
       faculty: approvalForm.faculty.trim(),
       reportsTo: approvalForm.reportsTo || approvingApp.reportsTo || null,
-      skills: approvalForm.skills
-        ? approvalForm.skills.split(',').map(s => s.trim()).filter(Boolean)
-        : (Array.isArray(approvingApp.skills) ? approvingApp.skills : []),
+      skills: toList(approvalForm.skills).length ? toList(approvalForm.skills) : toList(approvingApp.skills),
       telegram: approvingApp.telegram || '',
       city: approvingApp.city || 'Tashkent',
       branch: approvingApp.branch || 'Main Campus',
@@ -154,6 +169,12 @@ export default function Applications() {
     if (!dateStr) return '';
     const d = new Date(dateStr);
     return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
+  const getMemberName = (id) => {
+    if (!id) return '';
+    const m = members.find((x) => x && x.id === id);
+    return m ? m.name : '';
   };
 
   if (!currentUser?.isAdmin) {
@@ -397,62 +418,79 @@ export default function Applications() {
         title="Application Review"
       >
         {selectedApp && (
-          <div className="modal-body" style={{ minWidth: '320px', maxWidth: '480px' }}>
+          <div className="modal-body" style={{ minWidth: '320px', maxWidth: '520px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                background: 'rgba(156, 27, 47, 0.1)',
-                color: 'var(--accent-start)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 700,
-                fontSize: '1.2rem'
-              }}>
-                {selectedApp.name ? selectedApp.name.charAt(0).toUpperCase() : '?'}
-              </div>
-              <div>
-                <h3 style={{ fontSize: '1.1rem', margin: 0, fontWeight: 650 }}>{selectedApp.name}</h3>
-                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{selectedApp.email}</p>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', background: 'var(--bg-secondary)', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '18px' }}>
-              <div style={{ display: 'flex', gap: '8px', fontSize: '0.82rem' }}>
-                <span style={{ fontWeight: 600, color: 'var(--text-primary)', width: '90px' }}>Department:</span>
-                <span style={{ color: 'var(--text-secondary)' }}>{selectedApp.department}</span>
-              </div>
-              <div style={{ display: 'flex', gap: '8px', fontSize: '0.82rem' }}>
-                <span style={{ fontWeight: 600, color: 'var(--text-primary)', width: '90px' }}>Submitted:</span>
-                <span style={{ color: 'var(--text-secondary)' }}>{formatDate(selectedApp.date)}</span>
-              </div>
-              {selectedApp.ip && (
-                <div style={{ display: 'flex', gap: '8px', fontSize: '0.82rem' }}>
-                  <span style={{ fontWeight: 600, color: 'var(--text-primary)', width: '90px' }}>IP Address:</span>
-                  <span style={{ color: 'var(--text-secondary)', fontFamily: 'monospace' }}>{selectedApp.ip}</span>
+              {selectedApp.avatar ? (
+                <img src={selectedApp.avatar} alt={selectedApp.name} style={{ width: '48px', height: '48px', borderRadius: '12px', objectFit: 'cover', flexShrink: 0 }} />
+              ) : (
+                <div style={{
+                  width: '48px', height: '48px', borderRadius: '12px',
+                  background: 'rgba(156, 27, 47, 0.1)', color: 'var(--accent-start)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontWeight: 700, fontSize: '1.2rem', flexShrink: 0
+                }}>
+                  {getInitials(selectedApp.name)}
                 </div>
               )}
-              <div style={{ display: 'flex', gap: '8px', fontSize: '0.82rem' }}>
-                <span style={{ fontWeight: 600, color: 'var(--text-primary)', width: '90px' }}>Status:</span>
-                <span style={{
-                  fontWeight: 650,
-                  color: selectedApp.status === 'approved' ? 'var(--color-done)' : selectedApp.status === 'rejected' ? 'var(--color-urgent)' : 'var(--color-medium)'
-                }}>
-                  {selectedApp.status}
-                </span>
+              <div>
+                <h3 style={{ fontSize: '1.1rem', margin: 0, fontWeight: 650 }}>{selectedApp.name || '—'}</h3>
+                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  {[selectedApp.role, selectedApp.department].filter(Boolean).join(' · ') || selectedApp.email}
+                </p>
               </div>
             </div>
 
-            <div style={{ marginBottom: '24px' }}>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px', letterSpacing: '0.5px' }}>
-                Statement of Interest
-              </label>
-              <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', background: 'var(--bg-primary)', border: '1px solid var(--border-subtle)', borderRadius: '6px', padding: '12px', lineHeight: '1.6', minHeight: '80px', whiteSpace: 'pre-wrap' }}>
-                {selectedApp.reason || 'No statement provided by the applicant.'}
-              </div>
+            {/* Everything the applicant filled in */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
+              <Detail label="Email" value={selectedApp.email} />
+              <Detail label="Username" value={selectedApp.username ? `@${String(selectedApp.username).replace(/^@/, '')}` : ''} />
+              <Detail label="Telegram" value={selectedApp.telegram ? `@${String(selectedApp.telegram).replace(/^@/, '')}` : ''} />
+              <Detail label="Phone" value={selectedApp.phone} />
+              <Detail label="Birth Date" value={formatDate(selectedApp.birthDate)} />
+              <Detail label="City" value={selectedApp.city} />
+              <Detail label="Branch" value={selectedApp.branch} />
+              <Detail label="Department" value={selectedApp.department} />
+              <Detail label="Role" value={selectedApp.role} />
+              <Detail label="Reports To" value={getMemberName(selectedApp.reportsTo)} />
+              <Detail label="Current School" value={selectedApp.currentSchool} />
+              <Detail label="Dream University" value={selectedApp.dreamUniversity} />
+              <Detail label="Major / Faculty" value={selectedApp.major || selectedApp.faculty} />
+              <Detail label="Submitted" value={formatDate(selectedApp.date)} />
+              <Detail
+                label="Status"
+                value={<span style={{ fontWeight: 650, textTransform: 'capitalize', color: selectedApp.status === 'approved' ? 'var(--color-done)' : selectedApp.status === 'rejected' ? 'var(--color-urgent)' : 'var(--color-medium)' }}>{selectedApp.status}</span>}
+              />
             </div>
+
+            {(toList(selectedApp.interests).length > 0 || toList(selectedApp.skills).length > 0) && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '16px' }}>
+                {[['Interests', selectedApp.interests], ['Skills', selectedApp.skills]].map(([label, raw]) => {
+                  const items = toList(raw);
+                  if (items.length === 0) return null;
+                  return (
+                    <div key={label}>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>{label}</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                        {items.map((it, i) => (
+                          <span key={i} style={{ fontSize: '0.75rem', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', padding: '3px 10px', borderRadius: '999px', fontWeight: 500 }}>{it}</span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {(selectedApp.socialLinks?.linkedin || selectedApp.linkedin || selectedApp.socialLinks?.instagram || selectedApp.instagram) && (
+              <div style={{ display: 'flex', gap: '16px', marginBottom: '20px', flexWrap: 'wrap' }}>
+                {(selectedApp.socialLinks?.linkedin || selectedApp.linkedin) && (
+                  <a href={selectedApp.socialLinks?.linkedin || selectedApp.linkedin} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.82rem', color: 'var(--text-accent)', fontWeight: 600, textDecoration: 'none' }}>LinkedIn ↗</a>
+                )}
+                {(selectedApp.socialLinks?.instagram || selectedApp.instagram) && (
+                  <a href={selectedApp.socialLinks?.instagram || selectedApp.instagram} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.82rem', color: 'var(--text-accent)', fontWeight: 600, textDecoration: 'none' }}>Instagram ↗</a>
+                )}
+              </div>
+            )}
 
             <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
               <button className="btn-secondary" onClick={() => setSelectedApp(null)}>Close</button>
