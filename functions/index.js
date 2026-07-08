@@ -154,7 +154,7 @@ exports.archiveCompletedProjects = onSchedule("every 15 minutes", async () => {
  * Authentication itself is handled by Firebase Auth; this function only manages
  * authorization (claims) and the member profile.
  */
-exports.approveMember = onCall({ secrets: [SMTP_PASSWORD] }, async (request) => {
+exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] }, async (request) => {
   if (!request.auth || !request.auth.token.admin) {
     throw new HttpsError("permission-denied", "Only administrators can approve members.");
   }
@@ -191,6 +191,19 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD] }, async (request) => 
       + `Student Union dashboard with your email and password.</p>`
       + `<p>— Student Union Team</p>`,
   );
+
+  // Also DM them on Telegram — but only if they've already linked their account
+  // (a brand-new member can't link before approval, so this is usually a no-op;
+  // they get the Telegram welcome when they connect from their profile).
+  const chatId = safe.telegramChatId
+    || (await db.collection("members").doc(uid).get()).data()?.telegramChatId;
+  if (chatId) {
+    await tgSend(
+      chatId,
+      `🎉 <b>Approved!</b> Hi ${escapeHtml(memberData.name) || "there"}, your Student Union `
+        + `account is now active. Sign in with your email and password.`,
+    );
+  }
 
   return { success: true, message: `Member ${uid} approved.` };
 });
@@ -356,9 +369,29 @@ exports.notifyNewRegistration = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async 
   const a = appSnap.data() || {};
   if (a.status !== "pending") return { sent: 0 };
 
-  const who = escapeHtml(a.name || a.email || "Someone");
-  const dept = a.department ? ` (${escapeHtml(a.department)})` : "";
-  const text = `📝 <b>New registration:</b> ${who}${dept} — awaiting review in Applications.`;
+  // Full applicant report so admins can review everything from Telegram.
+  const esc = (v) => escapeHtml(v);
+  const line = (label, val) => (val ? `\n<b>${label}:</b> ${esc(val)}` : "");
+  const listLine = (label, arr) => {
+    const items = Array.isArray(arr) ? arr.filter(Boolean) : [];
+    return items.length ? `\n<b>${label}:</b> ${items.map(esc).join(", ")}` : "";
+  };
+  const text = "📝 <b>New registration — awaiting review</b>"
+    + line("Name", a.name)
+    + line("Username", a.username)
+    + line("Email", a.email)
+    + line("Phone", a.phone)
+    + line("Telegram", a.telegram)
+    + line("Birth date", a.birthDate)
+    + line("Department", a.department)
+    + line("Role", a.role)
+    + line("City", a.city)
+    + line("Branch", a.branch)
+    + line("Current school", a.currentSchool)
+    + line("Dream university", a.dreamUniversity)
+    + line("Major / faculty", a.major || a.faculty)
+    + listLine("Interests", a.interests)
+    + listLine("Skills", a.skills);
 
   const membersSnap = await db.collection("members").get();
   let sent = 0;
