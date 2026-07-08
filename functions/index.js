@@ -369,29 +369,16 @@ exports.notifyNewRegistration = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async 
   const a = appSnap.data() || {};
   if (a.status !== "pending") return { sent: 0 };
 
-  // Full applicant report so admins can review everything from Telegram.
-  const esc = (v) => escapeHtml(v);
-  const line = (label, val) => (val ? `\n<b>${label}:</b> ${esc(val)}` : "");
-  const listLine = (label, arr) => {
-    const items = Array.isArray(arr) ? arr.filter(Boolean) : [];
-    return items.length ? `\n<b>${label}:</b> ${items.map(esc).join(", ")}` : "";
-  };
-  const text = "📝 <b>New registration — awaiting review</b>"
-    + line("Name", a.name)
-    + line("Username", a.username)
-    + line("Email", a.email)
-    + line("Phone", a.phone)
-    + line("Telegram", a.telegram)
-    + line("Birth date", a.birthDate)
-    + line("Department", a.department)
-    + line("Role", a.role)
-    + line("City", a.city)
-    + line("Branch", a.branch)
-    + line("Current school", a.currentSchool)
-    + line("Dream university", a.dreamUniversity)
-    + line("Major / faculty", a.major || a.faculty)
-    + listLine("Interests", a.interests)
-    + listLine("Skills", a.skills);
+  // Resolve who the applicant said they'd report to (reportsTo is a member id).
+  let reportsToName = "";
+  if (a.reportsTo) {
+    const mgr = await db.collection("members").doc(a.reportsTo).get();
+    reportsToName = mgr.exists ? (mgr.data().name || "") : "";
+  }
+  const who = escapeHtml(a.name || a.email || "Someone");
+  const dept = a.department ? ` (${escapeHtml(a.department)})` : "";
+  const reportsLine = reportsToName ? ` — reports to <b>${escapeHtml(reportsToName)}</b>` : "";
+  const text = `📝 <b>New registration:</b> ${who}${dept}${reportsLine} — awaiting review in Applications.`;
 
   const membersSnap = await db.collection("members").get();
   let sent = 0;
