@@ -221,23 +221,25 @@ export default function Suggestions() {
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <LuCalendarDays size={12} /> {formatDateTime(sug.date)}
                 </span>
-                <button
-                  onClick={(e) => handleDelete(sug.id, e)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                    padding: '4px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    transition: 'color 0.2s'
-                  }}
-                  className="hover-danger"
-                  title="Delete suggestion"
-                >
-                  <LuTrash2 size={15} />
-                </button>
+                {currentUser?.isAdmin && (
+                  <button
+                    onClick={(e) => handleDelete(sug.id, e)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--text-muted)',
+                      cursor: 'pointer',
+                      padding: '4px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      transition: 'color 0.2s'
+                    }}
+                    className="hover-danger"
+                    title="Delete suggestion"
+                  >
+                    <LuTrash2 size={15} />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -334,13 +336,15 @@ export default function Suggestions() {
             )}
 
             <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
-              <button
-                className="btn-primary"
-                onClick={(e) => handleDelete(selectedSuggestion.id, e)}
-                style={{ background: 'var(--accent-start)', color: 'white', border: 'none' }}
-              >
-                Delete
-              </button>
+              {currentUser?.isAdmin && (
+                <button
+                  className="btn-primary"
+                  onClick={(e) => handleDelete(selectedSuggestion.id, e)}
+                  style={{ background: 'var(--accent-start)', color: 'white', border: 'none' }}
+                >
+                  Delete
+                </button>
+              )}
               <button className="btn-secondary" onClick={() => setSelectedSuggestion(null)}>Close</button>
             </div>
           </div>

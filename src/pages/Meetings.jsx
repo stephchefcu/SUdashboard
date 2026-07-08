@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
+import { groupMeetingsByDay } from '../utils/helpers';
 import CompletionReportModal from '../components/CompletionReportModal';
 import {
   LuPlus,
@@ -192,6 +193,9 @@ export default function Meetings() {
     return true;
   }).sort((a, b) => new Date(b.date) - new Date(a.date));
 
+  // Group visible meetings by day for the agenda-style, date-grouped view.
+  const meetingGroups = groupMeetingsByDay(visibleMeetings);
+
   const getMemberName = (id) => {
     const found = members.find((m) => m.id === id);
     return found ? found.name : 'Unknown Member';
@@ -266,8 +270,19 @@ export default function Meetings() {
           <p style={{ margin: 0, fontSize: '0.9rem' }}>No meetings match your selected filters or department access.</p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
-          {visibleMeetings.map((m) => {
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+          {meetingGroups.map((group) => (
+            <div key={group.key}>
+              {/* Day header */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px', paddingBottom: '10px', borderBottom: '1px solid var(--border-subtle)' }}>
+                {group.relative && (
+                  <span style={{ fontSize: '0.7rem', fontWeight: 800, letterSpacing: '0.5px', textTransform: 'uppercase', padding: '4px 10px', borderRadius: '999px', background: group.relative === 'Today' ? 'var(--accent-start)' : 'var(--bg-secondary)', color: group.relative === 'Today' ? '#fff' : 'var(--text-secondary)' }}>{group.relative}</span>
+                )}
+                <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: group.isPast ? 'var(--text-secondary)' : 'var(--text-primary)' }}>{group.label}</h2>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>{group.list.length} meeting{group.list.length !== 1 ? 's' : ''}</span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
+                {group.list.map((m) => {
             const isOrganizer = m.organizer === currentUser?.id || m.proposedBy === currentUser?.id || currentUser?.isAdmin;
             const canApproveDeny = currentUser?.isAdmin || m.proposedTo === currentUser?.id || m.proposedTo === currentUser?.email || m.proposedTo === currentUser?.uid;
             return (
@@ -297,10 +312,6 @@ export default function Meetings() {
                   )}
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <LuCalendar style={{ color: 'var(--accent-start)' }} />
-                      <span>{m.date}</span>
-                    </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <LuClock style={{ color: 'var(--accent-start)' }} />
                       <span>{m.startTime} - {m.endTime}</span>
@@ -399,7 +410,10 @@ export default function Meetings() {
                 )}
               </div>
             );
-          })}
+                })}
+              </div>
+            </div>
+          ))}
         </div>
       )}
 

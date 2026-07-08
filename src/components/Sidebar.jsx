@@ -24,7 +24,7 @@ const navItems = [
   { label: 'Meetings', icon: <LuClock />, route: '/app/meetings' },
   { label: 'Announcements', icon: <LuMegaphone />, route: '/app/announcements' },
   { label: 'Applications', icon: <LuUserCheck />, route: '/app/applications', adminOnly: true },
-  { label: 'Suggestions', icon: <LuMessageSquare />, route: '/app/suggestions', adminOnly: true },
+  { label: 'Suggestions', memberLabel: 'Suggest / Feedback', icon: <LuMessageSquare />, route: '/app/suggestions' },
   { label: 'Analytics', icon: <LuChartColumn />, route: '/app/analytics', adminOnly: true },
   { label: 'Settings', icon: <LuSettings />, route: '/app/settings', adminOnly: true },
 ];
@@ -158,7 +158,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
               overflow: 'hidden',
               transition: 'opacity 0.2s ease',
               pointerEvents: collapsed ? 'none' : 'auto'
-            }}>{item.label}</span>
+            }}>{!currentUser?.isAdmin && item.memberLabel ? item.memberLabel : item.label}</span>
             {item.label === 'Applications' && pendingCount > 0 && (
               <span className="sidebar-badge" style={{
                 background: 'var(--accent-start)',

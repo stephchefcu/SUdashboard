@@ -53,6 +53,50 @@ export const snapToOption = (value, options) => {
 };
 
 /**
+ * Group meetings by calendar day for an agenda-style view. Returns an array of
+ * { key, label, relative, time, isPast, list } groups: upcoming days first
+ * (Today at the top, ascending), then past days (descending). Meetings within a
+ * day are ordered by start time. Pure so the grouping can be unit-tested.
+ */
+export const groupMeetingsByDay = (meetings, now = new Date()) => {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const byDay = new Map();
+  (Array.isArray(meetings) ? meetings : []).forEach((m) => {
+    if (!m) return;
+    const key = m.date || 'undated';
+    if (!byDay.has(key)) byDay.set(key, []);
+    byDay.get(key).push(m);
+  });
+  const groups = Array.from(byDay.entries()).map(([key, list]) => {
+    const d = new Date(key);
+    const valid = !isNaN(d.getTime());
+    let relative = '';
+    let label = key === 'undated' ? 'No date set' : key;
+    let time = 0;
+    let isPast = false;
+    if (valid) {
+      const dayStart = new Date(d);
+      dayStart.setHours(0, 0, 0, 0);
+      time = dayStart.getTime();
+      isPast = time < today.getTime();
+      const diff = Math.round((dayStart - today) / 86400000);
+      if (diff === 0) relative = 'Today';
+      else if (diff === 1) relative = 'Tomorrow';
+      else if (diff === -1) relative = 'Yesterday';
+      label = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    list.sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
+    return { key, label, relative, time, isPast, list };
+  });
+  groups.sort((a, b) => {
+    if (a.isPast !== b.isPast) return a.isPast ? 1 : -1;
+    return a.isPast ? b.time - a.time : a.time - b.time;
+  });
+  return groups;
+};
+
+/**
  * Build the member profile document from an approved application plus the
  * admin's edits in the approval form. Pure (no React/Firestore) so the approval
  * mapping — which previously mis-set the role and crashed on array skills — can

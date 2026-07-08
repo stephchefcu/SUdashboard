@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData } from './helpers';
+import { getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay } from './helpers';
 
 describe('getInitials', () => {
   it('returns ?? for empty/nullish', () => {
@@ -137,5 +137,49 @@ describe('buildApprovedMemberData', () => {
     expect(out.name).toBe('Azamat');
     expect(out.email).toBe('a@a.co');
     expect(out.department).toBe('Operations');
+  });
+});
+
+describe('groupMeetingsByDay', () => {
+  const now = new Date('2026-07-08T09:00:00'); // "today" reference
+
+  it('labels today, tomorrow and yesterday relatively', () => {
+    const groups = groupMeetingsByDay([
+      { id: 'a', date: '2026-07-08', startTime: '10:00' },
+      { id: 'b', date: '2026-07-09', startTime: '10:00' },
+      { id: 'c', date: '2026-07-07', startTime: '10:00' },
+    ], now);
+    const rel = Object.fromEntries(groups.map(g => [g.key, g.relative]));
+    expect(rel['2026-07-08']).toBe('Today');
+    expect(rel['2026-07-09']).toBe('Tomorrow');
+    expect(rel['2026-07-07']).toBe('Yesterday');
+  });
+
+  it('orders upcoming days first (ascending), past days last (descending)', () => {
+    const groups = groupMeetingsByDay([
+      { id: 'past1', date: '2026-07-01', startTime: '10:00' },
+      { id: 'future', date: '2026-07-20', startTime: '10:00' },
+      { id: 'today', date: '2026-07-08', startTime: '10:00' },
+      { id: 'past2', date: '2026-07-05', startTime: '10:00' },
+    ], now);
+    expect(groups.map(g => g.key)).toEqual(['2026-07-08', '2026-07-20', '2026-07-05', '2026-07-01']);
+    expect(groups.find(g => g.key === '2026-07-01').isPast).toBe(true);
+    expect(groups.find(g => g.key === '2026-07-08').isPast).toBe(false);
+  });
+
+  it('sorts meetings within a day by start time', () => {
+    const [group] = groupMeetingsByDay([
+      { id: 'late', date: '2026-07-08', startTime: '15:00' },
+      { id: 'early', date: '2026-07-08', startTime: '09:00' },
+    ], now);
+    expect(group.list.map(m => m.id)).toEqual(['early', 'late']);
+  });
+
+  it('handles missing dates and empty input gracefully', () => {
+    expect(groupMeetingsByDay([], now)).toEqual([]);
+    expect(groupMeetingsByDay(null, now)).toEqual([]);
+    const [g] = groupMeetingsByDay([{ id: 'x' }], now);
+    expect(g.key).toBe('undated');
+    expect(g.label).toBe('No date set');
   });
 });

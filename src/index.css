@@ -18,7 +18,9 @@
   --text-primary: #0f172a;
   --text-secondary: #64748b;
   --text-muted: #94a3b8;
-  --text-accent: #ffffff;
+  /* Accent text/icons sit on light cards, so this must be the brand colour, not
+     white. (Elements that need white on the dark header set it inline.) */
+  --text-accent: var(--accent-start);
 
   /* Sleek monochromatic black and white accents */
   --accent-start: #9c1b2f;
