@@ -29,7 +29,7 @@ export default function Applications() {
   } = useData();
 
   const navigate = useNavigate();
-  const { notify, promptText } = useNotify();
+  const { notify, dismiss, promptText } = useNotify();
   const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'approved' | 'rejected' | 'members'
   const [search, setSearch] = useState('');
   const [selectedApp, setSelectedApp] = useState(null);
@@ -41,6 +41,7 @@ export default function Applications() {
   const [approvingApp, setApprovingApp] = useState(null);
   const [approvalForm, setApprovalForm] = useState({});
   const [approving, setApproving] = useState(false);
+  const [rejectingId, setRejectingId] = useState(null);
 
   const closeApprovalModal = () => {
     setApprovalModalOpen(false);
@@ -57,6 +58,8 @@ export default function Applications() {
       cancelText: 'Cancel',
     });
     if (reason === null) return; // cancelled
+    setRejectingId(app.id);
+    const toastId = notify(`Rejecting ${app.name || 'application'}…`, 'info', { duration: 0 });
     try {
       await rejectApplication(app.id, reason.trim());
       setSelectedApp(null);
@@ -64,6 +67,9 @@ export default function Applications() {
     } catch (err) {
       console.error('Reject failed:', err);
       notify('Failed to reject: ' + (err.message || 'Please try again.'), 'error');
+    } finally {
+      dismiss(toastId);
+      setRejectingId(null);
     }
   };
 
@@ -107,6 +113,7 @@ export default function Applications() {
     const memberData = buildApprovedMemberData(approvingApp, approvalForm);
 
     setApproving(true);
+    const toastId = notify(`Approving ${memberData.name || 'member'}…`, 'info', { duration: 0 });
     try {
       await approveMember(approvingApp.id, memberData);
       closeApprovalModal();
@@ -116,6 +123,7 @@ export default function Applications() {
       console.error('Approval failed:', err);
       notify('Approval failed: ' + (err.message || 'Please try again.'), 'error');
     } finally {
+      dismiss(toastId);
       setApproving(false);
     }
   };
@@ -298,6 +306,7 @@ export default function Applications() {
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); handleReject(app); }}
+                          disabled={rejectingId === app.id}
                           style={{
                             background: '#ffffff',
                             color: 'var(--text-secondary)',
@@ -306,14 +315,15 @@ export default function Applications() {
                             borderRadius: '6px',
                             fontWeight: 600,
                             fontSize: '0.78rem',
-                            cursor: 'pointer',
+                            cursor: rejectingId === app.id ? 'not-allowed' : 'pointer',
+                            opacity: rejectingId === app.id ? 0.6 : 1,
                             display: 'flex',
                             alignItems: 'center',
                             gap: '4px'
                           }}
                           title="Reject Request"
                         >
-                          <LuX size={14} /> Reject
+                          <LuX size={14} /> {rejectingId === app.id ? 'Rejecting…' : 'Reject'}
                         </button>
                       </>
                     )}
@@ -477,6 +487,7 @@ export default function Applications() {
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button
                     onClick={() => handleReject(selectedApp)}
+                    disabled={rejectingId === selectedApp.id}
                     style={{
                       background: '#ffffff',
                       color: 'var(--color-urgent)',
@@ -485,10 +496,11 @@ export default function Applications() {
                       borderRadius: '6px',
                       fontWeight: 600,
                       fontSize: '0.85rem',
-                      cursor: 'pointer'
+                      cursor: rejectingId === selectedApp.id ? 'not-allowed' : 'pointer',
+                      opacity: rejectingId === selectedApp.id ? 0.6 : 1
                     }}
                   >
-                    Reject
+                    {rejectingId === selectedApp.id ? 'Rejecting…' : 'Reject'}
                   </button>
                   <button
                     onClick={() => openApproveModal(selectedApp)}

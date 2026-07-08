@@ -49,22 +49,35 @@ function escapeHtml(str) {
  * configured or there's no recipient, it just logs — it must never break the
  * calling operation (approval/rejection still succeeds).
  */
-async function sendEmail(to, subject, html) {
-  if (!to) return;
+// Reuse one pooled SMTP connection across invocations on a warm instance, so we
+// don't pay the Gmail TLS + auth handshake (the slow part) on every approval.
+let _transporter = null;
+function getTransporter() {
   const user = process.env.MAIL_USER;
   const pass = SMTP_PASSWORD.value();
-  if (!user || !pass) {
+  if (!user || !pass) return null;
+  if (!_transporter) {
+    _transporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      pool: true,
+      maxConnections: 1,
+      auth: { user, pass },
+    });
+  }
+  return _transporter;
+}
+
+async function sendEmail(to, subject, html) {
+  if (!to) return;
+  const transporter = getTransporter();
+  if (!transporter) {
     console.warn("SMTP not configured; skipping email to", to);
     return;
   }
   try {
-    const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com",
-      port: 465,
-      secure: true,
-      auth: { user, pass },
-    });
-    await transporter.sendMail({ from: process.env.MAIL_FROM || user, to, subject, html });
+    await transporter.sendMail({ from: process.env.MAIL_FROM || process.env.MAIL_USER, to, subject, html });
     console.log("Email sent to", to);
   } catch (err) {
     console.warn("sendEmail failed:", err);
@@ -198,36 +211,35 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] },
     status: "active",
   };
 
-  await db.collection("members").doc(uid).set(memberDoc, { merge: true });
-  await admin.auth().setCustomUserClaims(uid, { approved: true, admin: isAdmin });
-  await db.collection("applications").doc(uid).set({ status: "approved" }, { merge: true });
+  // Core operations are independent — run them concurrently so the client isn't
+  // waiting on three sequential round-trips.
+  await Promise.all([
+    db.collection("members").doc(uid).set(memberDoc, { merge: true }),
+    admin.auth().setCustomUserClaims(uid, { approved: true, admin: isAdmin }),
+    db.collection("applications").doc(uid).set({ status: "approved" }, { merge: true }),
+  ]);
 
-  // Email the applicant that they're approved. Failure must not fail approval.
-  await sendEmail(
-    memberData.email,
-    "You're approved — welcome to the Student Union Team 🎉",
-    emailShell({
-      heading: `Welcome, ${escapeHtml(memberData.name) || "there"}! 🎉`,
-      bodyHtml: `<p style="margin:0 0 12px;">Good news — your registration has been <strong>approved</strong> and your account is now active.</p>`
-        + `<p style="margin:0 0 12px;">Sign in with your email <strong>${escapeHtml(memberData.email)}</strong> and the password you chose when registering.</p>`
-        + `<p style="margin:0;">Tip: once you're in, open your profile and <strong>Connect Telegram</strong> to get instant notifications.</p>`,
-      ctaText: "Sign in to the dashboard",
-      ctaUrl: SITE_URL,
-    }),
-  );
-
-  // Also DM them on Telegram — but only if they've already linked their account
-  // (a brand-new member can't link before approval, so this is usually a no-op;
-  // they get the Telegram welcome when they connect from their profile).
-  const chatId = safe.telegramChatId
-    || (await db.collection("members").doc(uid).get()).data()?.telegramChatId;
-  if (chatId) {
-    await tgSend(
-      chatId,
-      `🎉 <b>Approved!</b> Hi ${escapeHtml(memberData.name) || "there"}, your Student Union `
-        + `account is now active. Sign in with your email and password.`,
-    );
-  }
+  // Notify the applicant: email always; Telegram only if they've already linked
+  // (a brand-new member can't link before approval, so it's usually a no-op).
+  // Sent concurrently; a failed notification must never fail the approval.
+  const chatId = safe.telegramChatId;
+  await Promise.allSettled([
+    sendEmail(
+      memberData.email,
+      "You're approved — welcome to the Student Union Team 🎉",
+      emailShell({
+        heading: `Welcome, ${escapeHtml(memberData.name) || "there"}! 🎉`,
+        bodyHtml: `<p style="margin:0 0 12px;">Good news — your registration has been <strong>approved</strong> and your account is now active.</p>`
+          + `<p style="margin:0 0 12px;">Sign in with your email <strong>${escapeHtml(memberData.email)}</strong> and the password you chose when registering.</p>`
+          + `<p style="margin:0;">Tip: once you're in, open your profile and <strong>Connect Telegram</strong> to get instant notifications.</p>`,
+        ctaText: "Sign in to the dashboard",
+        ctaUrl: SITE_URL,
+      }),
+    ),
+    chatId
+      ? tgSend(chatId, `🎉 <b>Approved!</b> Hi ${escapeHtml(memberData.name) || "there"}, your Student Union account is now active. Sign in with your email and password.`)
+      : Promise.resolve(),
+  ]);
 
   return { success: true, message: `Member ${uid} approved.` };
 });
@@ -250,19 +262,22 @@ exports.rejectApplication = onCall({ secrets: [SMTP_PASSWORD] }, async (request)
   const appSnap = await appRef.get();
   const appData = appSnap.exists ? appSnap.data() : {};
 
-  await appRef.set({ status: "rejected", rejectionReason: reason || "" }, { merge: true });
-
-  await sendEmail(
-    appData.email,
-    "Update on your Student Union application",
-    emailShell({
-      heading: "Update on your application",
-      bodyHtml: `<p style="margin:0 0 12px;">Hi ${escapeHtml(appData.name) || "there"},</p>`
-        + `<p style="margin:0 0 12px;">Thank you for your interest in the Student Union Team. After review, your application was not approved at this time.</p>`
-        + (reason ? `<p style="margin:0 0 12px;"><strong>Note from the team:</strong> ${escapeHtml(reason)}</p>` : "")
-        + `<p style="margin:0;">You're welcome to apply again in the future.</p>`,
-    }),
-  );
+  // Update the status and email the applicant concurrently (sendEmail swallows
+  // its own errors, so it can't fail the rejection).
+  await Promise.all([
+    appRef.set({ status: "rejected", rejectionReason: reason || "" }, { merge: true }),
+    sendEmail(
+      appData.email,
+      "Update on your Student Union application",
+      emailShell({
+        heading: "Update on your application",
+        bodyHtml: `<p style="margin:0 0 12px;">Hi ${escapeHtml(appData.name) || "there"},</p>`
+          + `<p style="margin:0 0 12px;">Thank you for your interest in the Student Union Team. After review, your application was not approved at this time.</p>`
+          + (reason ? `<p style="margin:0 0 12px;"><strong>Note from the team:</strong> ${escapeHtml(reason)}</p>` : "")
+          + `<p style="margin:0;">You're welcome to apply again in the future.</p>`,
+      }),
+    ),
+  ]);
 
   return { success: true };
 });

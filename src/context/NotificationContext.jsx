@@ -69,7 +69,7 @@ export function NotificationProvider({ children }) {
   const danger = dialog?.tone === 'danger';
 
   return (
-    <NotificationContext.Provider value={{ notify, confirm, promptText }}>
+    <NotificationContext.Provider value={{ notify, dismiss, confirm, promptText }}>
       {children}
 
       {/* Toast stack */}
