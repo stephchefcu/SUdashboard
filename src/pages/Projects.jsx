@@ -35,8 +35,7 @@ export default function Projects() {
     setMemberSearch('');
     setForm({
       ...item,
-      assignedMembers: Array.isArray(item.assignedMembers) ? item.assignedMembers : [],
-      tags: Array.isArray(item.tags) ? item.tags.join(', ') : item.tags || ''
+      assignedMembers: Array.isArray(item.assignedMembers) ? item.assignedMembers : []
     });
     setModalOpen(true);
   };
@@ -102,9 +101,6 @@ export default function Projects() {
       progress: parseInt(form.progress) || 0,
       assignedMembers: assigned,
       createdBy: editingItem ? (editingItem.createdBy || currentUser?.id || null) : (currentUser?.id || null),
-      tags: typeof form.tags === 'string'
-        ? form.tags.split(',').map((s) => s.trim()).filter(Boolean)
-        : form.tags || [],
       createdAt: form.createdAt || new Date().toISOString().split('T')[0],
     };
 
@@ -448,10 +444,6 @@ export default function Projects() {
                 );
               })}
             </div>
-          </div>
-          <div className="form-group">
-            <label>Tags (comma-separated)</label>
-            <input className="form-input" value={typeof form.tags === 'string' ? form.tags : (form.tags || []).join(', ')} onChange={(e) => handleChange('tags', e.target.value)} placeholder="planning, design, ..." />
           </div>
           <div className="form-actions">
             <button className="btn-secondary" onClick={() => { setModalOpen(false); resetForm(); }}>Cancel</button>

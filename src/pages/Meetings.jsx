@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import CompletionReportModal from '../components/CompletionReportModal';
@@ -16,38 +16,6 @@ import {
   LuFilter,
   LuUser,
 } from 'react-icons/lu';
-
-// Editable notes field with local state. Persists on blur (not on every
-// keystroke) to avoid a Firestore write per character and cursor-jump races
-// with the real-time snapshot listener.
-function MeetingNotes({ meeting, isOrganizer, onSave }) {
-  const [value, setValue] = useState(meeting.notes || '');
-  const [editing, setEditing] = useState(false);
-
-  useEffect(() => {
-    if (!editing) setValue(meeting.notes || '');
-  }, [meeting.notes, editing]);
-
-  const commit = () => {
-    setEditing(false);
-    if ((meeting.notes || '') !== value) {
-      onSave({ ...meeting, notes: value });
-    }
-  };
-
-  return (
-    <textarea
-      value={value}
-      onChange={(e) => setValue(e.target.value)}
-      onFocus={() => setEditing(true)}
-      onBlur={commit}
-      readOnly={!isOrganizer}
-      placeholder={isOrganizer ? "Type post-meeting notes or action points here..." : "No post-meeting notes recorded yet."}
-      rows={3}
-      style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: isOrganizer ? 'var(--bg-primary)' : 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: '0.85rem', resize: 'vertical', fontFamily: 'inherit' }}
-    />
-  );
-}
 
 export default function Meetings() {
   const navigate = useNavigate();
@@ -67,10 +35,8 @@ export default function Meetings() {
   const [city, setCity] = useState('');
   const [branch, setBranch] = useState('');
   const [location, setLocation] = useState('');
-  const [agenda, setAgenda] = useState('');
   const [attendees, setAttendees] = useState([]);
   const [attendeeSearch, setAttendeeSearch] = useState('');
-  const [notes, setNotes] = useState('');
   const [status, setStatus] = useState('upcoming');
 
   const cityOptions = useMemo(() => {
@@ -117,11 +83,9 @@ export default function Meetings() {
     setEndTime('11:00');
     setCity(currentUser?.city || '');
     setBranch(currentUser?.branch || '');
-    setLocation('Student Union Hall');
-    setAgenda('');
+    setLocation('');
     setAttendees(currentUser?.id ? [currentUser.id] : []);
     setAttendeeSearch('');
-    setNotes('');
     setStatus(currentUser?.isAdmin ? 'upcoming' : 'proposed');
     setShowModal(true);
   };
@@ -138,10 +102,8 @@ export default function Meetings() {
     setCity(m.city || '');
     setBranch(m.branch || '');
     setLocation(m.location || '');
-    setAgenda(m.agenda || '');
     setAttendees(m.attendees || []);
     setAttendeeSearch('');
-    setNotes(m.notes || '');
     setStatus(m.status || 'upcoming');
     setShowModal(true);
   };
@@ -161,12 +123,10 @@ export default function Meetings() {
       city: city.trim(),
       branch: branch.trim(),
       location: location.trim(),
-      agenda: agenda.trim(),
       attendees,
       organizer: editingMeeting ? editingMeeting.organizer : (currentUser?.id || 'admin'),
       proposedBy: editingMeeting ? (editingMeeting.proposedBy || currentUser?.id) : (currentUser?.id || null),
       proposedTo: editingMeeting ? (editingMeeting.proposedTo || currentUser?.reportsTo || null) : (currentUser?.reportsTo || null),
-      notes: notes.trim(),
       status,
     };
 
@@ -238,7 +198,7 @@ export default function Meetings() {
         <div>
           <h1 style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Section Meetings</h1>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '4px' }}>
-            Schedule department syncs, record agendas, and maintain editable post-meeting notes.
+            Schedule department syncs, set rooms, and manage attendees.
           </p>
         </div>
         <button
@@ -360,17 +320,6 @@ export default function Meetings() {
                     </div>
                   </div>
 
-                  {m.agenda && (
-                    <div style={{ marginBottom: '16px', padding: '12px', background: 'var(--bg-secondary)', borderRadius: '8px' }}>
-                      <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <LuFileText /> Agenda
-                      </div>
-                      <p style={{ margin: '0', fontSize: '0.85rem', color: 'var(--text-primary)', whiteSpace: 'pre-line', lineHeight: 1.5 }}>
-                        {m.agenda}
-                      </p>
-                    </div>
-                  )}
-
                   {/* Attendees */}
                   <div style={{ marginBottom: '16px' }}>
                     <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -383,15 +332,6 @@ export default function Meetings() {
                         </span>
                       ))}
                     </div>
-                  </div>
-
-                  {/* Editable Notes */}
-                  <div style={{ marginBottom: '16px' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span>Post-Meeting Notes / Minutes</span>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--accent-start)', fontWeight: 500 }}>Editable</span>
-                    </div>
-                    <MeetingNotes meeting={m} isOrganizer={isOrganizer} onSave={saveMeeting} />
                   </div>
                 </div>
 
@@ -579,26 +519,13 @@ export default function Meetings() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Room / Zoom Link (optional)</label>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Room</label>
                 <input
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder="e.g. SU Hall A or https://zoom.us/..."
                   className="form-input"
                   style={{ width: '100%' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Agenda</label>
-                <textarea
-                  value={agenda}
-                  onChange={(e) => setAgenda(e.target.value)}
-                  placeholder="List discussion points or goals for the meeting..."
-                  rows={3}
-                  className="form-input"
-                  style={{ width: '100%', resize: 'vertical' }}
                 />
               </div>
 
@@ -657,18 +584,6 @@ export default function Meetings() {
                     );
                   })}
                 </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Notes / Minutes (Editable Anytime)</label>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Record post-meeting decisions or action items here..."
-                  rows={3}
-                  className="form-input"
-                  style={{ width: '100%', resize: 'vertical' }}
-                />
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '12px' }}>

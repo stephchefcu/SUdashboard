@@ -420,8 +420,8 @@ export default function MemberProfile() {
               <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{member.name || '—'}</div>
             </div>
             <div>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>Username</div>
-              <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{member.username ? `@${member.username}` : '—'}</div>
+              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>Telegram</div>
+              <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{member.telegram ? `@${String(member.telegram).replace('@', '')}` : '—'}</div>
             </div>
           </div>
 

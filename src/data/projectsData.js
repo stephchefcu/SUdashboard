@@ -8,8 +8,7 @@ const projectsData = [
     dueDate: '2026-09-14',
     progress: 25,
     assignedMembers: ['member-2', 'member-4', 'member-9', 'member-13'],
-    createdAt: '2026-05-01',
-    tags: ['planning', 'logistics', 'freshers', 'engagement']
+    createdAt: '2026-05-01'
   },
   {
     id: 'project-2',
@@ -20,8 +19,7 @@ const projectsData = [
     dueDate: '2026-07-15',
     progress: 67,
     assignedMembers: ['member-3', 'member-6', 'member-11'],
-    createdAt: '2026-04-10',
-    tags: ['budget', 'finance', 'governance']
+    createdAt: '2026-04-10'
   },
   {
     id: 'project-3',
@@ -32,8 +30,7 @@ const projectsData = [
     dueDate: '2026-08-20',
     progress: 33,
     assignedMembers: ['member-7', 'member-12', 'member-5', 'member-10'],
-    createdAt: '2026-05-15',
-    tags: ['welfare', 'campaign', 'mental-health', 'design']
+    createdAt: '2026-05-15'
   },
   {
     id: 'project-4',
@@ -44,8 +41,7 @@ const projectsData = [
     dueDate: '2026-09-28',
     progress: 10,
     assignedMembers: ['member-2', 'member-13', 'member-4'],
-    createdAt: '2026-06-01',
-    tags: ['sports', 'logistics', 'planning']
+    createdAt: '2026-06-01'
   },
   {
     id: 'project-5',
@@ -56,8 +52,7 @@ const projectsData = [
     dueDate: '2026-09-20',
     progress: 5,
     assignedMembers: ['member-1', 'member-4', 'member-9', 'member-10'],
-    createdAt: '2026-06-10',
-    tags: ['culture', 'diversity', 'event', 'planning']
+    createdAt: '2026-06-10'
   },
   {
     id: 'project-6',
@@ -68,8 +63,7 @@ const projectsData = [
     dueDate: '2026-08-01',
     progress: 55,
     assignedMembers: ['member-5', 'member-10', 'member-3'],
-    createdAt: '2026-03-20',
-    tags: ['design', 'tech', 'marketing']
+    createdAt: '2026-03-20'
   },
   {
     id: 'project-7',
@@ -80,8 +74,7 @@ const projectsData = [
     dueDate: '2026-07-10',
     progress: 100,
     assignedMembers: ['member-8', 'member-14'],
-    createdAt: '2026-04-25',
-    tags: ['academic', 'report', 'feedback']
+    createdAt: '2026-04-25'
   },
   {
     id: 'project-8',
@@ -92,8 +85,7 @@ const projectsData = [
     dueDate: '2026-08-30',
     progress: 72,
     assignedMembers: ['member-1', 'member-3', 'member-12'],
-    createdAt: '2026-04-05',
-    tags: ['sustainability', 'campus', 'partnership']
+    createdAt: '2026-04-05'
   },
   {
     id: 'project-9',
@@ -104,8 +96,7 @@ const projectsData = [
     dueDate: '2026-07-25',
     progress: 38,
     assignedMembers: ['member-6', 'member-11', 'member-1'],
-    createdAt: '2026-05-20',
-    tags: ['finance', 'societies', 'budget', 'governance']
+    createdAt: '2026-05-20'
   }
 ];
 
