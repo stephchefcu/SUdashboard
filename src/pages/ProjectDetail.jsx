@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
+import { useNotify } from '../context/NotificationContext';
 import CompletionReportModal from '../components/CompletionReportModal';
 import {
   LuArrowLeft,
@@ -38,6 +39,7 @@ export default function ProjectDetail() {
   const { projectId } = useParams();
   const navigate = useNavigate();
   const { projects = [], members = [], currentUser, saveProject, subscribeTasks, saveTask, deleteTask } = useData();
+  const { confirm } = useNotify();
 
   const project = useMemo(() => projects.find((p) => String(p.id) === String(projectId)), [projects, projectId]);
 
@@ -178,9 +180,13 @@ export default function ProjectDetail() {
   };
 
   const handleDeleteTask = async (t) => {
-    if (window.confirm(`Delete task "${t.title}"?`)) {
-      await deleteTask(projectId, t.id);
-    }
+    const ok = await confirm({
+      title: 'Delete task?',
+      message: `“${t.title}” will be permanently deleted.`,
+      confirmText: 'Delete',
+      tone: 'danger',
+    });
+    if (ok) await deleteTask(projectId, t.id);
   };
 
   const handleDrop = async (e, targetStatus) => {

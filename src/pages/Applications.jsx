@@ -1,8 +1,9 @@
 import { useState, useMemo } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { LuCheck, LuX, LuSearch, LuUserCheck, LuMail, LuCalendarDays } from 'react-icons/lu';
+import { LuCheck, LuX, LuSearch, LuUserCheck, LuMapPin, LuCalendarDays } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
+import { useNotify } from '../context/NotificationContext';
 import { generateId, getInitials } from '../utils/helpers';
 
 export default function Applications() {
@@ -16,23 +17,40 @@ export default function Applications() {
   } = useData();
 
   const navigate = useNavigate();
+  const { notify, promptText } = useNotify();
   const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'approved' | 'rejected' | 'members'
   const [search, setSearch] = useState('');
   const [selectedApp, setSelectedApp] = useState(null);
 
-  // Approval Modal & Form State
+  // Approval Modal & Form State. `approvingApp` is kept separate from
+  // `selectedApp` (the inspect modal) so approving from the table row never
+  // pops the review modal open.
   const [approvalModalOpen, setApprovalModalOpen] = useState(false);
+  const [approvingApp, setApprovingApp] = useState(null);
   const [approvalForm, setApprovalForm] = useState({});
 
+  const closeApprovalModal = () => {
+    setApprovalModalOpen(false);
+    setApprovingApp(null);
+  };
+
   const handleReject = async (app) => {
-    const reason = window.prompt('Optional: add a reason for rejection (the applicant will be emailed). Leave blank to skip.', '');
+    const reason = await promptText({
+      title: `Reject ${app.name || 'applicant'}?`,
+      message: 'Optionally add a reason for rejection (the applicant will be emailed). Leave blank to skip.',
+      placeholder: 'Reason for rejection…',
+      multiline: true,
+      confirmText: 'Reject',
+      cancelText: 'Cancel',
+    });
     if (reason === null) return; // cancelled
     try {
       await rejectApplication(app.id, reason.trim());
       setSelectedApp(null);
+      notify(`${app.name || 'Application'} was rejected.`, 'success');
     } catch (err) {
       console.error('Reject failed:', err);
-      alert('Failed to reject: ' + (err.message || 'Please try again.'));
+      notify('Failed to reject: ' + (err.message || 'Please try again.'), 'error');
     }
   };
 
@@ -55,19 +73,19 @@ export default function Applications() {
       faculty: app.faculty || '',
       skills: app.skills || ''
     });
-    setSelectedApp(app);
+    setApprovingApp(app);
     setApprovalModalOpen(true);
   };
 
   const handleConfirmApproval = async (e) => {
     e.preventDefault();
-    if (!selectedApp) return;
+    if (!approvingApp) return;
 
     // The applicant's uid == their application id (Firebase Auth uid). The
     // approveMember Cloud Function creates the member profile and grants access
     // (sets the `approved` custom claim). Access is impossible before this.
     const memberData = {
-      ...selectedApp,
+      ...approvingApp,
       name: approvalForm.name.trim(),
       email: approvalForm.email.trim(),
       username: approvalForm.username.trim(),
@@ -75,21 +93,21 @@ export default function Applications() {
       role: approvalForm.role || 'Officer',
       phone: approvalForm.phone.trim(),
       faculty: approvalForm.faculty.trim(),
-      reportsTo: approvalForm.reportsTo || selectedApp.reportsTo || null,
+      reportsTo: approvalForm.reportsTo || approvingApp.reportsTo || null,
       skills: approvalForm.skills
         ? approvalForm.skills.split(',').map(s => s.trim()).filter(Boolean)
-        : (Array.isArray(selectedApp.skills) ? selectedApp.skills : []),
-      telegram: selectedApp.telegram || '',
-      city: selectedApp.city || 'Tashkent',
-      branch: selectedApp.branch || 'Main Campus',
-      birthDate: selectedApp.birthDate || '',
-      currentSchool: selectedApp.currentSchool || '',
-      dreamUniversity: selectedApp.dreamUniversity || '',
-      major: selectedApp.major || approvalForm.faculty.trim() || '',
-      interests: Array.isArray(selectedApp.interests) ? selectedApp.interests : [],
-      socialLinks: selectedApp.socialLinks || { linkedin: '', instagram: '' },
-      avatar: selectedApp.avatar || '',
-      joinDate: selectedApp.joinDate || selectedApp.date || new Date().toISOString().split('T')[0],
+        : (Array.isArray(approvingApp.skills) ? approvingApp.skills : []),
+      telegram: approvingApp.telegram || '',
+      city: approvingApp.city || 'Tashkent',
+      branch: approvingApp.branch || 'Main Campus',
+      birthDate: approvingApp.birthDate || '',
+      currentSchool: approvingApp.currentSchool || '',
+      dreamUniversity: approvingApp.dreamUniversity || '',
+      major: approvingApp.major || approvalForm.faculty.trim() || '',
+      interests: Array.isArray(approvingApp.interests) ? approvingApp.interests : [],
+      socialLinks: approvingApp.socialLinks || { linkedin: '', instagram: '' },
+      avatar: approvingApp.avatar || '',
+      joinDate: approvingApp.joinDate || approvingApp.date || new Date().toISOString().split('T')[0],
     };
     // These are set server-side by approveMember; don't send them.
     delete memberData.status;
@@ -98,12 +116,13 @@ export default function Applications() {
     delete memberData.emailLowerCase;
 
     try {
-      await approveMember(selectedApp.id, memberData);
-      setApprovalModalOpen(false);
+      await approveMember(approvingApp.id, memberData);
+      closeApprovalModal();
       setSelectedApp(null);
+      notify(`${memberData.name || 'Applicant'} approved and added to the team.`, 'success');
     } catch (err) {
       console.error('Approval failed:', err);
-      alert('Approval failed: ' + (err.message || 'Please try again.'));
+      notify('Approval failed: ' + (err.message || 'Please try again.'), 'error');
     }
   };
 
@@ -196,10 +215,11 @@ export default function Applications() {
         <table className="admin-table">
           <thead className="admin-table-header">
             <tr>
-              <th>Applicant</th>
-              <th>Email</th>
+              <th>Full Name</th>
+              <th>City</th>
+              <th>Branch</th>
               <th>Department</th>
-              <th>Submitted Date</th>
+              <th>Date</th>
               <th style={{ textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
@@ -222,14 +242,17 @@ export default function Applications() {
                     }}>
                       {app.name ? app.name.charAt(0).toUpperCase() : '?'}
                     </div>
-                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{app.name}</span>
+                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{app.name || '—'}</span>
                   </div>
                 </td>
                 <td>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem' }}>
-                    <LuMail size={12} style={{ color: 'var(--text-muted)' }} />
-                    {app.email}
+                    <LuMapPin size={12} style={{ color: 'var(--text-muted)' }} />
+                    {app.city || '—'}
                   </span>
+                </td>
+                <td>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{app.branch || '—'}</span>
                 </td>
                 <td>
                   <span style={{
@@ -239,7 +262,7 @@ export default function Applications() {
                     borderRadius: '4px',
                     fontWeight: 500
                   }}>
-                    {app.department}
+                    {app.department || '—'}
                   </span>
                 </td>
                 <td>
@@ -253,7 +276,8 @@ export default function Applications() {
                     {app.status === 'pending' && (
                       <>
                         <button
-                          onClick={() => openApproveModal(app)}
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); openApproveModal(app); }}
                           style={{
                             background: 'var(--accent-start)',
                             color: '#ffffff',
@@ -272,7 +296,8 @@ export default function Applications() {
                           <LuCheck size={14} /> Approve
                         </button>
                         <button
-                          onClick={() => handleReject(app)}
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleReject(app); }}
                           style={{
                             background: '#ffffff',
                             color: 'var(--text-secondary)',
@@ -308,7 +333,7 @@ export default function Applications() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan="5" style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
+                <td colSpan="6" style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
                   No applications found in this queue.
                 </td>
               </tr>
@@ -365,9 +390,9 @@ export default function Applications() {
       </div>
       )}
 
-      {/* Inspect Application Modal */}
+      {/* Inspect Application Modal (hidden while the approval modal is open) */}
       <Modal
-        isOpen={!!selectedApp}
+        isOpen={!!selectedApp && !approvalModalOpen}
         onClose={() => setSelectedApp(null)}
         title="Application Review"
       >
@@ -473,7 +498,7 @@ export default function Applications() {
       {/* Pre-filled Approval Member Settings Modal */}
       <Modal
         isOpen={approvalModalOpen}
-        onClose={() => setApprovalModalOpen(false)}
+        onClose={closeApprovalModal}
         title="Approve Member Credentials"
       >
         <div className="modal-body" style={{ maxWidth: '500px' }}>
@@ -533,7 +558,7 @@ export default function Applications() {
           </div>
 
           <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', marginTop: '16px' }}>
-            <button className="btn-secondary" onClick={() => setApprovalModalOpen(false)}>Cancel</button>
+            <button className="btn-secondary" onClick={closeApprovalModal}>Cancel</button>
             <button
               className="btn-primary"
               onClick={handleConfirmApproval}

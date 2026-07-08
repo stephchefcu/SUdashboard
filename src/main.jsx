@@ -5,6 +5,7 @@ import * as Sentry from '@sentry/react'
 import './index.css'
 import App from './App.jsx'
 import { DataProvider } from './context/DataContext.jsx'
+import { NotificationProvider } from './context/NotificationContext.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 
 // Error monitoring — active only when a Sentry DSN is configured.
@@ -21,9 +22,11 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>
       <BrowserRouter>
-        <DataProvider>
-          <App />
-        </DataProvider>
+        <NotificationProvider>
+          <DataProvider>
+            <App />
+          </DataProvider>
+        </NotificationProvider>
       </BrowserRouter>
     </ErrorBoundary>
   </StrictMode>,

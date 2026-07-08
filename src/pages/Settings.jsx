@@ -1,10 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useData } from '../context/DataContext';
+import { useNotify } from '../context/NotificationContext';
 import { LuPlus, LuTrash2, LuSave, LuCheck, LuMapPin, LuBuilding2, LuBriefcase } from 'react-icons/lu';
 import { generateId } from '../utils/helpers';
 
 export default function Settings() {
   const { settings = {}, saveSetting, isCloudConnected, departments = [], saveDepartment, deleteDepartment, members = [] } = useData();
+  const { notify } = useNotify();
 
   const regSettings = useMemo(() => {
     if (settings.registration) return settings.registration;
@@ -49,7 +51,7 @@ export default function Settings() {
       setTimeout(() => setSaved(false), 3000);
     } catch (err) {
       console.error('Failed to save settings:', err);
-      alert('Error saving settings: ' + err.message);
+      notify('Error saving settings: ' + err.message, 'error');
     } finally {
       setSaving(false);
     }

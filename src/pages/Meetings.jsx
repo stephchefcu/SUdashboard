@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
+import { useNotify } from '../context/NotificationContext';
 import CompletionReportModal from '../components/CompletionReportModal';
 import {
   LuPlus,
@@ -20,6 +21,7 @@ import {
 export default function Meetings() {
   const navigate = useNavigate();
   const { meetings = [], members = [], departments = [], settings = {}, currentUser, saveMeeting, deleteMeeting } = useData();
+  const { confirm } = useNotify();
   const [filterSection, setFilterSection] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [showModal, setShowModal] = useState(false);
@@ -134,10 +136,14 @@ export default function Meetings() {
     setShowModal(false);
   };
 
-  const handleDelete = (m) => {
-    if (window.confirm(`Are you sure you want to delete "${m.title}"?`)) {
-      deleteMeeting(m);
-    }
+  const handleDelete = async (m) => {
+    const ok = await confirm({
+      title: 'Delete meeting?',
+      message: `“${m.title}” will be permanently deleted. This can't be undone.`,
+      confirmText: 'Delete',
+      tone: 'danger',
+    });
+    if (ok) deleteMeeting(m);
   };
 
   // Completion report
