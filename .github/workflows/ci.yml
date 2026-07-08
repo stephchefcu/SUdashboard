@@ -5,6 +5,21 @@ on:
   push:
     branches: [main]
 
+# Public client config — these VITE_ values are Firebase web identifiers and are
+# already shipped in the browser bundle, so they are safe to keep in the repo.
+# The only real credential is the FIREBASE_SERVICE_ACCOUNT GitHub secret used by
+# the deploy job below (never commit the service account JSON).
+env:
+  VITE_FIREBASE_API_KEY: AIzaSyBiL8o7-RWA1M-vF3ZB4hZLcUO7wrPN7e0
+  VITE_FIREBASE_AUTH_DOMAIN: su-dashboard-e7250.firebaseapp.com
+  VITE_FIREBASE_PROJECT_ID: su-dashboard-e7250
+  VITE_FIREBASE_STORAGE_BUCKET: su-dashboard-e7250.firebasestorage.app
+  VITE_FIREBASE_MESSAGING_SENDER_ID: "1081014752742"
+  VITE_FIREBASE_APP_ID: 1:1081014752742:web:80ed38314cdc9b0896b227
+  VITE_SENTRY_DSN: https://155e679ff8b3930f024e0d53fb509f7c@o4511692158861312.ingest.de.sentry.io/4511692164497488
+  VITE_RECAPTCHA_SITE_KEY: 6LeaW0gtAAAAAA13hi86nLwAcWBnSIA-1sIBDgCK
+  VITE_TELEGRAM_BOT_USERNAME: student_union_team_bot
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,3 +37,34 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+  # Deploys the built site to Firebase Hosting (live channel) only on a direct
+  # push to main, and only after the build job (lint + test + build) passes.
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Exposed so the deploy step can skip cleanly when the secret isn't set yet
+    # (secrets can't be referenced directly in a step/job `if`).
+    env:
+      HAS_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Deploy to Firebase Hosting
+        if: env.HAS_SERVICE_ACCOUNT == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: su-dashboard-e7250
+          channelId: live
+      - name: Service account not configured
+        if: env.HAS_SERVICE_ACCOUNT != 'true'
+        run: echo "::warning::FIREBASE_SERVICE_ACCOUNT secret is not set — skipping deploy. Add it in repo Settings › Secrets to enable auto-deploy."
