@@ -83,6 +83,14 @@
   --sidebar-collapsed-width: 72px;
   --header-height: 0px;
 
+  /* Global platform scale. The whole desktop UI renders at 80% for a denser
+     look (see body { zoom }). Because zoom shrinks the viewport too, full-height
+     surfaces must be sized to 100% / --app-zoom = 125vh so they still fill the
+     screen. Both live here so the scale is changed in one place, not hard-coded
+     across the stylesheet. The mobile breakpoint resets --app-zoom to 1. */
+  --app-zoom: 0.8;
+  --app-fill-height: 125vh;
+
   /* Transitions */
   --transition-fast: 150ms ease;
   --transition-base: 250ms ease;
@@ -107,14 +115,14 @@ body {
   background: var(--bg-secondary);
   color: var(--text-primary);
   line-height: 1.6;
-  min-height: 125vh; /* 125vh × 0.8 zoom = 100vh visible (fills the screen) */
+  min-height: var(--app-fill-height);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
   /* Global platform scale — renders the whole UI at ~80% for a denser,
      more minimal feel. Uses `zoom` (not transform) so layout still reflows
      and fixed overlays keep covering the viewport. */
-  zoom: 0.8;
+  zoom: var(--app-zoom);
 }
 
 /* No background blobs for ultra clean minimalism */
@@ -205,7 +213,19 @@ input, select, textarea {
 /* ---------- App Layout ---------- */
 .app-layout {
   display: flex;
-  min-height: 125vh; /* 125vh × 0.8 zoom = 100vh visible */
+  min-height: var(--app-fill-height);
+}
+
+/* Shown only at mobile widths (e.g. the header hamburger). The mobile media
+   query flips this to inline-flex. */
+.mobile-only {
+  display: none;
+}
+
+/* Drawer backdrop is mobile-only; hidden on desktop even if a drawer-open state
+   lingers after a resize. */
+.mobile-nav-backdrop {
+  display: none;
 }
 
 .main-content {
@@ -226,7 +246,7 @@ input, select, textarea {
   top: 0;
   left: 0;
   width: var(--sidebar-width);
-  height: 125vh; /* 125vh × 0.8 zoom = 100vh visible */
+  height: var(--app-fill-height);
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border-subtle);
   display: flex;
@@ -1897,25 +1917,46 @@ input, select, textarea {
 }
 
 @media (max-width: 768px) {
-  /* Drop the global 80% shrink on phones so type stays legible at true size. */
+  /* Drop the global 80% shrink on phones so type stays legible at true size.
+     Overriding the two scale variables cascades to the body zoom and every
+     full-height surface (app-layout, sidebar) automatically. */
   body {
-    zoom: 1;
-    min-height: 100vh;
+    --app-zoom: 1;
+    --app-fill-height: 100vh;
   }
-  .app-layout {
-    min-height: 100vh;
-  }
+  /* Sidebar becomes an off-canvas slide-in drawer (with full labels), toggled by
+     the header hamburger; content takes the full width. */
   .sidebar {
-    width: var(--sidebar-collapsed-width);
-    height: 100vh;
+    width: 260px;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    box-shadow: 2px 0 18px rgba(0, 0, 0, 0.18);
+    z-index: 200;
   }
-  .sidebar .sidebar-brand-text,
-  .sidebar .sidebar-item span {
-    display: none;
+  .sidebar.sidebar-mobile-open {
+    transform: translateX(0);
   }
-  .main-content {
-    margin-left: var(--sidebar-collapsed-width);
+  /* Always show labels inside the open drawer, even if the desktop sidebar was
+     left collapsed (inline styles set width/opacity, so override with !important). */
+  .sidebar.sidebar-mobile-open .sidebar-item span,
+  .sidebar.sidebar-mobile-open .sidebar-brand-text {
+    opacity: 1 !important;
+    width: auto !important;
+  }
+  .main-content,
+  .main-content.sidebar-is-collapsed {
+    margin-left: 0;
     padding: var(--space-lg) var(--space-md);
+  }
+  .mobile-nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 150;
+  }
+  .mobile-only {
+    display: inline-flex;
   }
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -2234,7 +2275,7 @@ input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 125vh; /* 125vh × 0.8 zoom = 100vh visible */
+  min-height: var(--app-fill-height);
   background: var(--bg-secondary);
   padding: 24px;
 }
@@ -2348,7 +2389,7 @@ input, select, textarea {
 .split-hero-container {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  min-height: 125vh; /* 125vh × 0.8 zoom = 100vh visible */
+  min-height: var(--app-fill-height);
   width: 100%;
 }
 

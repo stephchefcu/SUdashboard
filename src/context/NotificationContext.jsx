@@ -9,6 +9,7 @@ import { LuCircleCheck, LuCircleX, LuInfo, LuTriangleAlert } from 'react-icons/l
 //   const reason = await promptText({ title: 'Reason', multiline: true });
 const NotificationContext = createContext(null);
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useNotify = () => {
   const ctx = useContext(NotificationContext);
   if (!ctx) throw new Error('useNotify must be used within a NotificationProvider');

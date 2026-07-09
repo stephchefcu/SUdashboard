@@ -22,11 +22,11 @@ let admin, bcrypt;
 try {
   admin = require('../functions/node_modules/firebase-admin');
   bcrypt = require('../functions/node_modules/bcryptjs');
-} catch (e) {
+} catch {
   try {
     admin = require('firebase-admin');
     bcrypt = require('bcryptjs');
-  } catch (e2) {
+  } catch {
     console.error('Please run this script after installing dependencies: cd functions && npm install');
     process.exit(1);
   }

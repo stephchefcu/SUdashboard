@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
+import { clickable } from '../utils/helpers';
 import CompletionReportModal from '../components/CompletionReportModal';
 import {
   LuArrowLeft,
@@ -70,6 +71,8 @@ export default function ProjectDetail() {
     return () => {
       if (unsub) unsub();
     };
+    // subscribeTasks is a stable context callback; re-subscribe only when the project changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
   // Update project progress automatically when tasks change (unless manually overriding right now)
@@ -80,6 +83,8 @@ export default function ProjectDetail() {
     if (project.progress !== autoProgress) {
       saveProject({ ...project, progress: autoProgress }, { silent: true });
     }
+    // saveProject is a stable context callback; deriving progress from tasks/project only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks, project, editingProgress]);
 
   if (!project) {
@@ -220,11 +225,6 @@ export default function ProjectDetail() {
     return found ? found.name : 'Unassigned';
   };
 
-  const getMemberAvatar = (id) => {
-    const found = members.find((m) => m.id === id);
-    return found;
-  };
-
   const tasksByColumn = {
     todo: tasks.filter((t) => t?.status === 'todo'),
     'in-progress': tasks.filter((t) => t?.status === 'in-progress'),
@@ -334,7 +334,7 @@ export default function ProjectDetail() {
               {assignedMembers.map((m) => (
                 <span
                   key={m.id}
-                  onClick={() => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Projects', path: '/app/projects' } } })}
+                  {...clickable(() => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Projects', path: '/app/projects' } } }))}
                   className="hover-card-bg"
                   style={{ fontSize: '0.78rem', padding: '4px 10px', borderRadius: '8px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontWeight: 500, cursor: 'pointer', border: '1px solid var(--border-subtle)' }}
                   title={`View ${m.name}'s Profile`}
@@ -409,7 +409,6 @@ export default function ProjectDetail() {
               {/* Task Cards */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {colTasks.map((t) => {
-                  const memberObj = getMemberAvatar(t.assignedTo);
                   return (
                     <div
                       key={t.id}

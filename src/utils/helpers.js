@@ -42,6 +42,41 @@ export const toList = (v) => (
 );
 
 /**
+ * Spread onto a non-button element (div/span) that acts as a button so it is
+ * keyboard-operable and announced correctly: adds button role, focusability and
+ * Enter/Space activation.  <div {...clickable(() => navigate(to))}>…</div>
+ */
+export const clickable = (onClick) => ({
+  role: 'button',
+  tabIndex: 0,
+  onClick,
+  onKeyDown: (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick?.(e);
+    }
+  },
+});
+
+/** Basic email shape check (trims first). Shared by the registration and edit forms. */
+export const isValidEmail = (email) =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typeof email === 'string' ? email.trim() : '');
+
+/**
+ * Given a values object and a list of `{ key, label }` required fields, return
+ * the labels of the ones that are blank (empty string / null / whitespace, or an
+ * empty array). Pure so the member/profile mandatory-field checks are testable
+ * and identical across the registration, profile-edit and admin Team forms.
+ */
+export const getMissingFields = (values = {}, fields = []) => {
+  const isBlank = (v) => {
+    if (Array.isArray(v)) return v.length === 0;
+    return typeof v === 'string' ? v.trim() === '' : v == null;
+  };
+  return fields.filter(({ key }) => isBlank(values[key])).map(({ label }) => label);
+};
+
+/**
  * Return `value` if it is one of `options`, otherwise fall back to the first
  * option. Guards the controlled-<select> trap: a value that isn't among the
  * <option>s is silently kept in state while the browser shows the first option,

@@ -16,10 +16,10 @@
 let admin;
 try {
   admin = require('../functions/node_modules/firebase-admin');
-} catch (e) {
+} catch {
   try {
     admin = require('firebase-admin');
-  } catch (e2) {
+  } catch {
     console.error('Please run this script after installing dependencies: cd functions && npm install');
     process.exit(1);
   }

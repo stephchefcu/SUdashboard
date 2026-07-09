@@ -15,7 +15,7 @@ import {
   LuShare2,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
-import { getInitials, formatDate, compressImage } from '../utils/helpers';
+import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
 const DEFAULT_ADMIN_FALLBACK = {
@@ -220,32 +220,30 @@ export default function MemberProfile() {
     // don't let a member clear a required field and still save. Validated here
     // (not just via native `required`) so the tag-input fields, selects and
     // avatar are covered too.
-    const t = (v) => (typeof v === 'string' ? v.trim() : v);
-    const requiredText = {
-      'Full Name': t(editForm.name),
-      'Username': t(editForm.username),
-      'Email': t(editForm.email),
-      'Telegram': t(editForm.telegram),
-      'Phone Number': t(editForm.phone),
-      'Birth Date': editForm.birthDate,
-      'Department': t(editForm.department),
-      'Role': t(editForm.role),
-      'City': t(editForm.city),
-      'Branch': t(editForm.branch),
-      'Current School': t(editForm.currentSchool),
-      'Dream University': t(editForm.dreamUniversity),
-      'Major / Faculty': t(editForm.major),
-    };
-    const missing = Object.entries(requiredText).filter(([, v]) => !v).map(([k]) => k);
-    if (!(Array.isArray(editForm.interests) && editForm.interests.length)) missing.push('Interests');
-    if (!(Array.isArray(editForm.skills) && editForm.skills.length)) missing.push('Skills');
-    if (!t(editForm.avatar)) missing.push('Profile Picture');
+    const missing = getMissingFields(editForm, [
+      { key: 'name', label: 'Full Name' },
+      { key: 'username', label: 'Username' },
+      { key: 'email', label: 'Email' },
+      { key: 'telegram', label: 'Telegram' },
+      { key: 'phone', label: 'Phone Number' },
+      { key: 'birthDate', label: 'Birth Date' },
+      { key: 'department', label: 'Department' },
+      { key: 'role', label: 'Role' },
+      { key: 'city', label: 'City' },
+      { key: 'branch', label: 'Branch' },
+      { key: 'currentSchool', label: 'Current School' },
+      { key: 'dreamUniversity', label: 'Dream University' },
+      { key: 'major', label: 'Major / Faculty' },
+      { key: 'interests', label: 'Interests' },
+      { key: 'skills', label: 'Skills' },
+      { key: 'avatar', label: 'Profile Picture' },
+    ]);
 
     if (missing.length > 0) {
       setSaveError(`Please fill in all mandatory fields: ${missing.join(', ')}.`);
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t(editForm.email))) {
+    if (!isValidEmail(editForm.email)) {
       setSaveError('Please enter a valid email address.');
       return;
     }
@@ -549,7 +547,8 @@ export default function MemberProfile() {
                     Reports To (Manager / Lead)
                   </div>
                   <div
-                    onClick={() => navigate(`/app/profile/${reportsTo.id}`, { state: { from: { label: member.name, path: location.pathname } } })}
+                    {...clickable(() => navigate(`/app/profile/${reportsTo.id}`, { state: { from: { label: member.name, path: location.pathname } } }))}
+                    aria-label={`View ${reportsTo.name}'s profile`}
                     className="hover-card-bg"
                     style={{
                       display: 'flex',
@@ -583,7 +582,8 @@ export default function MemberProfile() {
                     {directReports.map((dr) => (
                       <div
                         key={dr.id}
-                        onClick={() => navigate(`/app/profile/${dr.id}`, { state: { from: { label: member.name, path: location.pathname } } })}
+                        {...clickable(() => navigate(`/app/profile/${dr.id}`, { state: { from: { label: member.name, path: location.pathname } } }))}
+                        aria-label={`View ${dr.name}'s profile`}
                         className="hover-card-bg"
                         style={{
                           display: 'flex',
@@ -761,15 +761,18 @@ export default function MemberProfile() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Email Address *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Email Address</label>
                       <input
-                        required
                         type="email"
                         value={editForm.email}
-                        onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                        readOnly
+                        title="Your email is your sign-in address and can't be changed here."
                         className="form-input"
-                        style={{ margin: 0 }}
+                        style={{ margin: 0, background: '#f1f5f9', color: '#64748b', cursor: 'not-allowed' }}
                       />
+                      <span style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '4px', display: 'block' }}>
+                        Sign-in email — can't be changed here.
+                      </span>
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>

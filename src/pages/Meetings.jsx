@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
-import { groupMeetingsByDay } from '../utils/helpers';
+import { groupMeetingsByDay, clickable } from '../utils/helpers';
 import CompletionReportModal from '../components/CompletionReportModal';
 import {
   LuPlus,
@@ -327,7 +327,7 @@ export default function Meetings() {
                       <span>
                         Organizer:{' '}
                         <strong
-                          onClick={() => navigate(`/app/profile/${m.organizer}`, { state: { from: { label: 'Meetings', path: '/app/meetings' } } })}
+                          {...clickable(() => navigate(`/app/profile/${m.organizer}`, { state: { from: { label: 'Meetings', path: '/app/meetings' } } }))}
                           style={{ color: 'var(--accent-start)', cursor: 'pointer', textDecoration: 'underline' }}
                           title="View Organizer Profile"
                         >

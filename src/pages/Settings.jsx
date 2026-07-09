@@ -36,6 +36,8 @@ export default function Settings() {
       setCities(regSettings.cities || []);
       setBranches(regSettings.branches || []);
     }
+    // regSettings is derived from settings, so `settings` is the real trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings]);
 
   const handleSaveAll = async () => {

@@ -6,7 +6,6 @@ import {
   LuCalendarDays,
   LuMegaphone,
   LuChevronsLeft,
-  LuChevronsRight,
   LuUserCheck,
   LuMessageSquare,
   LuLogOut,
@@ -29,12 +28,18 @@ const navItems = [
   { label: 'Settings', icon: <LuSettings />, route: '/app/settings', adminOnly: true },
 ];
 
-export default function Sidebar({ collapsed, onToggle, onSignOut }) {
+export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, onMobileClose }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { applications = [], currentUser } = useData();
 
   const pendingCount = applications.filter((app) => app.status === 'pending').length;
+
+  // Navigate and, on mobile, close the slide-in drawer.
+  const go = (route) => {
+    navigate(route);
+    onMobileClose?.();
+  };
 
   const isActive = (route) => {
     if (route === '/app') return location.pathname === '/app' || location.pathname === '/app/';
@@ -42,7 +47,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
   };
 
   return (
-    <aside className={`sidebar${collapsed ? ' sidebar-collapsed' : ''}`}>
+    <aside className={`sidebar${collapsed ? ' sidebar-collapsed' : ''}${mobileOpen ? ' sidebar-mobile-open' : ''}`}>
       <div className="sidebar-brand" style={{ 
         display: 'flex', 
         flexDirection: collapsed ? 'column' : 'row',
@@ -66,7 +71,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
             flex: collapsed ? 'none' : 1,
             minWidth: 0
           }} 
-          onClick={collapsed ? onToggle : () => navigate('/app')}
+          onClick={collapsed ? onToggle : () => go('/app')}
           title={collapsed ? 'Click logo to expand sidebar' : undefined}
         >
           <img src="/logo.png" alt="Logo" style={{ width: '32px', height: '32px', minWidth: '32px', borderRadius: '6px', flexShrink: 0 }} />
@@ -122,7 +127,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
           <button
             key={item.route}
             className={`sidebar-item${isActive(item.route) ? ' active' : ''}`}
-            onClick={() => navigate(item.route)}
+            onClick={() => go(item.route)}
             title={collapsed ? item.label : undefined}
             style={{ 
               display: 'flex', 

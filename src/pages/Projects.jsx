@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LuSearch, LuPlus, LuTriangleAlert, LuArchive, LuRotateCcw } from 'react-icons/lu';
 import ProjectCard from '../components/ProjectCard';
@@ -69,7 +69,7 @@ export default function Projects() {
 
   const generateId = (prefix) => `${prefix}-${Date.now()}`;
 
-  const isUserAssigned = (p) => {
+  const isUserAssigned = useCallback((p) => {
     if (!p || !currentUser) return false;
     if (currentUser.isAdmin) return true;
     if (p.createdBy === currentUser.id || p.createdBy === currentUser.email || p.createdBy === currentUser.uid) return true;
@@ -85,7 +85,7 @@ export default function Projects() {
       idOrName === currentUser.username ||
       idOrName === currentUser.email
     );
-  };
+  }, [currentUser]);
 
   const isProposer = currentUser && !currentUser.isAdmin;
 
@@ -161,7 +161,7 @@ export default function Projects() {
       const matchesSearch = (p.title || '').toLowerCase().includes(search.toLowerCase());
       return matchesPriority && matchesStatus && matchesSearch;
     });
-  }, [projects, filterPriority, filterStatus, search, viewMode, currentUser]);
+  }, [projects, filterPriority, filterStatus, search, viewMode, isUserAssigned]);
 
   return (
     <div>

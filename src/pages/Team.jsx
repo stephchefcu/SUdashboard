@@ -5,7 +5,7 @@ import TeamCard from '../components/TeamCard';
 import Modal from '../components/Modal';
 import TagInput from '../components/TagInput';
 import { useData } from '../context/DataContext';
-import { getInitials, generateId } from '../utils/helpers';
+import { getInitials, generateId, getMissingFields, isValidEmail } from '../utils/helpers';
 
 export default function Team() {
   const {
@@ -52,13 +52,14 @@ export default function Team() {
   const [editingItem, setEditingItem] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [form, setForm] = useState({});
+  const [formError, setFormError] = useState('');
 
   // Departments Modal & Form State
   const [deptModalOpen, setDeptModalOpen] = useState(false);
   const [editingDept, setEditingDept] = useState(null);
   const [deptNameForm, setDeptNameForm] = useState('');
 
-  const resetForm = () => setForm({});
+  const resetForm = () => { setForm({}); setFormError(''); };
 
   // MEMBER HANDLERS
   const openAdd = () => {
@@ -79,6 +80,7 @@ export default function Team() {
       linkedin: item.socialLinks?.linkedin || '',
       instagram: item.socialLinks?.instagram || ''
     });
+    setFormError('');
     setModalOpen(true);
   };
 
@@ -87,6 +89,27 @@ export default function Team() {
   };
 
   const handleSave = () => {
+    // Structural fields must be present so we never create a broken member
+    // record. (Academic/personal details stay optional here — the member fills
+    // those in via their own profile, which enforces them.)
+    const missing = getMissingFields(form, [
+      { key: 'name', label: 'Name' },
+      { key: 'email', label: 'Email' },
+      { key: 'role', label: 'Role' },
+      { key: 'department', label: 'Department' },
+      { key: 'city', label: 'City' },
+      { key: 'branch', label: 'Branch' },
+    ]);
+    if (missing.length > 0) {
+      setFormError(`Please fill in all required fields: ${missing.join(', ')}.`);
+      return;
+    }
+    if (!isValidEmail(form.email)) {
+      setFormError('Please enter a valid email address.');
+      return;
+    }
+    setFormError('');
+
     const emailPrefix = form.email ? form.email.split('@')[0].trim().toLowerCase() : '';
     const cleanName = (form.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const generatedUsername = emailPrefix || cleanName || 'member';
@@ -479,16 +502,16 @@ export default function Team() {
         <div className="modal-body">
           <div className="form-row">
             <div className="form-group">
-              <label>Name</label>
+              <label>Name *</label>
               <input className="form-input" value={form.name || ''} onChange={(e) => handleChange('name', e.target.value)} placeholder="Full name" />
             </div>
             <div className="form-group">
-              <label>Role</label>
+              <label>Role *</label>
               <input className="form-input" value={form.role || ''} onChange={(e) => handleChange('role', e.target.value)} placeholder="e.g. Events Officer" />
             </div>
           </div>
           <div className="form-group" style={{ marginBottom: '16px' }}>
-            <label>Department</label>
+            <label>Department *</label>
             <select className="form-select" value={form.department || ''} onChange={(e) => handleChange('department', e.target.value)}>
               <option value="">Select department</option>
               {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
@@ -496,7 +519,7 @@ export default function Team() {
           </div>
           <div className="form-row">
             <div className="form-group">
-              <label>Email</label>
+              <label>Email *</label>
               <input className="form-input" type="email" value={form.email || ''} onChange={(e) => handleChange('email', e.target.value)} placeholder="email@university.ac.uk" />
             </div>
             <div className="form-group">
@@ -539,14 +562,14 @@ export default function Team() {
           <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Job & Assignment Details</h4>
           <div className="form-row">
             <div className="form-group">
-              <label>City</label>
+              <label>City *</label>
               <select className="form-select" value={form.city || ''} onChange={(e) => handleChange('city', e.target.value)}>
                 <option value="">Select City</option>
                 {cities.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div className="form-group">
-              <label>Branch</label>
+              <label>Branch *</label>
               <select className="form-select" value={form.branch || ''} onChange={(e) => handleChange('branch', e.target.value)}>
                 <option value="">Select Branch</option>
                 {branches.map((b) => <option key={b} value={b}>{b}</option>)}
@@ -591,6 +614,9 @@ export default function Team() {
               {members.filter((m) => m.id !== form.id).map((m) => <option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
             </select>
           </div>
+          {formError && (
+            <p style={{ color: '#ef4444', fontSize: '0.82rem', fontWeight: 600, margin: '0 0 10px', textAlign: 'right' }}>{formError}</p>
+          )}
           <div className="form-actions">
             <button className="btn-secondary" onClick={() => { setModalOpen(false); resetForm(); }}>Cancel</button>
             <button className="btn-primary" onClick={handleSave}>

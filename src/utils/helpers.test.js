@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay } from './helpers';
+import { getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay, isValidEmail, getMissingFields } from './helpers';
 
 describe('getInitials', () => {
   it('returns ?? for empty/nullish', () => {
@@ -137,6 +137,42 @@ describe('buildApprovedMemberData', () => {
     expect(out.name).toBe('Azamat');
     expect(out.email).toBe('a@a.co');
     expect(out.department).toBe('Operations');
+  });
+});
+
+describe('isValidEmail', () => {
+  it('accepts a normal address (and trims surrounding space)', () => {
+    expect(isValidEmail('a@b.co')).toBe(true);
+    expect(isValidEmail('  behruz@uni.edu  ')).toBe(true);
+  });
+  it('rejects malformed or empty values', () => {
+    expect(isValidEmail('')).toBe(false);
+    expect(isValidEmail('no-at-sign')).toBe(false);
+    expect(isValidEmail('missing@domain')).toBe(false);
+    expect(isValidEmail('a b@c.co')).toBe(false);
+    expect(isValidEmail(null)).toBe(false);
+    expect(isValidEmail(undefined)).toBe(false);
+  });
+});
+
+describe('getMissingFields', () => {
+  const fields = [
+    { key: 'name', label: 'Name' },
+    { key: 'email', label: 'Email' },
+    { key: 'skills', label: 'Skills' },
+  ];
+  it('returns [] when every required field is filled', () => {
+    expect(getMissingFields({ name: 'A', email: 'a@a.co', skills: ['x'] }, fields)).toEqual([]);
+  });
+  it('flags blank strings, whitespace-only strings and empty arrays', () => {
+    expect(getMissingFields({ name: '', email: '   ', skills: [] }, fields))
+      .toEqual(['Name', 'Email', 'Skills']);
+  });
+  it('flags missing/nullish keys', () => {
+    expect(getMissingFields({ name: 'A' }, fields)).toEqual(['Email', 'Skills']);
+  });
+  it('treats a non-empty array as present', () => {
+    expect(getMissingFields({ name: 'A', email: 'a@a.co', skills: ['leadership'] }, fields)).toEqual([]);
   });
 });
 

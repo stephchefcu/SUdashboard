@@ -12,12 +12,6 @@ import {
   query,
   where,
 } from 'firebase/firestore';
-import defaultTeamData from '../data/teamData';
-import defaultProjectsData from '../data/projectsData';
-import {
-  eventsData as defaultEvents,
-  announcementsData as defaultAnnouncements,
-} from '../data/eventsData';
 import { defaultMeetings } from '../data/meetingsData';
 import { defaultTasksByProject } from '../data/tasksData';
 import { generateId } from '../utils/helpers';
@@ -32,24 +26,6 @@ const defaultDepts = [
   { id: 'dept-5', name: 'Welfare', description: 'Dedicated to student well-being, mental health, and support.' },
   { id: 'dept-6', name: 'Academic Affairs', description: 'Represents student voice in academic and faculty boards.' },
   { id: 'dept-7', name: 'General', description: 'General members and flexible volunteer pool.' }
-];
-
-const defaultEventTypes = [
-  { id: 'et-1', name: 'Social' },
-  { id: 'et-2', name: 'Academic' },
-  { id: 'et-3', name: 'Sports' },
-  { id: 'et-4', name: 'Welfare' },
-  { id: 'et-5', name: 'General' }
-];
-
-const defaultApplications = [
-  { id: 'app-1', name: 'Elena Rostova', email: 'elena.r@uni.edu', department: 'Events', reason: 'Passionate about organizing campus festivals and student mixers.', status: 'pending', createdAt: new Date(Date.now() - 3600000 * 2).toISOString() },
-  { id: 'app-2', name: 'Marcus Chen', email: 'm.chen@uni.edu', department: 'Marketing', reason: 'Experienced in graphic design and social media management.', status: 'pending', createdAt: new Date(Date.now() - 3600000 * 5).toISOString() }
-];
-
-const defaultSuggestions = [
-  { id: 'sug-1', name: 'Anonymous Student', email: 'No email provided', topic: 'Welfare', message: 'More quiet study spaces needed in the student union building during exam weeks.', date: new Date(Date.now() - 3600000 * 3).toISOString() },
-  { id: 'sug-2', name: 'Sarah Jenkins', email: 's.jenkins@uni.edu', topic: 'Events', message: 'Would love to see an inter-faculty sports tournament this spring!', date: new Date(Date.now() - 3600000 * 12).toISOString() }
 ];
 
 // Local-storage helpers (module scope: stable identity, no component state).
@@ -171,7 +147,7 @@ export function DataProvider({ children }) {
     }
   }));
   
-  const [loading, setLoading] = useState(false);
+  const [loading] = useState(false);
   const [error, setError] = useState(null);
 
   const [authState, setAuthState] = useState(null);
@@ -289,6 +265,8 @@ export function DataProvider({ children }) {
 
     const res = await registerAccount(payload);
     return res;
+    // Stable helpers (state setters, module-level generateId, saveItem) — intentionally run-once identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const logout = useCallback(async () => {
@@ -521,6 +499,8 @@ export function DataProvider({ children }) {
       console.error('Firestore subscription error (suggestions):', err);
     });
     return () => unsub();
+    // Intentionally granular: re-subscribe only when the user's id/role changes, not on every currentUser identity change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.isAdmin, currentUser?.id]);
 
   // ----- CRUD HELPERS -----
@@ -800,4 +780,5 @@ export function DataProvider({ children }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useData = () => useContext(DataContext);

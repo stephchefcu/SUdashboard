@@ -1,11 +1,12 @@
 import { LuPencil, LuTrash2 } from 'react-icons/lu';
-import { getInitials } from '../utils/helpers';
+import { getInitials, clickable } from '../utils/helpers';
 
 export default function TeamCard({ member, onClick, onEdit, onDelete, onDropMember }) {
   return (
     <div
       className="team-card"
-      onClick={() => onClick?.(member)}
+      {...clickable(() => onClick?.(member))}
+      aria-label={`View ${member.name || 'member'}'s profile`}
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData('text/plain', member.id);

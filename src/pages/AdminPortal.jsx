@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
-import { LuBell } from 'react-icons/lu';
-import { getInitials } from '../utils/helpers';
+import { LuBell, LuMenu } from 'react-icons/lu';
+import { getInitials, clickable } from '../utils/helpers';
 import Sidebar from '../components/Sidebar';
 import { useData } from '../context/DataContext';
 
@@ -29,7 +29,7 @@ export default function AdminPortal() {
     try {
       const saved = localStorage.getItem('su-read-notifications');
       return saved ? JSON.parse(saved) : [];
-    } catch (e) {
+    } catch {
       return [];
     }
   });
@@ -37,7 +37,7 @@ export default function AdminPortal() {
     try {
       const saved = localStorage.getItem('su-cleared-notifications');
       return saved ? JSON.parse(saved) : [];
-    } catch (e) {
+    } catch {
       return [];
     }
   });
@@ -45,13 +45,13 @@ export default function AdminPortal() {
   useEffect(() => {
     try {
       localStorage.setItem('su-read-notifications', JSON.stringify(readIds));
-    } catch (e) {}
+    } catch {}
   }, [readIds]);
 
   useEffect(() => {
     try {
       localStorage.setItem('su-cleared-notifications', JSON.stringify(clearedIds));
-    } catch (e) {}
+    } catch {}
   }, [clearedIds]);
 
   const derivedNotifications = useMemo(() => {
@@ -186,6 +186,7 @@ export default function AdminPortal() {
   }, [showNotifications]);
 
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const handleLogout = async () => {
     try {
@@ -212,12 +213,30 @@ export default function AdminPortal() {
 
   return (
     <div className="app-layout">
-      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} onSignOut={handleLogout} />
+      <Sidebar
+        collapsed={collapsed}
+        onToggle={() => setCollapsed(!collapsed)}
+        onSignOut={handleLogout}
+        mobileOpen={mobileNavOpen}
+        onMobileClose={() => setMobileNavOpen(false)}
+      />
+      {/* Backdrop behind the mobile slide-in drawer */}
+      {mobileNavOpen && (
+        <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />
+      )}
       <main className={`main-content ${collapsed ? 'sidebar-is-collapsed' : ''}`}>
-        
+
         {/* Clean Header Bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '16px', marginBottom: '24px', borderBottom: '1px solid #f1f5f9' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <button
+              className="mobile-only"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation menu"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-primary)', padding: '4px', borderRadius: '8px', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <LuMenu size={24} />
+            </button>
             <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               {currentUser?.name ? `${currentUser.name}'s Workspace` : 'Student Union Workspace'}
             </div>
@@ -316,11 +335,11 @@ export default function AdminPortal() {
                     derivedNotifications.map((n) => (
                       <div
                         key={n.id}
-                        onClick={() => {
+                        {...clickable(() => {
                           markAsRead(n.id);
                           if (n.path) navigate(n.path);
                           setShowNotifications(false);
-                        }}
+                        })}
                         style={{
                           padding: '10px 16px',
                           borderBottom: '1px solid var(--border-subtle)',
@@ -347,7 +366,8 @@ export default function AdminPortal() {
 
             {/* Clickable Profile Badge */}
             <div
-              onClick={() => navigate('/app/profile')}
+              {...clickable(() => navigate('/app/profile'))}
+              aria-label="View your profile"
               style={{
                 display: 'flex',
                 alignItems: 'center',
