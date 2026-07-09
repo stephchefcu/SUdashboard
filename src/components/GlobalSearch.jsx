@@ -14,7 +14,7 @@ const TYPE_META = {
 // Global search across members, projects, events, meetings and announcements.
 // Lives in the header; picking a result navigates to it.
 export default function GlobalSearch() {
-  const { members = [], projects = [], events = [], meetings = [], announcements = [] } = useData();
+  const { members = [], projects = [], events = [], meetings = [], announcements = [], currentUser } = useData();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -25,13 +25,29 @@ export default function GlobalSearch() {
     if (!term) return [];
     const hit = (s) => (s || '').toLowerCase().includes(term);
     const out = [];
+
+    // Don't surface meetings/projects the user can't actually open — otherwise a
+    // result leads to the "Access Denied" screen (projects) or a filtered-empty
+    // list (meetings). Mirrors the visibility checks in ProjectDetail/Meetings.
+    const uid = currentUser?.id;
+    const isAdmin = currentUser?.isAdmin;
+    const canSeeMeeting = (m) => isAdmin ||
+      m.organizer === uid || m.proposedBy === uid ||
+      m.proposedTo === uid || m.proposedTo === currentUser?.email || m.proposedTo === currentUser?.uid ||
+      (Array.isArray(m.attendees) && m.attendees.includes(uid));
+    const canSeeProject = (p) => isAdmin ||
+      p.createdBy === uid || p.createdBy === currentUser?.email || p.createdBy === currentUser?.uid ||
+      p.proposedBy === uid || p.proposedTo === uid ||
+      (Array.isArray(p.assignedMembers) && p.assignedMembers.some((a) =>
+        a === uid || a === currentUser?.uid || a === currentUser?.name || a === currentUser?.username || a === currentUser?.email));
+
     members.forEach((m) => {
       if (m && (hit(m.name) || hit(m.role) || hit(m.department) || hit(m.email))) {
         out.push({ id: m.id, type: 'member', title: m.name, sub: [m.role, m.department].filter(Boolean).join(' · '), to: `/app/profile/${m.id}` });
       }
     });
     projects.forEach((p) => {
-      if (p && (hit(p.title) || hit(p.description))) {
+      if (p && (hit(p.title) || hit(p.description)) && canSeeProject(p)) {
         out.push({ id: p.id, type: 'project', title: p.title, sub: (p.status || '').replace('-', ' '), to: `/app/projects/${p.id}` });
       }
     });
@@ -41,7 +57,7 @@ export default function GlobalSearch() {
       }
     });
     meetings.forEach((m) => {
-      if (m && (hit(m.title) || hit(m.section) || hit(m.location))) {
+      if (m && (hit(m.title) || hit(m.section) || hit(m.location)) && canSeeMeeting(m)) {
         out.push({ id: m.id, type: 'meeting', title: m.title, sub: [m.date, m.section].filter(Boolean).join(' · '), to: '/app/meetings' });
       }
     });
@@ -51,7 +67,7 @@ export default function GlobalSearch() {
       }
     });
     return out.slice(0, 8);
-  }, [q, members, projects, events, meetings, announcements]);
+  }, [q, members, projects, events, meetings, announcements, currentUser]);
 
   const pick = (r) => {
     setQ('');

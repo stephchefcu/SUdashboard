@@ -15,6 +15,19 @@ const SMTP_PASSWORD = defineSecret("SMTP_PASSWORD");
 const TELEGRAM_BOT_TOKEN = defineSecret("TELEGRAM_BOT_TOKEN");
 const TELEGRAM_WEBHOOK_SECRET = defineSecret("TELEGRAM_WEBHOOK_SECRET");
 
+// Messages are sent with parse_mode: "HTML". Callers only ever need simple
+// inline formatting (<b>…</b>), and user-supplied content is entity-escaped
+// upstream. This strips every OTHER tag before sending, so a caller of the
+// notifyTelegram callable can't smuggle a clickable <a href> phishing link (or
+// any other markup) into a message delivered by the org's trusted bot. It only
+// removes tags, so it never double-escapes already-escaped entities.
+const TG_ALLOWED_TAGS = new Set(["b", "strong", "i", "em", "u", "s", "code", "pre"]);
+function sanitizeTgHtml(text) {
+  return String(text == null ? "" : text).replace(/<\/?([a-zA-Z0-9]+)(?:\s[^>]*)?>/g, (tag, name) => (
+    TG_ALLOWED_TAGS.has(name.toLowerCase()) ? tag : ""
+  ));
+}
+
 /** Send a Telegram message to a chat. No-op-safe: never throws to the caller. */
 async function tgSend(chatId, text) {
   if (!chatId) return false;
@@ -27,7 +40,7 @@ async function tgSend(chatId, text) {
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true }),
+      body: JSON.stringify({ chat_id: chatId, text: sanitizeTgHtml(text), parse_mode: "HTML", disable_web_page_preview: true }),
     });
     if (!res.ok) console.warn("tgSend failed:", res.status, await res.text().catch(() => ""));
     return res.ok;
@@ -481,11 +494,19 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
   }
 
   const db = admin.firestore();
-  const uids = new Set(Array.isArray(recipientIds) ? recipientIds.filter(Boolean) : []);
+  const isAdmin = request.auth.token.admin === true;
+
+  // A non-admin can only fan a notice out to the handful of people involved in
+  // the item they just touched (attendees/assignees/manager). Cap the
+  // explicitly-listed recipients so the callable can't be driven as a mass-DM
+  // spam tool; admins (who legitimately broadcast) are exempt.
+  const NON_ADMIN_RECIPIENT_CAP = 40;
+  let requested = Array.isArray(recipientIds) ? recipientIds.filter(Boolean) : [];
+  if (!isAdmin) requested = requested.slice(0, NON_ADMIN_RECIPIENT_CAP);
+  const uids = new Set(requested);
 
   // Broadcasting to *everyone* is limited to admins; a non-admin's "all"
   // request is downgraded to admins-only (needed for normal CRUD notices).
-  const isAdmin = request.auth.token.admin === true;
   const effectiveAudience = (audience === "all" && !isAdmin) ? "admins" : audience;
 
   if (effectiveAudience === "all" || effectiveAudience === "admins") {

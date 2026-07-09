@@ -136,6 +136,14 @@ export default function Meetings() {
       status,
     };
 
+    // Re-arm the 24h reminder when the meeting is actually rescheduled. We keep
+    // the dedup stamp across ordinary edits (title/room/attendees) so those
+    // don't re-send, but a changed date/start time is a new time to remind
+    // about — otherwise the stale stamp suppresses the reminder forever.
+    if (editingMeeting && (editingMeeting.date !== date || editingMeeting.startTime !== startTime)) {
+      delete meetingData.reminder24hSentAt;
+    }
+
     saveMeeting(meetingData);
     setShowModal(false);
   };

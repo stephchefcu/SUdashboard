@@ -32,13 +32,13 @@ export default function CalendarView() {
   const allItems = useMemo(() => {
     const out = [];
     events.forEach((e) => {
-      if (e?.date) out.push({ id: e.id, type: 'event', title: e.title, date: e.date, time: e.time, category: e.category, location: e.location, to: '/app/events', mine: myIds.includes(e.organizer) });
+      if (e?.date) out.push({ id: e.id, type: 'event', title: e.title, date: e.date, time: e.time, category: e.category, color: TYPES.event.color, location: e.location, to: '/app/events', mine: myIds.includes(e.organizer) || (Array.isArray(e.assignedMembers) && e.assignedMembers.some((a) => myIds.includes(a))) });
     });
     meetings.forEach((m) => {
-      if (m?.date) out.push({ id: m.id, type: 'meeting', title: m.title, date: m.date, time: m.startTime, category: 'meeting', location: m.location, to: '/app/meetings', mine: myIds.includes(m.organizer) || (Array.isArray(m.attendees) && m.attendees.some((a) => myIds.includes(a))) });
+      if (m?.date) out.push({ id: m.id, type: 'meeting', title: m.title, date: m.date, time: m.startTime, category: 'meeting', color: TYPES.meeting.color, location: m.location, to: '/app/meetings', mine: myIds.includes(m.organizer) || (Array.isArray(m.attendees) && m.attendees.some((a) => myIds.includes(a))) });
     });
     projects.forEach((p) => {
-      if (p?.dueDate) out.push({ id: p.id, type: 'deadline', title: p.title, date: p.dueDate, category: 'deadline', to: `/app/projects/${p.id}`, mine: myIds.includes(p.createdBy) || (Array.isArray(p.assignedMembers) && p.assignedMembers.some((a) => myIds.includes(a))) });
+      if (p?.dueDate) out.push({ id: p.id, type: 'deadline', title: p.title, date: p.dueDate, category: 'deadline', color: TYPES.deadline.color, to: `/app/projects/${p.id}`, mine: myIds.includes(p.createdBy) || (Array.isArray(p.assignedMembers) && p.assignedMembers.some((a) => myIds.includes(a))) });
     });
     return out;
   }, [events, meetings, projects, myIds]);

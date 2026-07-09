@@ -80,7 +80,7 @@ export default function Calendar({ events = [], onDateClick, selectedDate }) {
                 key={idx}
                 className="calendar-event-dot"
                 style={{
-                  background: categoryColors[ev.category] || '#6366f1',
+                  background: ev.color || categoryColors[ev.category] || '#6366f1',
                 }}
               />
             ))}
