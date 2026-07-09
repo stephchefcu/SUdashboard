@@ -15,7 +15,7 @@ import {
   LuShare2,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
-import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable } from '../utils/helpers';
+import { getInitials, formatDate, compressImage, getMissingFields, clickable } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
 const DEFAULT_ADMIN_FALLBACK = {
@@ -220,10 +220,12 @@ export default function MemberProfile() {
     // don't let a member clear a required field and still save. Validated here
     // (not just via native `required`) so the tag-input fields, selects and
     // avatar are covered too.
+    // Email is intentionally omitted — it's the read-only sign-in address, so
+    // validating (and potentially blocking on) a value the user can't edit would
+    // trap anyone whose stored email is legacy/malformed.
     const missing = getMissingFields(editForm, [
       { key: 'name', label: 'Full Name' },
       { key: 'username', label: 'Username' },
-      { key: 'email', label: 'Email' },
       { key: 'telegram', label: 'Telegram' },
       { key: 'phone', label: 'Phone Number' },
       { key: 'birthDate', label: 'Birth Date' },
@@ -241,10 +243,6 @@ export default function MemberProfile() {
 
     if (missing.length > 0) {
       setSaveError(`Please fill in all mandatory fields: ${missing.join(', ')}.`);
-      return;
-    }
-    if (!isValidEmail(editForm.email)) {
-      setSaveError('Please enter a valid email address.');
       return;
     }
 
