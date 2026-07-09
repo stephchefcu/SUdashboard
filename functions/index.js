@@ -527,7 +527,10 @@ exports.weeklyDigest = onSchedule(
         !["archived", "done"].includes((p.status || "").toLowerCase()) &&
         Array.isArray(p.assignedMembers) && p.assignedMembers.some((a) => ids.includes(a)));
 
-      if (myMeetings.length === 0 && myDeadlines.length === 0 && events.length === 0) return;
+      // Only email members who have something of their OWN this week (a meeting
+      // or a deadline). Community events are still listed for context below, but
+      // don't by themselves trigger a digest to everyone.
+      if (myMeetings.length === 0 && myDeadlines.length === 0) return;
 
       const bodyHtml =
         `<p style="margin:0 0 14px;">Here's your week ahead at the Student Union.</p>` +
