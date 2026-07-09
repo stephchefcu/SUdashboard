@@ -142,21 +142,10 @@ export default function Team() {
     setDeleteConfirm(null);
   };
 
-  const handleDropMemberOnMember = (draggedId, targetId) => {
-    const dragged = members.find((m) => m.id === draggedId);
-    const target = members.find((m) => m.id === targetId);
-    if (dragged && target && dragged.id !== target.id) {
-      const updated = {
-        ...dragged,
-        reportsTo: target.id
-      };
-      saveMemberCtx(updated);
-    }
-  };
-
-  // Org-chart reassignment: set `dragged`'s manager to `targetId` (null = make
-  // top-level). Cycle-safe — refuses to make someone report to one of their own
-  // reports, which would orphan a whole branch off-screen.
+  // Reassign `dragged`'s manager to `targetId` (null = make top-level). Cycle-
+  // safe — refuses to make someone report to one of their own reports, which
+  // would orphan a whole branch off-screen. Shared by the Grid drag and the Org
+  // Chart drag.
   const handleReassignManager = (draggedId, targetId) => {
     const dragged = members.find((m) => m.id === draggedId);
     if (!dragged || draggedId === targetId) return;
@@ -253,6 +242,30 @@ export default function Team() {
       return (a.name || '').localeCompare(b.name || '');
     });
   }, [filtered]);
+
+  // Descendants of the member being edited — excluded from the "Reports To"
+  // options so an admin can't pick a report as a manager and create a cycle
+  // (which would hide a whole branch of the org chart).
+  const reportsToDescendants = useMemo(() => {
+    const id = form.id;
+    if (!id) return new Set();
+    const childrenOf = new Map();
+    members.forEach((m) => {
+      if (m?.reportsTo) {
+        if (!childrenOf.has(m.reportsTo)) childrenOf.set(m.reportsTo, []);
+        childrenOf.get(m.reportsTo).push(m.id);
+      }
+    });
+    const acc = new Set();
+    const stack = [...(childrenOf.get(id) || [])];
+    while (stack.length) {
+      const cur = stack.pop();
+      if (acc.has(cur)) continue;
+      acc.add(cur);
+      (childrenOf.get(cur) || []).forEach((c) => stack.push(c));
+    }
+    return acc;
+  }, [members, form.id]);
 
   return (
     <div>
@@ -526,7 +539,7 @@ export default function Team() {
               onEdit={(currentUser?.isAdmin || currentUser?.id === member.id) ? openEdit : undefined}
               onDelete={currentUser?.isAdmin ? setDeleteConfirm : undefined}
               onClick={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
-              onDropMember={currentUser?.isAdmin ? handleDropMemberOnMember : undefined}
+              onDropMember={currentUser?.isAdmin ? handleReassignManager : undefined}
               style={{ animationDelay: `${i * 60}ms` }}
             />
           ))}
@@ -651,7 +664,7 @@ export default function Team() {
             <label>Reports To (Member ID)</label>
             <select className="form-select" value={form.reportsTo || ''} onChange={(e) => handleChange('reportsTo', e.target.value)}>
               <option value="">None (Top level)</option>
-              {members.filter((m) => m.id !== form.id).map((m) => <option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
+              {members.filter((m) => m.id !== form.id && !reportsToDescendants.has(m.id)).map((m) => <option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
             </select>
           </div>
           {formError && (

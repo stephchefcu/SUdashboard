@@ -914,8 +914,15 @@ export default function MemberProfile() {
                         value={editForm.role}
                         onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
                         className="form-input"
-                        style={{ margin: 0 }}
+                        style={{ margin: 0, ...(currentUser?.isAdmin ? {} : { background: 'var(--bg-secondary)', cursor: 'not-allowed' }) }}
+                        disabled={!currentUser?.isAdmin}
+                        title={currentUser?.isAdmin ? undefined : 'Only an admin can change your role'}
                       />
+                      {!currentUser?.isAdmin && (
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
+                          Set by an administrator.
+                        </span>
+                      )}
                     </div>
                   </div>
 

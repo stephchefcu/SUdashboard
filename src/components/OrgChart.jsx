@@ -84,7 +84,13 @@ export default function OrgChart({ members = [], currentUser, onOpenProfile, onR
 
   const totalPlaced = members.filter((m) => m && m.id).length;
 
-  const renderNode = (member) => {
+  // `seen` tracks the ancestors on the current branch so a corrupt reportsTo
+  // cycle (A→B→A) stops rather than recursing until the stack overflows and
+  // takes down the whole page. A member can only have one parent, so a copy
+  // per branch is correct and cheap at team sizes.
+  const renderNode = (member, seen) => {
+    if (seen.has(member.id)) return null;
+    const nextSeen = new Set(seen).add(member.id);
     const kids = childrenOf.get(member.id) || [];
     const isDragging = dragId === member.id;
     const isValidTarget = canDrop(member.id);
@@ -120,7 +126,7 @@ export default function OrgChart({ members = [], currentUser, onOpenProfile, onR
             </div>
           </div>
         </div>
-        {kids.length > 0 && <ul>{kids.map(renderNode)}</ul>}
+        {kids.length > 0 && <ul>{kids.map((k) => renderNode(k, nextSeen))}</ul>}
       </li>
     );
   };
@@ -156,7 +162,7 @@ export default function OrgChart({ members = [], currentUser, onOpenProfile, onR
       </div>
       <div className="org-scroll">
         <div className="org-tree">
-          <ul>{roots.map(renderNode)}</ul>
+          <ul>{roots.map((r) => renderNode(r, new Set()))}</ul>
         </div>
       </div>
     </div>

@@ -75,9 +75,12 @@ export default function ProjectDetail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
-  // Update project progress automatically when tasks change (unless manually overriding right now)
+  // Update project progress automatically when tasks change — unless the admin
+  // is editing it right now, or has pinned a manual override (progressManual).
+  // Without the manual guard, a manual value was recomputed away the moment the
+  // effect re-ran, so the override never stuck for projects that have tasks.
   useEffect(() => {
-    if (!project || tasks.length === 0 || editingProgress) return;
+    if (!project || tasks.length === 0 || editingProgress || project.progressManual) return;
     const doneCount = tasks.filter((t) => t.status === 'done').length;
     const autoProgress = Math.round((doneCount / tasks.length) * 100);
     if (project.progress !== autoProgress) {
@@ -208,7 +211,18 @@ export default function ProjectDetail() {
   };
 
   const handleSaveManualProgress = () => {
-    saveProject({ ...project, progress: Math.min(100, Math.max(0, parseInt(manualProgress) || 0)) });
+    // Pin the value: progressManual stops the auto-calc from overwriting it.
+    saveProject(
+      { ...project, progress: Math.min(100, Math.max(0, parseInt(manualProgress) || 0)), progressManual: true },
+      { silent: true },
+    );
+    setEditingProgress(false);
+  };
+
+  // Revert to task-driven progress: clear the manual pin and recompute now.
+  const handleUseAutoProgress = () => {
+    const auto = tasks.length ? Math.round((tasks.filter((t) => t.status === 'done').length / tasks.length) * 100) : 0;
+    saveProject({ ...project, progress: auto, progressManual: false }, { silent: true });
     setEditingProgress(false);
   };
 
@@ -306,6 +320,15 @@ export default function ProjectDetail() {
                 >
                   Save
                 </button>
+                {project.progressManual && (
+                  <button
+                    onClick={handleUseAutoProgress}
+                    title="Resume task-based auto progress"
+                    style={{ padding: '4px 8px', borderRadius: '6px', background: 'var(--bg-primary)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)', fontSize: '0.75rem', cursor: 'pointer' }}
+                  >
+                    Auto
+                  </button>
+                )}
                 <button
                   onClick={() => setEditingProgress(false)}
                   style={{ padding: '4px 8px', borderRadius: '6px', background: 'var(--bg-primary)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)', fontSize: '0.75rem', cursor: 'pointer' }}
@@ -319,7 +342,7 @@ export default function ProjectDetail() {
               </div>
             )}
             <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginTop: '6px' }}>
-              Auto-calculated from task completion ratio (or manual override).
+              {project.progressManual ? 'Manually set (task auto-calc paused).' : 'Auto-calculated from task completion ratio.'}
             </span>
           </div>
         </div>

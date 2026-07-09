@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useMemo, useCallback } 
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount } from '../firebase/auth';
 import { notifyTelegram, connectTelegram as connectTelegramFn } from '../firebase/telegram';
+import { useNotify } from './NotificationContext';
 import {
   collection,
   collectionGroup,
@@ -121,6 +122,11 @@ const buildTelegramNotice = (colName, item = {}, action = 'updated') => {
 };
 
 export function DataProvider({ children }) {
+  // Surface write failures (permission-denied, validation, quota) instead of
+  // swallowing them: without this, a rejected setDoc left the optimistic local
+  // update on screen as a fake "success" that silently reverted on next sync.
+  const { notify } = useNotify();
+
   const [members, setMembers] = useState(() => {
     const loaded = isFirebaseConfigured ? [] : getLocal('su-members', []);
     return loaded.map(m => {
@@ -525,6 +531,12 @@ export function DataProvider({ children }) {
         await setDoc(doc(db, colName, String(item.id)), item);
       } catch (err) {
         console.warn(`Background Firestore save warning (${colName}):`, err);
+        notify(
+          err?.code === 'permission-denied'
+            ? "You don't have permission to make that change."
+            : 'Could not save your change. Please check your connection and try again.',
+          'error',
+        );
       }
       // Telegram DM to the people involved (fire-and-forget). `silent` skips
       // noisy internal writes such as automatic progress recalculation.
@@ -533,7 +545,7 @@ export function DataProvider({ children }) {
         if (notice) notifyTelegram(notice);
       }
     }
-  }, []);
+  }, [notify]);
 
   const deleteItem = useCallback(async (colName, itemOrId, localSetter) => {
     const id = typeof itemOrId === 'object' ? itemOrId.id : itemOrId;
@@ -547,13 +559,19 @@ export function DataProvider({ children }) {
         await deleteDoc(doc(db, colName, String(id)));
       } catch (err) {
         console.warn(`Background Firestore delete warning (${colName}):`, err);
+        notify(
+          err?.code === 'permission-denied'
+            ? "You don't have permission to delete that."
+            : 'Could not delete. Please check your connection and try again.',
+          'error',
+        );
       }
       if (typeof itemOrId === 'object') {
         const notice = buildTelegramNotice(colName, itemOrId, 'deleted');
         if (notice) notifyTelegram(notice);
       }
     }
-  }, []);
+  }, [notify]);
 
   const saveMember = useCallback((m) => saveItem('members', m, setMembers), [saveItem]);
   const deleteMember = useCallback((m) => deleteItem('members', m, setMembers), [deleteItem]);
