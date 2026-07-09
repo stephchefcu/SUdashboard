@@ -127,11 +127,14 @@ function emailShell({ heading, bodyHtml, ctaText, ctaUrl }) {
  * Runs on a schedule (rather than a Firestore trigger) because this project's
  * Firestore lives in a region where event-triggered functions aren't
  * available; a scheduled function runs in us-central1 and reaches Firestore
- * cross-region via the Admin SDK. A directory picker tolerates minutes of lag.
+ * cross-region via the Admin SDK. This is a fast reconcile (every minute) that
+ * catches members added/edited/removed via client writes (e.g. Team → Add
+ * Member); approveMember writes the directory entry inline so approvals show up
+ * with no wait at all.
  *
  * Note: uses a single batch (500-write limit); fine for this org's size.
  */
-exports.syncDirectory = onSchedule("every 30 minutes", async () => {
+exports.syncDirectory = onSchedule("every 1 minutes", async () => {
   const db = admin.firestore();
   const [membersSnap, directorySnap] = await Promise.all([
     db.collection("members").get(),
@@ -233,6 +236,15 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] },
     admin.auth().setCustomUserClaims(uid, { approved: true, admin: isAdmin }),
     db.collection("applications").doc(uid).set({ status: "approved" }, { merge: true }),
     db.collection("members").doc(uid).get(),
+    // Mirror into the public directory inline so the newly-approved member is
+    // immediately selectable as a "reports to" manager on the registration page,
+    // without waiting for the periodic syncDirectory reconcile.
+    db.collection("directory").doc(uid).set({
+      id: uid,
+      name: memberDoc.name || "",
+      role,
+      department: memberDoc.department || "General",
+    }),
   ]);
 
   // Notify the applicant: email always; Telegram only if they've already linked
