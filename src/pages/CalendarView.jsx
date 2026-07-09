@@ -15,28 +15,40 @@ function sameDay(a, b) {
 }
 
 // Unified calendar: events + meetings + project deadlines in one month view,
-// with per-type filters and a panel listing the selected day's items.
+// with a personal ("My calendar") scope, per-type filters and a day panel.
 export default function CalendarView() {
-  const { events = [], meetings = [], projects = [] } = useData();
+  const { events = [], meetings = [], projects = [], currentUser } = useData();
   const navigate = useNavigate();
+  const [scope, setScope] = useState('mine'); // 'mine' | 'all'
   const [filters, setFilters] = useState({ event: true, meeting: true, deadline: true });
   const [selectedDate, setSelectedDate] = useState(new Date());
+
+  // Ids this member might be referenced by (id/uid/name/username).
+  const myIds = useMemo(
+    () => [currentUser?.id, currentUser?.uid, currentUser?.name, currentUser?.username].filter(Boolean),
+    [currentUser]
+  );
 
   const allItems = useMemo(() => {
     const out = [];
     events.forEach((e) => {
-      if (e?.date) out.push({ id: e.id, type: 'event', title: e.title, date: e.date, time: e.time, category: e.category, location: e.location, to: '/app/events' });
+      if (e?.date) out.push({ id: e.id, type: 'event', title: e.title, date: e.date, time: e.time, category: e.category, location: e.location, to: '/app/events', mine: myIds.includes(e.organizer) });
     });
     meetings.forEach((m) => {
-      if (m?.date) out.push({ id: m.id, type: 'meeting', title: m.title, date: m.date, time: m.startTime, category: 'meeting', location: m.location, to: '/app/meetings' });
+      if (m?.date) out.push({ id: m.id, type: 'meeting', title: m.title, date: m.date, time: m.startTime, category: 'meeting', location: m.location, to: '/app/meetings', mine: myIds.includes(m.organizer) || (Array.isArray(m.attendees) && m.attendees.some((a) => myIds.includes(a))) });
     });
     projects.forEach((p) => {
-      if (p?.dueDate) out.push({ id: p.id, type: 'deadline', title: p.title, date: p.dueDate, category: 'deadline', to: `/app/projects/${p.id}` });
+      if (p?.dueDate) out.push({ id: p.id, type: 'deadline', title: p.title, date: p.dueDate, category: 'deadline', to: `/app/projects/${p.id}`, mine: myIds.includes(p.createdBy) || (Array.isArray(p.assignedMembers) && p.assignedMembers.some((a) => myIds.includes(a))) });
     });
     return out;
-  }, [events, meetings, projects]);
+  }, [events, meetings, projects, myIds]);
 
-  const visibleItems = useMemo(() => allItems.filter((i) => filters[i.type]), [allItems, filters]);
+  const scopedItems = useMemo(
+    () => (scope === 'mine' ? allItems.filter((i) => i.mine) : allItems),
+    [allItems, scope]
+  );
+
+  const visibleItems = useMemo(() => scopedItems.filter((i) => filters[i.type]), [scopedItems, filters]);
 
   const dayItems = useMemo(
     () => visibleItems
@@ -49,9 +61,15 @@ export default function CalendarView() {
 
   return (
     <div style={{ animation: 'fadeIn 0.3s ease' }}>
-      <div className="page-header" style={{ marginBottom: 'var(--space-lg)' }}>
+      <div className="page-header" style={{ marginBottom: 'var(--space-md)' }}>
         <h1>Calendar</h1>
         <p>Events, meetings and project deadlines in one place.</p>
+      </div>
+
+      {/* Scope: My calendar vs everyone's */}
+      <div className="view-toggle" style={{ marginBottom: 'var(--space-md)', display: 'inline-flex' }}>
+        <button className={`view-toggle-btn ${scope === 'mine' ? 'active' : ''}`} onClick={() => setScope('mine')}>My calendar</button>
+        <button className={`view-toggle-btn ${scope === 'all' ? 'active' : ''}`} onClick={() => setScope('all')}>All</button>
       </div>
 
       {/* Type filters */}
@@ -65,10 +83,10 @@ export default function CalendarView() {
               onClick={() => toggle(key)}
               aria-pressed={on}
               style={{
-                display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '7px 14px', borderRadius: '999px',
+                display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 12px', borderRadius: '999px',
                 border: `1.5px solid ${on ? meta.color : 'var(--border-subtle)'}`,
                 background: on ? `${meta.color}14` : 'transparent',
-                color: on ? meta.color : 'var(--text-muted)', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer',
+                color: on ? meta.color : 'var(--text-muted)', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer',
               }}
             >
               <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: meta.color, opacity: on ? 1 : 0.4 }} />
@@ -78,10 +96,10 @@ export default function CalendarView() {
         })}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 'var(--space-lg)', alignItems: 'start' }}>
+      {/* Compact calendar (left, capped width) + selected-day panel (right) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 360px) 1fr', gap: 'var(--space-lg)', alignItems: 'start' }}>
         <Calendar events={visibleItems} onDateClick={setSelectedDate} selectedDate={selectedDate} />
 
-        {/* Selected-day panel */}
         <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '20px' }}>
           <h3 style={{ fontSize: '0.98rem', fontWeight: 650, margin: '0 0 14px', color: 'var(--text-primary)' }}>
             {selectedDate.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
@@ -106,7 +124,9 @@ export default function CalendarView() {
               ))}
             </div>
           ) : (
-            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', padding: '12px 0' }}>Nothing scheduled for this day.</div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', padding: '12px 0' }}>
+              {scope === 'mine' ? "Nothing of yours on this day." : 'Nothing scheduled for this day.'}
+            </div>
           )}
         </div>
       </div>
