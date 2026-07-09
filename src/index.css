@@ -222,6 +222,11 @@ input, select, textarea {
   display: none;
 }
 
+/* Shown only on desktop (e.g. the header global search); hidden on phones. */
+.desktop-only {
+  display: flex;
+}
+
 /* Drawer backdrop is mobile-only; hidden on desktop even if a drawer-open state
    lingers after a resize. */
 .mobile-nav-backdrop {
@@ -1957,6 +1962,9 @@ input, select, textarea {
   }
   .mobile-only {
     display: inline-flex;
+  }
+  .desktop-only {
+    display: none;
   }
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);

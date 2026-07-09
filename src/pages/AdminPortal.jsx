@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { LuBell, LuMenu } from 'react-icons/lu';
 import { getInitials, clickable } from '../utils/helpers';
 import Sidebar from '../components/Sidebar';
+import GlobalSearch from '../components/GlobalSearch';
 import { useData } from '../context/DataContext';
 
 // Lazy-load route pages so they are code-split out of the initial bundle.
@@ -15,6 +16,7 @@ const Applications = lazy(() => import('./Applications'));
 const Suggestions = lazy(() => import('./Suggestions'));
 const MemberProfile = lazy(() => import('./MemberProfile'));
 const Meetings = lazy(() => import('./Meetings'));
+const CalendarView = lazy(() => import('./CalendarView'));
 const ProjectDetail = lazy(() => import('./ProjectDetail'));
 const Settings = lazy(() => import('./Settings'));
 const Analytics = lazy(() => import('./Analytics'));
@@ -241,7 +243,12 @@ export default function AdminPortal() {
               {currentUser?.name ? `${currentUser.name}'s Workspace` : 'Student Union Workspace'}
             </div>
           </div>
-          
+
+          {/* Global search (hidden on phones to keep the header uncluttered) */}
+          <div className="desktop-only" style={{ flex: 1, justifyContent: 'center', padding: '0 16px', minWidth: 0 }}>
+            <GlobalSearch />
+          </div>
+
           {/* Header Right Actions */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             {/* Notification Button and dropdown */}
@@ -420,6 +427,7 @@ export default function AdminPortal() {
             <Route path="projects/:projectId" element={<ProjectDetail />} />
             <Route path="events" element={<Events />} />
             <Route path="meetings" element={<Meetings />} />
+            <Route path="calendar" element={<CalendarView />} />
             <Route path="announcements" element={<Announcements />} />
             <Route path="applications" element={currentUser?.isAdmin ? <Applications /> : <Navigate to="" replace />} />
             <Route path="suggestions" element={<Suggestions />} />

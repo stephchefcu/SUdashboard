@@ -4,6 +4,7 @@ import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, app
 import { notifyTelegram, connectTelegram as connectTelegramFn } from '../firebase/telegram';
 import {
   collection,
+  collectionGroup,
   doc,
   setDoc,
   deleteDoc,
@@ -668,6 +669,52 @@ export function DataProvider({ children }) {
     }
   }, []);
 
+  // Every task assigned to `uid` across all projects (for the "My Work" view).
+  // Uses a collection-group query, so it needs the collection-group `tasks`
+  // rule + the assignedTo index (see firestore.rules / firestore.indexes.json).
+  // Fails safe: if the index is still building or rules deny, returns [].
+  const subscribeMyTasks = useCallback((uid, callback) => {
+    if (!uid || !isFirebaseConfigured || !db) { callback([]); return () => {}; }
+    try {
+      const q = query(collectionGroup(db, 'tasks'), where('assignedTo', '==', uid));
+      return onSnapshot(q, (snap) => {
+        callback(snap.docs.map((d) => ({ ...d.data(), id: d.id, projectId: d.ref.parent.parent?.id })));
+      }, (err) => {
+        console.warn('subscribeMyTasks failed (task index/rules may be pending):', err.message);
+        callback([]);
+      });
+    } catch (err) {
+      console.warn('subscribeMyTasks error:', err);
+      callback([]);
+      return () => {};
+    }
+  }, []);
+
+  // Announcement read receipts: each member writes a doc keyed by their uid into
+  // the announcement's `reads` subcollection when they view it.
+  const markAnnouncementRead = useCallback(async (announcementId, uid) => {
+    if (!announcementId || !uid || !isFirebaseConfigured || !db) return;
+    try {
+      await setDoc(
+        doc(db, 'announcements', String(announcementId), 'reads', String(uid)),
+        { uid: String(uid), readAt: new Date().toISOString() },
+        { merge: true },
+      );
+    } catch (err) {
+      console.warn('markAnnouncementRead failed:', err.message);
+    }
+  }, []);
+
+  // Live list of member uids who have read a given announcement (admin "seen by").
+  const subscribeAnnouncementReads = useCallback((announcementId, callback) => {
+    if (!announcementId || !isFirebaseConfigured || !db) { callback([]); return () => {}; }
+    return onSnapshot(
+      collection(db, 'announcements', String(announcementId), 'reads'),
+      (snap) => callback(snap.docs.map((d) => d.id)),
+      (err) => { console.warn('announcement reads subscription failed:', err.message); callback([]); },
+    );
+  }, []);
+
   const batchUpdateItems = useCallback(async (colName, itemsToUpdate, localSetter) => {
     if (!itemsToUpdate || itemsToUpdate.length === 0) return;
     if (isFirebaseConfigured && db) {
@@ -748,6 +795,9 @@ export function DataProvider({ children }) {
     subscribeTasks,
     saveTask,
     deleteTask,
+    subscribeMyTasks,
+    markAnnouncementRead,
+    subscribeAnnouncementReads,
     batchUpdateMembers,
     batchUpdateEvents,
     currentUser,
@@ -769,7 +819,8 @@ export function DataProvider({ children }) {
     saveAnnouncement, deleteAnnouncement, saveDepartment, deleteDepartment,
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
-    subscribeTasks, saveTask, deleteTask, batchUpdateMembers, batchUpdateEvents,
+    subscribeTasks, saveTask, deleteTask, subscribeMyTasks, markAnnouncementRead, subscribeAnnouncementReads,
+    batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword, connectTelegram,
   ]);
 

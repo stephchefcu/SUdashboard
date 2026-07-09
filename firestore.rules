@@ -100,6 +100,13 @@ service cloud.firestore {
         allow write: if isApproved();
       }
     }
+
+    // Collection-group read so the "My Work" dashboard can query every task
+    // assigned to a member across projects in one go. Read-only + approved;
+    // task writes still go through the project-scoped rule above.
+    match /{path=**}/tasks/{taskId} {
+      allow read: if isApproved();
+    }
     match /events/{docId} {
       allow read: if isApproved();
       // Approved members may create/update events (member submissions are
@@ -111,6 +118,14 @@ service cloud.firestore {
     match /announcements/{docId} {
       allow read: if isApproved();
       allow write: if isAdmin();
+
+      // Read receipts: each member writes a doc keyed by their own uid when they
+      // view the announcement. Admins read the set to show "seen by X / Y".
+      match /reads/{uid} {
+        allow read: if isAdmin();
+        allow create, update: if isOwner(uid);
+        allow delete: if false;
+      }
     }
     match /departments/{docId} {
       allow read: if true;

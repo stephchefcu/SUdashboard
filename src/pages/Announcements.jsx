@@ -1,8 +1,26 @@
-import { useState, useMemo } from 'react';
-import { LuPin, LuPlus, LuPencil, LuTrash2, LuTriangleAlert } from 'react-icons/lu';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { LuPin, LuPlus, LuPencil, LuTrash2, LuTriangleAlert, LuEye } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
+
+// Admin-only "seen by X / Y" badge for an announcement. Subscribes to the
+// announcement's `reads` subcollection.
+function ReadReceipt({ announcementId, total }) {
+  const { subscribeAnnouncementReads } = useData();
+  const [count, setCount] = useState(null);
+  useEffect(() => {
+    if (!subscribeAnnouncementReads) return undefined;
+    const unsub = subscribeAnnouncementReads(announcementId, (uids) => setCount(uids.length));
+    return () => unsub && unsub();
+  }, [announcementId, subscribeAnnouncementReads]);
+  if (count === null) return null;
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }} title="Members who have opened this announcement">
+      <LuEye style={{ fontSize: '0.85rem' }} /> Seen by {count}{total ? ` / ${total}` : ''}
+    </span>
+  );
+}
 
 export default function Announcements() {
   const {
@@ -10,6 +28,7 @@ export default function Announcements() {
     members = [],
     saveAnnouncement: saveAnnouncementCtx,
     deleteAnnouncement: delAnnouncementCtx,
+    markAnnouncementRead,
     currentUser,
   } = useData();
 
@@ -79,6 +98,20 @@ export default function Announcements() {
     });
   }, [announcements]);
 
+  // Mark each shown announcement as read for the current member (once per id per
+  // session), so admins can see who has opened it.
+  const markedRef = useRef(new Set());
+  useEffect(() => {
+    const uid = currentUser?.id || currentUser?.uid;
+    if (!uid || !markAnnouncementRead) return;
+    sortedAnnouncements.forEach((a) => {
+      if (a?.id && !markedRef.current.has(a.id)) {
+        markedRef.current.add(a.id);
+        markAnnouncementRead(a.id, uid);
+      }
+    });
+  }, [sortedAnnouncements, currentUser, markAnnouncementRead]);
+
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
     const d = new Date(dateStr);
@@ -145,8 +178,9 @@ export default function Announcements() {
                   </span>
                 )}
               </div>
-              <span className="announcement-date">
-                {formatDate(a.date)} · By {getAuthorName(a.author)}
+              <span className="announcement-date" style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <span>{formatDate(a.date)} · By {getAuthorName(a.author)}</span>
+                {currentUser?.isAdmin && <ReadReceipt announcementId={a.id} total={members.length} />}
               </span>
 
               {currentUser?.isAdmin && (

@@ -474,3 +474,114 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
 
   return { sent };
 });
+
+/* ============================================================================
+   SCHEDULED DIGESTS & REMINDERS
+   ========================================================================== */
+
+// Times are stored as Tashkent-local date (YYYY-MM-DD) + time (HH:mm).
+function tashkentTime(dateStr, timeStr) {
+  if (!dateStr) return NaN;
+  return new Date(`${dateStr}T${timeStr || "00:00"}:00+05:00`).getTime();
+}
+
+/**
+ * Weekly digest — Mondays 08:00 Tashkent. Emails each member with an address a
+ * summary of their week ahead (their meetings, their project deadlines, and
+ * upcoming events). Members with nothing scheduled are skipped so we never send
+ * an empty email. Notification failures never throw.
+ */
+exports.weeklyDigest = onSchedule(
+  { schedule: "0 8 * * 1", timeZone: "Asia/Tashkent", secrets: [SMTP_PASSWORD] },
+  async () => {
+    const db = admin.firestore();
+    const now = Date.now();
+    const weekAhead = now + 7 * 24 * 3600 * 1000;
+    const inWeek = (dateStr, timeStr) => {
+      const t = tashkentTime(dateStr, timeStr);
+      return !isNaN(t) && t >= now && t <= weekAhead;
+    };
+
+    const [membersSnap, meetingsSnap, eventsSnap, projectsSnap] = await Promise.all([
+      db.collection("members").get(),
+      db.collection("meetings").get(),
+      db.collection("events").get(),
+      db.collection("projects").get(),
+    ]);
+    const members = membersSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const meetings = meetingsSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => inWeek(m.date, m.startTime));
+    const events = eventsSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => inWeek(e.date, e.time));
+    const projects = projectsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+    const listHtml = (items, render) => (items.length
+      ? `<ul style="margin:0 0 14px;padding-left:18px;">${items.map(render).join("")}</ul>`
+      : "");
+
+    let sent = 0;
+    await Promise.allSettled(members.map(async (m) => {
+      if (!m.email) return;
+      const ids = [m.id, m.uid].filter(Boolean);
+      const myMeetings = meetings.filter((mt) => ids.includes(mt.organizer) ||
+        (Array.isArray(mt.attendees) && mt.attendees.some((a) => ids.includes(a))));
+      const myDeadlines = projects.filter((p) => inWeek(p.dueDate) &&
+        !["archived", "done"].includes((p.status || "").toLowerCase()) &&
+        Array.isArray(p.assignedMembers) && p.assignedMembers.some((a) => ids.includes(a)));
+
+      if (myMeetings.length === 0 && myDeadlines.length === 0 && events.length === 0) return;
+
+      const bodyHtml =
+        `<p style="margin:0 0 14px;">Here's your week ahead at the Student Union.</p>` +
+        (myMeetings.length ? `<p style="margin:0 0 4px;font-weight:700;">Your meetings</p>${listHtml(myMeetings, (mt) => `<li>${escapeHtml(mt.title)} — ${escapeHtml(mt.date)}${mt.startTime ? " " + escapeHtml(mt.startTime) : ""}</li>`)}` : "") +
+        (myDeadlines.length ? `<p style="margin:0 0 4px;font-weight:700;">Your project deadlines</p>${listHtml(myDeadlines, (p) => `<li>${escapeHtml(p.title)} — due ${escapeHtml(p.dueDate)}</li>`)}` : "") +
+        (events.length ? `<p style="margin:0 0 4px;font-weight:700;">Upcoming events</p>${listHtml(events.slice(0, 6), (e) => `<li>${escapeHtml(e.title)} — ${escapeHtml(e.date)}${e.location ? " · " + escapeHtml(e.location) : ""}</li>`)}` : "");
+
+      await sendEmail(
+        m.email,
+        "Your Student Union week ahead",
+        emailShell({ heading: `Hi ${escapeHtml(m.name) || "there"} 👋`, bodyHtml, ctaText: "Open the dashboard", ctaUrl: SITE_URL }),
+      );
+      sent += 1;
+    }));
+    console.log(`weeklyDigest: emailed ${sent} member(s).`);
+  },
+);
+
+/**
+ * Meeting reminders — runs hourly. DMs each linked attendee (and the organizer)
+ * a Telegram reminder ~24h before a meeting, exactly once (deduped by stamping
+ * `reminder24hSentAt` on the meeting doc). Unlinked members are skipped.
+ */
+exports.sendReminders = onSchedule(
+  { schedule: "every 60 minutes", secrets: [TELEGRAM_BOT_TOKEN] },
+  async () => {
+    const db = admin.firestore();
+    const now = Date.now();
+    const in24h = now + 24 * 3600 * 1000;
+    const snap = await db.collection("meetings").get();
+
+    let sent = 0;
+    for (const docSnap of snap.docs) {
+      const m = docSnap.data() || {};
+      if (m.reminder24hSentAt) continue;
+      if ((m.status || "").toLowerCase() === "completed") continue;
+      const t = tashkentTime(m.date, m.startTime);
+      if (isNaN(t) || t < now || t > in24h) continue;
+
+      const recipientIds = new Set([...(Array.isArray(m.attendees) ? m.attendees : []), m.organizer].filter(Boolean));
+      const text = `⏰ <b>Reminder:</b> "${escapeHtml(m.title)}" is on ${escapeHtml(m.date)}${m.startTime ? " at " + escapeHtml(m.startTime) : ""}${m.location ? " · " + escapeHtml(m.location) : ""}.`;
+
+      await Promise.all([...recipientIds].map(async (id) => {
+        const ms = await db.collection("members").doc(String(id)).get();
+        const chatId = ms.exists && ms.data().telegramChatId;
+        if (chatId) {
+          const ok = await tgSend(chatId, text);
+          if (ok) sent += 1;
+        }
+      }));
+
+      // Stamp so the next hourly run doesn't re-send.
+      await docSnap.ref.set({ reminder24hSentAt: new Date().toISOString() }, { merge: true }).catch(() => {});
+    }
+    console.log(`sendReminders: sent ${sent} reminder DM(s).`);
+  },
+);

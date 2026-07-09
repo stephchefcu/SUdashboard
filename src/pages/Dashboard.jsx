@@ -1,15 +1,58 @@
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   LuArrowRight,
   LuHistory,
-  LuSparkles
+  LuSparkles,
+  LuListChecks,
+  LuClock,
+  LuKanban
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 
 export default function Dashboard() {
-  const { members = [], projects = [], events = [], announcements = [], departments = [], currentUser, applications = [], suggestions = [] } = useData();
+  const { members = [], projects = [], events = [], announcements = [], departments = [], currentUser, applications = [], suggestions = [], meetings: meetingsList = [], subscribeMyTasks } = useData();
   const navigate = useNavigate();
+
+  // ----- "My Work": the signed-in member's own tasks, meetings and projects -----
+  // Identifiers a record might reference this member by (id/uid/name/username).
+  const myIds = useMemo(
+    () => [currentUser?.id, currentUser?.uid, currentUser?.name, currentUser?.username].filter(Boolean),
+    [currentUser]
+  );
+
+  // Tasks are stored per-project, so aggregate mine via a collection-group query.
+  const [myTasks, setMyTasks] = useState([]);
+  useEffect(() => {
+    const uid = currentUser?.id || currentUser?.uid;
+    if (!uid || !subscribeMyTasks) { setMyTasks([]); return; }
+    const unsub = subscribeMyTasks(uid, setMyTasks);
+    return () => unsub && unsub();
+  }, [currentUser, subscribeMyTasks]);
+
+  const myOpenTasks = useMemo(
+    () => (Array.isArray(myTasks) ? myTasks : [])
+      .filter((t) => t && (t.status || '').toLowerCase() !== 'done')
+      .slice(0, 6),
+    [myTasks]
+  );
+
+  const myMeetings = useMemo(() => {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return (Array.isArray(meetingsList) ? meetingsList : [])
+      .filter((m) => m && m.date && !isNaN(new Date(m.date)) && new Date(m.date) >= today &&
+        (myIds.includes(m.organizer) || (Array.isArray(m.attendees) && m.attendees.some((a) => myIds.includes(a)))))
+      .sort((a, b) => `${a.date}${a.startTime || ''}`.localeCompare(`${b.date}${b.startTime || ''}`))
+      .slice(0, 5);
+  }, [meetingsList, myIds]);
+
+  const myProjects = useMemo(
+    () => (Array.isArray(projects) ? projects : [])
+      .filter((p) => p && !['archived', 'done'].includes((p.status || '').toLowerCase()) &&
+        (myIds.includes(p.createdBy) || (Array.isArray(p.assignedMembers) && p.assignedMembers.some((a) => myIds.includes(a)))))
+      .slice(0, 5),
+    [projects, myIds]
+  );
 
   const upcomingEventsSlice = useMemo(() => {
     const safeEvents = Array.isArray(events) ? events : [];
@@ -134,6 +177,95 @@ export default function Dashboard() {
           })}{' '}
           — Here's your overview for today.
         </p>
+      </div>
+
+      {/* ---------- My Work: this member's own tasks, meetings & projects ---------- */}
+      <div style={{ marginBottom: 'var(--space-lg)' }}>
+        <h3 style={{ fontSize: '0.98rem', fontWeight: 650, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-primary)', margin: '0 0 12px' }}>
+          <LuListChecks style={{ color: 'var(--accent-start)' }} /> My Work
+        </h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 'var(--space-md)' }}>
+
+          {/* My Tasks */}
+          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '18px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', fontWeight: 650, color: 'var(--text-primary)', marginBottom: '12px' }}>
+              <LuListChecks style={{ color: 'var(--accent-start)' }} /> My Tasks
+              <span style={{ marginLeft: 'auto', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', background: 'var(--bg-tertiary)', borderRadius: '999px', padding: '2px 8px' }}>{myOpenTasks.length}</span>
+            </div>
+            {myOpenTasks.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {myOpenTasks.map((t) => {
+                  const proj = projects.find((p) => p.id === t.projectId);
+                  return (
+                    <div
+                      key={`${t.projectId}-${t.id}`}
+                      onClick={() => t.projectId && navigate(`/app/projects/${t.projectId}`)}
+                      className="hover-card-bg"
+                      style={{ cursor: 'pointer', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}
+                    >
+                      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title || 'Untitled task'}</div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                        {proj?.title || 'Project'} · {(t.status || 'todo').replace('-', ' ')}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '8px 0' }}>No open tasks assigned to you.</div>
+            )}
+          </div>
+
+          {/* My Meetings */}
+          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '18px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', fontWeight: 650, color: 'var(--text-primary)', marginBottom: '12px' }}>
+              <LuClock style={{ color: 'var(--accent-start)' }} /> My Upcoming Meetings
+              <span style={{ marginLeft: 'auto', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', background: 'var(--bg-tertiary)', borderRadius: '999px', padding: '2px 8px' }}>{myMeetings.length}</span>
+            </div>
+            {myMeetings.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {myMeetings.map((m) => (
+                  <div
+                    key={m.id}
+                    onClick={() => navigate('/app/meetings')}
+                    className="hover-card-bg"
+                    style={{ cursor: 'pointer', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}
+                  >
+                    <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.title}</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px' }}>{formatDate(m.date)}{m.startTime ? ` · ${m.startTime}` : ''}</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '8px 0' }}>No upcoming meetings you're part of.</div>
+            )}
+          </div>
+
+          {/* My Projects */}
+          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '18px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', fontWeight: 650, color: 'var(--text-primary)', marginBottom: '12px' }}>
+              <LuKanban style={{ color: 'var(--accent-start)' }} /> My Active Projects
+              <span style={{ marginLeft: 'auto', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', background: 'var(--bg-tertiary)', borderRadius: '999px', padding: '2px 8px' }}>{myProjects.length}</span>
+            </div>
+            {myProjects.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {myProjects.map((p) => (
+                  <div
+                    key={p.id}
+                    onClick={() => navigate(`/app/projects/${p.id}`)}
+                    className="hover-card-bg"
+                    style={{ cursor: 'pointer', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}
+                  >
+                    <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.title}</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px' }}>{(p.status || 'todo').replace('-', ' ')}{typeof p.progress === 'number' ? ` · ${p.progress}%` : ''}</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '8px 0' }}>No active projects assigned to you.</div>
+            )}
+          </div>
+        </div>
       </div>
 
 
