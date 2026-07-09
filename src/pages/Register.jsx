@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { compressImage, snapToOption } from '../utils/helpers';
+import TagInput from '../components/TagInput';
 
 export default function Register() {
   const { departments = [], directory = [], settings = {}, register } = useData();
@@ -45,8 +46,8 @@ export default function Register() {
     currentSchool: '',
     dreamUniversity: '',
     major: '',
-    interests: '',
-    skills: '',
+    interests: [],
+    skills: [],
     socialLinkedin: '',
     socialInstagram: '',
     avatar: ''
@@ -107,8 +108,8 @@ export default function Register() {
     if (!form.currentSchool.trim()) newErrors.currentSchool = 'Current school is required';
     if (!form.dreamUniversity.trim()) newErrors.dreamUniversity = 'Dream university is required';
     if (!form.major.trim()) newErrors.major = 'Major / Faculty is required';
-    if (!form.interests.trim()) newErrors.interests = 'Interests are required';
-    if (!form.skills.trim()) newErrors.skills = 'Skills are required';
+    if (!form.interests.length) newErrors.interests = 'Add at least one interest';
+    if (!form.skills.length) newErrors.skills = 'Add at least one skill';
     if (!form.avatar.trim()) newErrors.avatar = 'Profile picture upload is mandatory';
 
     setErrors(newErrors);
@@ -161,13 +162,8 @@ export default function Register() {
     setErrors({});
 
     try {
-      const skillsArray = form.skills
-        ? form.skills.split(',').map(s => s.trim()).filter(Boolean)
-        : [];
-      
-      const interestsArray = form.interests
-        ? form.interests.split(',').map(s => s.trim()).filter(Boolean)
-        : [];
+      const skillsArray = Array.isArray(form.skills) ? form.skills : [];
+      const interestsArray = Array.isArray(form.interests) ? form.interests : [];
 
       const additionalData = {
         username: form.username.trim(),
@@ -639,28 +635,22 @@ export default function Register() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Interests * (comma separated)</label>
-                  <input
-                    required
-                    type="text"
-                    placeholder="Coding, Football, Music"
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Interests *</label>
+                  <TagInput
                     value={form.interests}
-                    onChange={(e) => handleChange('interests', e.target.value)}
-                    className={`form-input ${errors.interests ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
+                    onChange={(next) => handleChange('interests', next)}
+                    placeholder="e.g. Coding, Football, Music"
+                    error={!!errors.interests}
                   />
                 </div>
 
                 <div className="form-group" style={{ margin: 0 }}>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Skills &amp; Competencies *</label>
-                  <input
-                    required
-                    type="text"
-                    placeholder="Leadership, Event Planning"
+                  <TagInput
                     value={form.skills}
-                    onChange={(e) => handleChange('skills', e.target.value)}
-                    className={`form-input ${errors.skills ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
+                    onChange={(next) => handleChange('skills', next)}
+                    placeholder="e.g. Leadership, Event Planning"
+                    error={!!errors.skills}
                   />
                 </div>
               </div>

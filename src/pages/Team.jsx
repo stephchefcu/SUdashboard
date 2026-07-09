@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { LuSearch, LuPlus, LuTriangleAlert, LuPencil, LuTrash2 } from 'react-icons/lu';
 import TeamCard from '../components/TeamCard';
 import Modal from '../components/Modal';
+import TagInput from '../components/TagInput';
 import { useData } from '../context/DataContext';
 import { getInitials, generateId } from '../utils/helpers';
 
@@ -68,9 +69,13 @@ export default function Team() {
 
   const openEdit = (item) => {
     setEditingItem(item);
+    const toArray = (val) => Array.isArray(val)
+      ? val
+      : (val ? String(val).split(',').map((s) => s.trim()).filter(Boolean) : []);
     setForm({
       ...item,
-      skills: Array.isArray(item.skills) ? item.skills.join(', ') : item.skills || '',
+      skills: toArray(item.skills),
+      interests: toArray(item.interests),
       linkedin: item.socialLinks?.linkedin || '',
       instagram: item.socialLinks?.instagram || ''
     });
@@ -91,9 +96,12 @@ export default function Team() {
       id: editingItem ? editingItem.id : generateId('member'),
       username: (form.username || '').trim() || generatedUsername,
       isAdmin: Boolean(form.role === 'Admin' || form.role === 'President' || form.role === 'Master Admin' || form.isAdmin === true || form.email?.toLowerCase() === 'admin@su.edu' || form.username?.toLowerCase() === 'admin'),
-      skills: typeof form.skills === 'string'
-        ? form.skills.split(',').map((s) => s.trim()).filter(Boolean)
-        : form.skills || [],
+      skills: Array.isArray(form.skills)
+        ? form.skills
+        : (typeof form.skills === 'string' ? form.skills.split(',').map((s) => s.trim()).filter(Boolean) : []),
+      interests: Array.isArray(form.interests)
+        ? form.interests
+        : (typeof form.interests === 'string' ? form.interests.split(',').map((s) => s.trim()).filter(Boolean) : []),
       avatar: form.avatar || '',
       socialLinks: { linkedin: form.linkedin || '', instagram: form.instagram || '' },
       joinDate: form.joinDate || new Date().toISOString().split('T')[0],
@@ -564,13 +572,13 @@ export default function Team() {
               <input className="form-input" value={form.major || ''} onChange={(e) => handleChange('major', e.target.value)} placeholder="e.g. Economics" />
             </div>
             <div className="form-group">
-              <label>Interests (comma-separated)</label>
-              <input className="form-input" value={form.interests || ''} onChange={(e) => handleChange('interests', e.target.value)} placeholder="e.g. Coding, Football" />
+              <label>Interests</label>
+              <TagInput value={form.interests || []} onChange={(next) => handleChange('interests', next)} placeholder="e.g. Coding, Football" />
             </div>
           </div>
           <div className="form-group">
-            <label>Skills (comma-separated)</label>
-            <input className="form-input" value={form.skills || ''} onChange={(e) => handleChange('skills', e.target.value)} placeholder="Leadership, Design, ..." />
+            <label>Skills</label>
+            <TagInput value={form.skills || []} onChange={(next) => handleChange('skills', next)} placeholder="Leadership, Design, ..." />
           </div>
           <div className="form-group" style={{ marginBottom: '16px' }}>
             <label>Faculty</label>

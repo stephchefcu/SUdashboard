@@ -16,6 +16,7 @@ import {
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 import { getInitials, formatDate, compressImage } from '../utils/helpers';
+import TagInput from '../components/TagInput';
 
 const DEFAULT_ADMIN_FALLBACK = {
   id: 'member-suadmin',
@@ -171,8 +172,12 @@ export default function MemberProfile() {
       currentSchool: dbMember.currentSchool || '',
       dreamUniversity: dbMember.dreamUniversity || '',
       major: dbMember.major || dbMember.faculty || '',
-      skills: Array.isArray(dbMember.skills) ? dbMember.skills.join(', ') : (dbMember.skills || ''),
-      interests: Array.isArray(dbMember.interests) ? dbMember.interests.join(', ') : (dbMember.interests || ''),
+      skills: Array.isArray(dbMember.skills)
+        ? dbMember.skills
+        : (dbMember.skills ? String(dbMember.skills).split(',').map(s => s.trim()).filter(Boolean) : []),
+      interests: Array.isArray(dbMember.interests)
+        ? dbMember.interests
+        : (dbMember.interests ? String(dbMember.interests).split(',').map(s => s.trim()).filter(Boolean) : []),
       avatar: dbMember.avatar || '',
       socialLinkedin: dbMember.socialLinks?.linkedin || dbMember.linkedin || '',
       socialInstagram: dbMember.socialLinks?.instagram || dbMember.instagram || ''
@@ -201,12 +206,10 @@ export default function MemberProfile() {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
-    const skillsArray = editForm.skills
-      ? String(editForm.skills).split(',').map(s => s.trim()).filter(Boolean)
+    const skillsArray = Array.isArray(editForm.skills) && editForm.skills.length
+      ? editForm.skills
       : ['Management'];
-    const interestsArray = editForm.interests
-      ? String(editForm.interests).split(',').map(s => s.trim()).filter(Boolean)
-      : [];
+    const interestsArray = Array.isArray(editForm.interests) ? editForm.interests : [];
 
     const updatedMember = {
       ...member,
@@ -1016,26 +1019,20 @@ export default function MemberProfile() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Interests * (comma separated)</label>
-                      <input
-                        required
-                        type="text"
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Interests *</label>
+                      <TagInput
                         value={editForm.interests}
-                        onChange={(e) => setEditForm({ ...editForm, interests: e.target.value })}
-                        className="form-input"
-                        style={{ margin: 0 }}
+                        onChange={(next) => setEditForm({ ...editForm, interests: next })}
+                        placeholder="e.g. Coding, Football, Music"
                       />
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
                       <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Skills &amp; Competencies *</label>
-                      <input
-                        required
-                        type="text"
+                      <TagInput
                         value={editForm.skills}
-                        onChange={(e) => setEditForm({ ...editForm, skills: e.target.value })}
-                        className="form-input"
-                        style={{ margin: 0 }}
+                        onChange={(next) => setEditForm({ ...editForm, skills: next })}
+                        placeholder="e.g. Leadership, Event Planning"
                       />
                     </div>
                   </div>
