@@ -71,6 +71,14 @@ export default function CalendarView() {
         <button className={`view-toggle-btn ${scope === 'mine' ? 'active' : ''}`} onClick={() => setScope('mine')}>My calendar</button>
         <button className={`view-toggle-btn ${scope === 'all' ? 'active' : ''}`} onClick={() => setScope('all')}>All</button>
       </div>
+      {scope === 'mine' && !allItems.some((i) => i.mine) && (
+        <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0 0 var(--space-md)' }}>
+          Nothing on your calendar yet.{' '}
+          <button type="button" onClick={() => setScope('all')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-start)', fontWeight: 600, cursor: 'pointer' }}>
+            View everyone's →
+          </button>
+        </p>
+      )}
 
       {/* Type filters */}
       <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: 'var(--space-lg)' }}>

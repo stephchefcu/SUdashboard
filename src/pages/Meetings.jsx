@@ -116,6 +116,9 @@ export default function Meetings() {
     if (!title.trim()) return;
 
     const meetingData = {
+      // Preserve server-added fields on edit (e.g. the reminder24hSentAt dedup
+      // stamp and any completion report) rather than rebuilding from scratch.
+      ...(editingMeeting || {}),
       id: editingMeeting ? editingMeeting.id : 'meeting-' + Date.now(),
       title: title.trim(),
       description: description.trim(),
