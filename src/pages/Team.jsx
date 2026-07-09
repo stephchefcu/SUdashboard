@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LuSearch, LuPlus, LuTriangleAlert, LuPencil, LuTrash2 } from 'react-icons/lu';
 import TeamCard from '../components/TeamCard';
+import OrgChart from '../components/OrgChart';
 import Modal from '../components/Modal';
 import TagInput from '../components/TagInput';
 import { useData } from '../context/DataContext';
@@ -153,6 +154,26 @@ export default function Team() {
     }
   };
 
+  // Org-chart reassignment: set `dragged`'s manager to `targetId` (null = make
+  // top-level). Cycle-safe — refuses to make someone report to one of their own
+  // reports, which would orphan a whole branch off-screen.
+  const handleReassignManager = (draggedId, targetId) => {
+    const dragged = members.find((m) => m.id === draggedId);
+    if (!dragged || draggedId === targetId) return;
+    if ((dragged.reportsTo || null) === (targetId || null)) return; // no change
+    if (targetId) {
+      const byId = new Map(members.map((m) => [m.id, m]));
+      let cur = byId.get(targetId);
+      const seen = new Set();
+      while (cur && cur.reportsTo && !seen.has(cur.id)) {
+        if (cur.reportsTo === draggedId) return; // target is below dragged → cycle
+        seen.add(cur.id);
+        cur = byId.get(cur.reportsTo);
+      }
+    }
+    saveMemberCtx({ ...dragged, reportsTo: targetId || null });
+  };
+
   // DEPARTMENT CRUD HANDLERS
   const handleSaveDept = () => {
     if (!deptNameForm.trim()) return;
@@ -241,6 +262,8 @@ export default function Team() {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
+        {view !== 'org' && (
+        <>
         <div className="team-filters" style={{ margin: 0 }}>
           {deptFilters.map((dept) => (
             <button
@@ -320,6 +343,8 @@ export default function Team() {
             </button>
           )}
         </div>
+        </>
+        )}
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
           <div style={{ display: 'flex', gap: 'var(--space-md)', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -368,22 +393,37 @@ export default function Team() {
               >
                 Grid
               </button>
+              <button
+                className={`view-toggle-btn ${view === 'org' ? 'active' : ''}`}
+                onClick={() => setView('org')}
+              >
+                Org Chart
+              </button>
             </div>
           </div>
 
-          <div className="search-input">
-            <LuSearch />
-            <input
-              type="text"
-              placeholder="Search members..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+          {view !== 'org' && (
+            <div className="search-input">
+              <LuSearch />
+              <input
+                type="text"
+                placeholder="Search members..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          )}
         </div>
       </div>
 
-      {sortedFiltered.length === 0 ? (
+      {view === 'org' ? (
+        <OrgChart
+          members={members}
+          currentUser={currentUser}
+          onOpenProfile={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
+          onReassign={currentUser?.isAdmin ? handleReassignManager : undefined}
+        />
+      ) : sortedFiltered.length === 0 ? (
         <div style={{ padding: '48px 24px', textAlign: 'center', background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px solid var(--border-subtle)', margin: '24px 0' }}>
           <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px', letterSpacing: '-0.01em' }}>No team members found</h3>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>
