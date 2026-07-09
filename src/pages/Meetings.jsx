@@ -327,7 +327,7 @@ export default function Meetings() {
                       <span>
                         Organizer:{' '}
                         <strong
-                          onClick={() => navigate(`/app/profile/${m.organizer}`)}
+                          onClick={() => navigate(`/app/profile/${m.organizer}`, { state: { from: { label: 'Meetings', path: '/app/meetings' } } })}
                           style={{ color: 'var(--accent-start)', cursor: 'pointer', textDecoration: 'underline' }}
                           title="View Organizer Profile"
                         >

@@ -46,16 +46,17 @@ export default function TagInput({
   };
 
   return (
-    <div>
+    <div style={{ minWidth: 0, maxWidth: '100%' }}>
       <div style={{ display: 'flex', gap: '8px' }}>
         <input
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
+          onBlur={addTag}
           placeholder={placeholder}
           className={`${inputClassName} ${error ? 'input-error' : ''}`}
-          style={{ margin: 0, flex: 1 }}
+          style={{ margin: 0, flex: 1, minWidth: 0 }}
         />
         <button
           type="button"
@@ -80,7 +81,7 @@ export default function TagInput({
       </div>
 
       {tags.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px', minWidth: 0 }}>
           {tags.map((tag, idx) => (
             <span
               key={`${tag}-${idx}`}
@@ -95,6 +96,8 @@ export default function TagInput({
                 border: '1px solid #f6c9d1',
                 fontSize: '0.8rem',
                 fontWeight: 600,
+                maxWidth: '100%',
+                overflowWrap: 'anywhere',
               }}
             >
               {tag}

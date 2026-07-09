@@ -388,7 +388,7 @@ export default function Team() {
                   <tr
                     key={member.id}
                     style={{ borderBottom: '1px solid var(--border-subtle)', transition: 'background 0.15s ease', cursor: 'pointer' }}
-                    onClick={() => navigate(`/app/profile/${member.id}`)}
+                    onClick={() => navigate(`/app/profile/${member.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
                     onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(15, 23, 42, 0.03)'}
                     onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                   >
@@ -462,7 +462,7 @@ export default function Team() {
               member={member}
               onEdit={(currentUser?.isAdmin || currentUser?.id === member.id) ? openEdit : undefined}
               onDelete={currentUser?.isAdmin ? setDeleteConfirm : undefined}
-              onClick={(m) => navigate(`/app/profile/${m.id}`)}
+              onClick={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
               onDropMember={currentUser?.isAdmin ? handleDropMemberOnMember : undefined}
               style={{ animationDelay: `${i * 60}ms` }}
             />

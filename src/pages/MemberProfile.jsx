@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   LuChevronRight,
   LuGraduationCap,
@@ -43,6 +43,7 @@ const DEFAULT_ADMIN_FALLBACK = {
 export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { members = [], currentUser, saveMember, settings, departments = [], changePassword, connectTelegram } = useData();
   const [tgMsg, setTgMsg] = useState('');
   const [tgBusy, setTgBusy] = useState(false);
@@ -63,6 +64,13 @@ export default function MemberProfile() {
 
   const isMyProfile = !memberId || memberId === 'profile' || memberId === 'me' || memberId === currentUser?.id || memberId === currentUser?.uid;
   const currentAdmin = currentUser || DEFAULT_ADMIN_FALLBACK;
+
+  // Breadcrumb source. Every link into a profile passes `state.from` describing
+  // where the user came from, so the crumb reflects the real entry point rather
+  // than always saying "Team Directory". Fall back sensibly when opened directly.
+  const backTo = location.state?.from || (isMyProfile
+    ? { label: 'Overview', path: '/app' }
+    : { label: 'Team Directory', path: '/app/team' });
 
   const member = useMemo(() => {
     if (isMyProfile) {
@@ -290,8 +298,8 @@ export default function MemberProfile() {
     <div className="profile-page" style={{ paddingBottom: '40px' }}>
       {/* Breadcrumb Header */}
       <div className="profile-breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-        <Link to="/app/team" style={{ color: 'var(--text-secondary)', textDecoration: 'none', transition: 'color 0.2s' }} className="hover-accent">
-          Team Directory
+        <Link to={backTo.path} style={{ color: 'var(--text-secondary)', textDecoration: 'none', transition: 'color 0.2s' }} className="hover-accent">
+          {backTo.label}
         </Link>
         <LuChevronRight style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }} />
         <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{member.name}</span>
@@ -395,7 +403,7 @@ export default function MemberProfile() {
                 onClick={handleConnectTelegram}
                 disabled={tgBusy}
                 title="Receive Student Union notifications on Telegram"
-                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: member.telegramChatId ? 'rgba(16,185,129,0.9)' : 'rgba(255,255,255,0.15)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.4)', fontWeight: 700, cursor: tgBusy ? 'not-allowed' : 'pointer' }}
+                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: member.telegramChatId ? '#229ED9' : 'rgba(34,158,217,0.14)', color: '#ffffff', border: '1.5px solid #229ED9', fontWeight: 700, cursor: tgBusy ? 'not-allowed' : 'pointer' }}
               >
                 {member.telegramChatId ? '✓ Telegram Connected' : (tgBusy ? 'Connecting…' : 'Connect Telegram')}
               </button>
@@ -507,7 +515,7 @@ export default function MemberProfile() {
                     Reports To (Manager / Lead)
                   </div>
                   <div
-                    onClick={() => navigate(`/app/profile/${reportsTo.id}`)}
+                    onClick={() => navigate(`/app/profile/${reportsTo.id}`, { state: { from: { label: member.name, path: location.pathname } } })}
                     className="hover-card-bg"
                     style={{
                       display: 'flex',
@@ -541,7 +549,7 @@ export default function MemberProfile() {
                     {directReports.map((dr) => (
                       <div
                         key={dr.id}
-                        onClick={() => navigate(`/app/profile/${dr.id}`)}
+                        onClick={() => navigate(`/app/profile/${dr.id}`, { state: { from: { label: member.name, path: location.pathname } } })}
                         className="hover-card-bg"
                         style={{
                           display: 'flex',

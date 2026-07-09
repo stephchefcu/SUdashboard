@@ -1689,6 +1689,9 @@ input, select, textarea {
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
+  /* Allow the group to shrink inside grid/flex parents so its contents
+     (e.g. the tag-input chips) wrap instead of overflowing the card. */
+  min-width: 0;
 }
 
 .form-group label {
@@ -1894,8 +1897,17 @@ input, select, textarea {
 }
 
 @media (max-width: 768px) {
+  /* Drop the global 80% shrink on phones so type stays legible at true size. */
+  body {
+    zoom: 1;
+    min-height: 100vh;
+  }
+  .app-layout {
+    min-height: 100vh;
+  }
   .sidebar {
     width: var(--sidebar-collapsed-width);
+    height: 100vh;
   }
   .sidebar .sidebar-brand-text,
   .sidebar .sidebar-item span {
@@ -1917,6 +1929,17 @@ input, select, textarea {
   .form-row {
     grid-template-columns: 1fr;
   }
+  /* Collapse the many inline two-column grids (registration, profile, modals)
+     to a single column. They're set via inline styles, which React renders as
+     `style="grid-template-columns: 1fr 1fr"`, so target that attribute and
+     override with !important (inline styles otherwise win over the stylesheet). */
+  [style*="grid-template-columns: 1fr 1fr"] {
+    grid-template-columns: 1fr !important;
+  }
+  /* Wide data tables scroll horizontally instead of overflowing the viewport. */
+  .admin-table-container {
+    overflow-x: auto;
+  }
 }
 
 @media (max-width: 480px) {
@@ -1926,7 +1949,12 @@ input, select, textarea {
   .team-grid {
     grid-template-columns: 1fr;
   }
-
+  /* Auto-fit card grids use inline `minmax(<fixed>px, 1fr)`, whose fixed
+     minimum can't shrink below that width and overflows narrow phones. Force a
+     single column here (multi-column auto-fit is preserved on tablet/desktop). */
+  [style*="minmax("] {
+    grid-template-columns: 1fr !important;
+  }
 }
 
 /* ---------- Card Actions / Inline Admin Controls ---------- */

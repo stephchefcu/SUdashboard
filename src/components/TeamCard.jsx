@@ -70,10 +70,19 @@ export default function TeamCard({ member, onClick, onEdit, onDelete, onDropMemb
           aspectRatio: '1/1',
           margin: '0 auto var(--space-md)',
           border: '2px solid var(--border-subtle)',
-          boxSizing: 'border-box'
+          boxSizing: 'border-box',
+          overflow: 'hidden'
         }}
       >
-        {getInitials(member.name)}
+        {member.avatar ? (
+          <img
+            src={member.avatar}
+            alt={member.name || 'member'}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+          />
+        ) : (
+          getInitials(member.name)
+        )}
       </div>
       <h3 className="team-card-name">{member.name}</h3>
       <p className="team-card-role">{member.role}</p>

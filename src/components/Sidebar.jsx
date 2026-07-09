@@ -41,20 +41,6 @@ export default function Sidebar({ collapsed, onToggle, onSignOut }) {
     return location.pathname.startsWith(route);
   };
 
-  const isProfileActive = location.pathname === '/app/profile';
-
-  const getInitials = (name) => {
-    if (!name) return 'SU';
-    const parts = name.trim().split(/\s+/);
-    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  };
-
-  const currentMember = currentUser || {
-    name: 'SU Member',
-    role: 'Member',
-  };
-
   return (
     <aside className={`sidebar${collapsed ? ' sidebar-collapsed' : ''}`}>
       <div className="sidebar-brand" style={{ 
