@@ -141,29 +141,45 @@ exports.syncDirectory = onSchedule("every 1 minutes", async () => {
     db.collection("directory").get(),
   ]);
 
+  // Index existing directory entries so we only write the ones that actually
+  // changed. This runs every minute, so unconditionally rewriting every doc
+  // would be pure churn (and write cost) that scales with the member count.
+  const existing = new Map();
+  directorySnap.forEach((d) => existing.set(d.id, d.data() || {}));
+
   const memberIds = new Set();
   const batch = db.batch();
+  let writes = 0;
 
   membersSnap.forEach((docSnap) => {
     const m = docSnap.data() || {};
     memberIds.add(docSnap.id);
-    batch.set(db.collection("directory").doc(docSnap.id), {
+    const entry = {
       id: docSnap.id,
       name: m.name || "",
       role: m.role || "Member",
       department: m.department || "General",
-    });
+    };
+    const prev = existing.get(docSnap.id);
+    if (!prev || prev.name !== entry.name || prev.role !== entry.role || prev.department !== entry.department) {
+      batch.set(db.collection("directory").doc(docSnap.id), entry);
+      writes += 1;
+    }
   });
 
   // Remove directory entries whose member no longer exists.
   directorySnap.forEach((docSnap) => {
     if (!memberIds.has(docSnap.id)) {
       batch.delete(docSnap.ref);
+      writes += 1;
     }
   });
 
-  await batch.commit();
-  console.log(`syncDirectory: synced ${membersSnap.size} member(s) into directory.`);
+  // Idle minutes (nothing changed) do no writes at all — just the two reads.
+  if (writes > 0) {
+    await batch.commit();
+    console.log(`syncDirectory: reconciled ${writes} change(s) across ${membersSnap.size} member(s).`);
+  }
 });
 
 /**
