@@ -15,7 +15,7 @@ import {
   LuShare2,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
-import { getInitials, formatDate, compressImage, getMissingFields, clickable } from '../utils/helpers';
+import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
 const DEFAULT_ADMIN_FALLBACK = {
@@ -44,9 +44,16 @@ export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { members = [], currentUser, saveMember, settings, departments = [], changePassword, connectTelegram } = useData();
+  const { members = [], currentUser, saveMember, settings, departments = [], changePassword, changeMemberEmail, connectTelegram } = useData();
   const [tgMsg, setTgMsg] = useState('');
   const [tgBusy, setTgBusy] = useState(false);
+
+  // Admin-only email change (email is the Auth sign-in identity, changed via a
+  // Cloud Function that updates Auth + the member doc together).
+  const [emailEdit, setEmailEdit] = useState(false);
+  const [newEmail, setNewEmail] = useState('');
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailMsg, setEmailMsg] = useState('');
 
   const handleConnectTelegram = async () => {
     setTgMsg('');
@@ -59,6 +66,23 @@ export default function MemberProfile() {
       setTgMsg(err.message || 'Could not start Telegram linking.');
     } finally {
       setTgBusy(false);
+    }
+  };
+
+  const handleChangeEmail = async () => {
+    setEmailMsg('');
+    const clean = (newEmail || '').trim();
+    if (!isValidEmail(clean)) { setEmailMsg('Please enter a valid email address.'); return; }
+    setEmailBusy(true);
+    try {
+      await changeMemberEmail(member.id, clean);
+      setEditForm((prev) => ({ ...prev, email: clean }));
+      setEmailEdit(false);
+      setEmailMsg('Sign-in email updated.');
+    } catch (err) {
+      setEmailMsg(err?.message || 'Could not change the email.');
+    } finally {
+      setEmailBusy(false);
     }
   };
 
@@ -192,6 +216,8 @@ export default function MemberProfile() {
     });
     setAvatarError('');
     setSaveError('');
+    setEmailEdit(false);
+    setEmailMsg('');
     setIsEditing(true);
   };
 
@@ -760,17 +786,62 @@ export default function MemberProfile() {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
                       <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Email Address</label>
-                      <input
-                        type="email"
-                        value={editForm.email}
-                        readOnly
-                        title="Your email is your sign-in address and can't be changed here."
-                        className="form-input"
-                        style={{ margin: 0, background: '#f1f5f9', color: '#64748b', cursor: 'not-allowed' }}
-                      />
-                      <span style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '4px', display: 'block' }}>
-                        Sign-in email — can't be changed here.
-                      </span>
+                      {currentUser?.isAdmin && emailEdit ? (
+                        <>
+                          <input
+                            type="email"
+                            value={newEmail}
+                            onChange={(e) => setNewEmail(e.target.value)}
+                            placeholder="new.email@example.com"
+                            className="form-input"
+                            style={{ margin: 0 }}
+                            autoFocus
+                          />
+                          <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                            <button
+                              type="button"
+                              onClick={handleChangeEmail}
+                              disabled={emailBusy}
+                              style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#9c1b2f', color: '#fff', fontWeight: 700, fontSize: '0.8rem', cursor: emailBusy ? 'not-allowed' : 'pointer' }}
+                            >
+                              {emailBusy ? 'Saving…' : 'Save email'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setEmailEdit(false); setEmailMsg(''); }}
+                              disabled={emailBusy}
+                              style={{ padding: '7px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f1f5f9', color: '#475569', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <input
+                          type="email"
+                          value={editForm.email}
+                          readOnly
+                          title="Sign-in email"
+                          className="form-input"
+                          style={{ margin: 0, background: '#f1f5f9', color: '#64748b', cursor: 'not-allowed' }}
+                        />
+                      )}
+                      {emailMsg && (
+                        <span style={{ fontSize: '0.72rem', color: emailMsg.includes('updated') ? '#16a34a' : '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{emailMsg}</span>
+                      )}
+                      {currentUser?.isAdmin && !emailEdit ? (
+                        <button
+                          type="button"
+                          onClick={() => { setNewEmail(editForm.email || ''); setEmailMsg(''); setEmailEdit(true); }}
+                          style={{ background: 'none', border: 'none', padding: 0, marginTop: '4px', color: '#9c1b2f', fontWeight: 600, fontSize: '0.72rem', cursor: 'pointer' }}
+                        >
+                          Change sign-in email
+                        </button>
+                      ) : (!currentUser?.isAdmin && (
+                        <span style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '4px', display: 'block' }}>
+                          Sign-in email — contact an admin to change it.
+                        </span>
+                      ))}
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>

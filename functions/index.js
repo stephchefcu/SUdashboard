@@ -308,6 +308,44 @@ exports.promoteToAdmin = onCall(async (request) => {
   return { success: true, message: `User ${targetUid} promoted to admin.` };
 });
 
+/**
+ * Change a member's email (admin only). Email is the Firebase Auth sign-in
+ * identity, so this updates Auth AND the member document together to keep them
+ * in sync — something the client can't do (it can only write the doc). Tolerates
+ * manually-added members that have no Auth account by updating just their doc.
+ */
+exports.changeMemberEmail = onCall(async (request) => {
+  if (!request.auth || !request.auth.token.admin) {
+    throw new HttpsError("permission-denied", "Only administrators can change a member's email.");
+  }
+  const { uid, email } = request.data || {};
+  if (!uid || !email) {
+    throw new HttpsError("invalid-argument", "uid and email are required.");
+  }
+  const clean = String(email).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+    throw new HttpsError("invalid-argument", "Please provide a valid email address.");
+  }
+
+  const db = admin.firestore();
+  let authUpdated = false;
+  try {
+    await admin.auth().updateUser(String(uid), { email: clean });
+    authUpdated = true;
+  } catch (err) {
+    // A manually-added member may have no Auth account — then just update the
+    // doc. Anything else (email-already-in-use, invalid) is surfaced.
+    if (err.code !== "auth/user-not-found") {
+      throw new HttpsError("failed-precondition", err.message || "Could not update the sign-in email.");
+    }
+  }
+  await db.collection("members").doc(String(uid)).set(
+    { email: clean, emailLowerCase: clean },
+    { merge: true },
+  );
+  return { success: true, authUpdated };
+});
+
 /* ============================================================================
    TELEGRAM NOTIFICATIONS (per-member direct messages)
    ----------------------------------------------------------------------------

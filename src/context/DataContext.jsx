@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
-import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword } from '../firebase/auth';
+import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount } from '../firebase/auth';
 import { notifyTelegram, connectTelegram as connectTelegramFn } from '../firebase/telegram';
 import {
   collection,
@@ -202,6 +202,7 @@ export function DataProvider({ children }) {
   const rejectApplication = useCallback((uid, reason) => rejectApplicationAccount(uid, reason), []);
   const resetPassword = useCallback((email) => sendPasswordReset(email), []);
   const changePassword = useCallback((currentPassword, newPassword) => changeAccountPassword(currentPassword, newPassword), []);
+  const changeMemberEmail = useCallback((uid, email) => changeMemberEmailAccount(uid, email), []);
   const connectTelegram = useCallback(() => connectTelegramFn(), []);
 
   const register = useCallback(async (emailOrData, passwordArg, nameArg, additionalData = {}) => {
@@ -810,6 +811,7 @@ export function DataProvider({ children }) {
     rejectApplication,
     resetPassword,
     changePassword,
+    changeMemberEmail,
     connectTelegram,
   }), [
     members, publicDirectory, projects, events, announcements, departments, eventTypes,
@@ -821,7 +823,7 @@ export function DataProvider({ children }) {
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
     subscribeTasks, saveTask, deleteTask, subscribeMyTasks, markAnnouncementRead, subscribeAnnouncementReads,
     batchUpdateMembers, batchUpdateEvents,
-    login, register, logout, approveMember, rejectApplication, resetPassword, changePassword, connectTelegram,
+    login, register, logout, approveMember, rejectApplication, resetPassword, changePassword, changeMemberEmail, connectTelegram,
   ]);
 
   return (

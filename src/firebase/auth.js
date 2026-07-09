@@ -176,6 +176,19 @@ export async function promoteMemberToAdmin(targetUid) {
 }
 
 /**
+ * Change a member's sign-in email (admin only) via Cloud Function. Updates both
+ * Firebase Auth and the member document so they stay in sync.
+ */
+export async function changeMemberEmailAccount(uid, email) {
+  if (!isFirebaseConfigured || !functions) {
+    throw new Error('Firebase is not configured.');
+  }
+  const fn = httpsCallable(functions, 'changeMemberEmail');
+  const result = await fn({ uid, email });
+  return result.data;
+}
+
+/**
  * Subscribe to authentication state. Emits null when signed out, otherwise the
  * uid/email plus approved/admin flags derived from custom claims.
  */
