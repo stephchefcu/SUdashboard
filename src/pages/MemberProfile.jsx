@@ -191,6 +191,7 @@ export default function MemberProfile() {
       socialInstagram: dbMember.socialLinks?.instagram || dbMember.instagram || ''
     });
     setAvatarError('');
+    setSaveError('');
     setIsEditing(true);
   };
 
@@ -214,10 +215,43 @@ export default function MemberProfile() {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
-    const skillsArray = Array.isArray(editForm.skills) && editForm.skills.length
-      ? editForm.skills
-      : ['Management'];
-    const interestsArray = Array.isArray(editForm.interests) ? editForm.interests : [];
+
+    // Mandatory fields must stay filled on edit, exactly like registration —
+    // don't let a member clear a required field and still save. Validated here
+    // (not just via native `required`) so the tag-input fields, selects and
+    // avatar are covered too.
+    const t = (v) => (typeof v === 'string' ? v.trim() : v);
+    const requiredText = {
+      'Full Name': t(editForm.name),
+      'Username': t(editForm.username),
+      'Email': t(editForm.email),
+      'Telegram': t(editForm.telegram),
+      'Phone Number': t(editForm.phone),
+      'Birth Date': editForm.birthDate,
+      'Department': t(editForm.department),
+      'Role': t(editForm.role),
+      'City': t(editForm.city),
+      'Branch': t(editForm.branch),
+      'Current School': t(editForm.currentSchool),
+      'Dream University': t(editForm.dreamUniversity),
+      'Major / Faculty': t(editForm.major),
+    };
+    const missing = Object.entries(requiredText).filter(([, v]) => !v).map(([k]) => k);
+    if (!(Array.isArray(editForm.interests) && editForm.interests.length)) missing.push('Interests');
+    if (!(Array.isArray(editForm.skills) && editForm.skills.length)) missing.push('Skills');
+    if (!t(editForm.avatar)) missing.push('Profile Picture');
+
+    if (missing.length > 0) {
+      setSaveError(`Please fill in all mandatory fields: ${missing.join(', ')}.`);
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t(editForm.email))) {
+      setSaveError('Please enter a valid email address.');
+      return;
+    }
+
+    const skillsArray = editForm.skills;
+    const interestsArray = editForm.interests;
 
     const updatedMember = {
       ...member,
