@@ -36,12 +36,11 @@ export default function TagInput({
   };
 
   const handleKeyDown = (e) => {
+    // Tags are added/removed only via the "+ Add" and "×" buttons — Enter and
+    // Backspace no longer add or delete. We still swallow Enter so pressing it
+    // while typing a tag doesn't submit the surrounding form.
     if (e.key === 'Enter') {
-      // Prevent the parent form from submitting when adding a tag.
       e.preventDefault();
-      addTag();
-    } else if (e.key === 'Backspace' && !draft && tags.length > 0) {
-      removeTag(tags.length - 1);
     }
   };
 
@@ -53,7 +52,6 @@ export default function TagInput({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
-          onBlur={addTag}
           placeholder={placeholder}
           className={`${inputClassName} ${error ? 'input-error' : ''}`}
           style={{ margin: 0, flex: 1, minWidth: 0 }}
