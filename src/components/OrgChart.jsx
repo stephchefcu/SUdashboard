@@ -1,6 +1,11 @@
-import { useMemo, useState } from 'react';
-import { LuUsers, LuGripVertical } from 'react-icons/lu';
+import { useMemo, useState, useRef, useCallback } from 'react';
+import { LuUsers, LuGripVertical, LuZoomIn, LuZoomOut, LuMaximize } from 'react-icons/lu';
 import { getInitials } from '../utils/helpers';
+
+const ZOOM_MIN = 0.1; // low enough that "Fit" can show a very large tree whole
+const ZOOM_MAX = 1.4;
+const ZOOM_STEP = 0.1;
+const clampZoom = (z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100) / 100));
 
 /**
  * Team-structure "whiteboard": an org chart built automatically from each
@@ -13,6 +18,31 @@ export default function OrgChart({ members = [], currentUser, onOpenProfile, onR
   const isAdmin = !!currentUser?.isAdmin;
   const [dragId, setDragId] = useState(null);
   const [overId, setOverId] = useState(null); // node id or 'ROOT' currently hovered while dragging
+  const [zoom, setZoom] = useState(1);
+  const scrollRef = useRef(null);
+  const treeRef = useRef(null);
+
+  // "Fit": shrink (never enlarge past 100%) so the whole tree is visible inside
+  // the scroll viewport. We measure the tree's on-screen size and divide by the
+  // current zoom to recover its natural size before computing the new scale.
+  const fitToView = useCallback(() => {
+    const sc = scrollRef.current;
+    const tr = treeRef.current;
+    if (!sc || !tr) return;
+    const rect = tr.getBoundingClientRect();
+    const naturalW = rect.width / (zoom || 1);
+    const naturalH = rect.height / (zoom || 1);
+    if (naturalW <= 0 || naturalH <= 0) return;
+    // clientWidth/Height include the scroll container's padding, so subtract it
+    // to get the real space the tree can occupy — otherwise "Fit" lands a touch
+    // too large and still leaves a scrollbar.
+    const cs = getComputedStyle(sc);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const availW = Math.max(0, sc.clientWidth - padX);
+    const availH = Math.max(0, sc.clientHeight - padY);
+    setZoom(clampZoom(Math.min(1, availW / naturalW, availH / naturalH)));
+  }, [zoom]);
 
   const byId = useMemo(() => {
     const m = new Map();
@@ -159,9 +189,49 @@ export default function OrgChart({ members = [], currentUser, onOpenProfile, onR
             ⬆ Drop here to make top-level (no manager)
           </div>
         )}
+        <div className="org-zoom" role="group" aria-label="Zoom controls">
+          <button
+            type="button"
+            className="org-zoom-btn"
+            onClick={() => setZoom((z) => clampZoom(z - ZOOM_STEP))}
+            disabled={zoom <= ZOOM_MIN}
+            title="Zoom out"
+            aria-label="Zoom out"
+          >
+            <LuZoomOut />
+          </button>
+          <button
+            type="button"
+            className="org-zoom-level"
+            onClick={() => setZoom(1)}
+            title="Reset to 100%"
+            aria-label={`Zoom ${Math.round(zoom * 100)} percent, click to reset`}
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            className="org-zoom-btn"
+            onClick={() => setZoom((z) => clampZoom(z + ZOOM_STEP))}
+            disabled={zoom >= ZOOM_MAX}
+            title="Zoom in"
+            aria-label="Zoom in"
+          >
+            <LuZoomIn />
+          </button>
+          <button
+            type="button"
+            className="org-zoom-btn org-zoom-fit"
+            onClick={fitToView}
+            title="Fit whole chart to screen"
+            aria-label="Fit whole chart to screen"
+          >
+            <LuMaximize />
+          </button>
+        </div>
       </div>
-      <div className="org-scroll">
-        <div className="org-tree">
+      <div className="org-scroll" ref={scrollRef}>
+        <div className="org-tree" ref={treeRef} style={{ zoom }}>
           <ul>{roots.map((r) => renderNode(r, new Set()))}</ul>
         </div>
       </div>

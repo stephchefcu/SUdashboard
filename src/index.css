@@ -2471,7 +2471,55 @@ input, select, textarea {
 }
 .org-root-drop-over { background: rgba(156, 27, 47, 0.16); }
 
-.org-scroll { overflow-x: auto; padding: 28px 20px 32px; }
+/* Zoom controls — let anyone shrink a big chart to fit the screen. */
+.org-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 2px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  background: var(--bg-card);
+}
+.org-zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.org-zoom-btn:hover:not(:disabled) { background: var(--bg-secondary); color: var(--text-primary); }
+.org-zoom-btn:disabled { opacity: 0.4; cursor: default; }
+.org-zoom-fit { color: var(--accent-start); }
+.org-zoom-level {
+  min-width: 46px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.org-zoom-level:hover { color: var(--accent-start); }
+
+.org-scroll { overflow: auto; padding: 28px 20px 32px; max-height: calc(100vh - 210px); overscroll-behavior: contain; }
+
+/* Size the tree to its own content so a wide/deep chart can pan in both
+   directions. `min-width: 100%` keeps a small chart centred; `max-content`
+   lets a big one grow past the viewport and scroll from its left edge (a
+   plain block div would stay pinned to the container width, clipping wide
+   branches on the left where horizontal scroll can't reach). */
+.org-tree { width: max-content; min-width: 100%; margin: 0 auto; }
 
 /* Nested-list tree with pure-CSS connector lines. */
 .org-tree ul {
@@ -2482,7 +2530,7 @@ input, select, textarea {
   list-style: none;
   margin: 0;
 }
-.org-tree > ul { padding-top: 0; flex-wrap: wrap; gap: 8px 0; }
+.org-tree > ul { padding-top: 0; gap: 0 8px; }
 .org-tree li {
   list-style: none;
   text-align: center;
