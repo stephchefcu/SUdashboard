@@ -2440,6 +2440,65 @@ input, select, textarea {
    A CSS-connector tree built from members' reportsTo links. Themed via the
    existing CSS variables so it follows light/dark automatically.
    ========================================================================== */
+/* Telegram-link nudge (Dashboard) */
+.tg-nudge {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  margin-bottom: var(--space-lg);
+  border: 1px solid rgba(34, 158, 217, 0.35);
+  border-radius: var(--radius-lg);
+  background: rgba(34, 158, 217, 0.08);
+}
+.tg-nudge-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #229ED9;
+  color: #fff;
+  font-size: 1.1rem;
+}
+.tg-nudge-body { flex: 1; min-width: 0; }
+.tg-nudge-title { font-weight: 700; font-size: 0.92rem; color: var(--text-primary); margin-bottom: 2px; }
+.tg-nudge-text { font-size: 0.82rem; color: var(--text-secondary); }
+.tg-nudge-cta {
+  flex-shrink: 0;
+  padding: 9px 16px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: #229ED9;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.tg-nudge-cta:hover:not(:disabled) { opacity: 0.9; }
+.tg-nudge-cta:disabled { opacity: 0.6; cursor: default; }
+.tg-nudge-dismiss {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.tg-nudge-dismiss:hover { background: rgba(148, 163, 184, 0.15); color: var(--text-primary); }
+@media (max-width: 640px) {
+  .tg-nudge { flex-wrap: wrap; }
+  .tg-nudge-cta { flex-basis: 100%; }
+}
+
 .org-board {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);

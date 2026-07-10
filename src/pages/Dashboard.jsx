@@ -9,6 +9,7 @@ import {
   LuKanban
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
+import TelegramNudge from '../components/TelegramNudge';
 
 export default function Dashboard() {
   const { members = [], projects = [], events = [], announcements = [], departments = [], currentUser, applications = [], suggestions = [], meetings: meetingsList = [], subscribeMyTasks } = useData();
@@ -178,6 +179,8 @@ export default function Dashboard() {
           — Here's your overview for today.
         </p>
       </div>
+
+      <TelegramNudge />
 
       {/* ---------- My Work: this member's own tasks, meetings & projects ---------- */}
       <div style={{ marginBottom: 'var(--space-lg)' }}>
