@@ -7,6 +7,7 @@ import Modal from '../components/Modal';
 import TagInput from '../components/TagInput';
 import { useData } from '../context/DataContext';
 import { getInitials, generateId, getMissingFields, isValidEmail } from '../utils/helpers';
+import { canReassign } from '../utils/orgChart';
 
 export default function Team() {
   const {
@@ -145,21 +146,11 @@ export default function Team() {
   // Reassign `dragged`'s manager to `targetId` (null = make top-level). Cycle-
   // safe — refuses to make someone report to one of their own reports, which
   // would orphan a whole branch off-screen. Shared by the Grid drag and the Org
-  // Chart drag.
+  // Chart drag. The guard lives in ../utils/orgChart (canReassign) so it's unit-
+  // tested and identical to the one the Org Chart uses.
   const handleReassignManager = (draggedId, targetId) => {
+    if (!canReassign(members, draggedId, targetId)) return;
     const dragged = members.find((m) => m.id === draggedId);
-    if (!dragged || draggedId === targetId) return;
-    if ((dragged.reportsTo || null) === (targetId || null)) return; // no change
-    if (targetId) {
-      const byId = new Map(members.map((m) => [m.id, m]));
-      let cur = byId.get(targetId);
-      const seen = new Set();
-      while (cur && cur.reportsTo && !seen.has(cur.id)) {
-        if (cur.reportsTo === draggedId) return; // target is below dragged → cycle
-        seen.add(cur.id);
-        cur = byId.get(cur.reportsTo);
-      }
-    }
     saveMemberCtx({ ...dragged, reportsTo: targetId || null });
   };
 

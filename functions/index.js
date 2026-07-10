@@ -127,14 +127,20 @@ function emailShell({ heading, bodyHtml, ctaText, ctaUrl }) {
  * Runs on a schedule (rather than a Firestore trigger) because this project's
  * Firestore lives in a region where event-triggered functions aren't
  * available; a scheduled function runs in us-central1 and reaches Firestore
- * cross-region via the Admin SDK. This is a fast reconcile (every minute) that
- * catches members added/edited/removed via client writes (e.g. Team → Add
- * Member); approveMember writes the directory entry inline so approvals show up
- * with no wait at all.
+ * cross-region via the Admin SDK. It reconciles members added/edited/removed
+ * via client writes (e.g. Team → Add Member).
+ *
+ * Cadence is every 5 minutes, not every minute: each run reads the whole
+ * members + directory collections (≈2×N doc reads) regardless of whether
+ * anything changed, so a 1-minute cadence costs ~2880×N reads/day — enough to
+ * blow past the free tier for a modest org. Approvals don't wait on this poll
+ * (approveMember mirrors the directory entry inline), so the only thing that
+ * lags a few minutes is a name/role/department edit or a deletion — acceptable
+ * for a picker. Lower the interval again if directory staleness ever bites.
  *
  * Note: uses a single batch (500-write limit); fine for this org's size.
  */
-exports.syncDirectory = onSchedule("every 1 minutes", async () => {
+exports.syncDirectory = onSchedule("every 5 minutes", async () => {
   const db = admin.firestore();
   const [membersSnap, directorySnap] = await Promise.all([
     db.collection("members").get(),
@@ -142,7 +148,7 @@ exports.syncDirectory = onSchedule("every 1 minutes", async () => {
   ]);
 
   // Index existing directory entries so we only write the ones that actually
-  // changed. This runs every minute, so unconditionally rewriting every doc
+  // changed. This runs on a schedule, so unconditionally rewriting every doc
   // would be pure churn (and write cost) that scales with the member count.
   const existing = new Map();
   directorySnap.forEach((d) => existing.set(d.id, d.data() || {}));
@@ -175,7 +181,7 @@ exports.syncDirectory = onSchedule("every 1 minutes", async () => {
     }
   });
 
-  // Idle minutes (nothing changed) do no writes at all — just the two reads.
+  // Idle runs (nothing changed) do no writes at all — just the two reads.
   if (writes > 0) {
     await batch.commit();
     console.log(`syncDirectory: reconciled ${writes} change(s) across ${membersSnap.size} member(s).`);

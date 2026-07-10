@@ -25,6 +25,27 @@ service cloud.firestore {
     function isApproved() {
       return isAuthenticated() && request.auth.token.approved == true;
     }
+    // A "party" to a project / event / meeting: the person who created or
+    // proposed it, the manager it was routed to for approval (proposedTo), the
+    // designated organizer, or an assigned member. This mirrors the edit/approve
+    // permission checks the UI enforces (canManage*/canApprove*/isAssignedToUser)
+    // so tightening `update` below can't lock out a legitimate editor.
+    //   NOTE: the client also tolerates assignedMembers listed by *name* (legacy
+    //   data); rules can only match by uid/email, so a member assigned purely by
+    //   name would need re-assigning by id to regain edit rights. Verify against
+    //   live data with the rules emulator before deploying.
+    function isPartyTo(data) {
+      return isApproved() && (
+        data.get('createdBy', '') == request.auth.uid ||
+        data.get('createdBy', '') == request.auth.token.email ||
+        data.get('organizer', '') == request.auth.uid ||
+        data.get('proposedBy', '') == request.auth.uid ||
+        data.get('proposedTo', '') == request.auth.uid ||
+        data.get('proposedTo', '') == request.auth.token.email ||
+        request.auth.uid in data.get('assignedMembers', []) ||
+        request.auth.token.email in data.get('assignedMembers', [])
+      );
+    }
 
     // Deny all by default
     match /{document=**} {
@@ -86,7 +107,11 @@ service cloud.firestore {
     // departments/settings (registration dropdowns) and directory stay public.
     match /projects/{docId} {
       allow read: if isApproved();
-      allow create, update: if isApproved();
+      // Any approved member may create a project; only a party to it (creator /
+      // proposer / routed manager / assigned member) or an admin may edit it, so
+      // a member can't overwrite a project they have no involvement in.
+      allow create: if isApproved();
+      allow update: if isAdmin() || isPartyTo(resource.data);
       // Deletion is limited to an admin, the creator, or an assigned member
       // (matching the UI) — so a member can't delete a project they have no
       // involvement in. Uses .get() so missing fields don't error the rule.
@@ -95,9 +120,15 @@ service cloud.firestore {
         request.auth.uid in resource.data.get('assignedMembers', [])
       ));
 
+      // Tasks are editable by the project's team (same "party" set as the
+      // project) or an admin — not by any approved member. The parent project is
+      // fetched with get(); exists() guards against a missing parent erroring.
       match /tasks/{taskId} {
         allow read: if isApproved();
-        allow write: if isApproved();
+        allow write: if isAdmin() || (
+          exists(/databases/$(database)/documents/projects/$(docId)) &&
+          isPartyTo(get(/databases/$(database)/documents/projects/$(docId)).data)
+        );
       }
     }
 
@@ -109,10 +140,12 @@ service cloud.firestore {
     }
     match /events/{docId} {
       allow read: if isApproved();
-      // Approved members may create/update events (member submissions are
-      // 'proposed' and must be approved by their manager/admin before going
-      // live). Deletes are limited to admins, the organizer, or the proposer.
-      allow create, update: if isApproved();
+      // Approved members may create events (member submissions are 'proposed'
+      // and must be approved by their manager/admin before going live). Editing
+      // and approving are limited to a party: admin, organizer, proposer, or the
+      // manager it was routed to (proposedTo) — not any approved member.
+      allow create: if isApproved();
+      allow update: if isAdmin() || isPartyTo(resource.data);
       allow delete: if isAdmin() || (isApproved() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
     }
     match /announcements/{docId} {
@@ -137,7 +170,10 @@ service cloud.firestore {
     }
     match /meetings/{docId} {
       allow read: if isApproved();
-      allow create, update: if isApproved();
+      // Same model as events: anyone approved may propose a meeting; only a party
+      // (admin / organizer / proposer / routed manager) may edit or approve it.
+      allow create: if isApproved();
+      allow update: if isAdmin() || isPartyTo(resource.data);
       allow delete: if isAdmin() || (isApproved() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
     }
     match /settings/{docId} {

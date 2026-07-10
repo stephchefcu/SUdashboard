@@ -1,6 +1,7 @@
 import { useMemo, useState, useRef, useCallback } from 'react';
 import { LuUsers, LuGripVertical, LuZoomIn, LuZoomOut, LuMaximize } from 'react-icons/lu';
 import { getInitials } from '../utils/helpers';
+import { buildTree, descendantsOf } from '../utils/orgChart';
 
 const ZOOM_MIN = 0.1; // low enough that "Fit" can show a very large tree whole
 const ZOOM_MAX = 1.4;
@@ -44,65 +45,15 @@ export default function OrgChart({ members = [], currentUser, onOpenProfile, onR
     setZoom(clampZoom(Math.min(1, availW / naturalW, availH / naturalH)));
   }, [zoom]);
 
-  const byId = useMemo(() => {
-    const m = new Map();
-    members.forEach((x) => x && x.id && m.set(x.id, x));
-    return m;
-  }, [members]);
-
-  // Build parent → children map. A member is a root when they have no
-  // reportsTo, or it points at a member that no longer exists / at themselves.
-  const { roots, childrenOf } = useMemo(() => {
-    const childrenOf = new Map();
-    const rootList = [];
-    members.forEach((m) => {
-      if (!m || !m.id) return;
-      const parent = m.reportsTo && m.reportsTo !== m.id && byId.has(m.reportsTo) ? m.reportsTo : null;
-      if (parent) {
-        if (!childrenOf.has(parent)) childrenOf.set(parent, []);
-        childrenOf.get(parent).push(m);
-      } else {
-        rootList.push(m);
-      }
-    });
-
-    // Surface any members stuck in a pure cycle (A→B→A) so they still render
-    // instead of vanishing: anything unreachable from a root becomes a root.
-    const reachable = new Set();
-    const walk = (id) => {
-      if (reachable.has(id)) return;
-      reachable.add(id);
-      (childrenOf.get(id) || []).forEach((c) => walk(c.id));
-    };
-    rootList.forEach((r) => walk(r.id));
-    members.forEach((m) => {
-      if (m && m.id && !reachable.has(m.id)) { rootList.push(m); walk(m.id); }
-    });
-
-    const byName = (a, b) => (a.name || '').localeCompare(b.name || '');
-    rootList.sort(byName);
-    childrenOf.forEach((list) => list.sort(byName));
-    return { roots: rootList, childrenOf };
-  }, [members, byId]);
-
-  const descendantsOf = (id) => {
-    const acc = new Set();
-    const stack = [...(childrenOf.get(id) || [])];
-    while (stack.length) {
-      const n = stack.pop();
-      if (!n || acc.has(n.id)) continue;
-      acc.add(n.id);
-      (childrenOf.get(n.id) || []).forEach((c) => stack.push(c));
-    }
-    return acc;
-  };
+  // Reporting tree (parent → children + roots), cycle-safe. See ../utils/orgChart.
+  const { roots, childrenOf, byId } = useMemo(() => buildTree(members), [members]);
 
   const canDrop = (targetId) => {
     if (!isAdmin || !dragId) return false;
     if (targetId === dragId) return false;
     const dragged = byId.get(dragId);
     if (dragged && (dragged.reportsTo || null) === (targetId || null)) return false; // no change
-    if (targetId && descendantsOf(dragId).has(targetId)) return false; // would create a cycle
+    if (targetId && descendantsOf(childrenOf, dragId).has(targetId)) return false; // would create a cycle
     return true;
   };
 
