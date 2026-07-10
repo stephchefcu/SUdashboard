@@ -296,9 +296,10 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] },
 
 /**
  * Reject a pending application (admin only): records the decision + an optional
- * reason and emails the applicant.
+ * reason. By policy, email is reserved for approvals only, so no email is sent
+ * here — the applicant sees the outcome reflected in the dashboard.
  */
-exports.rejectApplication = onCall({ secrets: [SMTP_PASSWORD] }, async (request) => {
+exports.rejectApplication = onCall(async (request) => {
   if (!request.auth || !request.auth.token.admin) {
     throw new HttpsError("permission-denied", "Only administrators can reject applications.");
   }
@@ -307,27 +308,8 @@ exports.rejectApplication = onCall({ secrets: [SMTP_PASSWORD] }, async (request)
     throw new HttpsError("invalid-argument", "uid is required.");
   }
 
-  const db = admin.firestore();
-  const appRef = db.collection("applications").doc(uid);
-  const appSnap = await appRef.get();
-  const appData = appSnap.exists ? appSnap.data() : {};
-
-  // Update the status and email the applicant concurrently (sendEmail swallows
-  // its own errors, so it can't fail the rejection).
-  await Promise.all([
-    appRef.set({ status: "rejected", rejectionReason: reason || "" }, { merge: true }),
-    sendEmail(
-      appData.email,
-      "Update on your Student Union application",
-      emailShell({
-        heading: "Update on your application",
-        bodyHtml: `<p style="margin:0 0 12px;">Hi ${escapeHtml(appData.name) || "there"},</p>`
-          + `<p style="margin:0 0 12px;">Thank you for your interest in the Student Union Team. After review, your application was not approved at this time.</p>`
-          + (reason ? `<p style="margin:0 0 12px;"><strong>Note from the team:</strong> ${escapeHtml(reason)}</p>` : "")
-          + `<p style="margin:0;">You're welcome to apply again in the future.</p>`,
-      }),
-    ),
-  ]);
+  await admin.firestore().collection("applications").doc(uid)
+    .set({ status: "rejected", rejectionReason: reason || "" }, { merge: true });
 
   return { success: true };
 });
@@ -579,13 +561,15 @@ function tashkentTime(dateStr, timeStr) {
 }
 
 /**
- * Weekly digest — Mondays 08:00 Tashkent. Emails each member with an address a
+ * Weekly digest — Mondays 08:00 Tashkent. Telegram-DMs each linked member a
  * summary of their week ahead (their meetings, their project deadlines, and
- * upcoming events). Members with nothing scheduled are skipped so we never send
- * an empty email. Notification failures never throw.
+ * upcoming events). Members who haven't linked Telegram, or who have nothing of
+ * their own scheduled, are skipped so we never send an empty message. Delivery
+ * failures never throw. (Email is reserved for approvals; everything else — this
+ * digest included — goes through the Telegram bot.)
  */
 exports.weeklyDigest = onSchedule(
-  { schedule: "0 8 * * 1", timeZone: "Asia/Tashkent", secrets: [SMTP_PASSWORD] },
+  { schedule: "0 8 * * 1", timeZone: "Asia/Tashkent", secrets: [TELEGRAM_BOT_TOKEN] },
   async () => {
     const db = admin.firestore();
     const now = Date.now();
@@ -606,13 +590,13 @@ exports.weeklyDigest = onSchedule(
     const events = eventsSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => inWeek(e.date, e.time));
     const projects = projectsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-    const listHtml = (items, render) => (items.length
-      ? `<ul style="margin:0 0 14px;padding-left:18px;">${items.map(render).join("")}</ul>`
-      : "");
+    // Telegram bullet list. Dynamic content is HTML-escaped because tgSend sends
+    // with parse_mode "HTML"; only our own <b> tags survive sanitisation.
+    const tgList = (items, render) => items.map((it) => `• ${render(it)}`).join("\n");
 
     let sent = 0;
     await Promise.allSettled(members.map(async (m) => {
-      if (!m.email) return;
+      if (!m.telegramChatId) return;
       const ids = [m.id, m.uid].filter(Boolean);
       const myMeetings = meetings.filter((mt) => ids.includes(mt.organizer) ||
         (Array.isArray(mt.attendees) && mt.attendees.some((a) => ids.includes(a))));
@@ -620,25 +604,30 @@ exports.weeklyDigest = onSchedule(
         !["archived", "done"].includes((p.status || "").toLowerCase()) &&
         Array.isArray(p.assignedMembers) && p.assignedMembers.some((a) => ids.includes(a)));
 
-      // Only email members who have something of their OWN this week (a meeting
+      // Only message members who have something of their OWN this week (a meeting
       // or a deadline). Community events are still listed for context below, but
       // don't by themselves trigger a digest to everyone.
       if (myMeetings.length === 0 && myDeadlines.length === 0) return;
 
-      const bodyHtml =
-        `<p style="margin:0 0 14px;">Here's your week ahead at the Student Union.</p>` +
-        (myMeetings.length ? `<p style="margin:0 0 4px;font-weight:700;">Your meetings</p>${listHtml(myMeetings, (mt) => `<li>${escapeHtml(mt.title)} — ${escapeHtml(mt.date)}${mt.startTime ? " " + escapeHtml(mt.startTime) : ""}</li>`)}` : "") +
-        (myDeadlines.length ? `<p style="margin:0 0 4px;font-weight:700;">Your project deadlines</p>${listHtml(myDeadlines, (p) => `<li>${escapeHtml(p.title)} — due ${escapeHtml(p.dueDate)}</li>`)}` : "") +
-        (events.length ? `<p style="margin:0 0 4px;font-weight:700;">Upcoming events</p>${listHtml(events.slice(0, 6), (e) => `<li>${escapeHtml(e.title)} — ${escapeHtml(e.date)}${e.location ? " · " + escapeHtml(e.location) : ""}</li>`)}` : "");
+      const sections = [
+        `Hi ${escapeHtml(m.name) || "there"} 👋`,
+        `Here's your week ahead at the Student Union.`,
+      ];
+      if (myMeetings.length) {
+        sections.push(`<b>Your meetings</b>\n` + tgList(myMeetings, (mt) => `${escapeHtml(mt.title)} — ${escapeHtml(mt.date)}${mt.startTime ? " " + escapeHtml(mt.startTime) : ""}`));
+      }
+      if (myDeadlines.length) {
+        sections.push(`<b>Your project deadlines</b>\n` + tgList(myDeadlines, (p) => `${escapeHtml(p.title)} — due ${escapeHtml(p.dueDate)}`));
+      }
+      if (events.length) {
+        sections.push(`<b>Upcoming events</b>\n` + tgList(events.slice(0, 6), (e) => `${escapeHtml(e.title)} — ${escapeHtml(e.date)}${e.location ? " · " + escapeHtml(e.location) : ""}`));
+      }
+      sections.push(`Open the dashboard: ${SITE_URL}`);
 
-      await sendEmail(
-        m.email,
-        "Your Student Union week ahead",
-        emailShell({ heading: `Hi ${escapeHtml(m.name) || "there"} 👋`, bodyHtml, ctaText: "Open the dashboard", ctaUrl: SITE_URL }),
-      );
-      sent += 1;
+      const ok = await tgSend(m.telegramChatId, sections.join("\n\n"));
+      if (ok) sent += 1;
     }));
-    console.log(`weeklyDigest: emailed ${sent} member(s).`);
+    console.log(`weeklyDigest: messaged ${sent} member(s) on Telegram.`);
   },
 );
 

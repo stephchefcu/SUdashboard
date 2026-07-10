@@ -50,7 +50,7 @@ export default function Applications() {
   const handleReject = async (app) => {
     const reason = await promptText({
       title: `Reject ${app.name || 'applicant'}?`,
-      message: 'Optionally add a reason for rejection (the applicant will be emailed). Leave blank to skip.',
+      message: 'Optionally record a reason for rejection (kept on the application; the applicant is not emailed). Leave blank to skip.',
       placeholder: 'Reason for rejection…',
       multiline: true,
       confirmText: 'Reject',
