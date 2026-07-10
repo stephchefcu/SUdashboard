@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { LuSend, LuX } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 
@@ -13,20 +13,25 @@ export default function TelegramNudge() {
   const { currentUser, connectTelegram } = useData();
   const linked = !!currentUser?.telegramChatId;
 
-  const [dismissed, setDismissed] = useState(() => {
-    try {
-      const until = Number(localStorage.getItem(SNOOZE_KEY(currentUser?.id)) || 0);
-      return Date.now() < until;
-    } catch { return false; }
-  });
+  // Recompute the snooze against the *current* user id. A one-time useState
+  // initializer could run before currentUser is ready (it depends on the async
+  // members snapshot) and read the wrong key, wrongly re-showing a nudge the
+  // member had already dismissed.
+  const snoozed = useMemo(() => {
+    if (!currentUser?.id) return false;
+    try { return Date.now() < Number(localStorage.getItem(SNOOZE_KEY(currentUser.id)) || 0); }
+    catch { return false; }
+  }, [currentUser?.id]);
+
+  const [dismissedThisSession, setDismissedThisSession] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
 
-  if (!currentUser || linked || dismissed) return null;
+  if (!currentUser || linked || snoozed || dismissedThisSession) return null;
 
   const snooze = () => {
     try { localStorage.setItem(SNOOZE_KEY(currentUser.id), String(Date.now() + SNOOZE_MS)); } catch { /* ignore */ }
-    setDismissed(true);
+    setDismissedThisSession(true);
   };
 
   const connect = async () => {
