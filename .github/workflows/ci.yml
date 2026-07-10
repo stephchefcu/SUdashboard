@@ -39,10 +39,32 @@ jobs:
       - name: Build
         run: npm run build
 
+  # Firestore security-rules tests (test/firestore.rules.test.js). These need the
+  # Firestore emulator, which requires JDK 21+, so they run in their own job with
+  # Java set up. `test:rules` boots the emulator via `firebase emulators:exec`
+  # against a `demo-` project, so no Firebase credentials are needed. The deploy
+  # job below depends on this, so a rules regression blocks a release.
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install dependencies
+        run: npm ci
+      - name: Firestore rules tests
+        run: npm run test:rules
+
   # Deploys the built site to Firebase Hosting (live channel) only on a direct
-  # push to main, and only after the build job (lint + test + build) passes.
+  # push to main, and only after the build (lint + test + build) and rules jobs pass.
   deploy:
-    needs: build
+    needs: [build, rules]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Exposed so the deploy step can skip cleanly when the secret isn't set yet
