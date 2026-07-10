@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { LuPin, LuPlus, LuPencil, LuTrash2, LuTriangleAlert, LuEye } from 'react-icons/lu';
+import { LuPin, LuPlus, LuPencil, LuTrash2, LuTriangleAlert, LuEye, LuCheck, LuX } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
@@ -31,6 +31,11 @@ export default function Announcements() {
     markAnnouncementRead,
     currentUser,
   } = useData();
+
+  const isAdmin = !!currentUser?.isAdmin;
+  // Who may edit/delete a card: admins anything; a member only their own
+  // proposal while it hasn't been published.
+  const canManage = (a) => isAdmin || (!!a?.proposedBy && a.proposedBy === currentUser?.id && a?.status !== 'published');
 
   // Announcement Modal & Form State
   const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
@@ -71,18 +76,39 @@ export default function Announcements() {
   };
 
   const handleSaveAnnouncement = () => {
-    const announcement = {
+    const editing = editingAnnouncement;
+    const base = {
       ...announcementForm,
-      id: editingAnnouncement ? editingAnnouncement.id : generateId('announcement'),
-      author: announcementForm.author || currentUser?.id || 'admin',
-      pinned: announcementForm.pinned === true || announcementForm.pinned === 'true',
-      date: announcementForm.date || new Date().toISOString().split('T')[0],
+      id: editing ? editing.id : generateId('announcement'),
+      title: announcementForm.title || '',
+      content: announcementForm.content || '',
       priority: announcementForm.priority || 'normal',
+      date: (editing && editing.date) || new Date().toISOString().split('T')[0],
     };
+    const announcement = isAdmin
+      ? {
+          ...base,
+          author: announcementForm.author || (editing && editing.author) || currentUser?.id || 'admin',
+          pinned: announcementForm.pinned === true || announcementForm.pinned === 'true',
+          // Admin edits keep the existing status; a new admin post is published.
+          status: editing ? (editing.status || 'published') : 'published',
+          proposedBy: editing ? (editing.proposedBy || null) : null,
+        }
+      : {
+          // Member proposal — always 'proposed', authored by and attributed to self.
+          ...base,
+          author: currentUser?.id || null,
+          pinned: false,
+          status: 'proposed',
+          proposedBy: currentUser?.id || null,
+        };
     saveAnnouncementCtx(announcement);
     setAnnouncementModalOpen(false);
     setAnnouncementForm({});
   };
+
+  const handleApproveAnnouncement = (a) => saveAnnouncementCtx({ ...a, status: 'published' });
+  const handleDenyAnnouncement = (a) => saveAnnouncementCtx({ ...a, status: 'denied' });
 
   const handleDeleteAnnouncement = () => {
     if (!deleteAnnouncementConfirm) return;
@@ -90,13 +116,23 @@ export default function Announcements() {
     setDeleteAnnouncementConfirm(null);
   };
 
+  // Published (and legacy status-less) announcements are visible to everyone;
+  // a proposed/denied one is only visible to its proposer and to admins.
+  const isVisible = (a) => {
+    const status = a?.status;
+    if (!status || status === 'published') return true;
+    if (isAdmin) return true;
+    return !!a?.proposedBy && a.proposedBy === currentUser?.id;
+  };
+
   const sortedAnnouncements = useMemo(() => {
     const safeAnnouncements = Array.isArray(announcements) ? announcements : [];
-    return [...safeAnnouncements].filter(Boolean).sort((a, b) => {
+    return [...safeAnnouncements].filter(Boolean).filter(isVisible).sort((a, b) => {
       if (a?.pinned !== b?.pinned) return b?.pinned ? 1 : -1;
       return new Date(b?.date || 0) - new Date(a?.date || 0);
     });
-  }, [announcements]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [announcements, isAdmin, currentUser?.id]);
 
   // Mark each shown announcement as read for the current member (once per id per
   // session), so admins can see who has opened it.
@@ -130,7 +166,7 @@ export default function Announcements() {
           <h1>Announcements</h1>
           <p>Important updates and official notices from the Student Union Team.</p>
         </div>
-        {currentUser?.isAdmin && (
+        {currentUser && (
           <button
             onClick={openAddAnnouncement}
             style={{
@@ -147,7 +183,7 @@ export default function Announcements() {
               cursor: 'pointer'
             }}
           >
-            <LuPlus /> Add Announcement
+            <LuPlus /> {isAdmin ? 'Add Announcement' : 'Propose Announcement'}
           </button>
         )}
       </div>
@@ -177,28 +213,61 @@ export default function Announcements() {
                     Urgent
                   </span>
                 )}
+                {a.status === 'proposed' && (
+                  <span style={{ fontSize: '0.6rem', padding: '1px 6px', borderRadius: 'var(--radius-full)', background: 'rgba(245,158,11,0.16)', color: 'var(--color-medium)', fontWeight: 600 }}>
+                    Pending approval
+                  </span>
+                )}
+                {a.status === 'denied' && (
+                  <span style={{ fontSize: '0.6rem', padding: '1px 6px', borderRadius: 'var(--radius-full)', background: 'rgba(148,163,184,0.18)', color: 'var(--text-muted)', fontWeight: 600 }}>
+                    Not approved
+                  </span>
+                )}
               </div>
               <span className="announcement-date" style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <span>{formatDate(a.date)} · By {getAuthorName(a.author)}</span>
                 {currentUser?.isAdmin && <ReadReceipt announcementId={a.id} total={members.length} />}
               </span>
 
-              {currentUser?.isAdmin && (
+              {(canManage(a) || (isAdmin && a.status === 'proposed')) && (
                 <div className="card-actions" style={{ position: 'absolute', top: '16px', right: '16px', display: 'flex', gap: '4px', zIndex: 10 }}>
-                  <button
-                    onClick={() => openEditAnnouncement(a)}
-                    className="card-action-btn"
-                    title="Edit"
-                  >
-                    <LuPencil style={{ fontSize: '0.8rem' }} />
-                  </button>
-                  <button
-                    onClick={() => setDeleteAnnouncementConfirm(a)}
-                    className="card-action-btn hover-danger"
-                    title="Delete"
-                  >
-                    <LuTrash2 style={{ fontSize: '0.8rem' }} />
-                  </button>
+                  {isAdmin && a.status === 'proposed' && (
+                    <>
+                      <button
+                        onClick={() => handleApproveAnnouncement(a)}
+                        className="card-action-btn"
+                        title="Approve & publish"
+                        style={{ color: 'var(--color-done)' }}
+                      >
+                        <LuCheck style={{ fontSize: '0.85rem' }} />
+                      </button>
+                      <button
+                        onClick={() => handleDenyAnnouncement(a)}
+                        className="card-action-btn hover-danger"
+                        title="Deny"
+                      >
+                        <LuX style={{ fontSize: '0.85rem' }} />
+                      </button>
+                    </>
+                  )}
+                  {canManage(a) && (
+                    <>
+                      <button
+                        onClick={() => openEditAnnouncement(a)}
+                        className="card-action-btn"
+                        title="Edit"
+                      >
+                        <LuPencil style={{ fontSize: '0.8rem' }} />
+                      </button>
+                      <button
+                        onClick={() => setDeleteAnnouncementConfirm(a)}
+                        className="card-action-btn hover-danger"
+                        title="Delete"
+                      >
+                        <LuTrash2 style={{ fontSize: '0.8rem' }} />
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -217,7 +286,7 @@ export default function Announcements() {
       <Modal
         isOpen={announcementModalOpen}
         onClose={() => setAnnouncementModalOpen(false)}
-        title={`${editingAnnouncement ? 'Edit' : 'Add'} Announcement`}
+        title={`${editingAnnouncement ? 'Edit' : (isAdmin ? 'Add' : 'Propose')} Announcement`}
       >
         <div className="modal-body">
           <div className="form-group">
@@ -236,35 +305,44 @@ export default function Announcements() {
                 <option value="urgent">Urgent</option>
               </select>
             </div>
-            <div className="form-group">
-              <label>Pinned</label>
-              <select className="form-select" value={announcementForm.pinned ? 'true' : 'false'} onChange={(e) => handleAnnouncementFormChange('pinned', e.target.value === 'true')}>
-                <option value="false">No</option>
-                <option value="true">Yes</option>
-              </select>
-            </div>
-          </div>
-          <div className="form-group">
-            <label>Author</label>
-            <input
-              className="form-input"
-              value={authorSearch}
-              onChange={(e) => setAuthorSearch(e.target.value)}
-              placeholder="Search author by name, role, or department..."
-              style={{ marginBottom: '8px' }}
-            />
-            <select className="form-select" value={announcementForm.author || ''} onChange={(e) => handleAnnouncementFormChange('author', e.target.value)}>
-              <option value="">Select author</option>
-              {authorOptions.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? ` — ${m.role}` : ''}</option>)}
-            </select>
-            {authorSearch && authorOptions.length === 0 && (
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>No members match “{authorSearch}”.</span>
+            {isAdmin && (
+              <div className="form-group">
+                <label>Pinned</label>
+                <select className="form-select" value={announcementForm.pinned ? 'true' : 'false'} onChange={(e) => handleAnnouncementFormChange('pinned', e.target.value === 'true')}>
+                  <option value="false">No</option>
+                  <option value="true">Yes</option>
+                </select>
+              </div>
             )}
           </div>
+          {isAdmin && (
+            <div className="form-group">
+              <label>Author</label>
+              <input
+                className="form-input"
+                value={authorSearch}
+                onChange={(e) => setAuthorSearch(e.target.value)}
+                placeholder="Search author by name, role, or department..."
+                style={{ marginBottom: '8px' }}
+              />
+              <select className="form-select" value={announcementForm.author || ''} onChange={(e) => handleAnnouncementFormChange('author', e.target.value)}>
+                <option value="">Select author</option>
+                {authorOptions.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? ` — ${m.role}` : ''}</option>)}
+              </select>
+              {authorSearch && authorOptions.length === 0 && (
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>No members match “{authorSearch}”.</span>
+              )}
+            </div>
+          )}
+          {!isAdmin && (
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '4px 0 0' }}>
+              Your announcement will be sent to an admin for approval before it's published to the team.
+            </p>
+          )}
           <div className="form-actions">
             <button className="btn-secondary" onClick={() => setAnnouncementModalOpen(false)}>Cancel</button>
             <button className="btn-primary" onClick={handleSaveAnnouncement}>
-              {editingAnnouncement ? 'Save Changes' : 'Add Announcement'}
+              {editingAnnouncement ? 'Save Changes' : (isAdmin ? 'Add Announcement' : 'Submit Proposal')}
             </button>
           </div>
         </div>

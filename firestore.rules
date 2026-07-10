@@ -150,7 +150,25 @@ service cloud.firestore {
     }
     match /announcements/{docId} {
       allow read: if isApproved();
-      allow write: if isAdmin();
+      // Admins manage announcements directly. Any approved member may PROPOSE
+      // one — created as 'proposed' under their own uid — and keep editing their
+      // own proposal, but only an admin can publish it (set any status other
+      // than 'proposed'), approve/deny it, or touch a published one.
+      allow create: if isAdmin() || (
+        isApproved() &&
+        request.resource.data.status == 'proposed' &&
+        request.resource.data.proposedBy == request.auth.uid
+      );
+      allow update: if isAdmin() || (
+        isApproved() &&
+        resource.data.get('proposedBy', '') == request.auth.uid &&
+        request.resource.data.status == 'proposed'
+      );
+      allow delete: if isAdmin() || (
+        isApproved() &&
+        resource.data.get('proposedBy', '') == request.auth.uid &&
+        resource.data.get('status', '') != 'published'
+      );
 
       // Read receipts: each member writes a doc keyed by their own uid when they
       // view the announcement. Admins read the set to show "seen by X / Y".

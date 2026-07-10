@@ -108,8 +108,17 @@ const buildTelegramNotice = (colName, item = {}, action = 'updated') => {
       return { text: `📅 Event ${action}: <b>${t}</b>${item.status ? ` (${item.status})` : ''}`, recipientIds: ids([...(item.assignedMembers || []), item.organizer, item.proposedBy, item.proposedTo]), audience: 'admins' };
     case 'meetings':
       return { text: `🕒 Meeting ${action}: <b>${t}</b>${item.status ? ` (${item.status})` : ''}`, recipientIds: ids([...(item.attendees || []), item.organizer, item.proposedBy, item.proposedTo]), audience: 'admins' };
-    case 'announcements':
-      return { text: `📣 Announcement ${action}: <b>${t}</b>`, recipientIds: [], audience: 'all' };
+    case 'announcements': {
+      const annStatus = (item.status || '').toLowerCase();
+      if (annStatus === 'proposed') {
+        // A proposal isn't public yet — ping admins to review, not everyone.
+        return { text: `📣 <b>Announcement proposal:</b> ${t} — awaiting approval`, recipientIds: ids([item.proposedBy]), audience: 'admins' };
+      }
+      if (annStatus === 'denied') {
+        return { text: `📣 Announcement not approved: <b>${t}</b>`, recipientIds: ids([item.proposedBy]), audience: 'admins' };
+      }
+      return { text: `📣 Announcement: <b>${t}</b>`, recipientIds: [], audience: 'all' };
+    }
     // members / departments / eventTypes are routine config or profile edits —
     // deliberately NOT announced, to keep admins' Telegram from getting noisy.
     // (New registrations are announced separately via notifyNewRegistration, and

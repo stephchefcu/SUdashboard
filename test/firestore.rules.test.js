@@ -15,7 +15,7 @@ import {
   assertFails,
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, getDoc, deleteDoc } from 'firebase/firestore';
 
 let testEnv;
 
@@ -134,6 +134,44 @@ describe('meetings — same model as events', () => {
   });
   it('a stranger cannot', async () => {
     await assertFails(updateDoc(doc(approved('stranger'), 'meetings/m1'), { status: 'upcoming' }));
+  });
+});
+
+describe('announcements — members may propose, only admins publish', () => {
+  it('any approved member can read announcements', async () => {
+    await seed('announcements/a1', { id: 'a1', title: 'Hi', status: 'published' });
+    await assertSucceeds(getDoc(doc(approved('anyone'), 'announcements/a1')));
+  });
+  it('a member can create a proposal under their own uid', async () => {
+    await assertSucceeds(setDoc(doc(approved('mia'), 'announcements/p1'), { id: 'p1', title: 'Idea', status: 'proposed', proposedBy: 'mia' }));
+  });
+  it('a member CANNOT publish directly', async () => {
+    await assertFails(setDoc(doc(approved('mia'), 'announcements/p2'), { id: 'p2', title: 'Sneaky', status: 'published', proposedBy: 'mia' }));
+  });
+  it('a member CANNOT propose in someone else\'s name', async () => {
+    await assertFails(setDoc(doc(approved('mia'), 'announcements/p3'), { id: 'p3', title: 'x', status: 'proposed', proposedBy: 'someone-else' }));
+  });
+  it('a member can edit their own proposal (kept proposed)', async () => {
+    await seed('announcements/p4', { id: 'p4', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
+    await assertSucceeds(updateDoc(doc(approved('mia'), 'announcements/p4'), { title: 'Draft v2' }));
+  });
+  it('a member CANNOT self-publish their own proposal', async () => {
+    await seed('announcements/p5', { id: 'p5', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
+    await assertFails(updateDoc(doc(approved('mia'), 'announcements/p5'), { status: 'published' }));
+  });
+  it('a member CANNOT edit someone else\'s proposal', async () => {
+    await seed('announcements/p6', { id: 'p6', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
+    await assertFails(updateDoc(doc(approved('stranger'), 'announcements/p6'), { title: 'Hijacked' }));
+  });
+  it('an admin can approve (publish) a proposal', async () => {
+    await seed('announcements/p7', { id: 'p7', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
+    await assertSucceeds(updateDoc(doc(admin(), 'announcements/p7'), { status: 'published' }));
+  });
+  it('a member can delete their own unpublished proposal but not a published one', async () => {
+    await seed('announcements/p8', { id: 'p8', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
+    await assertSucceeds(deleteDoc(doc(approved('mia'), 'announcements/p8')));
+    await seed('announcements/p9', { id: 'p9', title: 'Live', status: 'published', proposedBy: 'mia' });
+    await assertFails(deleteDoc(doc(approved('mia'), 'announcements/p9')));
   });
 });
 
