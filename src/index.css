@@ -202,11 +202,20 @@
   ::view-transition-old(root) { z-index: 1; }   /* stays fully visible... */
   ::view-transition-new(root) {                 /* ...while the new theme wipes down over it */
     z-index: 2;
-    animation: su-theme-wipe-down 0.5s ease;
+    /* A soft-edged gradient mask, 2.5× taller than the viewport. Sliding it from
+       bottom to top reveals the new theme top→bottom with a feathered edge that
+       blends into the old theme, rather than a hard clip line — much smoother. */
+    -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 62%);
+            mask-image: linear-gradient(to bottom, #000 45%, transparent 62%);
+    -webkit-mask-size: 100% 250%;
+            mask-size: 100% 250%;
+    -webkit-mask-repeat: no-repeat;
+            mask-repeat: no-repeat;
+    animation: su-theme-wipe-down 0.7s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   }
   @keyframes su-theme-wipe-down {
-    from { clip-path: inset(0 0 100% 0); }  /* only the top edge shows */
-    to   { clip-path: inset(0 0 0 0); }     /* fully revealed, top → bottom */
+    from { -webkit-mask-position: 0 100%; mask-position: 0 100%; }  /* new theme hidden below */
+    to   { -webkit-mask-position: 0 0;    mask-position: 0 0; }     /* new theme fully revealed */
   }
 }
 
