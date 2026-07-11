@@ -204,7 +204,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
                   height: '28px',
                   borderRadius: '50%',
                   background: 'linear-gradient(135deg, #f1f5f9 0%, #cbd5e1 100%)',
-                  color: '#334155',
+                  color: '#334155', /* theme-allow: dark initials on a fixed light-gradient avatar chip */
                   fontSize: '0.68rem',
                   fontWeight: '700',
                   display: 'inline-flex',

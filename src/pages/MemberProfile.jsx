@@ -441,7 +441,7 @@ export default function MemberProfile() {
               <button
                 onClick={handleOpenEdit}
                 className="btn-primary"
-                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', borderRadius: '12px', background: '#ffffff', color: '#9c1b2f', border: 'none', fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.2)' }}
+                style={{ /* theme-allow: white button on the fixed dark-gradient profile hero */ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', borderRadius: '12px', background: '#ffffff', color: '#9c1b2f', border: 'none', fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.2)' }}
               >
                 <LuPencil /> Edit Profile
               </button>

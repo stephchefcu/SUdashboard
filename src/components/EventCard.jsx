@@ -99,7 +99,7 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
                 style={{ width: '26px', height: '26px', borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--bg-card)', marginLeft: '-8px' }} />
             ) : (
               <div key={m.id} title={m.name}
-                style={{ width: '26px', height: '26px', borderRadius: '50%', background: 'linear-gradient(135deg,#f1f5f9,#cbd5e1)', color: '#334155', fontSize: '0.62rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '2px solid var(--bg-card)', marginLeft: '-8px' }}>
+                style={{ /* theme-allow: dark initials on a fixed light-gradient avatar chip, readable in both themes */ width: '26px', height: '26px', borderRadius: '50%', background: 'linear-gradient(135deg,#f1f5f9,#cbd5e1)', color: '#334155', fontSize: '0.62rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '2px solid var(--bg-card)', marginLeft: '-8px' }}>
                 {getInitials(m.name)}
               </div>
             )
