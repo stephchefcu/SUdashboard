@@ -4,9 +4,10 @@ import { LuSearch, LuPlus, LuTriangleAlert, LuPencil, LuTrash2 } from 'react-ico
 import TeamCard from '../components/TeamCard';
 import OrgChart from '../components/OrgChart';
 import Modal from '../components/Modal';
-import TagInput from '../components/TagInput';
+import MemberTable from '../components/MemberTable';
+import MemberFormModal from '../components/MemberFormModal';
 import { useData } from '../context/DataContext';
-import { getInitials, generateId, getMissingFields, isValidEmail } from '../utils/helpers';
+import { generateId, getMissingFields, isValidEmail } from '../utils/helpers';
 import { canReassign } from '../utils/orgChart';
 
 export default function Team() {
@@ -435,100 +436,13 @@ export default function Team() {
           </p>
         </div>
       ) : view === 'list' && currentUser?.isAdmin ? (
-        <div className="glass-panel" style={{ padding: '0', overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '1080px', tableLayout: 'fixed' }}>
-            <thead>
-              <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-secondary)', fontSize: '0.78rem', letterSpacing: '0.5px' }}>
-                <th style={{ padding: '14px 16px', fontWeight: 600, width: '70px' }}>Avatar</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600, width: '15%' }}>Name</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600, width: '12%' }}>Department</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600, width: '10%' }}>Branch</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600, width: '9%' }}>City</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600, width: '17%' }}>Email</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600, width: '12%' }}>Number</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600, width: '10%' }}>Major</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600, width: '10%' }}>Dream Uni</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600, textAlign: 'right', width: '80px' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sortedFiltered.map((member) => {
-                return (
-                  <tr
-                    key={member.id}
-                    style={{ borderBottom: '1px solid var(--border-subtle)', transition: 'background 0.15s ease', cursor: 'pointer' }}
-                    onClick={() => navigate(`/app/profile/${member.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
-                    onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(15, 23, 42, 0.03)'}
-                    onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                  >
-                    <td style={{ padding: '12px 8px 12px 16px' }}>
-                      {member.avatar ? (
-                        <img src={member.avatar} alt={member.name} style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover', display: 'block' }} />
-                      ) : (
-                        <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'var(--accent-start)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.85rem' }}>
-                          {getInitials(member.name)}
-                        </div>
-                      )}
-                    </td>
-                    <td style={{ padding: '12px 16px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.9rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>{member.name}</div>
-                      {member.role && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{member.role}</div>}
-                    </td>
-                    <td style={{ padding: '12px 16px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      <span style={{ fontSize: '0.82rem', fontWeight: 500, background: 'var(--bg-tertiary)', color: 'var(--text-primary)', padding: '4px 10px', borderRadius: '20px' }}>
-                        {member.department || 'General'}
-                      </span>
-                    </td>
-                    <td style={{ padding: '12px 16px', fontSize: '0.85rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {member.branch || '-'}
-                    </td>
-                    <td style={{ padding: '12px 16px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                      {member.city || '-'}
-                    </td>
-                    <td style={{ padding: '12px 16px', fontSize: '0.85rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {member.email || '-'}
-                    </td>
-                    <td style={{ padding: '12px 16px', fontSize: '0.85rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                      {member.phone || '-'}
-                    </td>
-                    <td style={{ padding: '12px 16px', fontSize: '0.85rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {member.major || member.faculty || '-'}
-                    </td>
-                    <td style={{ padding: '12px 16px', fontSize: '0.85rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {member.dreamUniversity || '-'}
-                    </td>
-                    <td style={{ padding: '12px 16px', textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                      {(currentUser?.isAdmin || currentUser?.id === member.id) ? (
-                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                          <button
-                            onClick={() => openEdit(member)}
-                            className="btn-icon"
-                            title="Edit member"
-                            style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: 'var(--text-secondary)' }}
-                          >
-                            <LuPencil />
-                          </button>
-                          {currentUser?.isAdmin && (
-                            <button
-                              onClick={() => setDeleteConfirm(member)}
-                              className="btn-icon delete"
-                              title="Delete member"
-                              style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: '#ef4444' }}
-                            >
-                              <LuTrash2 />
-                            </button>
-                          )}
-                        </div>
-                      ) : (
-                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>View Only</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <MemberTable
+          members={sortedFiltered}
+          currentUser={currentUser}
+          onRowClick={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
+          onEdit={openEdit}
+          onDelete={setDeleteConfirm}
+        />
       ) : (
         <div className="team-grid">
           {sortedFiltered.map((member, i) => (
@@ -546,137 +460,20 @@ export default function Team() {
       )}
 
       {/* Add / Edit Member Modal */}
-      <Modal
+      <MemberFormModal
         isOpen={modalOpen}
         onClose={() => { setModalOpen(false); resetForm(); }}
-        title={`${editingItem ? 'Edit' : 'Add'} Member`}
-      >
-        <div className="modal-body">
-          <div className="form-row">
-            <div className="form-group">
-              <label>Name *</label>
-              <input className="form-input" value={form.name || ''} onChange={(e) => handleChange('name', e.target.value)} placeholder="Full name" />
-            </div>
-            <div className="form-group">
-              <label>Role *</label>
-              <input className="form-input" value={form.role || ''} onChange={(e) => handleChange('role', e.target.value)} placeholder="e.g. Events Officer" />
-            </div>
-          </div>
-          <div className="form-group" style={{ marginBottom: '16px' }}>
-            <label>Department *</label>
-            <select className="form-select" value={form.department || ''} onChange={(e) => handleChange('department', e.target.value)}>
-              <option value="">Select department</option>
-              {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
-            </select>
-          </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Email *</label>
-              <input className="form-input" type="email" value={form.email || ''} onChange={(e) => handleChange('email', e.target.value)} placeholder="email@university.ac.uk" />
-            </div>
-            <div className="form-group">
-              <label>Phone</label>
-              <input className="form-input" value={form.phone || ''} onChange={(e) => handleChange('phone', e.target.value)} placeholder="+44 7700 ..." />
-            </div>
-          </div>
-          <div className="form-group" style={{ marginBottom: '16px' }}>
-            <label>Login Username</label>
-            <input className="form-input" value={form.username || ''} onChange={(e) => handleChange('username', e.target.value)} placeholder="Login username" />
-          </div>
-          {/* Section: General Info */}
-          <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>General Information</h4>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Birth Date</label>
-              <input className="form-input" type="date" value={form.birthDate || ''} onChange={(e) => handleChange('birthDate', e.target.value)} />
-            </div>
-            <div className="form-group">
-              <label>Telegram Username</label>
-              <input className="form-input" value={form.telegram || ''} onChange={(e) => handleChange('telegram', e.target.value)} placeholder="@username" />
-            </div>
-          </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label>LinkedIn URL</label>
-              <input className="form-input" value={form.linkedin || ''} onChange={(e) => handleChange('linkedin', e.target.value)} placeholder="https://linkedin.com/in/..." />
-            </div>
-            <div className="form-group">
-              <label>Instagram URL</label>
-              <input className="form-input" value={form.instagram || ''} onChange={(e) => handleChange('instagram', e.target.value)} placeholder="https://instagram.com/..." />
-            </div>
-          </div>
-          <div className="form-group" style={{ marginBottom: '12px' }}>
-            <label>Profile Picture URL</label>
-            <input className="form-input" value={form.avatar || ''} onChange={(e) => handleChange('avatar', e.target.value)} placeholder="https://example.com/photo.jpg or data:image/..." />
-          </div>
-
-          {/* Section: Job Info */}
-          <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Job & Assignment Details</h4>
-          <div className="form-row">
-            <div className="form-group">
-              <label>City *</label>
-              <select className="form-select" value={form.city || ''} onChange={(e) => handleChange('city', e.target.value)}>
-                <option value="">Select City</option>
-                {cities.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-            <div className="form-group">
-              <label>Branch *</label>
-              <select className="form-select" value={form.branch || ''} onChange={(e) => handleChange('branch', e.target.value)}>
-                <option value="">Select Branch</option>
-                {branches.map((b) => <option key={b} value={b}>{b}</option>)}
-              </select>
-            </div>
-          </div>
-
-          {/* Section: Personal Info */}
-          <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Academic & Personal Background</h4>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Current School</label>
-              <input className="form-input" value={form.currentSchool || ''} onChange={(e) => handleChange('currentSchool', e.target.value)} placeholder="High school or college" />
-            </div>
-            <div className="form-group">
-              <label>Dream University</label>
-              <input className="form-input" value={form.dreamUniversity || ''} onChange={(e) => handleChange('dreamUniversity', e.target.value)} placeholder="Target higher education" />
-            </div>
-          </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Major / Field of Study</label>
-              <input className="form-input" value={form.major || ''} onChange={(e) => handleChange('major', e.target.value)} placeholder="e.g. Economics" />
-            </div>
-            <div className="form-group">
-              <label>Interests</label>
-              <TagInput value={form.interests || []} onChange={(next) => handleChange('interests', next)} placeholder="e.g. Coding, Football" />
-            </div>
-          </div>
-          <div className="form-group">
-            <label>Skills</label>
-            <TagInput value={form.skills || []} onChange={(next) => handleChange('skills', next)} placeholder="Leadership, Design, ..." />
-          </div>
-          <div className="form-group" style={{ marginBottom: '16px' }}>
-            <label>Faculty</label>
-            <input className="form-input" value={form.faculty || ''} onChange={(e) => handleChange('faculty', e.target.value)} placeholder="e.g. Computer Science" />
-          </div>
-          <div className="form-group">
-            <label>Reports To (Member ID)</label>
-            <select className="form-select" value={form.reportsTo || ''} onChange={(e) => handleChange('reportsTo', e.target.value)}>
-              <option value="">None (Top level)</option>
-              {members.filter((m) => m.id !== form.id && !reportsToDescendants.has(m.id)).map((m) => <option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
-            </select>
-          </div>
-          {formError && (
-            <p style={{ color: '#ef4444', fontSize: '0.82rem', fontWeight: 600, margin: '0 0 10px', textAlign: 'right' }}>{formError}</p>
-          )}
-          <div className="form-actions">
-            <button className="btn-secondary" onClick={() => { setModalOpen(false); resetForm(); }}>Cancel</button>
-            <button className="btn-primary" onClick={handleSave}>
-              {editingItem ? 'Save Changes' : 'Add Member'}
-            </button>
-          </div>
-        </div>
-      </Modal>
+        editingItem={editingItem}
+        form={form}
+        onChange={handleChange}
+        onSave={handleSave}
+        formError={formError}
+        departments={departments}
+        cities={cities}
+        branches={branches}
+        members={members}
+        reportsToDescendants={reportsToDescendants}
+      />
 
       {/* Delete Confirmation Modal */}
       <Modal
