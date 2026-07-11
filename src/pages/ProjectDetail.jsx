@@ -51,6 +51,7 @@ export default function ProjectDetail() {
 
   // Task Modal
   const [showTaskModal, setShowTaskModal] = useState(false);
+  const [savingTask, setSavingTask] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
   const [taskTitle, setTaskTitle] = useState('');
   const [taskDesc, setTaskDesc] = useState('');
@@ -161,7 +162,9 @@ export default function ProjectDetail() {
 
   const handleSaveTask = async (e) => {
     e.preventDefault();
-    if (!taskTitle.trim()) return;
+    // Guard against an empty title and against double-submits while the save
+    // is in flight (the button is disabled below, but this is the real guard).
+    if (!taskTitle.trim() || savingTask) return;
 
     const newTask = {
       id: editingTask ? editingTask.id : 'task-' + Date.now(),
@@ -173,8 +176,13 @@ export default function ProjectDetail() {
       createdAt: editingTask ? (editingTask.createdAt || new Date().toISOString()) : new Date().toISOString(),
     };
 
-    await saveTask(projectId, newTask);
-    setShowTaskModal(false);
+    setSavingTask(true);
+    try {
+      await saveTask(projectId, newTask);
+      setShowTaskModal(false);
+    } finally {
+      setSavingTask(false);
+    }
   };
 
   const handleDeleteTask = async (t) => {
@@ -551,9 +559,16 @@ export default function ProjectDetail() {
                     style={{ width: '100%' }}
                   >
                     <option value="">Unassigned</option>
-                    {members.map((m) => (
+                    {/* Only people on this project — a task can't be assigned to
+                        someone who isn't a member of the project it belongs to. */}
+                    {assignedMembers.map((m) => (
                       <option key={m.id} value={m.id}>{m.name}</option>
                     ))}
+                    {/* Keep an already-set assignee selectable even if they were
+                        later removed from the project (so editing doesn't lose it). */}
+                    {taskAssignee && !assignedMembers.some((m) => m.id === taskAssignee) && (
+                      <option value={taskAssignee}>{getMemberName(taskAssignee)}</option>
+                    )}
                   </select>
                 </div>
               </div>
@@ -569,9 +584,10 @@ export default function ProjectDetail() {
                 <button
                   type="submit"
                   className="btn-primary"
-                  style={{ padding: '10px 22px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600 }}
+                  disabled={savingTask}
+                  style={{ padding: '10px 22px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', cursor: savingTask ? 'not-allowed' : 'pointer', fontWeight: 600, opacity: savingTask ? 0.7 : 1 }}
                 >
-                  Save Task
+                  {savingTask ? 'Saving…' : (editingTask ? 'Save Task' : 'Add Task')}
                 </button>
               </div>
             </form>
