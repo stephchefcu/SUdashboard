@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { flushSync } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   LuLayoutDashboard,
@@ -81,7 +82,24 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
     return () => clearTimeout(t);
   }, [theme]);
   const isDark = theme === 'dark';
-  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
+  // Animate the light/dark swap: snapshot the current palette, flip the theme
+  // inside a view transition, and let ::view-transition-new(root) wipe the new
+  // palette in from top to bottom (keyframes in index.css). Falls back to an
+  // instant switch when the API is unavailable or the user prefers reduced motion.
+  const toggleTheme = () => {
+    const next = isDark ? 'light' : 'dark';
+    if (typeof document.startViewTransition !== 'function' ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setTheme(next);
+      return;
+    }
+    document.startViewTransition(() => {
+      // Set the attribute imperatively too, so the transition's "after" snapshot
+      // is the new theme even if React's effect hasn't flushed yet.
+      document.documentElement.setAttribute('data-theme', next);
+      flushSync(() => setTheme(next));
+    });
+  };
 
   // Navigate and, on mobile, close the slide-in drawer.
   const go = (route) => {
