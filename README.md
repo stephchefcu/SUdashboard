@@ -1,16 +1,146 @@
-# React + Vite
+# Student Union Dashboard
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+An internal management portal for a university Student Union team — member directory
+and org chart, project & task tracking, events, meetings, announcements, a member
+registration/approval workflow, and Telegram + email notifications.
 
-Currently, two official plugins are available:
+**Production:** https://su-dashboard-e7250.web.app (Firebase Hosting)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## Stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Layer            | Tech                                                            |
+| ---------------- | -------------------------------------------------------------- |
+| Frontend         | React 19, Vite, `react-router-dom` v7, `react-icons`           |
+| Backend          | Firebase — Firestore, Auth, Cloud Functions (v2), Hosting      |
+| Abuse protection | Firebase App Check (reCAPTCHA v3)                              |
+| Notifications    | Telegram bot (per-member DMs) + transactional email (Gmail SMTP via nodemailer) |
+| Error tracking   | Sentry (`@sentry/react`)                                       |
+| Tests / lint     | Vitest, `@firebase/rules-unit-testing`, Oxlint                 |
 
-## Expanding the Oxlint configuration
+No CSS framework — styling is CSS variables + a light/dark theme in `src/index.css`
+plus inline styles. There is no TypeScript; the codebase is `.jsx`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Features
+
+- **Team** — member directory with Grid, Org Chart (drag-to-reassign reporting lines),
+  and an admin DB-list view; department/branch/city filters.
+- **Projects** — board with per-project task sub-boards (kanban), progress tracking,
+  archiving, and optional completion reports.
+- **Events / Meetings / Calendar** — scheduling with attendees, reminders, and reports.
+- **Announcements** — with per-member read receipts.
+- **Applications** — admin review queue for new registrations.
+- **Suggestions** — member feedback (members see their own; admins see all).
+- **Analytics & Settings** — admin-only.
+- **Proposals** — any member can *propose* a project/event/meeting/announcement; it stays
+  `proposed` until a manager (their `reportsTo`) or an admin approves it.
+
+## Architecture
+
+- **`src/context/DataContext.jsx` is the hub.** It opens realtime Firestore
+  subscriptions (`onSnapshot`) per collection, mirrors them into React state, and
+  exposes CRUD helpers with optimistic local updates (write failures surface as toasts).
+- **Dual mode.** `isFirebaseConfigured` (in `src/firebase/config.js`) toggles between
+  **cloud mode** (Firestore is the source of truth) and a **local/offline fallback**
+  backed by `localStorage`, so the app runs with no Firebase env vars for local dev.
+- **Progressive subscriptions by permission.** The public `directory` is always open;
+  PII-bearing collections (`members`, `projects`, …) subscribe only once the account is
+  **approved**; `applications` only for admins — matching `firestore.rules`.
+- **Auth & approval.** A visitor registers → a `pending` application doc is created →
+  an admin approves via the `approveMember` Cloud Function, which sets custom claims
+  `{ approved: true, admin: <role===Admin> }`. `currentUser` is non-null only for
+  approved accounts; **admin status is derived only from the trusted `admin` claim**,
+  never from editable document fields.
+
+### Project structure
+
+```
+src/
+  App.jsx                 Route shell (landing / register / /app)
+  main.jsx                Entry (Sentry, providers)
+  context/
+    DataContext.jsx       Firestore subscriptions + all CRUD + auth (the hub)
+    NotificationContext.jsx  Toast/confirm helpers
+  firebase/
+    config.js             SDK init + isFirebaseConfigured
+    auth.js               register/login/approve/reset wrappers
+    telegram.js           callable wrappers for the bot
+  pages/                  AdminPortal (app shell) + one file per route
+  components/             Sidebar, cards, modals, OrgChart, GlobalSearch, …
+  utils/                  helpers, orgChart (pure, unit-tested)
+functions/index.js        Cloud Functions (see below)
+firestore.rules           Security rules (deny-by-default)
+firestore.indexes.json    Composite / collection-group indexes
+```
+
+## Local development
+
+### Prerequisites
+
+- Node.js 20+
+- (Optional) A Firebase project if you want cloud mode. Without env vars the app runs in
+  local fallback mode — register with `admin@su.edu` (any password) to get an admin.
+
+### Environment
+
+Copy `.env.example` to `.env` and fill in the **public** Firebase web config:
+
+```
+VITE_FIREBASE_API_KEY=...
+VITE_FIREBASE_AUTH_DOMAIN=...
+VITE_FIREBASE_PROJECT_ID=...
+VITE_FIREBASE_STORAGE_BUCKET=...
+VITE_FIREBASE_MESSAGING_SENDER_ID=...
+VITE_FIREBASE_APP_ID=...
+VITE_RECAPTCHA_SITE_KEY=...        # optional; enables App Check
+VITE_SENTRY_DSN=...                # optional; error monitoring
+VITE_TELEGRAM_BOT_USERNAME=...     # optional; bot username without @, for deep links
+```
+
+These are compile-time (`import.meta.env.*`). `vite build` **fails fast** if
+`VITE_FIREBASE_API_KEY` is missing, so a misconfigured bundle can't ship. Server-side
+secrets (SMTP password, Telegram bot token) live in Google Secret Manager and
+`functions/.env` — never in this repo.
+
+### Run
+
+```bash
+npm install
+npm run dev        # Vite dev server (localhost:5173)
+npm run build      # production build → dist/
+npm run preview    # preview the production build
+npm run lint       # oxlint + theme-colour guard
+```
+
+## Testing
+
+```bash
+npm test           # Vitest unit tests (src) — helpers, orgChart, permissions
+npm run test:rules # Firestore security-rules tests via the emulator (needs JDK 21+)
+```
+
+## Cloud Functions (`functions/`)
+
+- **Auth/admin:** `approveMember`, `rejectApplication`, `promoteToAdmin`, `changeMemberEmail`
+- **Telegram:** `telegramLinkCode`, `telegramWebhook`, `notifyTelegram`, `notifyNewRegistration`
+- **Scheduled:** `syncDirectory` (mirror members → public directory, every 5 min),
+  `archiveCompletedProjects` (hourly), `weeklyDigest` (Mon 08:00 Tashkent),
+  `sendReminders` (24h-before meeting reminders)
+
+Email is reserved for approvals; everything else goes through the Telegram bot.
+
+## Deployment
+
+Hosting auto-deploys from CI on push to `main` (`.github/workflows/ci.yml`). A direct
+deploy is also used to avoid waiting on / relying on CI:
+
+```bash
+npm run build
+npx firebase-tools deploy --only hosting     # frontend
+npx firebase-tools deploy --only firestore:rules   # rules (manual)
+npx firebase-tools deploy --only functions         # Cloud Functions (manual)
+```
+
+**Rules and Functions are deployed manually** — CI ships hosting only. After a hosting
+deploy, verify the live bundle hash matches the local build.
