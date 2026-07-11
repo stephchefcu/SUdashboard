@@ -24,6 +24,7 @@ export default function Events() {
   const [view, setView] = useState('calendar'); // 'calendar' | 'list'
   const [scope, setScope] = useState('all');     // 'all' | 'mine' | 'archived'
   const [filterCat, setFilterCat] = useState('All');
+  const [filterBranch, setFilterBranch] = useState('All'); // 'All' | a branch name
   const [selectedDate, setSelectedDate] = useState(null);
 
   // Event Modal & Form State
@@ -255,6 +256,7 @@ export default function Events() {
         }
         const eCat = (e.category || 'General').toLowerCase();
         if (filterCat !== 'All' && eCat !== filterCat.toLowerCase()) return false;
+        if (filterBranch !== 'All' && (e.branch || '') !== filterBranch) return false;
         if (selectedDate) {
           const eDate = new Date(e.date);
           return (
@@ -267,7 +269,7 @@ export default function Events() {
       })
       .sort((a, b) => new Date(a.date) - new Date(b.date));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, filterCat, selectedDate, scope, currentUser]);
+  }, [events, filterCat, filterBranch, selectedDate, scope, currentUser]);
 
   const cardHandlers = (event) => ({
     onEdit: canManageEvent(event) ? openEditEvent : undefined,
@@ -311,11 +313,24 @@ export default function Events() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
-          {/* Scope: All / My Events / Archive */}
-          <div className="view-toggle" style={{ margin: 0 }}>
-            <button className={`view-toggle-btn ${scope === 'all' ? 'active' : ''}`} onClick={() => setScope('all')}>All Events</button>
-            <button className={`view-toggle-btn ${scope === 'mine' ? 'active' : ''}`} onClick={() => setScope('mine')}>My Events</button>
-            <button className={`view-toggle-btn ${scope === 'archived' ? 'active' : ''}`} onClick={() => setScope('archived')}>Archive</button>
+          {/* Scope: All / My Events / Archive + Branch filter */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-md)', flexWrap: 'wrap' }}>
+            <div className="view-toggle" style={{ margin: 0 }}>
+              <button className={`view-toggle-btn ${scope === 'all' ? 'active' : ''}`} onClick={() => setScope('all')}>All Events</button>
+              <button className={`view-toggle-btn ${scope === 'mine' ? 'active' : ''}`} onClick={() => setScope('mine')}>My Events</button>
+              <button className={`view-toggle-btn ${scope === 'archived' ? 'active' : ''}`} onClick={() => setScope('archived')}>Archive</button>
+            </div>
+
+            <select
+              className="form-select"
+              value={filterBranch}
+              onChange={(e) => setFilterBranch(e.target.value)}
+              aria-label="Filter events by branch"
+              style={{ margin: 0, maxWidth: '220px', fontSize: '0.8rem', padding: '7px 32px 7px 14px' }}
+            >
+              <option value="All">All Branches</option>
+              {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
+            </select>
           </div>
 
           <div className="view-toggle" style={{ margin: 0 }}>

@@ -8,6 +8,12 @@ export default function Register() {
   const { departments = [], directory = [], settings = {}, register } = useData();
   const navigate = useNavigate();
 
+  // The registration page uses its own light palette; keep it light even if the
+  // visitor previously enabled dark mode while signed in.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', 'light');
+  }, []);
+
   // Dropdown options come from the public settings/departments collections
   // (the members collection is not readable while logged out).
   const availableDepartments = useMemo(() => {

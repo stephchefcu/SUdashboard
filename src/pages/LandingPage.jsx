@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { getInitials } from '../utils/helpers';
@@ -6,6 +6,12 @@ import { getInitials } from '../utils/helpers';
 export default function LandingPage() {
   const navigate = useNavigate();
   const { currentUser, login, logout, resetPassword } = useData();
+
+  // The public landing/login page has its own light palette, so make sure a
+  // dark-mode preference (saved while signed in) doesn't bleed onto it.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', 'light');
+  }, []);
 
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');

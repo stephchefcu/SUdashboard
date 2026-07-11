@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   LuLayoutDashboard,
@@ -13,6 +14,8 @@ import {
   LuClock,
   LuSettings,
   LuChartColumn,
+  LuSun,
+  LuMoon,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 
@@ -36,6 +39,24 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
   const { applications = [], currentUser } = useData();
 
   const pendingCount = applications.filter((app) => app.status === 'pending').length;
+
+  // Light/dark theme. localStorage is the durable source of truth (the public
+  // landing/register pages force the attribute to light, so we can't read it
+  // back from <html>). The effect below mirrors the choice onto <html> and
+  // persists it; the no-flash script in index.html applies it before first paint.
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('su-theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch { /* private mode: fall through */ }
+    return 'light';
+  });
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try { localStorage.setItem('su-theme', theme); } catch { /* private mode: ignore */ }
+  }, [theme]);
+  const isDark = theme === 'dark';
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
 
   // Navigate and, on mobile, close the slide-in drawer.
   const go = (route) => {
@@ -77,12 +98,12 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
           title={collapsed ? 'Click logo to expand sidebar' : undefined}
         >
           <img src="/logo.png" alt="Logo" style={{ width: '32px', height: '32px', minWidth: '32px', borderRadius: '6px', flexShrink: 0 }} />
-          <span className="sidebar-brand-text" style={{ 
-            fontSize: '1.05rem', 
-            fontWeight: 600, 
-            color: '#0f172a', 
-            letterSpacing: '-0.02em', 
-            WebkitTextFillColor: '#0f172a',
+          <span className="sidebar-brand-text" style={{
+            fontSize: '1.05rem',
+            fontWeight: 600,
+            color: 'var(--text-primary)',
+            letterSpacing: '-0.02em',
+            WebkitTextFillColor: 'var(--text-primary)',
             opacity: collapsed ? 0 : 1,
             width: collapsed ? 0 : 'auto',
             minWidth: 0,
@@ -177,6 +198,44 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
       {/* Bottom Section */}
       <div style={{ marginTop: 'auto', padding: collapsed ? '0 8px' : '0 16px' }}>
         <div style={{ height: '1px', background: 'var(--border-subtle)', marginBottom: '16px' }} />
+
+        {/* Theme Toggle */}
+        <button
+          onClick={toggleTheme}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: collapsed ? 'center' : 'flex-start',
+            gap: collapsed ? '0px' : '8px',
+            width: '100%',
+            padding: collapsed ? '8px 0' : '6px 12px',
+            borderRadius: '8px',
+            border: '1px solid var(--border-subtle)',
+            background: 'var(--bg-primary)',
+            color: 'var(--text-secondary)',
+            fontSize: '0.78rem',
+            fontWeight: 500,
+            cursor: 'pointer',
+            transition: 'all 0.25s ease',
+            marginBottom: '10px',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--border-hover)'; e.currentTarget.style.color = 'var(--text-primary)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border-subtle)'; e.currentTarget.style.color = 'var(--text-secondary)'; }}
+          title={collapsed ? (isDark ? 'Switch to light mode' : 'Switch to dark mode') : undefined}
+          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          <span style={{ minWidth: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.05rem' }}>
+            {isDark ? <LuSun /> : <LuMoon />}
+          </span>
+          <span style={{
+            opacity: collapsed ? 0 : 1,
+            width: collapsed ? 0 : 'auto',
+            overflow: 'hidden',
+            transition: 'opacity 0.2s ease',
+          }}>{isDark ? 'Light mode' : 'Dark mode'}</span>
+        </button>
 
         {/* Sign Out Button */}
         <button

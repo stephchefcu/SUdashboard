@@ -229,7 +229,7 @@ export default function AdminPortal() {
       <main className={`main-content ${collapsed ? 'sidebar-is-collapsed' : ''}`}>
 
         {/* Clean Header Bar */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '16px', marginBottom: '24px', borderBottom: '1px solid #f1f5f9' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '16px', marginBottom: '24px', borderBottom: '1px solid var(--border-subtle)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <button
               className="mobile-only"
@@ -302,7 +302,7 @@ export default function AdminPortal() {
                 top: '42px',
                 right: 0,
                 width: '320px',
-                background: '#ffffff',
+                background: 'var(--bg-card)',
                 border: '1px solid var(--border-subtle)',
                 borderRadius: '12px',
                 boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',

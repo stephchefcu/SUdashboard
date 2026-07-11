@@ -98,6 +98,84 @@
   --transition-spring: 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+/* ---------- Dark Theme ----------
+   The whole UI is driven by the CSS custom properties above, so switching theme
+   is mostly a matter of re-defining them under [data-theme="dark"] (set on <html>
+   by the toggle + the no-flash script in index.html). A handful of components use
+   hard-coded light colours instead of the variables; those are overridden
+   individually below. The public landing/registration pages are intentionally
+   left light — they're standalone marketing surfaces with their own palette. */
+:root[data-theme="dark"] {
+  --bg-primary: #131a29;
+  --bg-secondary: #0c111d;
+  --bg-tertiary: #1e2839;
+  --bg-card: #141c2c;
+  --bg-card-hover: #1c2740;
+  --bg-sidebar: #0e1524;
+  --bg-input: #1a2334;
+  --bg-overlay: rgba(2, 6, 15, 0.65);
+
+  --text-primary: #e8eef7;
+  --text-secondary: #9aa7bd;
+  --text-muted: #647089;
+
+  /* Keep the brand red, nudged brighter so it reads on dark surfaces. */
+  --accent-start: #cf2740;
+  --accent-mid: #e23b52;
+  --accent-end: #f76d7d;
+  --gradient-primary: #c1223a;
+  --gradient-subtle: #1c2740;
+  --gradient-card: #141c2c;
+
+  --border-subtle: #232f45;
+  --border-hover: #33415c;
+  --border-accent: #47546e;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -1px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6), 0 4px 6px -2px rgba(0, 0, 0, 0.5);
+}
+
+/* Components that hard-code light colours instead of using the variables. */
+:root[data-theme="dark"] .btn-secondary,
+:root[data-theme="dark"] .btn-manage-depts {
+  background: transparent;
+  color: var(--accent-mid);
+  border-color: var(--accent-mid);
+}
+:root[data-theme="dark"] .btn-secondary:hover,
+:root[data-theme="dark"] .btn-manage-depts:hover {
+  background: rgba(226, 59, 82, 0.12);
+  color: var(--accent-mid);
+  border-color: var(--accent-mid);
+}
+:root[data-theme="dark"] .kanban-column {
+  background: var(--bg-tertiary);
+}
+:root[data-theme="dark"] .kanban-column.drag-over {
+  background: var(--bg-card-hover);
+}
+:root[data-theme="dark"] .sidebar-item:hover,
+:root[data-theme="dark"] .sidebar-toggle:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+:root[data-theme="dark"] .admin-table-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+/* Selected calendar day inverts to a light chip — keep its label readable. */
+:root[data-theme="dark"] .calendar-day-selected,
+:root[data-theme="dark"] .calendar-day-selected:hover {
+  background: var(--text-primary) !important;
+  color: #0c111d !important;
+}
+/* Dark, translucent scrollbar thumb reads on light; flip it for dark surfaces. */
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+}
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
 /* ---------- Reset & Base ---------- */
 *, *::before, *::after {
   margin: 0;
