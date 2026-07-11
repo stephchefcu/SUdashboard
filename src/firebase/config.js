@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
-import { getFirestore } from 'firebase/firestore';
+import { initializeFirestore } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 import { getFunctions } from 'firebase/functions';
 
@@ -40,7 +40,12 @@ if (isFirebaseConfigured) {
       }
     }
 
-    db = getFirestore(app);
+    // Auto-detect long-polling: some networks/proxies/corporate firewalls block
+    // Firestore's default WebChannel streaming transport, which surfaces as
+    // "Could not reach Cloud Firestore backend" and a stuck, data-less app even
+    // though plain HTTPS works. This lets the SDK fall back to long-polling on
+    // those clients while still using the faster WebChannel where it works.
+    db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
     auth = getAuth(app);
     functions = getFunctions(app);
   } catch (err) {
