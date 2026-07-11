@@ -14,7 +14,7 @@ export default function Projects() {
   const [filterStatus, setFilterStatus] = useState('All');
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState('active');
-  const [scope, setScope] = useState('all'); // 'all' | 'mine'
+  const [scope, setScope] = useState('mine'); // 'all' | 'mine' — default to the user's own projects
 
   // Modals & Form State
   const [modalOpen, setModalOpen] = useState(false);

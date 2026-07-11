@@ -38,7 +38,7 @@ export default function Events() {
   } = useData();
 
   const [view, setView] = useState('calendar'); // 'calendar' | 'list'
-  const [scope, setScope] = useState('all');     // 'all' | 'mine' | 'archived'
+  const [scope, setScope] = useState('mine');    // 'all' | 'mine' | 'archived' — default to the user's own events
   const [filterCat, setFilterCat] = useState('All');
   const [filterBranch, setFilterBranch] = useState('All'); // 'All' | a branch name
   const [selectedDate, setSelectedDate] = useState(null);
