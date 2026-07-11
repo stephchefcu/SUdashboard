@@ -1,4 +1,4 @@
-import { LuCalendarDays, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX } from 'react-icons/lu';
+import { LuCalendarDays, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX, LuLock } from 'react-icons/lu';
 import { getInitials, formatDate } from '../utils/helpers';
 
 const priorityColors = {
@@ -10,7 +10,7 @@ const priorityColors = {
 
 const MAX_AVATARS = 3;
 
-export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onStatusChange, onApprove, onDeny, onClick }) {
+export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onStatusChange, onApprove, onDeny, onClick, locked = false }) {
   const isProposed = (project?.status || '').toLowerCase() === 'proposed';
   const isDenied = (project?.status || '').toLowerCase() === 'denied';
   const assigneesList = project.assignedMembers || project.assignees || [];
@@ -29,8 +29,17 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
     <div
       className="project-card"
       onClick={onClick}
+      title={locked ? "You can only open projects you're assigned to" : undefined}
       style={{ cursor: onClick ? 'pointer' : 'default', position: 'relative', transition: 'transform 0.2s ease, box-shadow 0.2s ease' }}
     >
+      {locked && (
+        <div
+          style={{ position: 'absolute', top: '10px', right: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)', zIndex: 5 }}
+          title="You can only open projects you're assigned to"
+        >
+          <LuLock style={{ fontSize: '0.72rem' }} /> View only
+        </div>
+      )}
       {(onEdit || onDelete || onArchive) && (
         <div className="card-actions" style={{ position: 'absolute', top: '8px', right: '8px', display: 'flex', gap: '4px', zIndex: 10 }}>
           {onEdit && (
@@ -201,7 +210,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  border: '2px solid #ffffff',
+                  border: '2px solid var(--bg-card)',
                   boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
                   marginRight: '-8px',
                   verticalAlign: 'middle'

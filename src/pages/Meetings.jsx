@@ -4,6 +4,7 @@ import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { groupMeetingsByDay, clickable } from '../utils/helpers';
 import CompletionReportModal from '../components/CompletionReportModal';
+import Modal from '../components/Modal';
 import {
   LuPlus,
   LuCalendar,
@@ -18,6 +19,23 @@ import {
   LuFilter,
   LuUser,
 } from 'react-icons/lu';
+
+// A label/value row for the meeting details modal; hidden when the value is empty.
+function Detail({ label, value }) {
+  if (value === undefined || value === null || value === '' || value === '—') return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{label}</span>
+      <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: 500, wordBreak: 'break-word' }}>{value}</span>
+    </div>
+  );
+}
+
+const fmtMeetingDate = (d) => {
+  if (!d) return '';
+  const dt = new Date(d);
+  return isNaN(dt.getTime()) ? '' : dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+};
 
 export default function Meetings() {
   const navigate = useNavigate();
@@ -161,6 +179,9 @@ export default function Meetings() {
   // Completion report
   const [reportMeeting, setReportMeeting] = useState(null);
 
+  // Meeting shown in the read-only details modal (opened by clicking a card).
+  const [detailMeeting, setDetailMeeting] = useState(null);
+
   const handleReportSubmit = (report) => {
     if (!reportMeeting) return;
     saveMeeting({ ...reportMeeting, status: 'completed', report });
@@ -298,7 +319,7 @@ export default function Meetings() {
             const canApproveDeny = currentUser?.isAdmin || m.proposedTo === currentUser?.id || m.proposedTo === currentUser?.email || m.proposedTo === currentUser?.uid;
             return (
               <div key={m.id} className="glass-panel" style={{ padding: '20px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderTop: `4px solid ${m.status === 'completed' ? '#10b981' : m.status === 'cancelled' ? '#ef4444' : m.status === 'proposed' ? '#f59e0b' : 'var(--accent-start)'}`, boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)' }}>
-                <div>
+                <div onClick={() => setDetailMeeting(m)} style={{ cursor: 'pointer' }} title="View meeting details">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
                     <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '4px 10px', borderRadius: '12px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', letterSpacing: '0.5px' }}>
                       {m.section}
@@ -338,7 +359,7 @@ export default function Meetings() {
                       <span>
                         Organizer:{' '}
                         <strong
-                          {...clickable(() => navigate(`/app/profile/${m.organizer}`, { state: { from: { label: 'Meetings', path: '/app/meetings' } } }))}
+                          {...clickable((e) => { e?.stopPropagation?.(); navigate(`/app/profile/${m.organizer}`, { state: { from: { label: 'Meetings', path: '/app/meetings' } } }); })}
                           style={{ color: 'var(--accent-start)', cursor: 'pointer', textDecoration: 'underline' }}
                           title="View Organizer Profile"
                         >
@@ -637,6 +658,80 @@ export default function Meetings() {
           </div>
         </div>
       )}
+
+      {/* Meeting Details Modal (opened by clicking a card) */}
+      <Modal isOpen={!!detailMeeting} onClose={() => setDetailMeeting(null)} title="Meeting Details">
+        {detailMeeting && (
+          <div className="modal-body" style={{ minWidth: '300px', maxWidth: '540px' }}>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 8px', color: 'var(--text-primary)' }}>
+              {detailMeeting.title || 'Untitled Meeting'}
+            </h3>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', textTransform: 'capitalize', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }}>
+                {detailMeeting.status || 'upcoming'}
+              </span>
+              {detailMeeting.section && (
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', background: 'var(--accent-start)', color: '#ffffff' }}>
+                  {detailMeeting.section}
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
+              <Detail label="Date" value={fmtMeetingDate(detailMeeting.date)} />
+              <Detail label="Time" value={[detailMeeting.startTime, detailMeeting.endTime].filter(Boolean).join(' – ')} />
+              <Detail label="City" value={detailMeeting.city} />
+              <Detail label="Branch" value={detailMeeting.branch} />
+              <Detail label="Room" value={detailMeeting.location} />
+              <Detail label="Organizer" value={getMemberName(detailMeeting.organizer)} />
+            </div>
+
+            {detailMeeting.description && (
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>Description</div>
+                <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>{detailMeeting.description}</p>
+              </div>
+            )}
+
+            {Array.isArray(detailMeeting.attendees) && detailMeeting.attendees.length > 0 && (
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>
+                  Attendees ({detailMeeting.attendees.length})
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {detailMeeting.attendees.map((id) => (
+                    <span key={id} style={{ fontSize: '0.78rem', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', padding: '3px 10px', borderRadius: '999px', fontWeight: 500 }}>{getMemberName(id)}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {detailMeeting.report && (
+              <div style={{ marginBottom: '16px', background: 'rgba(16,185,129,0.06)', border: '1px solid rgba(16,185,129,0.2)', borderRadius: '8px', padding: '12px 14px' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>
+                  Completion Report {typeof detailMeeting.report.satisfaction !== 'undefined' && `· ${detailMeeting.report.satisfaction}/10`}
+                </div>
+                {detailMeeting.report.notes && (
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>{detailMeeting.report.notes}</p>
+                )}
+              </div>
+            )}
+
+            <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
+              <button className="btn-secondary" onClick={() => setDetailMeeting(null)}>Close</button>
+              {(currentUser?.isAdmin || detailMeeting.organizer === currentUser?.id || detailMeeting.proposedBy === currentUser?.id) && (
+                <button
+                  className="btn-primary"
+                  onClick={() => { const mt = detailMeeting; setDetailMeeting(null); handleEdit(mt); }}
+                  style={{ background: 'var(--accent-start)', color: 'white', border: 'none' }}
+                >
+                  Edit Meeting
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <CompletionReportModal
         open={!!reportMeeting}

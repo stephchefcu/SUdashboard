@@ -128,12 +128,12 @@ export default function ProjectDetail() {
   if (!isAssignedToUser) {
     return (
       <div style={{ padding: '48px 24px', textAlign: 'center', minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ background: '#ffffff', padding: '40px', borderRadius: '16px', boxShadow: 'var(--shadow-md)', maxWidth: '440px', border: '1px solid #e2e8f0' }}>
-          <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#fee2e2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: '28px' }}>
+        <div style={{ background: 'var(--bg-card)', padding: '40px', borderRadius: '16px', boxShadow: 'var(--shadow-md)', maxWidth: '440px', border: '1px solid var(--border-subtle)' }}>
+          <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'rgba(239,68,68,0.15)', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: '28px' }}>
             🔒
           </div>
-          <h2 style={{ margin: '0 0 12px', color: '#0f172a', fontSize: '1.5rem', fontWeight: 700 }}>Access Denied</h2>
-          <p style={{ color: '#64748b', fontSize: '0.95rem', lineHeight: 1.6, margin: '0 0 24px' }}>
+          <h2 style={{ margin: '0 0 12px', color: 'var(--text-primary)', fontSize: '1.5rem', fontWeight: 700 }}>Access Denied</h2>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: 1.6, margin: '0 0 24px' }}>
             You do not have permission to view this project because you are not assigned to it.
           </p>
           <button
@@ -253,7 +253,7 @@ export default function ProjectDetail() {
       {/* Top Nav */}
       <button
         onClick={() => navigate('/app/projects')}
-        style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem', driving: '0', padding: 0 }}
+        style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem', padding: 0 }}
       >
         <LuArrowLeft /> Back to Projects Board
       </button>

@@ -14,6 +14,7 @@ export default function Projects() {
   const [filterStatus, setFilterStatus] = useState('All');
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState('active');
+  const [scope, setScope] = useState('all'); // 'all' | 'mine'
 
   // Modals & Form State
   const [modalOpen, setModalOpen] = useState(false);
@@ -78,7 +79,25 @@ export default function Projects() {
     if (p.proposedTo && p.proposedTo === currentUser.id) return true;
     const assigned = p.assignedMembers || [];
     if (!Array.isArray(assigned)) return false;
-    return assigned.some(idOrName => 
+    return assigned.some(idOrName =>
+      idOrName === currentUser.id ||
+      idOrName === currentUser.uid ||
+      idOrName === currentUser.name ||
+      idOrName === currentUser.username ||
+      idOrName === currentUser.email
+    );
+  }, [currentUser]);
+
+  // "My Projects" = the user is personally involved (creator / proposer / routed
+  // manager / assignee). Unlike isUserAssigned this does NOT treat an admin as a
+  // party to everything, so the admin's "My Projects" tab shows only their own.
+  const isMine = useCallback((p) => {
+    if (!p || !currentUser) return false;
+    if (p.createdBy === currentUser.id || p.createdBy === currentUser.email || p.createdBy === currentUser.uid) return true;
+    if (p.proposedBy && p.proposedBy === currentUser.id) return true;
+    if (p.proposedTo && p.proposedTo === currentUser.id) return true;
+    const assigned = Array.isArray(p.assignedMembers) ? p.assignedMembers : [];
+    return assigned.some(idOrName =>
       idOrName === currentUser.id ||
       idOrName === currentUser.uid ||
       idOrName === currentUser.name ||
@@ -151,6 +170,8 @@ export default function Projects() {
       // Every other project is visible to all members (the project's own detail
       // page still gates who can open the task board).
       if ((pStatus === 'proposed' || pStatus === 'denied') && !isUserAssigned(p)) return false;
+      // "My Projects" scope: only projects the user is personally involved in.
+      if (scope === 'mine' && !isMine(p)) return false;
       const isArchived = pStatus === 'archived';
       if (viewMode === 'active' && isArchived) return false;
       if (viewMode === 'archived' && !isArchived) return false;
@@ -161,7 +182,7 @@ export default function Projects() {
       const matchesSearch = (p.title || '').toLowerCase().includes(search.toLowerCase());
       return matchesPriority && matchesStatus && matchesSearch;
     });
-  }, [projects, filterPriority, filterStatus, search, viewMode, isUserAssigned]);
+  }, [projects, filterPriority, filterStatus, search, viewMode, scope, isUserAssigned, isMine]);
 
   return (
     <div>
@@ -222,29 +243,37 @@ export default function Projects() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
-          <button
-            onClick={() => setViewMode(viewMode === 'active' ? 'archived' : 'active')}
-            className="btn-secondary"
-            style={{
-              padding: '8px 16px',
-              borderRadius: '6px',
-              fontWeight: 500,
-              fontSize: '0.85rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              cursor: 'pointer',
-              border: '1px solid var(--border-color)',
-              background: 'var(--bg-secondary)',
-              color: 'var(--text-primary)'
-            }}
-          >
-            {viewMode === 'active' ? (
-              <><LuArchive /> Archive ({archivedCount})</>
-            ) : (
-              <><LuRotateCcw /> Active Board</>
-            )}
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-md)', flexWrap: 'wrap' }}>
+            {/* All / My Projects scope */}
+            <div className="view-toggle" style={{ margin: 0 }}>
+              <button className={`view-toggle-btn ${scope === 'all' ? 'active' : ''}`} onClick={() => setScope('all')}>All Projects</button>
+              <button className={`view-toggle-btn ${scope === 'mine' ? 'active' : ''}`} onClick={() => setScope('mine')}>My Projects</button>
+            </div>
+
+            <button
+              onClick={() => setViewMode(viewMode === 'active' ? 'archived' : 'active')}
+              className="btn-secondary"
+              style={{
+                padding: '8px 16px',
+                borderRadius: '6px',
+                fontWeight: 500,
+                fontSize: '0.85rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+                border: '1px solid var(--border-color)',
+                background: 'var(--bg-secondary)',
+                color: 'var(--text-primary)'
+              }}
+            >
+              {viewMode === 'active' ? (
+                <><LuArchive /> Archive ({archivedCount})</>
+              ) : (
+                <><LuRotateCcw /> Active Board</>
+              )}
+            </button>
+          </div>
 
           <div className="search-input" style={{ flexGrow: 1, maxWidth: '400px' }}>
             <LuSearch />
@@ -271,7 +300,8 @@ export default function Projects() {
                   const newProgress = newStatus === 'done' ? 100 : (newStatus === 'in-progress' ? Math.max(50, p.progress || 50) : (newStatus === 'todo' ? 0 : (p.progress || 0)));
                   saveProjectCtx({ ...p, status: newStatus, progress: newProgress });
                 } : undefined}
-                onClick={() => navigate(`/app/projects/${project.id}`)}
+                onClick={isUserAssigned(project) ? () => navigate(`/app/projects/${project.id}`) : undefined}
+                locked={!isUserAssigned(project)}
               />
               <div style={{ padding: '10px 16px', background: 'var(--bg-secondary)', borderTop: '1px solid var(--border-subtle)', borderBottomLeftRadius: '10px', borderBottomRightRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '-8px' }}>
                 <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>Archived</span>
@@ -298,6 +328,7 @@ export default function Projects() {
             const proposed = (project.status || '').toLowerCase() === 'proposed';
             const canManage = currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) || project.proposedBy === currentUser?.id;
             const canApprove = canApproveProposal(project);
+            const canOpen = isUserAssigned(project);
             return (
             <ProjectCard
               key={project.id}
@@ -312,7 +343,8 @@ export default function Projects() {
               } : undefined}
               onApprove={proposed && canApprove ? handleApproveProposal : undefined}
               onDeny={proposed && canApprove ? handleDenyProposal : undefined}
-              onClick={() => navigate(`/app/projects/${project.id}`)}
+              onClick={canOpen ? () => navigate(`/app/projects/${project.id}`) : undefined}
+              locked={!canOpen}
             />
             );
           })}

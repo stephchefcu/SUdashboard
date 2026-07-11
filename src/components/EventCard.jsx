@@ -11,7 +11,7 @@ const statusMap = {
 
 const MAX_AVATARS = 4;
 
-export default function EventCard({ event, members = [], onEdit, onDelete, onApprove, onDeny, onFinished, style }) {
+export default function EventCard({ event, members = [], onEdit, onDelete, onApprove, onDeny, onFinished, style, onClick }) {
   const catColor = categoryColors[event.category] || '#6366f1';
   const status = (event.status || 'upcoming').toLowerCase();
   const st = statusMap[status] || statusMap.upcoming;
@@ -26,7 +26,13 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
   const place = [event.city, event.branch].filter(Boolean).join(' · ') || event.location;
 
   return (
-    <div className="event-card" data-category={event.category} style={{ position: 'relative', ...style }}>
+    <div
+      className="event-card"
+      data-category={event.category}
+      onClick={onClick}
+      title={onClick ? 'View event details' : undefined}
+      style={{ position: 'relative', cursor: onClick ? 'pointer' : 'default', ...style }}
+    >
       {(onEdit || onDelete) && (
         <div className="card-actions" style={{ position: 'absolute', top: '8px', right: '8px', display: 'flex', gap: '4px', zIndex: 10 }}>
           {onEdit && (
@@ -90,16 +96,16 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
           {assignedPeople.slice(0, MAX_AVATARS).map((m) => (
             m.avatar ? (
               <img key={m.id} src={m.avatar} alt={m.name} title={m.name}
-                style={{ width: '26px', height: '26px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #fff', marginLeft: '-8px' }} />
+                style={{ width: '26px', height: '26px', borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--bg-card)', marginLeft: '-8px' }} />
             ) : (
               <div key={m.id} title={m.name}
-                style={{ width: '26px', height: '26px', borderRadius: '50%', background: 'linear-gradient(135deg,#f1f5f9,#cbd5e1)', color: '#334155', fontSize: '0.62rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #fff', marginLeft: '-8px' }}>
+                style={{ width: '26px', height: '26px', borderRadius: '50%', background: 'linear-gradient(135deg,#f1f5f9,#cbd5e1)', color: '#334155', fontSize: '0.62rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '2px solid var(--bg-card)', marginLeft: '-8px' }}>
                 {getInitials(m.name)}
               </div>
             )
           ))}
           {assignedPeople.length > MAX_AVATARS && (
-            <span style={{ marginLeft: '-8px', width: '26px', height: '26px', borderRadius: '50%', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontSize: '0.62rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #fff' }}>
+            <span style={{ marginLeft: '-8px', width: '26px', height: '26px', borderRadius: '50%', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontSize: '0.62rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '2px solid var(--bg-card)' }}>
               +{assignedPeople.length - MAX_AVATARS}
             </span>
           )}

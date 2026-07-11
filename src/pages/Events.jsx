@@ -6,6 +6,22 @@ import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
 
+// A single label/value row in the event details modal. Renders nothing when the
+// value is empty, so the grid only shows what the event actually has.
+function Detail({ label, value }) {
+  if (value === undefined || value === null || value === '' || value === '—') return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{label}</span>
+      <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: 500, wordBreak: 'break-word' }}>{value}</span>
+    </div>
+  );
+}
+
+const eventStatusLabels = {
+  proposed: 'Proposed', upcoming: 'Upcoming', archived: 'Archived', denied: 'Denied', cancelled: 'Cancelled',
+};
+
 export default function Events() {
   const {
     events,
@@ -26,6 +42,7 @@ export default function Events() {
   const [filterCat, setFilterCat] = useState('All');
   const [filterBranch, setFilterBranch] = useState('All'); // 'All' | a branch name
   const [selectedDate, setSelectedDate] = useState(null);
+  const [detailEvent, setDetailEvent] = useState(null); // event shown in the details modal
 
   // Event Modal & Form State
   const [eventModalOpen, setEventModalOpen] = useState(false);
@@ -272,12 +289,26 @@ export default function Events() {
   }, [events, filterCat, filterBranch, selectedDate, scope, currentUser]);
 
   const cardHandlers = (event) => ({
+    onClick: () => setDetailEvent(event),
     onEdit: canManageEvent(event) ? openEditEvent : undefined,
     onDelete: canManageEvent(event) ? setDeleteEventConfirm : undefined,
     onApprove: (event.status === 'proposed' && canApproveEvent(event)) ? handleApproveEvent : undefined,
     onDeny: (event.status === 'proposed' && canApproveEvent(event)) ? handleDenyEvent : undefined,
     onFinished: canManageEvent(event) ? handleFinishEvent : undefined,
   });
+
+  // Names of the members assigned to an event (for the details modal).
+  const assignedNames = (event) => (Array.isArray(event?.assignedMembers) ? event.assignedMembers : [])
+    .map((id) => (members.find((m) => m && m.id === id)?.name))
+    .filter(Boolean);
+
+  const memberName = (id) => (members.find((m) => m && m.id === id)?.name) || '';
+
+  const fmtEventDate = (d) => {
+    if (!d) return '';
+    const dt = new Date(d);
+    return isNaN(dt.getTime()) ? '' : dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+  };
 
   return (
     <div>
@@ -345,7 +376,7 @@ export default function Events() {
           <Calendar events={filtered} onDateClick={handleDateClick} selectedDate={selectedDate} />
           <div className="events-list">
             {selectedDate && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', background: '#f8fafc', padding: '10px 14px', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '0.8rem', color: '#334155' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', background: 'var(--bg-secondary)', padding: '10px 14px', borderRadius: '6px', border: '1px solid var(--border-subtle)', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                 <span>Showing events on <strong>{selectedDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</strong></span>
                 <button onClick={() => setSelectedDate(null)} style={{ color: '#ef4444', fontWeight: 600, border: 'none', background: 'none', cursor: 'pointer' }}>Clear Filter</button>
               </div>
@@ -549,25 +580,25 @@ export default function Events() {
               {editingEventType ? 'Update' : 'Add'}
             </button>
             {editingEventType && (
-              <button onClick={() => { setEditingEventType(null); setEventTypeNameForm(''); }} style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1', padding: '0 12px', borderRadius: '6px', cursor: 'pointer' }}>Cancel</button>
+              <button onClick={() => { setEditingEventType(null); setEventTypeNameForm(''); }} style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', padding: '0 12px', borderRadius: '6px', cursor: 'pointer' }}>Cancel</button>
             )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '250px', overflowY: 'auto', paddingRight: '4px' }}>
             {eventTypes.map((et) => (
-              <div key={et.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', border: '1px solid #e2e8f0', borderRadius: '6px', background: '#f8fafc' }}>
-                <span style={{ fontSize: '0.9rem', fontWeight: 500, color: '#0f172a' }}>{et.name}</span>
+              <div key={et.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', border: '1px solid var(--border-subtle)', borderRadius: '6px', background: 'var(--bg-secondary)' }}>
+                <span style={{ fontSize: '0.9rem', fontWeight: 500, color: 'var(--text-primary)' }}>{et.name}</span>
                 <div style={{ display: 'flex', gap: '4px' }}>
-                  <button onClick={() => handleEditEventType(et)} style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#64748b' }} title="Edit">
+                  <button onClick={() => handleEditEventType(et)} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }} title="Edit">
                     <LuPencil style={{ fontSize: '0.72rem' }} />
                   </button>
-                  <button onClick={() => handleDeleteEventType(et.id)} style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#64748b' }} title="Delete">
+                  <button onClick={() => handleDeleteEventType(et.id)} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }} title="Delete">
                     <LuTrash2 style={{ fontSize: '0.72rem' }} />
                   </button>
                 </div>
               </div>
             ))}
             {eventTypes.length === 0 && (
-              <p style={{ fontSize: '0.8rem', color: '#94a3b8', textAlign: 'center', padding: '12px' }}>No event types found.</p>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', padding: '12px' }}>No event types found.</p>
             )}
           </div>
         </div>
@@ -596,6 +627,71 @@ export default function Events() {
             <button className="btn-primary" onClick={forceSaveEvent} style={{ flex: 1, background: 'var(--accent-start)', color: 'white', border: 'none' }}>Submit Anyway</button>
           </div>
         </div>
+      </Modal>
+
+      {/* Event Details Modal (opened by clicking a card) */}
+      <Modal isOpen={!!detailEvent} onClose={() => setDetailEvent(null)} title="Event Details">
+        {detailEvent && (
+          <div className="modal-body" style={{ minWidth: '300px', maxWidth: '520px' }}>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 8px', color: 'var(--text-primary)' }}>
+              {detailEvent.title || 'Untitled Event'}
+            </h3>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }}>
+                {eventStatusLabels[(detailEvent.status || 'upcoming').toLowerCase()] || 'Upcoming'}
+              </span>
+              <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', background: 'var(--accent-start)', color: '#ffffff' }}>
+                {detailEvent.category || 'General'}
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
+              <Detail label="Date" value={fmtEventDate(detailEvent.date)} />
+              <Detail label="Time" value={[detailEvent.time, detailEvent.endTime].filter(Boolean).join(' – ')} />
+              <Detail label="City" value={detailEvent.city} />
+              <Detail label="Branch" value={detailEvent.branch} />
+              <Detail label="Location" value={detailEvent.location} />
+              <Detail label="Organizer" value={memberName(detailEvent.organizer)} />
+              {(detailEvent.status || '').toLowerCase() === 'proposed' && (
+                <Detail label="Proposed By" value={memberName(detailEvent.proposedBy)} />
+              )}
+              <Detail label="From Project" value={detailEvent.linkedProjectTitle} />
+            </div>
+
+            {detailEvent.description && (
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>Description</div>
+                <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>{detailEvent.description}</p>
+              </div>
+            )}
+
+            {assignedNames(detailEvent).length > 0 && (
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>
+                  Assigned Members ({assignedNames(detailEvent).length})
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {assignedNames(detailEvent).map((n, i) => (
+                    <span key={i} style={{ fontSize: '0.78rem', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', padding: '3px 10px', borderRadius: '999px', fontWeight: 500 }}>{n}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
+              <button className="btn-secondary" onClick={() => setDetailEvent(null)}>Close</button>
+              {canManageEvent(detailEvent) && (
+                <button
+                  className="btn-primary"
+                  onClick={() => { const ev = detailEvent; setDetailEvent(null); openEditEvent(ev); }}
+                  style={{ background: 'var(--accent-start)', color: 'white', border: 'none' }}
+                >
+                  Edit Event
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );
