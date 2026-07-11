@@ -97,6 +97,35 @@ async function sendEmail(to, subject, html) {
   }
 }
 
+// A non-admin notify may only reach this many explicit recipients (a backstop
+// on top of the participant validation below).
+const NON_ADMIN_RECIPIENT_CAP = 40;
+
+// Collections a CRUD notice can reference. Used to resolve which members are
+// legitimate recipients of a non-admin's targeted notification.
+const NOTIFY_COLLECTIONS = new Set(["projects", "events", "meetings", "announcements", "suggestions"]);
+
+/**
+ * Resolve the set of member ids legitimately involved in a referenced item
+ * (assignees, attendees, organizer, proposer, routed manager, creator/author).
+ * Used to stop a non-admin from fanning a notification out to arbitrary members.
+ * Returns an empty set when the reference is missing/invalid or the doc is gone.
+ */
+async function allowedRecipientsFor(db, context) {
+  const allowed = new Set();
+  if (!context || typeof context !== "object") return allowed;
+  const { col, id } = context;
+  if (!NOTIFY_COLLECTIONS.has(col) || !id) return allowed;
+  const snap = await db.collection(col).doc(String(id)).get();
+  if (!snap.exists) return allowed;
+  const d = snap.data() || {};
+  const add = (v) => { if (v) allowed.add(String(v)); };
+  (Array.isArray(d.assignedMembers) ? d.assignedMembers : []).forEach(add);
+  (Array.isArray(d.attendees) ? d.attendees : []).forEach(add);
+  [d.organizer, d.proposedBy, d.proposedTo, d.createdBy, d.author].forEach(add);
+  return allowed;
+}
+
 // Public dashboard URL used in email call-to-action buttons.
 const SITE_URL = "https://su-dashboard-e7250.web.app";
 
@@ -410,7 +439,9 @@ exports.telegramWebhook = onRequest(
   { secrets: [TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET] },
   async (req, res) => {
     const expected = TELEGRAM_WEBHOOK_SECRET.value();
-    if (expected && req.get("X-Telegram-Bot-Api-Secret-Token") !== expected) {
+    // Fail closed: reject on mismatch AND when the secret isn't configured, so a
+    // missing secret can never leave the webhook open to unauthenticated callers.
+    if (!expected || req.get("X-Telegram-Bot-Api-Secret-Token") !== expected) {
       res.status(403).send("forbidden");
       return;
     }
@@ -504,7 +535,7 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
   if (!approved) {
     throw new HttpsError("permission-denied", "Approved account required.");
   }
-  const { text, recipientIds = [], audience } = request.data || {};
+  const { text, recipientIds = [], audience, context } = request.data || {};
   if (!text || typeof text !== "string") {
     throw new HttpsError("invalid-argument", "text is required.");
   }
@@ -512,13 +543,16 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
   const db = admin.firestore();
   const isAdmin = request.auth.token.admin === true;
 
-  // A non-admin can only fan a notice out to the handful of people involved in
-  // the item they just touched (attendees/assignees/manager). Cap the
-  // explicitly-listed recipients so the callable can't be driven as a mass-DM
-  // spam tool; admins (who legitimately broadcast) are exempt.
-  const NON_ADMIN_RECIPIENT_CAP = 40;
+  // A non-admin may only DM people actually involved in the item they touched —
+  // not arbitrary members. Restrict their explicit recipients to that item's
+  // participants (resolved server-side from the referenced doc), so the callable
+  // can't be driven as a mass-DM spam tool. Without a valid reference the list is
+  // dropped (they can still reach admins via `audience`). Admins are exempt.
   let requested = Array.isArray(recipientIds) ? recipientIds.filter(Boolean) : [];
-  if (!isAdmin) requested = requested.slice(0, NON_ADMIN_RECIPIENT_CAP);
+  if (!isAdmin) {
+    const allowed = await allowedRecipientsFor(db, context);
+    requested = requested.filter((uid) => allowed.has(String(uid))).slice(0, NON_ADMIN_RECIPIENT_CAP);
+  }
   const uids = new Set(requested);
 
   // Broadcasting to *everyone* is limited to admins; a non-admin's "all"
