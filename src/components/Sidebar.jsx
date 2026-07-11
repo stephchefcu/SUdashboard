@@ -52,8 +52,18 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
     return 'light';
   });
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
+    const root = document.documentElement;
+    // Freeze transitions across the swap so no var()-based colour gets stuck at
+    // its pre-toggle shade (see .theme-switching in index.css), then re-enable
+    // after the new styles have painted.
+    root.classList.add('theme-switching');
+    root.setAttribute('data-theme', theme);
     try { localStorage.setItem('su-theme', theme); } catch { /* private mode: ignore */ }
+    // Re-enable transitions once the swap has been applied. setTimeout (not
+    // requestAnimationFrame) so the class is always cleared even in a
+    // backgrounded tab, where rAF can be paused indefinitely.
+    const t = setTimeout(() => root.classList.remove('theme-switching'), 80);
+    return () => clearTimeout(t);
   }, [theme]);
   const isDark = theme === 'dark';
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));

@@ -176,6 +176,18 @@
   background: rgba(255, 255, 255, 0.22);
 }
 
+/* Suppress every transition for the instant the theme flips. Many surfaces use
+   `transition: all` with a var()-based background; when the theme swaps the
+   variable, Chromium keeps painting the pre-swap colour until the next reflow,
+   leaving e.g. the active nav item or cards stuck at the old shade. The toggle
+   adds this class for one frame so the swap is instant and no colour gets stuck
+   — hover/animation transitions resume immediately afterwards. */
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition: none !important;
+}
+
 /* ---------- Reset & Base ---------- */
 *, *::before, *::after {
   margin: 0;
