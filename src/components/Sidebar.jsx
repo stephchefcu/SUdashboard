@@ -36,9 +36,24 @@ const navItems = [
 export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, onMobileClose }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { applications = [], currentUser } = useData();
+  const { applications = [], projects = [], events = [], meetings = [], currentUser } = useData();
 
-  const pendingCount = applications.filter((app) => app.status === 'pending').length;
+  // Sidebar badges surface work that needs attention. Applications counts every
+  // pending registration (only admins see that nav item). Projects/Events/Meetings
+  // count proposals awaiting the current user's approval — admins see all, a
+  // manager sees the ones routed to them (proposedTo) — mirroring the notification
+  // bell in AdminPortal so the two never disagree.
+  const uid = currentUser?.id;
+  const isAdmin = currentUser?.isAdmin;
+  const awaitingApproval = (list) =>
+    list.filter((i) => i.status === 'proposed' && (isAdmin || i.proposedTo === uid)).length;
+
+  const badgeCounts = {
+    '/app/projects': awaitingApproval(projects),
+    '/app/events': awaitingApproval(events),
+    '/app/meetings': awaitingApproval(meetings),
+    '/app/applications': applications.filter((app) => app.status === 'pending').length,
+  };
 
   // Light/dark theme. localStorage is the durable source of truth (the public
   // landing/register pages force the attribute to light, so we can't read it
@@ -183,7 +198,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
               transition: 'opacity 0.2s ease',
               pointerEvents: collapsed ? 'none' : 'auto'
             }}>{!currentUser?.isAdmin && item.memberLabel ? item.memberLabel : item.label}</span>
-            {item.label === 'Applications' && pendingCount > 0 && (
+            {badgeCounts[item.route] > 0 && (
               <span className="sidebar-badge" style={{
                 background: 'var(--accent-start)',
                 color: 'white',
@@ -198,7 +213,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
                 opacity: 1,
                 transition: 'all 0.2s ease'
               }}>
-                {pendingCount}
+                {badgeCounts[item.route]}
               </span>
             )}
           </button>
