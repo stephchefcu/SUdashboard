@@ -23,7 +23,18 @@ export default defineConfig(({ command, mode }) => {
         output: {
           manualChunks(id) {
             if (id.includes('node_modules')) {
-              if (id.includes('firebase')) return 'firebase';
+              // Split the Firebase SDK by product instead of one ~590KB chunk, so
+              // the sub-bundles download in parallel and cache independently (a
+              // change in one product doesn't bust the others). Firestore is by
+              // far the largest, so isolating it is the biggest win. Order matters:
+              // check the specific products before the generic firebase/app core.
+              if (id.includes('firebase') || id.includes('@firebase')) {
+                if (id.includes('firestore')) return 'firebase-firestore';
+                if (id.includes('/auth') || id.includes('@firebase/auth')) return 'firebase-auth';
+                if (id.includes('functions')) return 'firebase-functions';
+                if (id.includes('app-check')) return 'firebase-appcheck';
+                return 'firebase-core';
+              }
               if (id.includes('react-icons')) return 'icons';
               // Keep Sentry in its own chunk so, being imported only dynamically,
               // it loads lazily instead of riding along in the eager vendor chunk.
