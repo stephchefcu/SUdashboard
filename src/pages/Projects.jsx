@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { LuSearch, LuPlus, LuTriangleAlert, LuArchive, LuRotateCcw } from 'react-icons/lu';
 import ProjectCard from '../components/ProjectCard';
 import Modal from '../components/Modal';
+import CompletionReportModal from '../components/CompletionReportModal';
 import { useData } from '../context/DataContext';
 
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
@@ -22,6 +23,7 @@ export default function Projects() {
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [form, setForm] = useState({});
   const [memberSearch, setMemberSearch] = useState('');
+  const [reportProject, setReportProject] = useState(null); // finished project whose (optional) report is being filled
 
   const resetForm = () => { setForm({}); setMemberSearch(''); };
 
@@ -149,6 +151,12 @@ export default function Projects() {
   const handleApproveProposal = (p) => saveProjectCtx({ ...p, status: 'todo' });
   const handleDenyProposal = (p) => saveProjectCtx({ ...p, status: 'denied' });
   const canApproveProposal = (p) => currentUser?.isAdmin || p.proposedTo === currentUser?.id;
+
+  const handleProjectReportSubmit = (report) => {
+    if (!reportProject) return;
+    saveProjectCtx({ ...reportProject, report });
+    setReportProject(null);
+  };
 
   const handleDelete = () => {
     if (!deleteConfirm) return;
@@ -300,6 +308,7 @@ export default function Projects() {
                   const newProgress = newStatus === 'done' ? 100 : (newStatus === 'in-progress' ? Math.max(50, p.progress || 50) : (newStatus === 'todo' ? 0 : (p.progress || 0)));
                   saveProjectCtx({ ...p, status: newStatus, progress: newProgress });
                 } : undefined}
+                onReport={(currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id)) ? setReportProject : undefined}
                 onClick={isUserAssigned(project) ? () => navigate(`/app/projects/${project.id}`) : undefined}
                 locked={!isUserAssigned(project)}
               />
@@ -329,6 +338,8 @@ export default function Projects() {
             const canManage = currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) || project.proposedBy === currentUser?.id;
             const canApprove = canApproveProposal(project);
             const canOpen = isUserAssigned(project);
+            // Optional completion report, offered once a project is finished (done).
+            const isFinished = (project.status || '').toLowerCase() === 'done';
             return (
             <ProjectCard
               key={project.id}
@@ -343,6 +354,7 @@ export default function Projects() {
               } : undefined}
               onApprove={proposed && canApprove ? handleApproveProposal : undefined}
               onDeny={proposed && canApprove ? handleDenyProposal : undefined}
+              onReport={isFinished && canManage ? setReportProject : undefined}
               onClick={canOpen ? () => navigate(`/app/projects/${project.id}`) : undefined}
               locked={!canOpen}
             />
@@ -505,6 +517,15 @@ export default function Projects() {
           </div>
         </div>
       </Modal>
+
+      {/* Optional completion report for a finished project */}
+      <CompletionReportModal
+        open={!!reportProject}
+        type="project"
+        initial={reportProject?.report || null}
+        onClose={() => setReportProject(null)}
+        onSubmit={handleProjectReportSubmit}
+      />
     </div>
   );
 }

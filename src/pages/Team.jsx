@@ -383,14 +383,6 @@ export default function Team() {
             )}
 
             <div className="view-toggle">
-              {currentUser?.isAdmin && (
-                <button
-                  className={`view-toggle-btn ${view === 'list' ? 'active' : ''}`}
-                  onClick={() => setView('list')}
-                >
-                  DB List
-                </button>
-              )}
               <button
                 className={`view-toggle-btn ${view === 'grid' ? 'active' : ''}`}
                 onClick={() => setView('grid')}
@@ -403,6 +395,14 @@ export default function Team() {
               >
                 Org Chart
               </button>
+              {currentUser?.isAdmin && (
+                <button
+                  className={`view-toggle-btn ${view === 'list' ? 'active' : ''}`}
+                  onClick={() => setView('list')}
+                >
+                  DB List
+                </button>
+              )}
             </div>
           </div>
 
@@ -436,13 +436,15 @@ export default function Team() {
         </div>
       ) : view === 'list' && currentUser?.isAdmin ? (
         <div className="glass-panel" style={{ padding: '0', overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '920px' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '1080px' }}>
             <thead>
               <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-secondary)', fontSize: '0.78rem', letterSpacing: '0.5px' }}>
                 <th style={{ padding: '14px 16px', fontWeight: 600 }}>Avatar</th>
                 <th style={{ padding: '14px 16px', fontWeight: 600 }}>Name</th>
                 <th style={{ padding: '14px 16px', fontWeight: 600 }}>Department</th>
                 <th style={{ padding: '14px 16px', fontWeight: 600 }}>Branch</th>
+                <th style={{ padding: '14px 16px', fontWeight: 600 }}>City</th>
+                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Email</th>
                 <th style={{ padding: '14px 16px', fontWeight: 600 }}>Number</th>
                 <th style={{ padding: '14px 16px', fontWeight: 600 }}>Major</th>
                 <th style={{ padding: '14px 16px', fontWeight: 600 }}>Dream Uni</th>
@@ -479,6 +481,12 @@ export default function Team() {
                     </td>
                     <td style={{ padding: '12px 16px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                       {member.branch || '-'}
+                    </td>
+                    <td style={{ padding: '12px 16px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                      {member.city || '-'}
+                    </td>
+                    <td style={{ padding: '12px 16px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                      {member.email || '-'}
                     </td>
                     <td style={{ padding: '12px 16px', fontSize: '0.85rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                       {member.phone || '-'}
