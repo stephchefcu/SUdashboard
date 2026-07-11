@@ -1,4 +1,4 @@
-import { LuMapPin, LuPencil, LuTrash2, LuUsers, LuCircleCheck, LuCircleX, LuArchive } from 'react-icons/lu';
+import { LuMapPin, LuPencil, LuTrash2, LuUsers, LuCircleCheck, LuCircleX, LuArchive, LuFileText } from 'react-icons/lu';
 import { categoryColors, getInitials } from '../utils/helpers';
 
 const statusMap = {
@@ -11,7 +11,7 @@ const statusMap = {
 
 const MAX_AVATARS = 4;
 
-export default function EventCard({ event, members = [], onEdit, onDelete, onApprove, onDeny, onFinished, style, onClick }) {
+export default function EventCard({ event, members = [], onEdit, onDelete, onApprove, onDeny, onFinished, onReport, style, onClick }) {
   const catColor = categoryColors[event.category] || '#6366f1';
   const status = (event.status || 'upcoming').toLowerCase();
   const st = statusMap[status] || statusMap.upcoming;
@@ -136,6 +136,17 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
           <button onClick={(e) => { e.stopPropagation(); onFinished(event); }}
             style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
             <LuArchive size={14} /> Mark Finished
+          </button>
+        </div>
+      )}
+
+      {/* Finished events: optional completion report (organizer / admin) */}
+      {isArchived && onReport && (
+        <div style={{ marginTop: '12px' }} onClick={(e) => e.stopPropagation()}>
+          <button onClick={(e) => { e.stopPropagation(); onReport(event); }}
+            title={event.report ? 'View / edit completion report' : 'Add an optional completion report'}
+            style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', background: event.report ? 'rgba(156,27,47,0.08)' : 'var(--bg-secondary)', color: event.report ? 'var(--accent-start)' : 'var(--text-primary)', border: '1px solid var(--border-subtle)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
+            <LuFileText size={14} /> {event.report ? `Report (${event.report.satisfaction || 0}/10)` : 'Add Report'}
           </button>
         </div>
       )}

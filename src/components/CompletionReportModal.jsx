@@ -2,12 +2,15 @@ import { useState, useEffect } from 'react';
 import { LuStar, LuX } from 'react-icons/lu';
 
 /**
- * Completion report captured when a member finishes a project or meeting.
+ * Optional completion report captured when a member finishes a project, event
+ * or meeting. Filling it in is never required — the item is already finished;
+ * this just records how it went for the team analytics.
  * - Project: satisfaction (1-10), budget (UZS), personal opinion.
- * - Meeting: satisfaction (1-10), budget (UZS), number of attendees, opinion.
- * The report object is saved onto the entity doc (project.report / meeting.report)
+ * - Event / Meeting: the above plus number of attendees.
+ * The report object is saved onto the entity doc (project/event/meeting .report)
  * and later aggregated by the Analytics dashboard.
  */
+const REPORT_TITLES = { project: 'Project', event: 'Event', meeting: 'Meeting' };
 export default function CompletionReportModal({ open, type = 'project', initial = null, onClose, onSubmit }) {
   const [satisfaction, setSatisfaction] = useState(0);
   const [budget, setBudget] = useState('');
@@ -27,7 +30,8 @@ export default function CompletionReportModal({ open, type = 'project', initial 
 
   if (!open) return null;
 
-  const isMeeting = type === 'meeting';
+  // Events and meetings both capture an attendee count; projects don't.
+  const showAttendees = type === 'meeting' || type === 'event';
   const budgetNum = parseInt(String(budget).replace(/\D/g, ''), 10) || 0;
   const formattedBudget = budgetNum ? budgetNum.toLocaleString('en-US').replace(/,/g, ' ') : '';
 
@@ -40,7 +44,7 @@ export default function CompletionReportModal({ open, type = 'project', initial 
       opinion: opinion.trim(),
       submittedAt: new Date().toISOString(),
     };
-    if (isMeeting) report.attendeesCount = parseInt(attendeesCount, 10) || 0;
+    if (showAttendees) report.attendeesCount = parseInt(attendeesCount, 10) || 0;
     try {
       await onSubmit(report);
     } finally {
@@ -53,7 +57,7 @@ export default function CompletionReportModal({ open, type = 'project', initial 
       <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto', background: 'var(--bg-primary, #fff)', borderRadius: '16px', padding: '28px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px' }}>
           <h2 style={{ margin: 0, fontSize: '1.3rem', color: 'var(--text-primary)' }}>
-            {isMeeting ? 'Meeting Completion Report' : 'Project Completion Report'}
+            {(REPORT_TITLES[type] || 'Project')} Completion Report
           </h2>
           <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><LuX size={20} /></button>
         </div>
@@ -110,8 +114,8 @@ export default function CompletionReportModal({ open, type = 'project', initial 
             </div>
           </div>
 
-          {/* Meeting-only: number of attendees */}
-          {isMeeting && (
+          {/* Event / meeting: number of attendees */}
+          {showAttendees && (
             <div>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px' }}>
                 Number of attendees

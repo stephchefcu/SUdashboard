@@ -184,7 +184,8 @@ export default function Meetings() {
 
   const handleReportSubmit = (report) => {
     if (!reportMeeting) return;
-    saveMeeting({ ...reportMeeting, status: 'completed', report });
+    // The meeting is already completed; the report is an optional add-on.
+    saveMeeting({ ...reportMeeting, report });
     setReportMeeting(null);
   };
 
@@ -408,8 +409,8 @@ export default function Meetings() {
                   <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
                     {m.status !== 'completed' && m.status !== 'proposed' && (
                       <button
-                        onClick={() => setReportMeeting(m)}
-                        title="Mark Completed & file report"
+                        onClick={() => saveMeeting({ ...m, status: 'completed' })}
+                        title="Mark this meeting completed (you can add an optional report after)"
                         style={{ padding: '6px 12px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                       >
                         <LuCircleCheck /> Complete
