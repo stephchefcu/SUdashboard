@@ -5,17 +5,14 @@ service cloud.firestore {
     function isAuthenticated() {
       return request.auth != null;
     }
-    // Admin status is derived ONLY from the trusted `admin` custom claim (set
-    // by the approveMember / promoteToAdmin Cloud Functions and the seed
-    // script). The member document's isAdmin/role fields are UI-only and are
-    // deliberately NOT trusted here, so editing them cannot grant access.
-    // The master-admin email is a defensive fallback (that account carries the
-    // claim anyway).
+    // Admin status is derived ONLY from the trusted `admin` custom claim (set by
+    // the approveMember / promoteToAdmin Cloud Functions and the seed script). The
+    // member document's isAdmin/role fields are UI-only and are deliberately NOT
+    // trusted here, so editing them cannot grant access. All admins carry the
+    // claim (verified), so there is no hard-coded email fallback — the claim is
+    // the single source of truth.
     function isAdmin() {
-      return isAuthenticated() && (
-        request.auth.token.admin == true ||
-        request.auth.token.email == 'behapro04@gmail.com'
-      );
+      return isAuthenticated() && request.auth.token.admin == true;
     }
     function isOwner(uid) {
       return isAuthenticated() && request.auth.uid == uid;
