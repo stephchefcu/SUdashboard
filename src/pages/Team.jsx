@@ -439,7 +439,7 @@ export default function Team() {
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '1080px', tableLayout: 'fixed' }}>
             <thead>
               <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-secondary)', fontSize: '0.78rem', letterSpacing: '0.5px' }}>
-                <th style={{ padding: '14px 16px', fontWeight: 600, width: '52px' }}>Avatar</th>
+                <th style={{ padding: '14px 16px', fontWeight: 600, width: '70px' }}>Avatar</th>
                 <th style={{ padding: '14px 16px', fontWeight: 600, width: '15%' }}>Name</th>
                 <th style={{ padding: '14px 16px', fontWeight: 600, width: '12%' }}>Department</th>
                 <th style={{ padding: '14px 16px', fontWeight: 600, width: '10%' }}>Branch</th>
@@ -461,7 +461,7 @@ export default function Team() {
                     onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(15, 23, 42, 0.03)'}
                     onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                   >
-                    <td style={{ padding: '12px 16px' }}>
+                    <td style={{ padding: '12px 8px 12px 16px' }}>
                       {member.avatar ? (
                         <img src={member.avatar} alt={member.name} style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover', display: 'block' }} />
                       ) : (
