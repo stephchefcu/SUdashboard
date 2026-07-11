@@ -743,6 +743,27 @@ export function DataProvider({ children }) {
     );
   }, []);
 
+  // Per-user notification read/cleared state, stored in Firestore so the bell is
+  // consistent across a member's devices (it used to be localStorage-only, i.e.
+  // per-device). State is append-only in practice — you never "un-read" a
+  // notification — so consumers union incoming ids rather than replace.
+  const subscribeNotificationState = useCallback((uid, callback) => {
+    if (!uid || !isFirebaseConfigured || !db) { callback(null); return () => {}; }
+    return onSnapshot(doc(db, 'notificationState', String(uid)), (snap) => {
+      callback(snap.exists() ? snap.data() : { readIds: [], clearedIds: [] });
+    }, (err) => { console.warn('notificationState subscription failed:', err.message); callback(null); });
+  }, []);
+
+  const saveNotificationState = useCallback(async (uid, data) => {
+    if (!uid || !isFirebaseConfigured || !db) return;
+    try {
+      // merge so writing just { readIds } leaves clearedIds intact and vice-versa.
+      await setDoc(doc(db, 'notificationState', String(uid)), data, { merge: true });
+    } catch (err) {
+      console.warn('saveNotificationState failed:', err.message);
+    }
+  }, []);
+
   const batchUpdateItems = useCallback(async (colName, itemsToUpdate, localSetter) => {
     if (!itemsToUpdate || itemsToUpdate.length === 0) return;
     if (isFirebaseConfigured && db) {
@@ -826,6 +847,8 @@ export function DataProvider({ children }) {
     subscribeMyTasks,
     markAnnouncementRead,
     subscribeAnnouncementReads,
+    subscribeNotificationState,
+    saveNotificationState,
     batchUpdateMembers,
     batchUpdateEvents,
     currentUser,
@@ -849,6 +872,7 @@ export function DataProvider({ children }) {
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
     subscribeTasks, saveTask, deleteTask, subscribeMyTasks, markAnnouncementRead, subscribeAnnouncementReads,
+    subscribeNotificationState, saveNotificationState,
     batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword, changeMemberEmail, connectTelegram,
   ]);
@@ -860,5 +884,127 @@ export function DataProvider({ children }) {
   );
 }
 
+/**
+ * @typedef {Object} Member A person in the org. Extra profile fields (phone,
+ *   birthDate, telegram, skills, interests, socialLinks, …) are omitted here.
+ * @property {string} id             Firestore doc id (== auth uid for real accounts).
+ * @property {string} [uid]          Auth uid, when present.
+ * @property {string} name
+ * @property {string} email
+ * @property {string} role           e.g. "Member", "Events Officer", "Admin".
+ * @property {boolean} [isAdmin]     UI-only mirror; the trusted source is the custom claim.
+ * @property {string} [department]
+ * @property {string} [branch]
+ * @property {string} [city]
+ * @property {string|null} [reportsTo] Manager's member id (drives the org chart).
+ * @property {string} [telegramChatId] Set once the member links the Telegram bot.
+ *
+ * @typedef {Object} Project
+ * @property {string} id
+ * @property {string} title
+ * @property {'proposed'|'todo'|'in-progress'|'done'|'archived'|'denied'} status
+ * @property {'low'|'medium'|'high'|'urgent'} [priority]
+ * @property {number} [progress]     0–100; auto-derived from tasks unless progressManual.
+ * @property {string[]} [assignedMembers] Member ids (legacy data may hold names).
+ * @property {string} [createdBy]    Creator's uid/email.
+ * @property {string} [proposedBy]   Proposer's uid (member proposals).
+ * @property {string|null} [proposedTo] Manager the proposal is routed to for approval.
+ * @property {Object} [report]       Optional completion report (satisfaction/budget/opinion).
+ *
+ * @typedef {Object} EventItem
+ * @property {string} id
+ * @property {string} title
+ * @property {string} [status]       'proposed' | 'upcoming' | 'archived' | 'denied' | …
+ * @property {string} [organizer]
+ * @property {string[]} [assignedMembers]
+ *
+ * @typedef {Object} Meeting
+ * @property {string} id
+ * @property {string} title
+ * @property {string} [date]         Tashkent-local YYYY-MM-DD.
+ * @property {string} [startTime]    HH:mm.
+ * @property {string} [status]
+ * @property {string[]} [attendees]
+ *
+ * @typedef {Object} Announcement
+ * @property {string} id
+ * @property {string} title
+ * @property {string} [status]       'proposed' | 'published' | 'denied'.
+ * @property {string} [proposedBy]
+ */
+
+/**
+ * The value provided by {@link DataProvider}. Every handler has a stable identity
+ * (useCallback), so the context value changes only when a data slice changes.
+ *
+ * State slices are live mirrors of Firestore (cloud mode) or localStorage (local
+ * fallback mode). All `save*`/`delete*` handlers do an optimistic local update and,
+ * in cloud mode, persist to Firestore — surfacing permission/quota failures as toasts.
+ *
+ * @typedef {Object} DataContextValue
+ * @property {Member[]} members
+ * @property {{id:string,name:string,role:string,department:string}[]} directory Public, non-PII subset.
+ * @property {Project[]} projects
+ * @property {EventItem[]} events
+ * @property {Announcement[]} announcements
+ * @property {{id:string,name:string}[]} departments
+ * @property {Object[]} eventTypes
+ * @property {Object[]} applications  Pending/decided registrations (admin-only reads).
+ * @property {Object[]} suggestions   Member feedback (own for members, all for admins).
+ * @property {Meeting[]} meetings
+ * @property {Object} settings        Keyed by settings doc id (e.g. `registration`).
+ * @property {boolean} loading
+ * @property {?string} error
+ * @property {boolean} isCloudConnected  True in Firebase-backed mode.
+ * @property {?Member} currentUser    Non-null only for an approved account.
+ * @property {boolean} authLoading
+ *
+ * @property {(m: Member) => void} saveMember
+ * @property {(m: Member) => void} deleteMember
+ * @property {(items: Member[]) => void} batchUpdateMembers
+ * @property {(p: Project, opts?: {silent?: boolean}) => void} saveProject
+ * @property {(p: Project) => void} deleteProject
+ * @property {(e: EventItem) => void} saveEvent
+ * @property {(e: EventItem) => void} deleteEvent
+ * @property {(items: EventItem[]) => void} batchUpdateEvents
+ * @property {(a: Announcement) => void} saveAnnouncement
+ * @property {(a: Announcement) => void} deleteAnnouncement
+ * @property {(d: Object) => void} saveDepartment
+ * @property {(d: Object|string) => void} deleteDepartment
+ * @property {(et: Object) => void} saveEventType
+ * @property {(et: Object) => void} deleteEventType
+ * @property {(app: Object) => void} saveApplication
+ * @property {(app: Object) => void} deleteApplication
+ * @property {(s: Object) => void} saveSuggestion
+ * @property {(s: Object) => void} deleteSuggestion
+ * @property {(m: Meeting) => void} saveMeeting
+ * @property {(m: Meeting) => void} deleteMeeting
+ * @property {(docId: string, data: Object) => Promise<void>} saveSetting
+ *
+ * @property {(projectId: string, cb: (tasks: Object[]) => void) => () => void} subscribeTasks
+ * @property {(projectId: string, task: Object) => Promise<void>} saveTask
+ * @property {(projectId: string, taskId: string) => Promise<void>} deleteTask
+ * @property {(uid: string, cb: (tasks: Object[]) => void) => () => void} subscribeMyTasks
+ * @property {(announcementId: string, uid: string) => Promise<void>} markAnnouncementRead
+ * @property {(announcementId: string, cb: (uids: string[]) => void) => () => void} subscribeAnnouncementReads
+ * @property {(uid: string, cb: (state: ?{readIds:string[],clearedIds:string[]}) => void) => () => void} subscribeNotificationState
+ * @property {(uid: string, data: {readIds?:string[],clearedIds?:string[]}) => Promise<void>} saveNotificationState
+ *
+ * @property {(email: string, password: string) => Promise<Object>} login
+ * @property {(emailOrData: string|Object, password?: string, name?: string, extra?: Object) => Promise<Object>} register
+ * @property {DataContextValue['register']} signUp  Alias of register.
+ * @property {() => Promise<void>} logout
+ * @property {(uid: string, memberData: Object) => Promise<Object>} approveMember
+ * @property {(uid: string, reason?: string) => Promise<Object>} rejectApplication
+ * @property {(email: string) => Promise<Object>} resetPassword
+ * @property {(currentPassword: string, newPassword: string) => Promise<Object>} changePassword
+ * @property {(uid: string, email: string) => Promise<Object>} changeMemberEmail
+ * @property {() => Promise<Object>} connectTelegram
+ */
+
+/**
+ * Access the app-wide data/auth context. Must be used within {@link DataProvider}.
+ * @returns {DataContextValue}
+ */
 // eslint-disable-next-line react-refresh/only-export-components
 export const useData = () => useContext(DataContext);

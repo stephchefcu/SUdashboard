@@ -22,7 +22,8 @@ const Settings = lazy(() => import('./Settings'));
 const Analytics = lazy(() => import('./Analytics'));
 
 export default function AdminPortal() {
-  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], events = [], currentUser, authLoading, logout } = useData();
+  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], events = [], currentUser, authLoading, logout, subscribeNotificationState, saveNotificationState } = useData();
+  const notifUid = currentUser?.id;
   const navigate = useNavigate();
 
   // Notification States
@@ -55,6 +56,20 @@ export default function AdminPortal() {
       localStorage.setItem('su-cleared-notifications', JSON.stringify(clearedIds));
     } catch {}
   }, [clearedIds]);
+
+  // Sync notification read/cleared state from Firestore so it's consistent across
+  // this member's devices. Merge (union) incoming ids into local state — the sets
+  // only ever grow, so this can't lose a read made on another device. In local
+  // (no-Firebase) mode this is a no-op and localStorage stays the source of truth.
+  useEffect(() => {
+    if (!notifUid || !subscribeNotificationState) return;
+    const unsub = subscribeNotificationState(notifUid, (data) => {
+      if (!data) return;
+      if (Array.isArray(data.readIds)) setReadIds((prev) => Array.from(new Set([...prev, ...data.readIds])));
+      if (Array.isArray(data.clearedIds)) setClearedIds((prev) => Array.from(new Set([...prev, ...data.clearedIds])));
+    });
+    return () => unsub && unsub();
+  }, [notifUid, subscribeNotificationState]);
 
   const derivedNotifications = useMemo(() => {
     const list = [];
@@ -170,9 +185,10 @@ export default function AdminPortal() {
   const unreadCount = useMemo(() => derivedNotifications.filter(n => !n.read).length, [derivedNotifications]);
 
   const markAsRead = (id) => {
-    if (!readIds.includes(id)) {
-      setReadIds(prev => [...prev, id]);
-    }
+    if (readIds.includes(id)) return;
+    const next = [...readIds, id];
+    setReadIds(next);
+    saveNotificationState?.(notifUid, { readIds: next });
   };
 
   // Close notifications on click outside
@@ -316,7 +332,11 @@ export default function AdminPortal() {
                   <div style={{ display: 'flex', gap: '10px' }}>
                     {unreadCount > 0 && (
                       <button
-                        onClick={() => setReadIds(prev => Array.from(new Set([...prev, ...derivedNotifications.map(n => n.id)])))}
+                        onClick={() => {
+                          const next = Array.from(new Set([...readIds, ...derivedNotifications.map(n => n.id)]));
+                          setReadIds(next);
+                          saveNotificationState?.(notifUid, { readIds: next });
+                        }}
                         style={{ background: 'none', border: 'none', color: 'var(--accent-start)', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer' }}
                       >
                         Mark all read
@@ -324,7 +344,11 @@ export default function AdminPortal() {
                     )}
                     {derivedNotifications.length > 0 && (
                       <button
-                        onClick={() => setClearedIds(prev => Array.from(new Set([...prev, ...derivedNotifications.map(n => n.id)])))}
+                        onClick={() => {
+                          const next = Array.from(new Set([...clearedIds, ...derivedNotifications.map(n => n.id)]));
+                          setClearedIds(next);
+                          saveNotificationState?.(notifUid, { clearedIds: next });
+                        }}
                         style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer' }}
                       >
                         Clear all

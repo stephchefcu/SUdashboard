@@ -93,6 +93,13 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // Per-user notification read/cleared state (the notification bell's read
+    // receipts), keyed by the member's own uid. Private to that member — nobody
+    // else, admins included, needs to read or write it.
+    match /notificationState/{uid} {
+      allow read, write: if isOwner(uid);
+    }
+
     // Outbound email queue processed by the Trigger Email extension. Written
     // only by Cloud Functions / the extension (Admin SDK bypasses rules);
     // clients can neither read nor inject emails.
