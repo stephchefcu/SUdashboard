@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Navigate } from 'react-router-dom';
-import { LuCheck, LuX, LuSearch, LuUserCheck, LuMapPin, LuCalendarDays } from 'react-icons/lu';
+import { LuCheck, LuX, LuSearch, LuUserCheck, LuMapPin, LuCalendarDays, LuTriangleAlert } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
@@ -89,7 +89,11 @@ export default function Applications() {
       // saved "Events" that no longer exists) doesn't silently approve wrong.
       department: (departments.find((d) => d.name === app.department)?.name)
         || (departments[0] ? departments[0].name : 'General'),
-      role: app.role || 'Officer',
+      // Never let an applicant's self-declared "Admin" pre-fill the role — that
+      // would grant admin on a blind approve (the approveMember function derives
+      // the admin claim from role === 'Admin'). Granting admin must be a
+      // deliberate choice the approver types in.
+      role: (app.role && String(app.role).trim().toLowerCase() !== 'admin') ? app.role : 'Officer',
       phone: app.phone || '',
       faculty: app.faculty || '',
       skills: app.skills || '',
@@ -481,6 +485,15 @@ export default function Applications() {
               <input className="form-input" value={approvalForm.role || ''} onChange={(e) => handleApprovalChange('role', e.target.value)} placeholder="e.g. Welfare Officer" />
             </div>
           </div>
+
+          {String(approvalForm.role || '').trim().toLowerCase() === 'admin' && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', background: 'rgba(239, 68, 68, 0.08)', padding: '10px 14px', borderRadius: '6px', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
+              <LuTriangleAlert style={{ color: '#dc2626', flexShrink: 0 }} />
+              <span style={{ fontSize: '0.8rem', color: '#b91c1c', fontWeight: 600 }}>
+                Role “Admin” grants full administrator access. Only set this for trusted executives.
+              </span>
+            </div>
+          )}
 
           <div className="form-group" style={{ marginBottom: '16px' }}>
             <label>Department</label>

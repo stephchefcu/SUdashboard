@@ -188,23 +188,18 @@ export function DataProvider({ children }) {
              (m.id && m.id === authState.uid) ||
              (m.email && m.email.toLowerCase() === authState.email?.toLowerCase());
     });
-    const isAdminRole = foundMember && (
-      foundMember.role === 'Admin' ||
-      foundMember.isAdmin === true ||
-      foundMember.email?.toLowerCase() === 'admin@su.edu' ||
-      foundMember.username?.toLowerCase() === 'admin'
-    );
-    const isAuthAdmin = authState.isAdmin === true ||
-      authState.email?.toLowerCase() === 'admin@su.edu' ||
-      authState.username?.toLowerCase() === 'admin' ||
-      authState.role === 'Admin';
-
+    // Admin UI state comes ONLY from the trusted auth claim (authState.isAdmin —
+    // set from the `admin` custom claim in cloud mode, or by the local-dev
+    // bootstrap in register). It is deliberately NOT derived from the member
+    // document's role/isAdmin fields, which are editable and would otherwise let
+    // a doc edit confer admin UI. (The rules already enforce the claim, so any
+    // doc-derived "admin" was UI-only and misleading anyway.)
     return {
       id: authState.uid,
       uid: authState.uid,
       email: authState.email,
       ...foundMember,
-      isAdmin: Boolean(isAdminRole || isAuthAdmin)
+      isAdmin: authState.isAdmin === true,
     };
   }, [authState, members]);
 
@@ -551,7 +546,9 @@ export function DataProvider({ children }) {
       // noisy internal writes such as automatic progress recalculation.
       if (!opts.silent) {
         const notice = buildTelegramNotice(colName, item, wasCreate ? 'created' : 'updated');
-        if (notice) notifyTelegram(notice);
+        // Pass the item reference so the Cloud Function can verify a non-admin's
+        // recipients are actual participants (anti-spam) instead of arbitrary uids.
+        if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(item.id) } });
       }
     }
   }, [notify]);
@@ -577,7 +574,9 @@ export function DataProvider({ children }) {
       }
       if (typeof itemOrId === 'object') {
         const notice = buildTelegramNotice(colName, itemOrId, 'deleted');
-        if (notice) notifyTelegram(notice);
+        // On delete the doc is gone, so the function can't re-verify participants;
+        // a non-admin's targeted recipients fall back to admins-only (still fine).
+        if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(itemOrId.id) } });
       }
     }
   }, [notify]);
