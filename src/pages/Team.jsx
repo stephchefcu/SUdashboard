@@ -439,16 +439,16 @@ export default function Team() {
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '1080px' }}>
             <thead>
               <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-secondary)', fontSize: '0.78rem', letterSpacing: '0.5px' }}>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Avatar</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Name</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Department</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Branch</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>City</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Email</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Number</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Major</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600 }}>Dream Uni</th>
-                <th style={{ padding: '14px 16px', fontWeight: 600, textAlign: 'right' }}>Actions</th>
+                <th style={{ padding: '14px 16px', fontWeight: 600, width: '52px' }}>Avatar</th>
+                <th style={{ padding: '14px 16px', fontWeight: 600, width: '15%' }}>Name</th>
+                <th style={{ padding: '14px 16px', fontWeight: 600, width: '12%' }}>Department</th>
+                <th style={{ padding: '14px 16px', fontWeight: 600, width: '10%' }}>Branch</th>
+                <th style={{ padding: '14px 16px', fontWeight: 600, width: '9%' }}>City</th>
+                <th style={{ padding: '14px 16px', fontWeight: 600, width: '17%' }}>Email</th>
+                <th style={{ padding: '14px 16px', fontWeight: 600, width: '12%' }}>Number</th>
+                <th style={{ padding: '14px 16px', fontWeight: 600, width: '10%' }}>Major</th>
+                <th style={{ padding: '14px 16px', fontWeight: 600, width: '10%' }}>Dream Uni</th>
+                <th style={{ padding: '14px 16px', fontWeight: 600, textAlign: 'right', width: '80px' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
