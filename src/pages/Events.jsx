@@ -6,6 +6,7 @@ import Modal from '../components/Modal';
 import CompletionReportModal from '../components/CompletionReportModal';
 import { useData } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
+import { canApproveProposal } from '../utils/permissions';
 
 // A single label/value row in the event details modal. Renders nothing when the
 // value is empty, so the grid only shows what the event actually has.
@@ -206,7 +207,7 @@ export default function Events() {
 
   // Proposal / lifecycle helpers
   const canManageEvent = (e) => currentUser?.isAdmin || e.organizer === currentUser?.id || e.proposedBy === currentUser?.id;
-  const canApproveEvent = (e) => currentUser?.isAdmin || e.proposedTo === currentUser?.id;
+  const canApproveEvent = (e) => canApproveProposal(e, currentUser);
   const handleApproveEvent = (e) => saveEventCtx({ ...e, status: 'upcoming' });
   const handleDenyEvent = (e) => saveEventCtx({ ...e, status: 'denied' });
   const handleFinishEvent = (e) => saveEventCtx({ ...e, status: 'archived' });

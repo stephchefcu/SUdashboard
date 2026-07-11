@@ -5,6 +5,7 @@ import ProjectCard from '../components/ProjectCard';
 import Modal from '../components/Modal';
 import CompletionReportModal from '../components/CompletionReportModal';
 import { useData } from '../context/DataContext';
+import { canAccess, isMine as isPartyMine, canApproveProposal as canApproveProposalOf } from '../utils/permissions';
 
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
 
@@ -72,41 +73,14 @@ export default function Projects() {
 
   const generateId = (prefix) => `${prefix}-${Date.now()}`;
 
-  const isUserAssigned = useCallback((p) => {
-    if (!p || !currentUser) return false;
-    if (currentUser.isAdmin) return true;
-    if (p.createdBy === currentUser.id || p.createdBy === currentUser.email || p.createdBy === currentUser.uid) return true;
-    // Proposer sees their own proposals; the manager it was proposed to can review it.
-    if (p.proposedBy && p.proposedBy === currentUser.id) return true;
-    if (p.proposedTo && p.proposedTo === currentUser.id) return true;
-    const assigned = p.assignedMembers || [];
-    if (!Array.isArray(assigned)) return false;
-    return assigned.some(idOrName =>
-      idOrName === currentUser.id ||
-      idOrName === currentUser.uid ||
-      idOrName === currentUser.name ||
-      idOrName === currentUser.username ||
-      idOrName === currentUser.email
-    );
-  }, [currentUser]);
+  // Admin, or a party to the project (creator / proposer / routed manager /
+  // assignee). Shared, unit-tested logic lives in ../utils/permissions.
+  const isUserAssigned = useCallback((p) => canAccess(p, currentUser), [currentUser]);
 
-  // "My Projects" = the user is personally involved (creator / proposer / routed
-  // manager / assignee). Unlike isUserAssigned this does NOT treat an admin as a
-  // party to everything, so the admin's "My Projects" tab shows only their own.
-  const isMine = useCallback((p) => {
-    if (!p || !currentUser) return false;
-    if (p.createdBy === currentUser.id || p.createdBy === currentUser.email || p.createdBy === currentUser.uid) return true;
-    if (p.proposedBy && p.proposedBy === currentUser.id) return true;
-    if (p.proposedTo && p.proposedTo === currentUser.id) return true;
-    const assigned = Array.isArray(p.assignedMembers) ? p.assignedMembers : [];
-    return assigned.some(idOrName =>
-      idOrName === currentUser.id ||
-      idOrName === currentUser.uid ||
-      idOrName === currentUser.name ||
-      idOrName === currentUser.username ||
-      idOrName === currentUser.email
-    );
-  }, [currentUser]);
+  // "My Projects" = the user is personally involved. Unlike isUserAssigned this
+  // does NOT treat an admin as a party to everything, so the admin's "My
+  // Projects" tab shows only their own.
+  const isMine = useCallback((p) => isPartyMine(p, currentUser), [currentUser]);
 
   const isProposer = currentUser && !currentUser.isAdmin;
 
@@ -150,7 +124,7 @@ export default function Projects() {
 
   const handleApproveProposal = (p) => saveProjectCtx({ ...p, status: 'todo' });
   const handleDenyProposal = (p) => saveProjectCtx({ ...p, status: 'denied' });
-  const canApproveProposal = (p) => currentUser?.isAdmin || p.proposedTo === currentUser?.id;
+  const canApproveProposal = (p) => canApproveProposalOf(p, currentUser);
 
   const handleProjectReportSubmit = (report) => {
     if (!reportProject) return;

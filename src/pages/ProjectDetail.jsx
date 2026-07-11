@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { clickable } from '../utils/helpers';
+import { canAccess } from '../utils/permissions';
 import CompletionReportModal from '../components/CompletionReportModal';
 import {
   LuArrowLeft,
@@ -111,19 +112,8 @@ export default function ProjectDetail() {
     );
   }
 
-  const isAssignedToUser = currentUser?.isAdmin ||
-    project.createdBy === currentUser?.id ||
-    project.createdBy === currentUser?.email ||
-    project.createdBy === currentUser?.uid ||
-    (project.proposedBy && project.proposedBy === currentUser?.id) ||
-    (project.proposedTo && project.proposedTo === currentUser?.id) ||
-    (project.assignedMembers || []).some(idOrName =>
-      idOrName === currentUser?.id || 
-      idOrName === currentUser?.uid || 
-      idOrName === currentUser?.name || 
-      idOrName === currentUser?.username || 
-      idOrName === currentUser?.email
-    );
+  // Admin, or a party to the project. Shared logic in ../utils/permissions.
+  const isAssignedToUser = canAccess(project, currentUser);
 
   if (!isAssignedToUser) {
     return (

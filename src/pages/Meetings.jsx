@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { groupMeetingsByDay, clickable } from '../utils/helpers';
+import { canApproveProposal } from '../utils/permissions';
 import CompletionReportModal from '../components/CompletionReportModal';
 import Modal from '../components/Modal';
 import {
@@ -317,7 +318,7 @@ export default function Meetings() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
                 {group.list.map((m) => {
             const isOrganizer = m.organizer === currentUser?.id || m.proposedBy === currentUser?.id || currentUser?.isAdmin;
-            const canApproveDeny = currentUser?.isAdmin || m.proposedTo === currentUser?.id || m.proposedTo === currentUser?.email || m.proposedTo === currentUser?.uid;
+            const canApproveDeny = canApproveProposal(m, currentUser);
             return (
               <div key={m.id} className="glass-panel" style={{ padding: '20px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderTop: `4px solid ${m.status === 'completed' ? '#10b981' : m.status === 'cancelled' ? '#ef4444' : m.status === 'proposed' ? '#f59e0b' : 'var(--accent-start)'}`, boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)' }}>
                 <div onClick={() => setDetailMeeting(m)} style={{ cursor: 'pointer' }} title="View meeting details">
