@@ -44,6 +44,28 @@ service cloud.firestore {
       );
     }
 
+    // A non-admin may only CREATE a proposal (status 'proposed') in their own
+    // name — they can't publish an already-approved item directly. Mirrors the
+    // announcements create rule; applied to projects / events / meetings so the
+    // approval workflow is enforced by the rules, not just the UI.
+    function isOwnProposalCreate() {
+      return isApproved()
+        && request.resource.data.get('status', '') == 'proposed'
+        && request.resource.data.get('proposedBy', '') == request.auth.uid;
+    }
+
+    // A party may edit an item, but moving it OUT of 'proposed' (i.e. approving
+    // it) is reserved for an admin or the routed manager (proposedTo). Editing
+    // content with the status unchanged is always fine, and once an item is live
+    // (not 'proposed') a party may change its status normally (todo -> done, …).
+    function isAllowedPartyUpdate() {
+      return isPartyTo(resource.data) && (
+        request.resource.data.get('status', '') == resource.data.get('status', '')
+        || resource.data.get('status', '') != 'proposed'
+        || resource.data.get('proposedTo', '') == request.auth.uid
+      );
+    }
+
     // Deny all by default
     match /{document=**} {
       allow read, write: if false;
@@ -111,11 +133,12 @@ service cloud.firestore {
     // departments/settings (registration dropdowns) and directory stay public.
     match /projects/{docId} {
       allow read: if isApproved();
-      // Any approved member may create a project; only a party to it (creator /
-      // proposer / routed manager / assigned member) or an admin may edit it, so
-      // a member can't overwrite a project they have no involvement in.
-      allow create: if isApproved();
-      allow update: if isAdmin() || isPartyTo(resource.data);
+      // A non-admin may only submit a PROPOSAL (status 'proposed' in their own
+      // name); admins create active projects directly. Editing is limited to a
+      // party, and only an admin or the routed manager (proposedTo) may approve
+      // it (move it out of 'proposed') — a proposer can't self-approve.
+      allow create: if isAdmin() || isOwnProposalCreate();
+      allow update: if isAdmin() || isAllowedPartyUpdate();
       // Deletion is limited to an admin, the creator, or an assigned member
       // (matching the UI) — so a member can't delete a project they have no
       // involvement in. Uses .get() so missing fields don't error the rule.
@@ -144,12 +167,12 @@ service cloud.firestore {
     }
     match /events/{docId} {
       allow read: if isApproved();
-      // Approved members may create events (member submissions are 'proposed'
-      // and must be approved by their manager/admin before going live). Editing
-      // and approving are limited to a party: admin, organizer, proposer, or the
-      // manager it was routed to (proposedTo) — not any approved member.
-      allow create: if isApproved();
-      allow update: if isAdmin() || isPartyTo(resource.data);
+      // Member submissions must be 'proposed' (in their own name) and are
+      // approved by their manager/admin before going live; admins create live
+      // events directly. Editing is limited to a party, and only an admin or the
+      // routed manager (proposedTo) may move it out of 'proposed'.
+      allow create: if isAdmin() || isOwnProposalCreate();
+      allow update: if isAdmin() || isAllowedPartyUpdate();
       allow delete: if isAdmin() || (isApproved() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
     }
     match /announcements/{docId} {
@@ -192,10 +215,11 @@ service cloud.firestore {
     }
     match /meetings/{docId} {
       allow read: if isApproved();
-      // Same model as events: anyone approved may propose a meeting; only a party
-      // (admin / organizer / proposer / routed manager) may edit or approve it.
-      allow create: if isApproved();
-      allow update: if isAdmin() || isPartyTo(resource.data);
+      // Same model as events: a non-admin may only propose (status 'proposed' in
+      // their own name); a party may edit; only an admin or the routed manager
+      // (proposedTo) may approve it (move it out of 'proposed').
+      allow create: if isAdmin() || isOwnProposalCreate();
+      allow update: if isAdmin() || isAllowedPartyUpdate();
       allow delete: if isAdmin() || (isApproved() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
     }
     match /settings/{docId} {

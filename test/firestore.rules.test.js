@@ -79,8 +79,17 @@ describe('projects — tightened update', () => {
   const base = { id: 'p1', title: 'P', createdBy: 'owner', assignedMembers: ['member'], proposedTo: 'mgr' };
   beforeEach(() => seed('projects/p1', base));
 
-  it('any approved member can create a project', async () => {
-    await assertSucceeds(setDoc(doc(approved('anyone'), 'projects/p2'), { id: 'p2', title: 'New', createdBy: 'anyone' }));
+  it('a member can create a PROPOSAL in their own name', async () => {
+    await assertSucceeds(setDoc(doc(approved('anyone'), 'projects/p2'), { id: 'p2', title: 'New', status: 'proposed', proposedBy: 'anyone', createdBy: 'anyone' }));
+  });
+  it('a member CANNOT create an already-active project directly', async () => {
+    await assertFails(setDoc(doc(approved('anyone'), 'projects/p3'), { id: 'p3', title: 'Sneaky', status: 'todo', proposedBy: 'anyone', createdBy: 'anyone' }));
+  });
+  it('a member CANNOT propose in someone else\'s name', async () => {
+    await assertFails(setDoc(doc(approved('anyone'), 'projects/p3b'), { id: 'p3b', title: 'x', status: 'proposed', proposedBy: 'someone-else' }));
+  });
+  it('an admin CAN create an active project directly', async () => {
+    await assertSucceeds(setDoc(doc(admin(), 'projects/p4'), { id: 'p4', title: 'Active', status: 'todo' }));
   });
   it('the creator can update it', async () => {
     await assertSucceeds(updateDoc(doc(approved('owner'), 'projects/p1'), { title: 'Edited' }));
@@ -93,6 +102,18 @@ describe('projects — tightened update', () => {
   });
   it('a random approved member CANNOT update it', async () => {
     await assertFails(updateDoc(doc(approved('stranger'), 'projects/p1'), { title: 'Vandalised' }));
+  });
+  it('the proposer CANNOT self-approve their own proposal', async () => {
+    await seed('projects/pp', { id: 'pp', status: 'proposed', proposedBy: 'owner', proposedTo: 'mgr', createdBy: 'owner' });
+    await assertFails(updateDoc(doc(approved('owner'), 'projects/pp'), { status: 'todo' }));
+  });
+  it('the routed manager CAN approve the proposal', async () => {
+    await seed('projects/pp2', { id: 'pp2', status: 'proposed', proposedBy: 'owner', proposedTo: 'mgr', createdBy: 'owner' });
+    await assertSucceeds(updateDoc(doc(approved('mgr'), 'projects/pp2'), { status: 'todo' }));
+  });
+  it('a party CAN change status on an already-active project', async () => {
+    await seed('projects/pa', { id: 'pa', status: 'todo', createdBy: 'owner', assignedMembers: ['member'] });
+    await assertSucceeds(updateDoc(doc(approved('member'), 'projects/pa'), { status: 'done' }));
   });
 });
 
@@ -124,6 +145,13 @@ describe('events — approver is the routed manager (proposedTo)', () => {
   it('an unrelated approved member cannot edit/approve it', async () => {
     await assertFails(updateDoc(doc(approved('stranger'), 'events/e1'), { status: 'upcoming' }));
   });
+  it('the proposer CANNOT self-approve (move it out of proposed)', async () => {
+    await assertFails(updateDoc(doc(approved('proposer'), 'events/e1'), { status: 'upcoming' }));
+  });
+  it('a member can create an event PROPOSAL but not a live event', async () => {
+    await assertSucceeds(setDoc(doc(approved('zoe'), 'events/e2'), { id: 'e2', status: 'proposed', proposedBy: 'zoe' }));
+    await assertFails(setDoc(doc(approved('zoe'), 'events/e3'), { id: 'e3', status: 'upcoming', proposedBy: 'zoe' }));
+  });
 });
 
 describe('meetings — same model as events', () => {
@@ -134,6 +162,9 @@ describe('meetings — same model as events', () => {
   });
   it('a stranger cannot', async () => {
     await assertFails(updateDoc(doc(approved('stranger'), 'meetings/m1'), { status: 'upcoming' }));
+  });
+  it('the proposer CANNOT self-approve', async () => {
+    await assertFails(updateDoc(doc(approved('org'), 'meetings/m1'), { status: 'upcoming' }));
   });
 });
 
