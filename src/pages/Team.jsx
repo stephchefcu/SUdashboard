@@ -40,7 +40,7 @@ export default function Team() {
   const [selectedBranch, setSelectedBranch] = useState('All');
   const [selectedCity, setSelectedCity] = useState('All');
   const [search, setSearch] = useState('');
-  const [view, setView] = useState(() => (currentUser?.isAdmin ? 'list' : 'grid')); // 'list' | 'grid'
+  const [view, setView] = useState('grid'); // 'list' | 'grid'
   const navigate = useNavigate();
 
   useEffect(() => {
