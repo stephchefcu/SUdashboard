@@ -347,8 +347,8 @@ export default function Events() {
           {/* Scope: All / My Events / Archive + Branch filter */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-md)', flexWrap: 'wrap' }}>
             <div className="view-toggle" style={{ margin: 0 }}>
-              <button className={`view-toggle-btn ${scope === 'all' ? 'active' : ''}`} onClick={() => setScope('all')}>All Events</button>
               <button className={`view-toggle-btn ${scope === 'mine' ? 'active' : ''}`} onClick={() => setScope('mine')}>My Events</button>
+              <button className={`view-toggle-btn ${scope === 'all' ? 'active' : ''}`} onClick={() => setScope('all')}>All Events</button>
               <button className={`view-toggle-btn ${scope === 'archived' ? 'active' : ''}`} onClick={() => setScope('archived')}>Archive</button>
             </div>
 

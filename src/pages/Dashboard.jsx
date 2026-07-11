@@ -376,8 +376,8 @@ export default function Dashboard() {
             </button>
           </div>
           {upcomingEventsSlice.map((event) => (
-            <div className="widget-item" key={event.id} style={{ padding: '12px 0', borderBottom: '1px solid #f1f5f9', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
-              <div className="widget-item-title" style={{ fontSize: '0.9rem', fontWeight: 500, color: '#0f172a' }}>{event.title}</div>
+            <div className="widget-item" key={event.id} style={{ padding: '12px 0', borderBottom: '1px solid var(--border-subtle)', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
+              <div className="widget-item-title" style={{ fontSize: '0.9rem', fontWeight: 500, color: 'var(--text-primary)' }}>{event.title}</div>
               <div className="widget-item-sub" style={{ fontSize: '0.8rem', color: '#64748b', display: 'flex', gap: '12px' }}>
                 <span>{formatDate(event.date)} · {event.time}</span>
                 <span>{event.location}</span>

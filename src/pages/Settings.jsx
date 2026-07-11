@@ -112,7 +112,7 @@ export default function Settings() {
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a', margin: '0 0 6px 0', fontFamily: 'var(--font-heading)' }}>
+          <h1 style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px 0', fontFamily: 'var(--font-heading)' }}>
             System Settings &amp; Dropdown Options
           </h1>
           <p style={{ color: '#64748b', fontSize: '0.95rem', margin: 0 }}>
@@ -154,13 +154,13 @@ export default function Settings() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
         
         {/* 1. Cities Collection */}
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '24px', boxShadow: '0 4px 16px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
             <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: '#9c1b2f', padding: '10px', borderRadius: '10px', display: 'flex' }}>
               <LuMapPin size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: '#0f172a' }}>Allowed Cities</h3>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: 'var(--text-primary)' }}>Allowed Cities</h3>
               <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Registration City Dropdown</span>
             </div>
           </div>
@@ -186,8 +186,8 @@ export default function Settings() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
             {cities.map((c) => (
-              <div key={c} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>{c}</span>
+              <div key={c} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{c}</span>
                 <button
                   type="button"
                   onClick={() => removeItem('city', c)}
@@ -207,13 +207,13 @@ export default function Settings() {
         </div>
 
         {/* 2. Branches / Campuses Collection */}
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '24px', boxShadow: '0 4px 16px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
             <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: '#9c1b2f', padding: '10px', borderRadius: '10px', display: 'flex' }}>
               <LuBuilding2 size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: '#0f172a' }}>Branches &amp; Campuses</h3>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: 'var(--text-primary)' }}>Branches &amp; Campuses</h3>
               <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Registration Branch Dropdown</span>
             </div>
           </div>
@@ -239,8 +239,8 @@ export default function Settings() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
             {branches.map((b) => (
-              <div key={b} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>{b}</span>
+              <div key={b} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{b}</span>
                 <button
                   type="button"
                   onClick={() => removeItem('branch', b)}
@@ -260,13 +260,13 @@ export default function Settings() {
         </div>
 
         {/* 3. Departments Option List */}
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '24px', boxShadow: '0 4px 16px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
             <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: '#9c1b2f', padding: '10px', borderRadius: '10px', display: 'flex' }}>
               <LuBriefcase size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: '#0f172a' }}>Departments Option List</h3>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: 'var(--text-primary)' }}>Departments Option List</h3>
               <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Registration Department Dropdown</span>
             </div>
           </div>
@@ -292,8 +292,8 @@ export default function Settings() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
             {departments.map((d) => (
-              <div key={d.id || d.name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #f1f5f9' }}>
-                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>{d.name}</span>
+              <div key={d.id || d.name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{d.name}</span>
                 <button
                   type="button"
                   onClick={() => removeItem('dept', d.id || d.name)}

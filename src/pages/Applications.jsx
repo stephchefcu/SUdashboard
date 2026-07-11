@@ -289,7 +289,7 @@ export default function Applications() {
                           onClick={(e) => { e.stopPropagation(); handleReject(app); }}
                           disabled={rejectingId === app.id}
                           style={{
-                            background: '#ffffff',
+                            background: 'var(--bg-card)',
                             color: 'var(--text-secondary)',
                             border: '1px solid var(--border-subtle)',
                             padding: '6px 12px',
@@ -422,7 +422,7 @@ export default function Applications() {
                     onClick={() => handleReject(selectedApp)}
                     disabled={rejectingId === selectedApp.id}
                     style={{
-                      background: '#ffffff',
+                      background: 'var(--bg-card)',
                       color: 'var(--color-urgent)',
                       border: '1px solid var(--border-subtle)',
                       padding: '8px 16px',

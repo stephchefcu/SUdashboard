@@ -722,25 +722,25 @@ export default function MemberProfile() {
             maxWidth: '1080px',
             maxHeight: '92vh',
             overflowY: 'auto',
-            background: '#ffffff',
+            background: 'var(--bg-card)',
             borderRadius: '24px',
             padding: '36px',
-            border: '1px solid #e2e8f0',
+            border: '1px solid var(--border-subtle)',
             boxShadow: '0 25px 60px rgba(0,0,0,0.3)',
-            color: '#0f172a'
+            color: 'var(--text-primary)'
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px', borderBottom: '1px solid #e2e8f0', paddingBottom: '18px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '18px' }}>
               <div>
-                <h2 style={{ fontSize: '1.8rem', fontWeight: 800, margin: 0, color: '#0f172a', fontFamily: 'var(--font-heading)' }}>
+                <h2 style={{ fontSize: '1.8rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)', fontFamily: 'var(--font-heading)' }}>
                   Edit Member Profile
                 </h2>
-                <p style={{ color: '#64748b', fontSize: '0.95rem', margin: '4px 0 0 0' }}>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', margin: '4px 0 0 0' }}>
                   Update official Student Union database information
                 </p>
               </div>
               <button
                 onClick={() => setIsEditing(false)}
-                style={{ background: 'none', border: 'none', fontSize: '1.6rem', color: '#64748b', cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', fontSize: '1.6rem', color: 'var(--text-muted)', cursor: 'pointer' }}
               >
                 <LuX />
               </button>
@@ -752,14 +752,14 @@ export default function MemberProfile() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: '24px', marginBottom: '32px' }}>
                 
                 {/* SECTION 1: IDENTITY & CONTACT */}
-                <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
+                <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '20px', padding: '32px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
                     1. Identity &amp; Contact
                   </h3>
                   
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Full Name *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Full Name *</label>
                       <input
                         required
                         type="text"
@@ -771,7 +771,7 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Username *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Username *</label>
                       <input
                         required
                         type="text"
@@ -785,7 +785,7 @@ export default function MemberProfile() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Email Address</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Email Address</label>
                       {currentUser?.isAdmin && emailEdit ? (
                         <>
                           <input
@@ -810,7 +810,7 @@ export default function MemberProfile() {
                               type="button"
                               onClick={() => { setEmailEdit(false); setEmailMsg(''); }}
                               disabled={emailBusy}
-                              style={{ padding: '7px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f1f5f9', color: '#475569', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+                              style={{ padding: '7px 14px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
                             >
                               Cancel
                             </button>
@@ -823,7 +823,7 @@ export default function MemberProfile() {
                           readOnly
                           title="Sign-in email"
                           className="form-input"
-                          style={{ margin: 0, background: '#f1f5f9', color: '#64748b', cursor: 'not-allowed' }}
+                          style={{ margin: 0, background: 'var(--bg-tertiary)', color: 'var(--text-muted)', cursor: 'not-allowed' }}
                         />
                       )}
                       {emailMsg && (
@@ -845,7 +845,7 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Telegram *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Telegram *</label>
                       <input
                         type="text"
                         placeholder="@username"
@@ -859,7 +859,7 @@ export default function MemberProfile() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Phone Number *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Phone Number *</label>
                       <input
                         required
                         type="text"
@@ -871,7 +871,7 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Birth Date *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Birth Date *</label>
                       <input
                         required
                         type="date"
@@ -885,14 +885,14 @@ export default function MemberProfile() {
                 </div>
 
                 {/* SECTION 2: UNION ASSIGNMENT & LOCATION */}
-                <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
+                <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '20px', padding: '32px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
                     2. Union Assignment &amp; Location
                   </h3>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Department *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Department *</label>
                       <select
                         required
                         value={editForm.department}
@@ -907,7 +907,7 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Union Title / Role *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Union Title / Role *</label>
                       <input
                         required
                         type="text"
@@ -928,7 +928,7 @@ export default function MemberProfile() {
 
                   {/* Reports To Searchable Dropdown */}
                   <div className="form-group" style={{ margin: 0 }}>
-                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
                       Reports To (Manager / Lead)
                     </label>
                     {selectedManager ? (
@@ -937,8 +937,8 @@ export default function MemberProfile() {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         padding: '12px 16px',
-                        background: '#f8fafc',
-                        border: '1px solid #cbd5e1',
+                        background: 'var(--bg-secondary)',
+                        border: '1px solid var(--border-subtle)',
                         borderRadius: '12px',
                         width: '100%'
                       }}>
@@ -958,8 +958,8 @@ export default function MemberProfile() {
                             {selectedManager.name ? selectedManager.name.charAt(0).toUpperCase() : 'M'}
                           </div>
                           <div>
-                            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>{selectedManager.name}</div>
-                            <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{selectedManager.role || 'Member'} • {selectedManager.department || 'General'}</div>
+                            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>{selectedManager.name}</div>
+                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{selectedManager.role || 'Member'} • {selectedManager.department || 'General'}</div>
                           </div>
                         </div>
                         <button
@@ -990,7 +990,7 @@ export default function MemberProfile() {
                           onFocus={() => setShowManagerDropdown(true)}
                           onBlur={() => setTimeout(() => setShowManagerDropdown(false), 250)}
                           className="form-input"
-                          style={{ margin: 0, width: '100%', paddingLeft: '14px', background: '#ffffff' }}
+                          style={{ margin: 0, width: '100%', paddingLeft: '14px', background: 'var(--bg-input)' }}
                         />
                         {showManagerDropdown && (
                           <div style={{
@@ -998,8 +998,8 @@ export default function MemberProfile() {
                             top: '100%',
                             left: 0,
                             right: 0,
-                            background: '#ffffff',
-                            border: '1px solid #cbd5e1',
+                            background: 'var(--bg-card)',
+                            border: '1px solid var(--border-subtle)',
                             borderRadius: '12px',
                             boxShadow: '0 12px 30px rgba(0,0,0,0.12)',
                             zIndex: 100,
@@ -1016,12 +1016,12 @@ export default function MemberProfile() {
                               style={{
                                 padding: '12px 16px',
                                 cursor: 'pointer',
-                                borderBottom: '1px solid #f1f5f9',
+                                borderBottom: '1px solid var(--border-subtle)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
-                                background: '#fffcfc',
-                                color: '#9c1b2f',
+                                background: 'var(--bg-secondary)',
+                                color: 'var(--accent-start)',
                                 fontWeight: 700,
                                 fontSize: '0.84rem'
                               }}
@@ -1039,20 +1039,20 @@ export default function MemberProfile() {
                                 style={{
                                   padding: '12px 16px',
                                   cursor: 'pointer',
-                                  borderBottom: '1px solid #f1f5f9',
+                                  borderBottom: '1px solid var(--border-subtle)',
                                   display: 'flex',
                                   alignItems: 'center',
                                   justifyContent: 'space-between',
-                                  background: '#ffffff'
+                                  background: 'var(--bg-card)'
                                 }}
-                                onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
-                                onMouseLeave={(e) => e.currentTarget.style.background = '#ffffff'}
+                                onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-secondary)'}
+                                onMouseLeave={(e) => e.currentTarget.style.background = 'var(--bg-card)'}
                               >
                                 <div>
-                                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a' }}>{m.name}</div>
-                                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{m.role || 'Member'} • {m.department || 'General'}</div>
+                                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>{m.name}</div>
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{m.role || 'Member'} • {m.department || 'General'}</div>
                                 </div>
-                                <span style={{ fontSize: '0.72rem', background: '#f1f5f9', padding: '4px 10px', borderRadius: '12px', color: '#475569', fontWeight: 700 }}>Select</span>
+                                <span style={{ fontSize: '0.72rem', background: 'var(--bg-tertiary)', padding: '4px 10px', borderRadius: '12px', color: 'var(--text-secondary)', fontWeight: 700 }}>Select</span>
                               </div>
                             ))}
                           </div>
@@ -1063,7 +1063,7 @@ export default function MemberProfile() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>City *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>City *</label>
                       <select
                         required
                         value={editForm.city}
@@ -1078,7 +1078,7 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Branch / Campus *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Branch / Campus *</label>
                       <select
                         required
                         value={editForm.branch}
@@ -1095,14 +1095,14 @@ export default function MemberProfile() {
                 </div>
 
                 {/* SECTION 3: ACADEMIC & PERSONAL BACKGROUND */}
-                <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
+                <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '20px', padding: '32px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
                     3. Academic &amp; Personal Background
                   </h3>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Current School / College *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Current School / College *</label>
                       <input
                         required
                         type="text"
@@ -1114,7 +1114,7 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Dream University / Ambition *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Dream University / Ambition *</label>
                       <input
                         required
                         type="text"
@@ -1127,7 +1127,7 @@ export default function MemberProfile() {
                   </div>
 
                   <div className="form-group" style={{ margin: 0 }}>
-                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Major / Faculty *</label>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Major / Faculty *</label>
                     <input
                       required
                       type="text"
@@ -1140,7 +1140,7 @@ export default function MemberProfile() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Interests *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Interests *</label>
                       <TagInput
                         value={editForm.interests}
                         onChange={(next) => setEditForm({ ...editForm, interests: next })}
@@ -1149,7 +1149,7 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Skills &amp; Competencies *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Skills &amp; Competencies *</label>
                       <TagInput
                         value={editForm.skills}
                         onChange={(next) => setEditForm({ ...editForm, skills: next })}
@@ -1160,17 +1160,17 @@ export default function MemberProfile() {
                 </div>
 
                 {/* SECTION 4: PROFILE PICTURE & SOCIAL LINKS */}
-                <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
+                <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '20px', padding: '32px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
                     4. Profile Picture &amp; Social Links
                   </h3>
 
-                  <div style={{ padding: '20px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px' }}>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#0f172a', marginBottom: '14px' }}>
+                  <div style={{ padding: '20px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', borderRadius: '12px' }}>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '14px' }}>
                       Profile Picture *
                     </label>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
-                      <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: '#f1f5f9', border: '1px solid #cbd5e1', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0, fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>
+                      <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: 'var(--bg-tertiary)', border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0, fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                         {editForm.avatar ? (
                           <img src={editForm.avatar} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         ) : (
@@ -1192,7 +1192,7 @@ export default function MemberProfile() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>LinkedIn URL (Optional)</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>LinkedIn URL (Optional)</label>
                       <input
                         type="url"
                         value={editForm.socialLinkedin}
@@ -1203,7 +1203,7 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Instagram URL (Optional)</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Instagram URL (Optional)</label>
                       <input
                         type="url"
                         value={editForm.socialInstagram}
@@ -1221,12 +1221,12 @@ export default function MemberProfile() {
               {saveError && (
                 <p style={{ color: '#ef4444', fontSize: '0.85rem', fontWeight: 600, textAlign: 'right', margin: '0 0 12px' }}>{saveError}</p>
               )}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '14px', borderTop: '1px solid #e2e8f0', paddingTop: '24px' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '14px', borderTop: '1px solid var(--border-subtle)', paddingTop: '24px' }}>
                 <button
                   type="button"
                   onClick={() => setIsEditing(false)}
                   disabled={savingProfile}
-                  style={{ padding: '12px 24px', borderRadius: '12px', background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', fontWeight: 700, cursor: savingProfile ? 'not-allowed' : 'pointer', fontSize: '0.95rem' }}
+                  style={{ padding: '12px 24px', borderRadius: '12px', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)', fontWeight: 700, cursor: savingProfile ? 'not-allowed' : 'pointer', fontSize: '0.95rem' }}
                 >
                   Cancel
                 </button>

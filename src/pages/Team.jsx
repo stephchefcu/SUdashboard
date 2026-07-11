@@ -724,9 +724,9 @@ export default function Team() {
               <button
                 onClick={() => { setEditingDept(null); setDeptNameForm(''); }}
                 style={{
-                  background: '#f1f5f9',
-                  color: '#0f172a',
-                  border: '1px solid #cbd5e1',
+                  background: 'var(--bg-tertiary)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border-subtle)',
                   padding: '0 12px',
                   borderRadius: '6px',
                   cursor: 'pointer'
@@ -739,19 +739,19 @@ export default function Team() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '250px', overflowY: 'auto', paddingRight: '4px' }}>
             {departments.map((d) => (
-              <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', border: '1px solid #e2e8f0', borderRadius: '6px', background: '#f8fafc' }}>
-                <span style={{ fontSize: '0.9rem', fontWeight: 500, color: '#0f172a' }}>{d.name}</span>
+              <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', border: '1px solid var(--border-subtle)', borderRadius: '6px', background: 'var(--bg-secondary)' }}>
+                <span style={{ fontSize: '0.9rem', fontWeight: 500, color: 'var(--text-primary)' }}>{d.name}</span>
                 <div style={{ display: 'flex', gap: '4px' }}>
                   <button
                     onClick={() => handleEditDept(d)}
-                    style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#64748b' }}
+                    style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}
                     title="Edit"
                   >
                     <LuPencil style={{ fontSize: '0.72rem' }} />
                   </button>
                   <button
                     onClick={() => handleDeleteDept(d.id)}
-                    style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: '#64748b' }}
+                    style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}
                     title="Delete"
                   >
                     <LuTrash2 style={{ fontSize: '0.72rem' }} />
