@@ -206,6 +206,19 @@ describe('announcements — members may propose, only admins publish', () => {
   });
 });
 
+describe('auditLog — admin-read, no client writes', () => {
+  beforeEach(() => seed('auditLog/a1', { action: 'member_approved', actorUid: 'admin' }));
+  it('an admin can read it', async () => {
+    await assertSucceeds(getDoc(doc(admin(), 'auditLog/a1')));
+  });
+  it('a non-admin approved member cannot read it', async () => {
+    await assertFails(getDoc(doc(approved('u2'), 'auditLog/a1')));
+  });
+  it('no client can write it — not even an admin', async () => {
+    await assertFails(setDoc(doc(admin(), 'auditLog/a2'), { action: 'forged' }));
+  });
+});
+
 describe('deny-by-default', () => {
   it('an unknown collection is fully locked', async () => {
     await assertFails(getDoc(doc(admin(), 'secrets/x')));

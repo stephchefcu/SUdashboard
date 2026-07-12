@@ -13,6 +13,8 @@ import {
   writeBatch,
   query,
   where,
+  orderBy,
+  limit,
 } from 'firebase/firestore';
 import { defaultMeetings } from '../data/meetingsData';
 import { defaultTasksByProject } from '../data/tasksData';
@@ -763,6 +765,17 @@ export function DataProvider({ children }) {
     }
   }, []);
 
+  // Admin-only feed of the audit trail (approvals, rejections, promotions, email
+  // changes), newest first. Written server-side by Cloud Functions; the rules
+  // allow only admins to read it, so non-admin callers get an empty list.
+  const subscribeAuditLog = useCallback((callback, max = 50) => {
+    if (!isFirebaseConfigured || !db) { callback([]); return () => {}; }
+    const q = query(collection(db, 'auditLog'), orderBy('at', 'desc'), limit(max));
+    return onSnapshot(q, (snap) => {
+      callback(snap.docs.map((d) => ({ ...d.data(), id: d.id })));
+    }, (err) => { console.warn('auditLog subscription failed:', err.message); callback([]); });
+  }, []);
+
   const batchUpdateItems = useCallback(async (colName, itemsToUpdate, localSetter) => {
     if (!itemsToUpdate || itemsToUpdate.length === 0) return;
     if (isFirebaseConfigured && db) {
@@ -848,6 +861,7 @@ export function DataProvider({ children }) {
     subscribeAnnouncementReads,
     subscribeNotificationState,
     saveNotificationState,
+    subscribeAuditLog,
     batchUpdateMembers,
     batchUpdateEvents,
     currentUser,
@@ -871,7 +885,7 @@ export function DataProvider({ children }) {
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
     subscribeTasks, saveTask, deleteTask, subscribeMyTasks, markAnnouncementRead, subscribeAnnouncementReads,
-    subscribeNotificationState, saveNotificationState,
+    subscribeNotificationState, saveNotificationState, subscribeAuditLog,
     batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword, changeMemberEmail, connectTelegram,
   ]);
@@ -988,6 +1002,7 @@ export function DataProvider({ children }) {
  * @property {(announcementId: string, cb: (uids: string[]) => void) => () => void} subscribeAnnouncementReads
  * @property {(uid: string, cb: (state: ?{readIds:string[],clearedIds:string[]}) => void) => () => void} subscribeNotificationState
  * @property {(uid: string, data: {readIds?:string[],clearedIds?:string[]}) => Promise<void>} saveNotificationState
+ * @property {(cb: (entries: Object[]) => void, max?: number) => () => void} subscribeAuditLog  Admin-only audit trail.
  *
  * @property {(email: string, password: string) => Promise<Object>} login
  * @property {(emailOrData: string|Object, password?: string, name?: string, extra?: Object) => Promise<Object>} register

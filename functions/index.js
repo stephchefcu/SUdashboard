@@ -126,6 +126,27 @@ async function allowedRecipientsFor(db, context) {
   return allowed;
 }
 
+/**
+ * Append an entry to the admin audit trail (the `auditLog` collection). The actor
+ * is taken from the authenticated caller. Best-effort: a logging failure must
+ * never break the underlying admin action, so errors are swallowed.
+ */
+async function writeAudit(db, request, action, target = {}) {
+  try {
+    await db.collection("auditLog").add({
+      action,
+      actorUid: request.auth?.uid || null,
+      actorEmail: request.auth?.token?.email || null,
+      targetUid: target.uid || null,
+      targetName: target.name || null,
+      details: target.details || null,
+      at: admin.firestore.FieldValue.serverTimestamp(),
+    });
+  } catch (err) {
+    console.warn("writeAudit failed:", err);
+  }
+}
+
 // Public dashboard URL used in email call-to-action buttons.
 const SITE_URL = "https://su-dashboard-e7250.web.app";
 
@@ -320,6 +341,7 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] },
       : Promise.resolve(),
   ]);
 
+  await writeAudit(db, request, "member_approved", { uid, name: memberData.name, details: `role: ${role}` });
   return { success: true, message: `Member ${uid} approved.` };
 });
 
@@ -337,9 +359,11 @@ exports.rejectApplication = onCall(async (request) => {
     throw new HttpsError("invalid-argument", "uid is required.");
   }
 
-  await admin.firestore().collection("applications").doc(uid)
+  const db = admin.firestore();
+  await db.collection("applications").doc(uid)
     .set({ status: "rejected", rejectionReason: reason || "" }, { merge: true });
 
+  await writeAudit(db, request, "application_rejected", { uid, details: reason || "" });
   return { success: true };
 });
 
@@ -363,6 +387,7 @@ exports.promoteToAdmin = onCall(async (request) => {
     console.warn(`Could not update member doc isAdmin flag for ${targetUid}:`, err);
   });
 
+  await writeAudit(db, request, "member_promoted_to_admin", { uid: targetUid });
   return { success: true, message: `User ${targetUid} promoted to admin.` };
 });
 
@@ -401,6 +426,7 @@ exports.changeMemberEmail = onCall(async (request) => {
     { email: clean, emailLowerCase: clean },
     { merge: true },
   );
+  await writeAudit(db, request, "member_email_changed", { uid: String(uid), details: clean });
   return { success: true, authUpdated };
 });
 

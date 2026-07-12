@@ -1,11 +1,19 @@
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import {
-  LuKanban, LuClock, LuCalendarDays, LuUsers, LuWallet, LuStar, LuFileText,
+  LuKanban, LuClock, LuCalendarDays, LuUsers, LuWallet, LuStar, LuFileText, LuShieldCheck,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 
 const ACCENT = 'var(--accent-start)';
+
+// Human labels for audit-log action codes written by the Cloud Functions.
+const AUDIT_LABELS = {
+  member_approved: 'Approved member',
+  application_rejected: 'Rejected application',
+  member_promoted_to_admin: 'Promoted to admin',
+  member_email_changed: 'Changed member email',
+};
 
 const fmtUZS = (n) => `${(Number(n) || 0).toLocaleString('en-US').replace(/,/g, ' ')} so'm`;
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
@@ -48,7 +56,14 @@ function BarRow({ label, value, max, color = ACCENT, suffix }) {
 }
 
 export default function Analytics() {
-  const { projects = [], meetings = [], events = [], members = [], departments = [], currentUser } = useData();
+  const { projects = [], meetings = [], events = [], members = [], departments = [], currentUser, subscribeAuditLog } = useData();
+
+  const [audit, setAudit] = useState([]);
+  useEffect(() => {
+    if (!currentUser?.isAdmin || !subscribeAuditLog) return;
+    const unsub = subscribeAuditLog(setAudit, 40);
+    return () => unsub && unsub();
+  }, [currentUser?.isAdmin, subscribeAuditLog]);
 
   const data = useMemo(() => {
     const P = Array.isArray(projects) ? projects.filter(Boolean) : [];
@@ -59,18 +74,23 @@ export default function Analytics() {
     const statusOf = (x) => (x.status || '').toLowerCase();
     const completedProjects = P.filter((p) => ['done', 'archived'].includes(statusOf(p)));
     const completedMeetings = M.filter((m) => statusOf(m) === 'completed');
+    const completedEvents = E.filter((e) => statusOf(e) === 'archived');
 
     const projReports = P.filter((p) => p.report).map((p) => ({ ...p.report, title: p.title, type: 'Project' }));
     const meetReports = M.filter((m) => m.report).map((m) => ({ ...m.report, title: m.title, type: 'Meeting' }));
-    const allReports = [...projReports, ...meetReports].sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0));
+    const eventReports = E.filter((e) => e.report).map((e) => ({ ...e.report, title: e.title, type: 'Event' }));
+    const allReports = [...projReports, ...meetReports, ...eventReports].sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0));
 
     const sats = allReports.map((r) => Number(r.satisfaction) || 0).filter((n) => n > 0);
     const avgSat = sats.length ? (sats.reduce((a, b) => a + b, 0) / sats.length) : 0;
     const totalBudget = allReports.reduce((a, r) => a + (Number(r.budget) || 0), 0);
     const projBudget = projReports.reduce((a, r) => a + (Number(r.budget) || 0), 0);
     const meetBudget = meetReports.reduce((a, r) => a + (Number(r.budget) || 0), 0);
-    const reportedAttendees = meetReports.reduce((a, r) => a + (Number(r.attendeesCount) || 0), 0);
-    const avgAttendees = meetReports.length ? Math.round(reportedAttendees / meetReports.length) : 0;
+    const eventBudget = eventReports.reduce((a, r) => a + (Number(r.budget) || 0), 0);
+    // Both events and meetings record an attendee count in their report.
+    const attendeeReports = [...meetReports, ...eventReports];
+    const reportedAttendees = attendeeReports.reduce((a, r) => a + (Number(r.attendeesCount) || 0), 0);
+    const avgAttendees = attendeeReports.length ? Math.round(reportedAttendees / attendeeReports.length) : 0;
 
     const projectsByStatus = ['proposed', 'todo', 'in-progress', 'done', 'archived', 'denied'].map((s) => ({
       label: s === 'in-progress' ? 'In Progress' : s.charAt(0).toUpperCase() + s.slice(1),
@@ -91,10 +111,12 @@ export default function Analytics() {
       counts: { projects: P.length, meetings: M.length, events: E.length, members: Me.length },
       completedProjects: completedProjects.length,
       completedMeetings: completedMeetings.length,
-      projReports, meetReports, allReports,
-      avgSat, totalBudget, projBudget, meetBudget, reportedAttendees, avgAttendees,
+      completedEvents: completedEvents.length,
+      projReports, meetReports, eventReports, allReports,
+      avgSat, totalBudget, projBudget, meetBudget, eventBudget, reportedAttendees, avgAttendees,
       reportRateProjects: pct(completedProjects.filter((p) => p.report).length, completedProjects.length),
       reportRateMeetings: pct(completedMeetings.filter((m) => m.report).length, completedMeetings.length),
+      reportRateEvents: pct(completedEvents.filter((e) => e.report).length, completedEvents.length),
       projectsByStatus, membersByDept, eventsByCategory,
     };
   }, [projects, meetings, events, members, departments]);
@@ -121,7 +143,7 @@ export default function Analytics() {
         <StatCard icon={<LuCalendarDays size={17} />} label="Events" value={data.counts.events} />
         <StatCard icon={<LuUsers size={17} />} label="Members" value={data.counts.members} />
         <StatCard icon={<LuStar size={17} />} label="Avg satisfaction" value={`${data.avgSat.toFixed(1)}/10`} sub={`${data.allReports.length} report(s)`} />
-        <StatCard icon={<LuWallet size={17} />} label="Total budget spent" value={fmtUZS(data.totalBudget)} sub={`Projects ${fmtUZS(data.projBudget)} · Meetings ${fmtUZS(data.meetBudget)}`} />
+        <StatCard icon={<LuWallet size={17} />} label="Total budget spent" value={fmtUZS(data.totalBudget)} sub={`Projects ${fmtUZS(data.projBudget)} · Events ${fmtUZS(data.eventBudget)} · Meetings ${fmtUZS(data.meetBudget)}`} />
       </div>
 
       {/* Satisfaction gauge + report coverage */}
@@ -144,9 +166,10 @@ export default function Analytics() {
 
         <Panel title="Report coverage">
           <BarRow label="Projects reported" value={data.reportRateProjects} max={100} suffix="%" />
+          <BarRow label="Events reported" value={data.reportRateEvents} max={100} suffix="%" color="#0f766e" />
           <BarRow label="Meetings reported" value={data.reportRateMeetings} max={100} suffix="%" color="#2563eb" />
           <div style={{ marginTop: '10px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-            Reported meeting attendance: <strong style={{ color: 'var(--text-primary)' }}>{data.reportedAttendees}</strong> total · avg <strong style={{ color: 'var(--text-primary)' }}>{data.avgAttendees}</strong>/meeting
+            Reported attendance (events + meetings): <strong style={{ color: 'var(--text-primary)' }}>{data.reportedAttendees}</strong> total · avg <strong style={{ color: 'var(--text-primary)' }}>{data.avgAttendees}</strong>/item
           </div>
         </Panel>
       </div>
@@ -194,7 +217,7 @@ export default function Analytics() {
                     <td style={{ padding: '10px 8px', color: 'var(--text-secondary)' }}>{r.type}</td>
                     <td style={{ padding: '10px 8px', fontWeight: 700, color: ACCENT }}>{r.satisfaction || 0}/10</td>
                     <td style={{ padding: '10px 8px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{fmtUZS(r.budget)}</td>
-                    <td style={{ padding: '10px 8px', color: 'var(--text-secondary)' }}>{r.type === 'Meeting' ? (r.attendeesCount ?? '—') : '—'}</td>
+                    <td style={{ padding: '10px 8px', color: 'var(--text-secondary)' }}>{(r.type === 'Meeting' || r.type === 'Event') ? (r.attendeesCount ?? '—') : '—'}</td>
                     <td style={{ padding: '10px 8px', color: 'var(--text-muted)', maxWidth: '260px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.opinion || ''}>{r.opinion || '—'}</td>
                   </tr>
                 ))}
@@ -203,6 +226,34 @@ export default function Analytics() {
           </div>
         )}
       </Panel>
+
+      {/* Recent admin activity (audit trail) */}
+      <div style={{ marginTop: '20px' }}>
+        <Panel title="Recent admin activity" right={<span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><LuShieldCheck size={14} /> {audit.length} recent</span>}>
+          {audit.length === 0 ? (
+            <Empty text="No recorded admin actions yet. Approvals, rejections, promotions and email changes appear here." />
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              {audit.map((e) => {
+                const when = e.at?.toDate?.();
+                return (
+                  <div key={e.id} style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px', padding: '9px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{AUDIT_LABELS[e.action] || e.action}</span>
+                      {e.targetName && <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}> — {e.targetName}</span>}
+                      {e.details && <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}> ({e.details})</span>}
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>by {e.actorEmail || e.actorUid || 'unknown'}</div>
+                    </div>
+                    <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                      {when ? when.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Panel>
+      </div>
     </div>
   );
 }

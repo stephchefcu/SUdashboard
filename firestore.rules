@@ -122,6 +122,14 @@ service cloud.firestore {
       allow read, write: if isOwner(uid);
     }
 
+    // Append-only admin audit trail (approvals, rejections, promotions, email
+    // changes). Written ONLY by Cloud Functions via the Admin SDK (which bypasses
+    // rules); admins may read it, and no client may write or delete an entry.
+    match /auditLog/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     // Outbound email queue processed by the Trigger Email extension. Written
     // only by Cloud Functions / the extension (Admin SDK bypasses rules);
     // clients can neither read nor inject emails.
