@@ -4,7 +4,7 @@ import { LuCheck, LuX, LuSearch, LuUserCheck, LuMapPin, LuCalendarDays, LuTriang
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
-import { generateId, getInitials, toList, buildApprovedMemberData } from '../utils/helpers';
+import { generateId, getInitials, toList, buildApprovedMemberData, safeUrl } from '../utils/helpers';
 
 // A single label/value row in the applicant detail grid. Renders nothing when
 // the value is empty so the modal only shows what the applicant actually filled.
@@ -410,10 +410,10 @@ export default function Applications() {
             {(selectedApp.socialLinks?.linkedin || selectedApp.linkedin || selectedApp.socialLinks?.instagram || selectedApp.instagram) && (
               <div style={{ display: 'flex', gap: '16px', marginBottom: '20px', flexWrap: 'wrap' }}>
                 {(selectedApp.socialLinks?.linkedin || selectedApp.linkedin) && (
-                  <a href={selectedApp.socialLinks?.linkedin || selectedApp.linkedin} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.82rem', color: 'var(--accent-start)', fontWeight: 600, textDecoration: 'none' }}>LinkedIn ↗</a>
+                  <a href={safeUrl(selectedApp.socialLinks?.linkedin || selectedApp.linkedin)} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.82rem', color: 'var(--accent-start)', fontWeight: 600, textDecoration: 'none' }}>LinkedIn ↗</a>
                 )}
                 {(selectedApp.socialLinks?.instagram || selectedApp.instagram) && (
-                  <a href={selectedApp.socialLinks?.instagram || selectedApp.instagram} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.82rem', color: 'var(--accent-start)', fontWeight: 600, textDecoration: 'none' }}>Instagram ↗</a>
+                  <a href={safeUrl(selectedApp.socialLinks?.instagram || selectedApp.instagram)} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.82rem', color: 'var(--accent-start)', fontWeight: 600, textDecoration: 'none' }}>Instagram ↗</a>
                 )}
               </div>
             )}

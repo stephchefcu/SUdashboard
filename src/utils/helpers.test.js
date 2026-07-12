@@ -1,5 +1,30 @@
 import { describe, it, expect } from 'vitest';
-import { getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay, isValidEmail, getMissingFields } from './helpers';
+import { getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay, isValidEmail, getMissingFields, safeUrl } from './helpers';
+
+describe('safeUrl', () => {
+  it('passes through http and https URLs', () => {
+    expect(safeUrl('https://linkedin.com/in/x')).toBe('https://linkedin.com/in/x');
+    expect(safeUrl('http://example.com')).toBe('http://example.com');
+    expect(safeUrl('HTTPS://Example.com')).toBe('HTTPS://Example.com');
+  });
+  it('assumes https for a scheme-less value', () => {
+    expect(safeUrl('linkedin.com/in/x')).toBe('https://linkedin.com/in/x');
+    expect(safeUrl('  instagram.com/y  ')).toBe('https://instagram.com/y');
+  });
+  it('drops dangerous schemes (javascript:, data:, vbscript:)', () => {
+    expect(safeUrl('javascript:alert(1)')).toBeUndefined();
+    expect(safeUrl('JavaScript:alert(1)')).toBeUndefined();
+    expect(safeUrl('data:text/html,<script>')).toBeUndefined();
+    expect(safeUrl('vbscript:msgbox')).toBeUndefined();
+    expect(safeUrl('mailto:x@y.com')).toBeUndefined();
+  });
+  it('returns undefined for empty / nullish input', () => {
+    expect(safeUrl('')).toBeUndefined();
+    expect(safeUrl(null)).toBeUndefined();
+    expect(safeUrl(undefined)).toBeUndefined();
+    expect(safeUrl('   ')).toBeUndefined();
+  });
+});
 
 describe('getInitials', () => {
   it('returns ?? for empty/nullish', () => {

@@ -138,6 +138,22 @@ export const groupMeetingsByDay = (meetings, now = new Date()) => {
  * be unit-tested. Privilege/status fields are stripped; approveMember sets them
  * server-side from the trusted custom claim.
  */
+/**
+ * Make a user-provided URL safe to put in an <a href>. React escapes text but
+ * NOT href protocols, so a member who saves `javascript:…` (or `data:`) as their
+ * profile link would get it executed on click. This allows only http(s), treats
+ * a scheme-less value (e.g. "linkedin.com/in/x") as https, and drops anything
+ * with a disallowed scheme. Returns undefined for unusable input (renders no link).
+ */
+export const safeUrl = (url) => {
+  if (!url) return undefined;
+  const s = String(url).trim();
+  if (!s) return undefined;
+  if (/^https?:\/\//i.test(s)) return s;          // already http(s)
+  if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return undefined; // some other scheme (javascript:, data:, …)
+  return `https://${s}`;                            // scheme-less → assume https
+};
+
 export const buildApprovedMemberData = (app = {}, form = {}) => {
   const trim = (v) => (v == null ? '' : String(v).trim());
   const skills = toList(form.skills).length ? toList(form.skills) : toList(app.skills);

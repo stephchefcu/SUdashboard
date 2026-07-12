@@ -15,7 +15,7 @@ import {
   LuShare2,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
-import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable } from '../utils/helpers';
+import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable, safeUrl } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
 const DEFAULT_ADMIN_FALLBACK = {
@@ -521,12 +521,12 @@ export default function MemberProfile() {
                 </a>
               )}
               {(member.socialLinks?.linkedin || member.linkedin) && (
-                <a href={member.socialLinks?.linkedin || member.linkedin} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
+                <a href={safeUrl(member.socialLinks?.linkedin || member.linkedin)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
                   <LuLink style={{ color: '#0a66c2', fontSize: '1.1rem' }} /> LinkedIn Profile
                 </a>
               )}
               {(member.socialLinks?.instagram || member.instagram) && (
-                <a href={member.socialLinks?.instagram || member.instagram} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
+                <a href={safeUrl(member.socialLinks?.instagram || member.instagram)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
                   <LuShare2 style={{ color: '#e1306c', fontSize: '1.1rem' }} /> Instagram Profile
                 </a>
               )}
