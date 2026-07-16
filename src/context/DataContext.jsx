@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
-import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount } from '../firebase/auth';
+import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount } from '../firebase/auth';
 import { notifyTelegram, connectTelegram as connectTelegramFn } from '../firebase/telegram';
 import { useNotify } from './NotificationContext';
 import {
@@ -584,7 +584,25 @@ export function DataProvider({ children }) {
   }, [notify]);
 
   const saveMember = useCallback((m) => saveItem('members', m, setMembers), [saveItem]);
-  const deleteMember = useCallback((m) => deleteItem('members', m, setMembers), [deleteItem]);
+
+  // Deleting a member must revoke their access, not just drop the doc: the rules
+  // read a MISSING member doc as "not archived", so a doc-only delete would leave
+  // their live `approved` claim working forever. The Cloud Function revokes first
+  // and deletes second; firestore.rules forbid client deletes outright.
+  const deleteMember = useCallback(async (m) => {
+    if (isFirebaseConfigured && db) {
+      try {
+        await deleteMemberAccount(String(m.id || m.uid));
+      } catch (err) {
+        notify(err?.message || 'Could not delete the member.', 'error');
+        return;
+      }
+      // The snapshot listener will drop it too; this just avoids the round-trip.
+      setMembers((prev) => prev.filter((i) => i.id !== m.id));
+      return;
+    }
+    deleteItem('members', m, setMembers);
+  }, [deleteItem, notify]);
 
   // Archive / restore a member. In cloud mode these go through admin-only Cloud
   // Functions so archiving also revokes the member's claims + refresh tokens
@@ -1004,7 +1022,7 @@ export function DataProvider({ children }) {
  * @property {boolean} authLoading
  *
  * @property {(m: Member) => void} saveMember
- * @property {(m: Member) => void} deleteMember
+ * @property {(m: Member) => Promise<void>} deleteMember  Permanent; revokes claims + Auth account before removing the doc.
  * @property {(m: Member) => Promise<void>} archiveMember  Offboard to former members; in cloud mode also revokes claims + tokens.
  * @property {(m: Member) => Promise<void>} restoreMember  Re-activate an archived member (approved claim only, never admin).
  * @property {(items: Member[]) => void} batchUpdateMembers

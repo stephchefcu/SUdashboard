@@ -489,6 +489,73 @@ exports.archiveMember = onCall(async (request) => {
 });
 
 /**
+ * Permanently delete a member (admin only).
+ *
+ * Deleting the member DOC alone is not enough — it was actively dangerous.
+ * firestore.rules deliberately treat a MISSING member doc as "not archived" (so
+ * script-seeded admins holding a claim without a doc aren't locked out), so a
+ * member whose doc was deleted while their `approved` claim survived kept full
+ * access indefinitely. Access is therefore revoked BEFORE anything is deleted,
+ * and the Auth account is removed last so the email is freed for a future
+ * re-registration.
+ *
+ * Irreversible — use archiveMember when the intent is reversible offboarding.
+ */
+exports.deleteMember = onCall(async (request) => {
+  if (!request.auth || !request.auth.token.admin) {
+    throw new HttpsError("permission-denied", "Only administrators can delete members.");
+  }
+  const { uid } = request.data || {};
+  if (!uid) {
+    throw new HttpsError("invalid-argument", "uid is required.");
+  }
+  if (String(uid) === request.auth.uid) {
+    throw new HttpsError("failed-precondition", "You cannot delete your own account.");
+  }
+
+  const db = admin.firestore();
+  const ref = db.collection("members").doc(String(uid));
+  const snap = await ref.get();
+  const m = snap.exists ? (snap.data() || {}) : {};
+
+  // Order matters. Revoke first: if a later step fails, the worst outcome is a
+  // locked-out account whose doc still exists (recoverable). The reverse order
+  // risks a live account with no member doc — which the rules read as fully
+  // approved, i.e. exactly the hole this function exists to close.
+  let hadAuthAccount = true;
+  try {
+    await admin.auth().setCustomUserClaims(String(uid), { approved: false, admin: false });
+    await admin.auth().updateUser(String(uid), { disabled: true });
+    await admin.auth().revokeRefreshTokens(String(uid));
+  } catch (err) {
+    // Doc-only members (added manually, never registered) have no Auth account.
+    if (err.code !== "auth/user-not-found") {
+      throw new HttpsError("internal", err.message || "Could not revoke the member's access.");
+    }
+    hadAuthAccount = false;
+  }
+
+  await Promise.all([
+    ref.delete(),
+    db.collection("directory").doc(String(uid)).delete().catch(() => {}),
+    // Drop the registration record too, so the Applications queue doesn't keep
+    // listing an approved application for someone who no longer exists.
+    db.collection("applications").doc(String(uid)).delete().catch(() => {}),
+  ]);
+
+  // Irreversible, so it goes last: frees the email address for re-registration.
+  // A failure here still leaves them disabled + claim-revoked, i.e. locked out.
+  if (hadAuthAccount) {
+    await admin.auth().deleteUser(String(uid)).catch((err) => {
+      console.warn("deleteMember: could not remove the Auth account:", err);
+    });
+  }
+
+  await writeAudit(db, request, "member_deleted", { uid: String(uid), name: m.name });
+  return { success: true };
+});
+
+/**
  * Restore an archived member to the active team (admin only). Re-grants the
  * `approved` claim but deliberately NOT `admin` — re-promotion must go through
  * the explicit promoteToAdmin flow. Re-creates their directory entry.

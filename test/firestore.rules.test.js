@@ -74,6 +74,13 @@ describe('members', () => {
   it('a non-owner (non-admin) cannot edit someone else', async () => {
     await assertFails(updateDoc(doc(approved('u2'), 'members/u1'), { name: 'Hacked' }));
   });
+  // A client-side delete would strand a live `approved` claim with no member doc,
+  // which isArchived() reads as "not archived" => access forever. Deletion must
+  // go through the deleteMember Cloud Function, which revokes access first.
+  it('NO client may delete a member doc — not even an admin', async () => {
+    await assertFails(deleteDoc(doc(admin(), 'members/u1')));
+    await assertFails(deleteDoc(doc(approved('u1'), 'members/u1')));
+  });
 });
 
 // The offboarding guarantee. Revoking a custom claim does NOT invalidate an ID

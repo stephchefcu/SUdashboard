@@ -534,8 +534,12 @@ export default function Team() {
           <div className="confirm-dialog-icon"><LuTriangleAlert /></div>
           <h3>Are you sure?</h3>
           <p>
-            This will permanently delete <strong>{deleteConfirm?.name || 'this member'}</strong>.
-            This action cannot be undone.
+            This permanently deletes <strong>{deleteConfirm?.name || 'this member'}</strong>, revokes
+            their access and removes their sign-in account. This cannot be undone.
+          </p>
+          <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+            To offboard someone reversibly — keeping their record in the former-members
+            archive — use <strong>Archive</strong> instead.
           </p>
           <div className="form-actions" style={{ justifyContent: 'center' }}>
             <button className="btn-secondary" onClick={() => setDeleteConfirm(null)}>Cancel</button>

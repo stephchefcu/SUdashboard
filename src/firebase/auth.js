@@ -183,6 +183,21 @@ export async function archiveMemberAccount(uid) {
 }
 
 /**
+ * Permanently delete a member (admin only) via Cloud Function. Revokes their
+ * claims and removes their Auth account BEFORE deleting the member doc, so a
+ * deleted member can never retain access (the rules read a missing doc as "not
+ * archived"). Irreversible — use archiveMemberAccount for reversible offboarding.
+ */
+export async function deleteMemberAccount(uid) {
+  if (!isFirebaseConfigured || !functions) {
+    throw new Error('Firebase is not configured.');
+  }
+  const fn = httpsCallable(functions, 'deleteMember');
+  const result = await fn({ uid });
+  return result.data;
+}
+
+/**
  * Restore an archived member (admin only) via Cloud Function: re-activates the
  * member doc and re-grants the `approved` claim (never `admin` — that requires
  * an explicit re-promotion).

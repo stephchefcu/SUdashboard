@@ -131,7 +131,13 @@ service cloud.firestore {
       //  - reportsTo         (decides who approves their proposals — admin-managed
       //                       org structure, see isOwnProposalCreate)
       allow update: if isAdmin() || (isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role', 'status', 'archivedAt', 'reportsTo']));
-      allow delete: if isAdmin();
+      // Deletion goes through the admin-only deleteMember Cloud Function, which
+      // revokes the member's claims + Auth account BEFORE removing the doc. A
+      // direct client delete would strand a live `approved` claim with no member
+      // doc — which isArchived() reads as "not archived", i.e. full access
+      // forever. So NO client may delete a member doc, admins included; the
+      // Admin SDK bypasses rules and does it safely.
+      allow delete: if false;
     }
 
     // Public, non-sensitive directory (name/role/department only), synced
