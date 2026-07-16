@@ -63,6 +63,19 @@ export const isValidEmail = (email) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typeof email === 'string' ? email.trim() : '');
 
 /**
+ * Minimum password length, shared by every place that creates or changes one
+ * (registration, profile password change, and the auth error messages).
+ *
+ * This MUST stay >= the minimum length configured in the Firebase console's
+ * Authentication → Password policy. The client is what tells the user the rule,
+ * so if the server policy were stricter, a form would cheerfully accept a
+ * password that Firebase then rejects with a raw error. Length is deliberately
+ * the only rule: NIST SP 800-63B advises longer minimums over composition rules
+ * (uppercase/symbol requirements), which mostly push people toward "Passw0rd!".
+ */
+export const MIN_PASSWORD_LENGTH = 8;
+
+/**
  * Given a values object and a list of `{ key, label }` required fields, return
  * the labels of the ones that are blank (empty string / null / whitespace, or an
  * empty array). Pure so the member/profile mandatory-field checks are testable

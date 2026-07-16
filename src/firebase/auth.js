@@ -11,6 +11,7 @@ import {
 import { doc, setDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { auth, db, functions, isFirebaseConfigured } from './config';
+import { MIN_PASSWORD_LENGTH } from '../utils/helpers';
 
 /**
  * Register a new account with Firebase Auth, then create a pending application.
@@ -29,8 +30,11 @@ export async function registerAccount(data) {
     if (err.code === 'auth/email-already-in-use') {
       throw new Error('An account with this email already exists.');
     }
-    if (err.code === 'auth/weak-password') {
-      throw new Error('Password must be at least 6 characters long.');
+    // 'weak-password' is the default length rejection; the second code is what
+    // Firebase returns once a password policy is configured in the console.
+    // Both must be translated, or the user sees a raw SDK message.
+    if (err.code === 'auth/weak-password' || err.code === 'auth/password-does-not-meet-requirements') {
+      throw new Error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`);
     }
     throw new Error(err.message || 'Registration failed. Please try again.');
   }
@@ -127,7 +131,16 @@ export async function changeAccountPassword(currentPassword, newPassword) {
   } catch {
     throw new Error('Current password is incorrect.');
   }
-  await updatePassword(user, newPassword);
+  try {
+    await updatePassword(user, newPassword);
+  } catch (err) {
+    // Same policy rejection as registration — translate it rather than leaking
+    // the raw SDK message into the profile dialog.
+    if (err?.code === 'auth/weak-password' || err?.code === 'auth/password-does-not-meet-requirements') {
+      throw new Error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`);
+    }
+    throw err;
+  }
   return { success: true, message: 'Password updated successfully.' };
 }
 

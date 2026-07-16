@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
-import { compressImage, snapToOption } from '../utils/helpers';
+import { compressImage, snapToOption, MIN_PASSWORD_LENGTH } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
 export default function Register() {
@@ -97,8 +97,8 @@ export default function Register() {
 
     if (!form.password) {
       newErrors.password = 'Password is required';
-    } else if (form.password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters';
+    } else if (form.password.length < MIN_PASSWORD_LENGTH) {
+      newErrors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
     }
     if (form.password !== form.confirmPassword) {
       newErrors.confirmPassword = 'Passwords do not match';
@@ -353,7 +353,7 @@ export default function Register() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Password * (Min 6 chars)</label>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Password * (Min {MIN_PASSWORD_LENGTH} chars)</label>
                   <input
                     required
                     type="password"

@@ -15,7 +15,7 @@ import {
   LuShare2,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
-import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable, safeUrl } from '../utils/helpers';
+import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable, safeUrl, MIN_PASSWORD_LENGTH } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
 export default function MemberProfile() {
@@ -138,8 +138,8 @@ export default function MemberProfile() {
   const handleChangePassword = async (e) => {
     e.preventDefault();
     setPwError('');
-    if (pwForm.next.length < 6) {
-      setPwError('New password must be at least 6 characters.');
+    if (pwForm.next.length < MIN_PASSWORD_LENGTH) {
+      setPwError(`New password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
     if (pwForm.next !== pwForm.confirm) {
@@ -1259,7 +1259,7 @@ export default function MemberProfile() {
             <h2 style={{ margin: '0 0 16px', fontSize: '1.3rem', color: 'var(--text-primary)' }}>Change Password</h2>
             <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <input type="password" required placeholder="Current password" value={pwForm.current} onChange={(e) => setPwForm((p) => ({ ...p, current: e.target.value }))} className="form-input" style={{ width: '100%' }} />
-              <input type="password" required placeholder="New password (min 6 characters)" value={pwForm.next} onChange={(e) => setPwForm((p) => ({ ...p, next: e.target.value }))} className="form-input" style={{ width: '100%' }} />
+              <input type="password" required placeholder={`New password (min ${MIN_PASSWORD_LENGTH} characters)`} value={pwForm.next} onChange={(e) => setPwForm((p) => ({ ...p, next: e.target.value }))} className="form-input" style={{ width: '100%' }} />
               <input type="password" required placeholder="Confirm new password" value={pwForm.confirm} onChange={(e) => setPwForm((p) => ({ ...p, confirm: e.target.value }))} className="form-input" style={{ width: '100%' }} />
               {pwError && <p style={{ color: 'var(--color-urgent, #ef4444)', fontSize: '0.82rem', margin: 0, fontWeight: 500 }}>{pwError}</p>}
               {pwDone && <p style={{ color: 'var(--color-done, #10b981)', fontSize: '0.82rem', margin: 0, fontWeight: 600 }}>Password updated!</p>}
