@@ -1,4 +1,4 @@
-import { LuPencil, LuTrash2 } from 'react-icons/lu';
+import { LuPencil, LuTrash2, LuArchive } from 'react-icons/lu';
 import { getInitials } from '../utils/helpers';
 
 /**
@@ -11,9 +11,10 @@ import { getInitials } from '../utils/helpers';
  * @param {?Object} props.currentUser         Drives which action buttons show per row.
  * @param {(member: Object) => void} props.onRowClick  Row click (e.g. open profile).
  * @param {(member: Object) => void} props.onEdit      Edit action.
+ * @param {(member: Object) => void} [props.onArchive] Archive action (admin only).
  * @param {(member: Object) => void} props.onDelete    Delete action (admin only).
  */
-export default function MemberTable({ members, currentUser, onRowClick, onEdit, onDelete }) {
+export default function MemberTable({ members, currentUser, onRowClick, onEdit, onArchive, onDelete }) {
   return (
     <div className="glass-panel" style={{ padding: '0', overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '1080px', tableLayout: 'fixed' }}>
@@ -88,6 +89,16 @@ export default function MemberTable({ members, currentUser, onRowClick, onEdit, 
                       >
                         <LuPencil />
                       </button>
+                      {currentUser?.isAdmin && onArchive && (
+                        <button
+                          onClick={() => onArchive(member)}
+                          className="btn-icon"
+                          title="Archive member (move to former members)"
+                          style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                        >
+                          <LuArchive />
+                        </button>
+                      )}
                       {currentUser?.isAdmin && (
                         <button
                           onClick={() => onDelete?.(member)}

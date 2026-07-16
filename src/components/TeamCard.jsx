@@ -1,7 +1,8 @@
-import { LuPencil, LuTrash2 } from 'react-icons/lu';
+import { LuPencil, LuTrash2, LuArchive, LuArchiveRestore } from 'react-icons/lu';
 import { getInitials, clickable } from '../utils/helpers';
 
-export default function TeamCard({ member, onClick, onEdit, onDelete, onDropMember }) {
+export default function TeamCard({ member, onClick, onEdit, onArchive, onRestore, onDelete, onDropMember }) {
+  const isArchived = (member.status || '').toLowerCase() === 'archived';
   return (
     <div
       className="team-card"
@@ -27,7 +28,7 @@ export default function TeamCard({ member, onClick, onEdit, onDelete, onDropMemb
       }}
       style={{ position: 'relative', cursor: 'grab' }}
     >
-      {(onEdit || onDelete) && (
+      {(onEdit || onArchive || onRestore || onDelete) && (
         <div className="card-actions" style={{ position: 'absolute', top: '8px', right: '8px', display: 'flex', gap: '4px', zIndex: 10 }}>
           {onEdit && (
             <button
@@ -40,6 +41,32 @@ export default function TeamCard({ member, onClick, onEdit, onDelete, onDropMemb
               aria-label={`Edit ${member.name || 'member'}`}
             >
               <LuPencil style={{ fontSize: '0.8rem' }} />
+            </button>
+          )}
+          {onArchive && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onArchive(member);
+              }}
+              className="card-action-btn"
+              title="Archive (move to former members)"
+              aria-label={`Archive ${member.name || 'member'}`}
+            >
+              <LuArchive style={{ fontSize: '0.8rem' }} />
+            </button>
+          )}
+          {onRestore && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onRestore(member);
+              }}
+              className="card-action-btn"
+              title="Restore to active team"
+              aria-label={`Restore ${member.name || 'member'}`}
+            >
+              <LuArchiveRestore style={{ fontSize: '0.8rem' }} />
             </button>
           )}
           {onDelete && (
@@ -88,6 +115,13 @@ export default function TeamCard({ member, onClick, onEdit, onDelete, onDropMemb
       <h3 className="team-card-name">{member.name}</h3>
       <p className="team-card-role">{member.role}</p>
       <span className="team-card-department">{member.department}</span>
+      {isArchived && (
+        <div style={{ marginTop: '8px' }}>
+          <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', color: '#475569', background: 'rgba(100,116,139,0.15)', padding: '3px 10px', borderRadius: '20px' }}>
+            Former member
+          </span>
+        </div>
+      )}
       {member.telegram && (
         <div style={{ fontSize: '0.75rem', color: '#0088cc', marginTop: '8px', fontWeight: 600 }}>
           {member.telegram.startsWith('@') ? member.telegram : '@' + member.telegram}

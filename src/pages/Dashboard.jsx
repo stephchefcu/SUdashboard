@@ -31,11 +31,24 @@ export default function Dashboard() {
     return () => unsub && unsub();
   }, [currentUser, subscribeMyTasks]);
 
+  // Projects that are archived or completed — their tasks are no longer active
+  // work, so they must not surface in "My Tasks". A task can linger in a non-done
+  // column even after its parent project is archived/done, which is why filtering
+  // on the task status alone isn't enough.
+  const closedProjectIds = useMemo(() => {
+    const set = new Set();
+    (Array.isArray(projects) ? projects : []).forEach((p) => {
+      if (p && ['archived', 'done'].includes((p.status || '').toLowerCase())) set.add(p.id);
+    });
+    return set;
+  }, [projects]);
+
   const myOpenTasks = useMemo(
     () => (Array.isArray(myTasks) ? myTasks : [])
       .filter((t) => t && (t.status || '').toLowerCase() !== 'done')
+      .filter((t) => !closedProjectIds.has(t.projectId))
       .slice(0, 6),
-    [myTasks]
+    [myTasks, closedProjectIds]
   );
 
   const myMeetings = useMemo(() => {

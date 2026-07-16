@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LuSearch, LuPlus, LuTriangleAlert, LuPencil, LuTrash2 } from 'react-icons/lu';
+import { LuSearch, LuPlus, LuTriangleAlert, LuPencil, LuTrash2, LuArchive } from 'react-icons/lu';
 import TeamCard from '../components/TeamCard';
 import OrgChart from '../components/OrgChart';
 import Modal from '../components/Modal';
@@ -22,6 +22,18 @@ export default function Team() {
     settings = {},
     currentUser
   } = useData();
+
+  // Former members are kept (not deleted) with status 'archived' so their profile
+  // history is preserved. They're split out here: active members drive the grid,
+  // org chart and pickers, while archived members populate the "Archive" view.
+  const activeMembers = useMemo(
+    () => (Array.isArray(members) ? members : []).filter((m) => (m?.status || '').toLowerCase() !== 'archived'),
+    [members]
+  );
+  const archivedMembers = useMemo(
+    () => (Array.isArray(members) ? members : []).filter((m) => (m?.status || '').toLowerCase() === 'archived'),
+    [members]
+  );
 
   const cities = useMemo(() => {
     const fromSettings = settings.registration?.cities || settings.cities || [];
@@ -144,6 +156,16 @@ export default function Team() {
     setDeleteConfirm(null);
   };
 
+  // Archiving moves a member into the "former members" directory without deleting
+  // their record (reversible). Restoring returns them to the active team.
+  const handleArchiveMember = (m) => {
+    saveMemberCtx({ ...m, status: 'archived', archivedAt: new Date().toISOString() });
+  };
+  const handleRestoreMember = (m) => {
+    const { archivedAt: _archivedAt, ...rest } = m;
+    saveMemberCtx({ ...rest, status: 'active' });
+  };
+
   // Reassign `dragged`'s manager to `targetId` (null = make top-level). Cycle-
   // safe — refuses to make someone report to one of their own reports, which
   // would orphan a whole branch off-screen. Shared by the Grid drag and the Org
@@ -207,7 +229,8 @@ export default function Team() {
   }, [departments, currentUser]);
 
   const filtered = useMemo(() => {
-    return members.filter((m) => {
+    const base = view === 'archive' ? archivedMembers : activeMembers;
+    return base.filter((m) => {
       const matchesDept =
         activeDept === 'All'
           ? true
@@ -222,7 +245,7 @@ export default function Team() {
         (m.department || '').toLowerCase().includes(search.toLowerCase());
       return matchesDept && matchesBranch && matchesCity && matchesSearch;
     });
-  }, [members, activeDept, selectedBranch, selectedCity, search, currentUser]);
+  }, [view, activeMembers, archivedMembers, activeDept, selectedBranch, selectedCity, search, currentUser]);
 
   const sortedFiltered = useMemo(() => {
     return [...filtered].sort((a, b) => {
@@ -404,6 +427,14 @@ export default function Team() {
                   DB List
                 </button>
               )}
+              <button
+                className={`view-toggle-btn ${view === 'archive' ? 'active' : ''}`}
+                onClick={() => setView('archive')}
+                title="Former members"
+                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <LuArchive style={{ fontSize: '0.85rem' }} /> Archive ({archivedMembers.length})
+              </button>
             </div>
           </div>
 
@@ -423,16 +454,20 @@ export default function Team() {
 
       {view === 'org' ? (
         <OrgChart
-          members={members}
+          members={activeMembers}
           currentUser={currentUser}
           onOpenProfile={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
           onReassign={currentUser?.isAdmin ? handleReassignManager : undefined}
         />
       ) : sortedFiltered.length === 0 ? (
         <div style={{ padding: '48px 24px', textAlign: 'center', background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px solid var(--border-subtle)', margin: '24px 0' }}>
-          <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px', letterSpacing: '-0.01em' }}>No team members found</h3>
+          <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px', letterSpacing: '-0.01em' }}>
+            {view === 'archive' ? 'No former members' : 'No team members found'}
+          </h3>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>
-            No members match your selected department, branch, city, or search query.
+            {view === 'archive'
+              ? 'Archived members appear here. Use the archive action on a member to move them into this directory.'
+              : 'No members match your selected department, branch, city, or search query.'}
           </p>
         </div>
       ) : view === 'list' && currentUser?.isAdmin ? (
@@ -441,21 +476,27 @@ export default function Team() {
           currentUser={currentUser}
           onRowClick={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
           onEdit={openEdit}
+          onArchive={handleArchiveMember}
           onDelete={setDeleteConfirm}
         />
       ) : (
         <div className="team-grid">
-          {sortedFiltered.map((member, i) => (
-            <TeamCard
-              key={member.id}
-              member={member}
-              onEdit={(currentUser?.isAdmin || currentUser?.id === member.id) ? openEdit : undefined}
-              onDelete={currentUser?.isAdmin ? setDeleteConfirm : undefined}
-              onClick={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
-              onDropMember={currentUser?.isAdmin ? handleReassignManager : undefined}
-              style={{ animationDelay: `${i * 60}ms` }}
-            />
-          ))}
+          {sortedFiltered.map((member, i) => {
+            const isArchiveView = view === 'archive';
+            return (
+              <TeamCard
+                key={member.id}
+                member={member}
+                onEdit={!isArchiveView && (currentUser?.isAdmin || currentUser?.id === member.id) ? openEdit : undefined}
+                onArchive={!isArchiveView && currentUser?.isAdmin ? handleArchiveMember : undefined}
+                onRestore={isArchiveView && currentUser?.isAdmin ? handleRestoreMember : undefined}
+                onDelete={currentUser?.isAdmin ? setDeleteConfirm : undefined}
+                onClick={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
+                onDropMember={!isArchiveView && currentUser?.isAdmin ? handleReassignManager : undefined}
+                style={{ animationDelay: `${i * 60}ms` }}
+              />
+            );
+          })}
         </div>
       )}
 
@@ -471,7 +512,7 @@ export default function Team() {
         departments={departments}
         cities={cities}
         branches={branches}
-        members={members}
+        members={activeMembers}
         reportsToDescendants={reportsToDescendants}
       />
 
