@@ -5,7 +5,10 @@
  *
  *   node scripts/testAuthFlow.js
  *
- * Run scripts/resetAuthData.js + scripts/seedAdmin.js afterwards to clean up.
+ * Clean-up: delete the test account it created from the Firebase console
+ * (Authentication → Users) and remove its member/application docs. There is
+ * deliberately no bulk reset script — the old resetAuthData.js deleted EVERY
+ * Auth user with no confirmation, which is far too blunt a tool to keep around.
  */
 import { initializeApp } from 'firebase/app';
 import {

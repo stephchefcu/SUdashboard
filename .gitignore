@@ -23,12 +23,12 @@ dist-ssr
 *.sln
 *.sw?
 
-# Local env files
+# Local env files. Catch-all (covers .env.local, .env.production, and any
+# `vite --mode X` file) with .env.example explicitly kept — it's the template
+# and is meant to be committed.
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
 
 .vercel
 
@@ -36,3 +36,9 @@ dist-ssr
 serviceAccountKey.json
 *serviceAccount*.json
 .firebase
+
+# Agent tooling. settings.local.json holds a machine-local command allowlist and
+# has historically accumulated live secrets (bot tokens, webhook secrets) pasted
+# into pre-approved commands. It was only ever protected by a personal global
+# gitignore — pin it here so it can't be committed from any clone.
+.claude/settings.local.json

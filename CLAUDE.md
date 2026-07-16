@@ -127,6 +127,30 @@ deploy job depends on it, so a rules regression blocks the release.
   `settings`, never from a local default array, unless explicitly asked otherwise.
 - Commit and push straight to `main` (no feature-branch PRs).
 
+## Admin scripts run against PRODUCTION
+
+Everything in `scripts/` plus `cleanDb.js` / `cleanupStaleFields.js` authenticates with
+`serviceAccountKey.json` and uses the **Admin SDK, which bypasses every security rule**.
+There is no staging project. So:
+
+- **Anything destructive must be interlocked.** `cleanDb.js` requires
+  `--yes-delete-everything`; `cleanupStaleFields.js` is dry-run unless `--apply`.
+- **`scripts/resetAuthData.js` was deleted (2026-07-16)** — it deleted *every* Firebase
+  Auth user and wiped `members`/`applications`/`directory` with no flag, no prompt and
+  no argument, and its migration purpose was long over. **Do not reintroduce a bulk
+  reset script.** To clean up a test account, remove it from the Firebase console.
+- Don't add a destructive script to the `.claude/settings.local.json` allowlist —
+  that pre-approves it and removes the last human checkpoint.
+
+## npm advisories in `functions/` — assessed, accepted
+
+`npm audit` reports ~8 moderate advisories, all one issue: `uuid` <11.1.1 (bounds check
+in v3/v5/v6 when `buf` is passed). It arrives transitively via
+`firebase-admin` → `@google-cloud/firestore`/`storage` → `uuid@9.0.1`. **Not reachable**
+— nothing here imports uuid, and Google's libs use `v4`. `firebase-admin@14` still pulls
+`uuid@9`, so "fixing" it means redeploying all functions for no security gain. Leave it;
+re-check when Google bumps uuid.
+
 ## Gotchas
 
 - **Local/offline mode** (`isFirebaseConfigured === false`, i.e. no `VITE_FIREBASE_API_KEY`):
