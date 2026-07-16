@@ -76,6 +76,54 @@ describe('members', () => {
   });
 });
 
+// The offboarding guarantee. Revoking a custom claim does NOT invalidate an ID
+// token the client already holds (~1h life), so these callers deliberately still
+// present approved: true / admin: true — exactly the stale-token case. Access
+// must be refused on the strength of the member doc alone.
+describe('archived members lose access despite a still-valid approved claim', () => {
+  beforeEach(async () => {
+    await seed('members/active1', { id: 'active1', name: 'Active', status: 'active' });
+    await seed('members/gone', { id: 'gone', name: 'Former', status: 'archived' });
+    await seed('members/legacy', { id: 'legacy', name: 'No status field' });
+    await seed('projects/p9', { id: 'p9', title: 'P', status: 'todo' });
+    await seed('announcements/a9', { id: 'a9', title: 'Notice', status: 'published' });
+  });
+
+  it('an active member can still read org data', async () => {
+    await assertSucceeds(getDoc(doc(approved('active1'), 'projects/p9')));
+  });
+  it('a legacy member with no status field is NOT treated as archived', async () => {
+    await assertSucceeds(getDoc(doc(approved('legacy'), 'projects/p9')));
+  });
+  it('a member with a claim but NO doc keeps access (seeded admins)', async () => {
+    await assertSucceeds(getDoc(doc(approved('ghost'), 'projects/p9')));
+  });
+
+  it('an ARCHIVED member cannot read projects', async () => {
+    await assertFails(getDoc(doc(approved('gone'), 'projects/p9')));
+  });
+  it('an ARCHIVED member cannot read member PII', async () => {
+    await assertFails(getDoc(doc(approved('gone'), 'members/active1')));
+  });
+  it('an ARCHIVED member cannot read announcements', async () => {
+    await assertFails(getDoc(doc(approved('gone'), 'announcements/a9')));
+  });
+  it('an ARCHIVED member cannot write suggestions', async () => {
+    await assertFails(setDoc(doc(approved('gone'), 'suggestions/s9'), { id: 's9', author: 'gone', status: 'pending' }));
+  });
+  it('an ARCHIVED member cannot un-archive themselves', async () => {
+    await assertFails(updateDoc(doc(approved('gone'), 'members/gone'), { status: 'active' }));
+  });
+  it('an ARCHIVED member holding a stale ADMIN claim is still locked out', async () => {
+    await assertFails(getDoc(doc(admin('gone'), 'members/active1')));
+    await assertFails(getDoc(doc(admin('gone'), 'auditLog/whatever')));
+  });
+  it('an archived member still reads the PUBLIC directory (by design)', async () => {
+    await seed('directory/active1', { id: 'active1', name: 'Active' });
+    await assertSucceeds(getDoc(doc(approved('gone'), 'directory/active1')));
+  });
+});
+
 describe('directory', () => {
   beforeEach(() => seed('directory/u1', { id: 'u1', name: 'U1', role: 'Member', department: 'General' }));
   it('is world-readable (used by logged-out pages)', async () => {

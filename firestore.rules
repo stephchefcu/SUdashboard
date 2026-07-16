@@ -12,15 +12,35 @@ service cloud.firestore {
     // claim (verified), so there is no hard-coded email fallback — the claim is
     // the single source of truth.
     function isAdmin() {
-      return isAuthenticated() && request.auth.token.admin == true;
+      return isAuthenticated() && request.auth.token.admin == true && !isArchived(request.auth.uid);
     }
     function isOwner(uid) {
       return isAuthenticated() && request.auth.uid == uid;
     }
-    // An authenticated user who has been approved by an admin (custom claim).
+    // An authenticated user who has been approved by an admin (custom claim) and
+    // who is not an archived (former) member.
     // Merely having a Firebase Auth account is NOT enough to access app data.
+    //
+    // The claim alone is NOT sufficient to enforce offboarding: neither changing
+    // a custom claim nor revokeRefreshTokens() invalidates the ID token a client
+    // already holds, and those last ~1h. Rules read claims straight from that
+    // token, so a member archived mid-session would otherwise keep full access
+    // (member PII included) until it happened to expire. Checking their member
+    // doc makes revocation bite on the very next request instead.
+    //
+    // Cost: the get() path is constant — always the CALLER'S OWN doc — so it is
+    // cached for the whole request evaluation. A listener scanning 50 member docs
+    // pays one extra read, not fifty.
     function isApproved() {
-      return isAuthenticated() && request.auth.token.approved == true;
+      return isAuthenticated() && request.auth.token.approved == true && !isArchived(request.auth.uid);
+    }
+    // True only when the member doc exists AND is archived. A MISSING doc is
+    // deliberately not treated as archived: admins seeded by script may hold the
+    // claim without (or before) a member doc, and failing closed here would lock
+    // them out of every collection at once.
+    function isArchived(uid) {
+      return exists(/databases/$(database)/documents/members/$(uid))
+        && get(/databases/$(database)/documents/members/$(uid)).data.get('status', '') == 'archived';
     }
     // A "party" to a project / event / meeting: the person who created or
     // proposed it, the manager it was routed to for approval (proposedTo), the

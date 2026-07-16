@@ -87,7 +87,12 @@ export async function loginAccount(email, password) {
   let cred;
   try {
     cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-  } catch {
+  } catch (err) {
+    // An archived (former) member's account is disabled — say so, rather than
+    // implying they mistyped their password.
+    if (err?.code === 'auth/user-disabled') {
+      throw new Error('This account is no longer active. If you think this is a mistake, please contact the Student Union Executive Board.');
+    }
     throw new Error('Invalid email or password.');
   }
 
@@ -216,6 +221,17 @@ export async function changeMemberEmailAccount(uid, email) {
   return result.data;
 }
 
+// Auth error codes that mean this account's credentials are no longer valid —
+// archived (disabled + tokens revoked), or deleted outright. These must end the
+// session. Everything else (typically auth/network-request-failed) is transient
+// and must NOT sign a legitimate member out.
+const REVOKED_AUTH_CODES = new Set([
+  'auth/user-token-expired',
+  'auth/user-disabled',
+  'auth/invalid-user-token',
+  'auth/user-not-found',
+]);
+
 /**
  * Subscribe to authentication state. Emits null when signed out, otherwise the
  * uid/email plus approved/admin flags derived from custom claims.
@@ -232,13 +248,33 @@ export function subscribeToAuthState(callback) {
       return;
     }
     try {
-      const tokenResult = await user.getIdTokenResult();
+      // Force a refresh rather than accepting the cached token: revoking a claim
+      // does NOT invalidate an ID token already issued (they live ~1h), so a
+      // member archived mid-session would otherwise keep a working session until
+      // their token happened to expire. Forcing the exchange makes an archived
+      // account's revoked refresh token fail here, immediately.
+      const tokenResult = await user.getIdTokenResult(true);
       const isAdmin = tokenResult.claims.admin === true;
       const approved = tokenResult.claims.approved === true || isAdmin;
       callback({ uid: user.uid, email: user.email, isAdmin, approved, authUser: user });
     } catch (err) {
-      console.error('Error fetching token claims:', err);
-      callback({ uid: user.uid, email: user.email, isAdmin: false, approved: false, authUser: user });
+      if (REVOKED_AUTH_CODES.has(err?.code)) {
+        // Archived/disabled/deleted: end the session instead of leaving a
+        // half-authenticated shell on screen.
+        await signOut(auth).catch(() => {});
+        callback(null);
+        return;
+      }
+      // Transient (offline, etc.) — fall back to the cached claims so we don't
+      // bounce a legitimate member to the login page over a flaky connection.
+      console.error('Error refreshing token claims:', err);
+      try {
+        const cached = await user.getIdTokenResult();
+        const isAdmin = cached.claims.admin === true;
+        callback({ uid: user.uid, email: user.email, isAdmin, approved: cached.claims.approved === true || isAdmin, authUser: user });
+      } catch {
+        callback({ uid: user.uid, email: user.email, isAdmin: false, approved: false, authUser: user });
+      }
     }
   });
 }

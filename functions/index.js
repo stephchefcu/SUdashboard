@@ -440,10 +440,11 @@ exports.changeMemberEmail = onCall(async (request) => {
 
 /**
  * Archive a member (admin only) — real offboarding, not just a directory flag:
- * - Marks the member doc status 'archived' (+ archivedAt).
- * - Revokes the `approved`/`admin` custom claims AND their refresh tokens, so a
- *   former member can no longer sign in to read org data. (Their current ID
- *   token can survive up to ~1h; rules reject them on the next refresh.)
+ * - Marks the member doc status 'archived' (+ archivedAt). This is what actually
+ *   locks them out on the next request: firestore.rules checks the doc, because
+ *   claim changes alone don't invalidate an ID token the client already holds.
+ * - Revokes the `approved`/`admin` claims, DISABLES the Auth account and revokes
+ *   refresh tokens, so they can neither sign in again nor mint a fresh token.
  * - Removes their public directory entry immediately.
  * Tolerates doc-only members that have no Auth account. Reversible via
  * restoreMember.
@@ -474,6 +475,7 @@ exports.archiveMember = onCall(async (request) => {
   ]);
   try {
     await admin.auth().setCustomUserClaims(String(uid), { approved: false, admin: false });
+    await admin.auth().updateUser(String(uid), { disabled: true });
     await admin.auth().revokeRefreshTokens(String(uid));
   } catch (err) {
     // Doc-only members (added manually, never registered) have no Auth account.
@@ -519,6 +521,8 @@ exports.restoreMember = onCall(async (request) => {
   ]);
   try {
     await admin.auth().setCustomUserClaims(String(uid), { approved: true, admin: false });
+    // Re-enable the sign-in that archiveMember disabled.
+    await admin.auth().updateUser(String(uid), { disabled: false });
   } catch (err) {
     if (err.code !== "auth/user-not-found") {
       throw new HttpsError("internal", err.message || "Could not restore the member's access.");
