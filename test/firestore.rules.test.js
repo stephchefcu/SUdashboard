@@ -60,6 +60,17 @@ describe('members', () => {
     await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { isAdmin: true }));
     await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { role: 'Admin' }));
   });
+  it('the owner cannot change their own status (un-archive) or archivedAt', async () => {
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { status: 'active' }));
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { archivedAt: null }));
+  });
+  it('the owner cannot change their own reportsTo (approval routing)', async () => {
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { reportsTo: 'crony' }));
+  });
+  it('an admin CAN archive/restore and reassign a member', async () => {
+    await assertSucceeds(updateDoc(doc(admin(), 'members/u1'), { status: 'archived', archivedAt: 'now' }));
+    await assertSucceeds(updateDoc(doc(admin(), 'members/u1'), { reportsTo: 'mgr' }));
+  });
   it('a non-owner (non-admin) cannot edit someone else', async () => {
     await assertFails(updateDoc(doc(approved('u2'), 'members/u1'), { name: 'Hacked' }));
   });
@@ -77,16 +88,30 @@ describe('directory', () => {
 
 describe('projects — tightened update', () => {
   const base = { id: 'p1', title: 'P', createdBy: 'owner', assignedMembers: ['member'], proposedTo: 'mgr' };
-  beforeEach(() => seed('projects/p1', base));
+  beforeEach(async () => {
+    await seed('projects/p1', base);
+    // Proposal creates now pin proposedTo to the proposer's member doc reportsTo.
+    await seed('members/anyone', { id: 'anyone', name: 'Anyone', reportsTo: 'mgr' });
+    await seed('members/orphan', { id: 'orphan', name: 'No Manager' });
+  });
 
-  it('a member can create a PROPOSAL in their own name', async () => {
-    await assertSucceeds(setDoc(doc(approved('anyone'), 'projects/p2'), { id: 'p2', title: 'New', status: 'proposed', proposedBy: 'anyone', createdBy: 'anyone' }));
+  it('a member can create a PROPOSAL routed to their own manager', async () => {
+    await assertSucceeds(setDoc(doc(approved('anyone'), 'projects/p2'), { id: 'p2', title: 'New', status: 'proposed', proposedBy: 'anyone', createdBy: 'anyone', proposedTo: 'mgr' }));
+  });
+  it('a member with no manager can create a PROPOSAL routed to nobody (admin-only approval)', async () => {
+    await assertSucceeds(setDoc(doc(approved('orphan'), 'projects/p2b'), { id: 'p2b', title: 'New', status: 'proposed', proposedBy: 'orphan', createdBy: 'orphan', proposedTo: null }));
+  });
+  it('a member CANNOT route a proposal to themselves (self-approval setup)', async () => {
+    await assertFails(setDoc(doc(approved('anyone'), 'projects/p2c'), { id: 'p2c', title: 'Sneaky', status: 'proposed', proposedBy: 'anyone', createdBy: 'anyone', proposedTo: 'anyone' }));
+  });
+  it('a member CANNOT route a proposal to an arbitrary approver', async () => {
+    await assertFails(setDoc(doc(approved('anyone'), 'projects/p2d'), { id: 'p2d', title: 'Sneaky', status: 'proposed', proposedBy: 'anyone', createdBy: 'anyone', proposedTo: 'crony' }));
   });
   it('a member CANNOT create an already-active project directly', async () => {
-    await assertFails(setDoc(doc(approved('anyone'), 'projects/p3'), { id: 'p3', title: 'Sneaky', status: 'todo', proposedBy: 'anyone', createdBy: 'anyone' }));
+    await assertFails(setDoc(doc(approved('anyone'), 'projects/p3'), { id: 'p3', title: 'Sneaky', status: 'todo', proposedBy: 'anyone', createdBy: 'anyone', proposedTo: 'mgr' }));
   });
   it('a member CANNOT propose in someone else\'s name', async () => {
-    await assertFails(setDoc(doc(approved('anyone'), 'projects/p3b'), { id: 'p3b', title: 'x', status: 'proposed', proposedBy: 'someone-else' }));
+    await assertFails(setDoc(doc(approved('anyone'), 'projects/p3b'), { id: 'p3b', title: 'x', status: 'proposed', proposedBy: 'someone-else', proposedTo: 'mgr' }));
   });
   it('an admin CAN create an active project directly', async () => {
     await assertSucceeds(setDoc(doc(admin(), 'projects/p4'), { id: 'p4', title: 'Active', status: 'todo' }));
@@ -106,6 +131,14 @@ describe('projects — tightened update', () => {
   it('the proposer CANNOT self-approve their own proposal', async () => {
     await seed('projects/pp', { id: 'pp', status: 'proposed', proposedBy: 'owner', proposedTo: 'mgr', createdBy: 'owner' });
     await assertFails(updateDoc(doc(approved('owner'), 'projects/pp'), { status: 'todo' }));
+  });
+  it('the proposer CANNOT re-route a pending proposal to themselves', async () => {
+    await seed('projects/ppr', { id: 'ppr', status: 'proposed', proposedBy: 'owner', proposedTo: 'mgr', createdBy: 'owner' });
+    await assertFails(updateDoc(doc(approved('owner'), 'projects/ppr'), { proposedTo: 'owner' }));
+  });
+  it('the proposer CAN still edit content while it is pending', async () => {
+    await seed('projects/ppe', { id: 'ppe', status: 'proposed', proposedBy: 'owner', proposedTo: 'mgr', createdBy: 'owner' });
+    await assertSucceeds(updateDoc(doc(approved('owner'), 'projects/ppe'), { title: 'Better title' }));
   });
   it('the routed manager CAN approve the proposal', async () => {
     await seed('projects/pp2', { id: 'pp2', status: 'proposed', proposedBy: 'owner', proposedTo: 'mgr', createdBy: 'owner' });
@@ -149,8 +182,45 @@ describe('events — approver is the routed manager (proposedTo)', () => {
     await assertFails(updateDoc(doc(approved('proposer'), 'events/e1'), { status: 'upcoming' }));
   });
   it('a member can create an event PROPOSAL but not a live event', async () => {
-    await assertSucceeds(setDoc(doc(approved('zoe'), 'events/e2'), { id: 'e2', status: 'proposed', proposedBy: 'zoe' }));
-    await assertFails(setDoc(doc(approved('zoe'), 'events/e3'), { id: 'e3', status: 'upcoming', proposedBy: 'zoe' }));
+    await seed('members/zoe', { id: 'zoe', name: 'Zoe', reportsTo: 'mgr' });
+    await assertSucceeds(setDoc(doc(approved('zoe'), 'events/e2'), { id: 'e2', status: 'proposed', proposedBy: 'zoe', proposedTo: 'mgr' }));
+    await assertFails(setDoc(doc(approved('zoe'), 'events/e3'), { id: 'e3', status: 'upcoming', proposedBy: 'zoe', proposedTo: 'mgr' }));
+  });
+  it('a member CANNOT route an event proposal to themselves', async () => {
+    await seed('members/zoe', { id: 'zoe', name: 'Zoe', reportsTo: 'mgr' });
+    await assertFails(setDoc(doc(approved('zoe'), 'events/e4'), { id: 'e4', status: 'proposed', proposedBy: 'zoe', proposedTo: 'zoe' }));
+  });
+});
+
+describe('suggestions — author must be the caller', () => {
+  it('a member can file a suggestion under their own uid', async () => {
+    await assertSucceeds(setDoc(doc(approved('mia'), 'suggestions/s1'), { id: 's1', title: 'Idea', author: 'mia', status: 'pending' }));
+  });
+  it('a member CANNOT file a suggestion under someone else\'s uid', async () => {
+    await assertFails(setDoc(doc(approved('mia'), 'suggestions/s2'), { id: 's2', title: 'Framed', author: 'victim', status: 'pending' }));
+  });
+  it('a member CANNOT file an authorless suggestion', async () => {
+    await assertFails(setDoc(doc(approved('mia'), 'suggestions/s3'), { id: 's3', title: 'Anon', status: 'pending' }));
+  });
+  it('a member can read back only their own suggestion', async () => {
+    await seed('suggestions/s4', { id: 's4', title: 'Mine', author: 'mia' });
+    await assertSucceeds(getDoc(doc(approved('mia'), 'suggestions/s4')));
+    await assertFails(getDoc(doc(approved('stranger'), 'suggestions/s4')));
+  });
+});
+
+describe('applications — self-keyed, pending, no privilege pre-claims', () => {
+  it('an authenticated user can file their own pending application', async () => {
+    await assertSucceeds(setDoc(doc(unapproved('newbie'), 'applications/newbie'), { id: 'newbie', name: 'N', status: 'pending', isAdmin: false }));
+  });
+  it('cannot file under someone else\'s uid', async () => {
+    await assertFails(setDoc(doc(unapproved('newbie'), 'applications/other'), { id: 'other', name: 'N', status: 'pending' }));
+  });
+  it('cannot pre-claim admin in the application', async () => {
+    await assertFails(setDoc(doc(unapproved('newbie'), 'applications/newbie'), { id: 'newbie', name: 'N', status: 'pending', isAdmin: true }));
+  });
+  it('cannot create it pre-approved', async () => {
+    await assertFails(setDoc(doc(unapproved('newbie'), 'applications/newbie'), { id: 'newbie', name: 'N', status: 'approved' }));
   });
 });
 

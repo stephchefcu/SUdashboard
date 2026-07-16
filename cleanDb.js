@@ -10,6 +10,16 @@ import fs from 'fs';
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 
+// Safety interlock: this script IRREVERSIBLY deletes every Firestore document
+// and every Firebase Auth user in the project. Require an explicit flag so an
+// accidental `node cleanDb.js` can't wipe production.
+if (!process.argv.includes('--yes-delete-everything')) {
+  console.error('REFUSING TO RUN: this deletes ALL Firestore data and ALL Auth users.');
+  console.error('If you really mean it, re-run with:');
+  console.error('  node cleanDb.js --yes-delete-everything');
+  process.exit(1);
+}
+
 if (!fs.existsSync('./serviceAccountKey.json')) {
   console.error('Error: ./serviceAccountKey.json not found. Please place your serviceAccountKey.json in this directory.');
   process.exit(1);

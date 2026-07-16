@@ -48,21 +48,41 @@ service cloud.firestore {
     // name — they can't publish an already-approved item directly. Mirrors the
     // announcements create rule; applied to projects / events / meetings so the
     // approval workflow is enforced by the rules, not just the UI.
+    //
+    // proposedTo (who may approve it) is pinned server-side to the proposer's
+    // OWN manager (their member doc's reportsTo): without this, a client could
+    // route approval to themselves (proposedTo == own uid → instant
+    // self-approval via isAllowedPartyUpdate) or to any colluding member.
+    // A null/absent reportsTo means only an admin can approve — safe default.
     function isOwnProposalCreate() {
+      let mgr = get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('reportsTo', null);
       return isApproved()
         && request.resource.data.get('status', '') == 'proposed'
-        && request.resource.data.get('proposedBy', '') == request.auth.uid;
+        && request.resource.data.get('proposedBy', '') == request.auth.uid
+        && (
+          request.resource.data.get('proposedTo', null) == mgr
+          // Tolerate legacy docs where reportsTo is '' instead of null.
+          || (request.resource.data.get('proposedTo', null) == null && mgr == '')
+        );
     }
 
     // A party may edit an item, but moving it OUT of 'proposed' (i.e. approving
     // it) is reserved for an admin or the routed manager (proposedTo). Editing
     // content with the status unchanged is always fine, and once an item is live
     // (not 'proposed') a party may change its status normally (todo -> done, …).
+    // While an item is still 'proposed', a non-router party may NOT change
+    // proposedTo/proposedBy — otherwise the proposer could re-route the pending
+    // proposal to themselves in one write and approve it in the next.
     function isAllowedPartyUpdate() {
       return isPartyTo(resource.data) && (
-        request.resource.data.get('status', '') == resource.data.get('status', '')
-        || resource.data.get('status', '') != 'proposed'
-        || resource.data.get('proposedTo', '') == request.auth.uid
+        resource.data.get('proposedTo', '') == request.auth.uid
+        || (
+          (request.resource.data.get('status', '') == resource.data.get('status', '')
+            || resource.data.get('status', '') != 'proposed')
+          && (resource.data.get('status', '') != 'proposed'
+            || (request.resource.data.get('proposedTo', null) == resource.data.get('proposedTo', null)
+              && request.resource.data.get('proposedBy', null) == resource.data.get('proposedBy', null)))
+        )
       );
     }
 
@@ -85,7 +105,12 @@ service cloud.firestore {
     match /members/{uid} {
       allow read: if isApproved();
       allow create: if isAdmin();
-      allow update: if isAdmin() || (isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role']));
+      // Owners may self-edit profile fields but NOT:
+      //  - isAdmin / role   (privilege escalation — UI mirrors of the claim)
+      //  - status/archivedAt (an archived ex-member could un-archive themselves)
+      //  - reportsTo         (decides who approves their proposals — admin-managed
+      //                       org structure, see isOwnProposalCreate)
+      allow update: if isAdmin() || (isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role', 'status', 'archivedAt', 'reportsTo']));
       allow delete: if isAdmin();
     }
 
@@ -102,13 +127,18 @@ service cloud.firestore {
     match /applications/{docId} {
       // A newly-registered user creates exactly one pending application, keyed
       // by their own auth uid. They cannot self-approve (the `approved` claim
-      // is granted only by the admin-only approveMember Cloud Function).
+      // is granted only by the admin-only approveMember Cloud Function), cannot
+      // pre-claim privilege, and cannot stuff an oversized payload.
       allow create: if isAuthenticated() && request.auth.uid == docId
-                    && request.resource.data.status == 'pending';
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.get('isAdmin', false) == false
+                    && request.resource.data.size() <= 40;
       allow read, update, delete: if isAdmin();
     }
     match /suggestions/{docId} {
-      allow create: if isApproved();
+      // Must be filed under the caller's own uid — otherwise a member could
+      // impersonate a colleague in the admin feedback queue.
+      allow create: if isApproved() && request.resource.data.get('author', '') == request.auth.uid;
       // Admins read every suggestion; a member may read only their own (the
       // client query is constrained to author == uid to satisfy this rule).
       allow read: if isAdmin() || (isApproved() && resource.data.author == request.auth.uid);

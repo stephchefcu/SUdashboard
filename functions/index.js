@@ -3,6 +3,11 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const nodemailer = require("nodemailer");
+const crypto = require("crypto");
+
+// A member with status 'archived' is a FORMER member: no notifications, no
+// directory listing. (Access itself is revoked via claims in archiveMember.)
+const isArchivedMember = (m) => ((m && m.status) || "") === "archived";
 
 admin.initializeApp();
 
@@ -209,6 +214,9 @@ exports.syncDirectory = onSchedule("every 5 minutes", async () => {
 
   membersSnap.forEach((docSnap) => {
     const m = docSnap.data() || {};
+    // Former members are dropped from the public directory: by not adding them
+    // to memberIds, the deletion pass below removes any stale entry they had.
+    if (isArchivedMember(m)) return;
     memberIds.add(docSnap.id);
     const entry = {
       id: docSnap.id,
@@ -430,6 +438,97 @@ exports.changeMemberEmail = onCall(async (request) => {
   return { success: true, authUpdated };
 });
 
+/**
+ * Archive a member (admin only) — real offboarding, not just a directory flag:
+ * - Marks the member doc status 'archived' (+ archivedAt).
+ * - Revokes the `approved`/`admin` custom claims AND their refresh tokens, so a
+ *   former member can no longer sign in to read org data. (Their current ID
+ *   token can survive up to ~1h; rules reject them on the next refresh.)
+ * - Removes their public directory entry immediately.
+ * Tolerates doc-only members that have no Auth account. Reversible via
+ * restoreMember.
+ */
+exports.archiveMember = onCall(async (request) => {
+  if (!request.auth || !request.auth.token.admin) {
+    throw new HttpsError("permission-denied", "Only administrators can archive members.");
+  }
+  const { uid } = request.data || {};
+  if (!uid) {
+    throw new HttpsError("invalid-argument", "uid is required.");
+  }
+  if (String(uid) === request.auth.uid) {
+    throw new HttpsError("failed-precondition", "You cannot archive your own account.");
+  }
+
+  const db = admin.firestore();
+  const ref = db.collection("members").doc(String(uid));
+  const snap = await ref.get();
+  if (!snap.exists) {
+    throw new HttpsError("not-found", "Member not found.");
+  }
+  const m = snap.data() || {};
+
+  await Promise.all([
+    ref.set({ status: "archived", archivedAt: new Date().toISOString() }, { merge: true }),
+    db.collection("directory").doc(String(uid)).delete().catch(() => {}),
+  ]);
+  try {
+    await admin.auth().setCustomUserClaims(String(uid), { approved: false, admin: false });
+    await admin.auth().revokeRefreshTokens(String(uid));
+  } catch (err) {
+    // Doc-only members (added manually, never registered) have no Auth account.
+    if (err.code !== "auth/user-not-found") {
+      throw new HttpsError("internal", err.message || "Could not revoke the member's access.");
+    }
+  }
+
+  await writeAudit(db, request, "member_archived", { uid: String(uid), name: m.name });
+  return { success: true };
+});
+
+/**
+ * Restore an archived member to the active team (admin only). Re-grants the
+ * `approved` claim but deliberately NOT `admin` — re-promotion must go through
+ * the explicit promoteToAdmin flow. Re-creates their directory entry.
+ */
+exports.restoreMember = onCall(async (request) => {
+  if (!request.auth || !request.auth.token.admin) {
+    throw new HttpsError("permission-denied", "Only administrators can restore members.");
+  }
+  const { uid } = request.data || {};
+  if (!uid) {
+    throw new HttpsError("invalid-argument", "uid is required.");
+  }
+
+  const db = admin.firestore();
+  const ref = db.collection("members").doc(String(uid));
+  const snap = await ref.get();
+  if (!snap.exists) {
+    throw new HttpsError("not-found", "Member not found.");
+  }
+  const m = snap.data() || {};
+
+  await Promise.all([
+    ref.set({ status: "active", archivedAt: admin.firestore.FieldValue.delete() }, { merge: true }),
+    db.collection("directory").doc(String(uid)).set({
+      id: String(uid),
+      name: m.name || "",
+      role: m.role || "Member",
+      department: m.department || "General",
+    }),
+  ]);
+  try {
+    await admin.auth().setCustomUserClaims(String(uid), { approved: true, admin: false });
+  } catch (err) {
+    if (err.code !== "auth/user-not-found") {
+      throw new HttpsError("internal", err.message || "Could not restore the member's access.");
+    }
+  }
+
+  await writeAudit(db, request, "member_restored", { uid: String(uid), name: m.name });
+  return { success: true };
+});
+
 /* ============================================================================
    TELEGRAM NOTIFICATIONS (per-member direct messages)
    ----------------------------------------------------------------------------
@@ -448,7 +547,9 @@ exports.telegramLinkCode = onCall(async (request) => {
     throw new HttpsError("unauthenticated", "You must be signed in to link Telegram.");
   }
   const uid = request.auth.uid;
-  const code = `su${uid.slice(0, 6)}${Math.random().toString(36).slice(2, 10)}`;
+  // Cryptographically random, single-use, and expired by the webhook after
+  // 15 minutes (see TELEGRAM_LINK_TTL_MS).
+  const code = `su${crypto.randomBytes(12).toString("base64url")}`;
   const db = admin.firestore();
   await db.collection("telegramLinks").doc(code).set({
     uid,
@@ -484,7 +585,15 @@ exports.telegramWebhook = onRequest(
         if (code) {
           const linkRef = db.collection("telegramLinks").doc(code);
           const linkSnap = await linkRef.get();
-          if (linkSnap.exists) {
+          // Codes are single-use AND short-lived: a leaked/forwarded link can't
+          // bind someone's account days later.
+          const TELEGRAM_LINK_TTL_MS = 15 * 60 * 1000;
+          const createdAt = linkSnap.exists ? linkSnap.data().createdAt : null;
+          const ageMs = createdAt && createdAt.toMillis ? Date.now() - createdAt.toMillis() : 0;
+          if (linkSnap.exists && ageMs > TELEGRAM_LINK_TTL_MS) {
+            await linkRef.delete().catch(() => {});
+            await tgSend(chatId, "This link has expired. Open the Student Union dashboard → your profile → <b>Connect Telegram</b> to get a fresh link.");
+          } else if (linkSnap.exists) {
             const { uid } = linkSnap.data();
             const memberRef = db.collection("members").doc(uid);
             const memberSnap = await memberRef.get();
@@ -545,6 +654,7 @@ exports.notifyNewRegistration = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async 
   let sent = 0;
   await Promise.all(membersSnap.docs.map(async (d) => {
     const m = d.data() || {};
+    if (isArchivedMember(m)) return;
     const isAdmin = m.isAdmin === true || m.role === "Admin";
     if (isAdmin && m.telegramChatId) {
       const ok = await tgSend(m.telegramChatId, text);
@@ -564,6 +674,11 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
   const { text, recipientIds = [], audience, context } = request.data || {};
   if (!text || typeof text !== "string") {
     throw new HttpsError("invalid-argument", "text is required.");
+  }
+  // Telegram's own limit is 4096 chars; cap well below it so the callable can't
+  // be used to pump huge payloads through the org bot.
+  if (text.length > 2000) {
+    throw new HttpsError("invalid-argument", "text is too long.");
   }
 
   const db = admin.firestore();
@@ -589,6 +704,7 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
     const snap = await db.collection("members").get();
     snap.forEach((d) => {
       const m = d.data() || {};
+      if (isArchivedMember(m)) return; // former members get no notices
       if (effectiveAudience === "all" || m.isAdmin === true || m.role === "Admin") uids.add(d.id);
     });
   }
@@ -596,11 +712,13 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
   uids.delete(request.auth.uid); // don't notify the person who triggered it
   if (uids.size === 0) return { sent: 0 };
 
-  // Resolve chat ids and send.
+  // Resolve chat ids and send. Archived (former) members are skipped even when
+  // explicitly listed as recipients.
   let sent = 0;
   await Promise.all([...uids].map(async (uid) => {
     const snap = await db.collection("members").doc(uid).get();
-    const chatId = snap.exists && snap.data().telegramChatId;
+    if (!snap.exists || isArchivedMember(snap.data())) return;
+    const chatId = snap.data().telegramChatId;
     if (chatId) {
       const ok = await tgSend(chatId, text);
       if (ok) sent += 1;
@@ -656,7 +774,7 @@ exports.weeklyDigest = onSchedule(
 
     let sent = 0;
     await Promise.allSettled(members.map(async (m) => {
-      if (!m.telegramChatId) return;
+      if (!m.telegramChatId || isArchivedMember(m)) return;
       const ids = [m.id, m.uid].filter(Boolean);
       const myMeetings = meetings.filter((mt) => ids.includes(mt.organizer) ||
         (Array.isArray(mt.attendees) && mt.attendees.some((a) => ids.includes(a))));
@@ -717,7 +835,8 @@ exports.sendReminders = onSchedule(
 
       await Promise.all([...recipientIds].map(async (id) => {
         const ms = await db.collection("members").doc(String(id)).get();
-        const chatId = ms.exists && ms.data().telegramChatId;
+        if (!ms.exists || isArchivedMember(ms.data())) return;
+        const chatId = ms.data().telegramChatId;
         if (chatId) {
           const ok = await tgSend(chatId, text);
           if (ok) sent += 1;

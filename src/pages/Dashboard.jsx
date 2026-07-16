@@ -97,7 +97,8 @@ export default function Dashboard() {
   const deptStaffing = useMemo(() => {
     const counts = {};
     const safeDepts = Array.isArray(departments) ? departments : [];
-    const safeMembers = Array.isArray(members) ? members : [];
+    // Former (archived) members don't count towards staffing.
+    const safeMembers = (Array.isArray(members) ? members : []).filter((m) => (m?.status || '') !== 'archived');
 
     safeDepts.forEach((d) => {
       counts[d.name] = 0;

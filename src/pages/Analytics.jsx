@@ -69,7 +69,8 @@ export default function Analytics() {
     const P = Array.isArray(projects) ? projects.filter(Boolean) : [];
     const M = Array.isArray(meetings) ? meetings.filter(Boolean) : [];
     const E = Array.isArray(events) ? events.filter(Boolean) : [];
-    const Me = Array.isArray(members) ? members.filter(Boolean) : [];
+    // Former (archived) members are excluded from headcount analytics.
+    const Me = Array.isArray(members) ? members.filter((m) => m && (m.status || '') !== 'archived') : [];
 
     const statusOf = (x) => (x.status || '').toLowerCase();
     const completedProjects = P.filter((p) => ['done', 'archived'].includes(statusOf(p)));

@@ -15,6 +15,8 @@ export default function Team() {
     members,
     saveMember: saveMemberCtx,
     deleteMember: delMemberCtx,
+    archiveMember: archiveMemberCtx,
+    restoreMember: restoreMemberCtx,
     batchUpdateMembers,
     departments = [],
     saveDepartment,
@@ -145,6 +147,15 @@ export default function Team() {
       joinDate: form.joinDate || new Date().toISOString().split('T')[0],
       reportsTo: form.reportsTo || null,
     };
+    // reportsTo is admin-managed (it routes proposal approvals; the rules reject
+    // a non-admin write that touches it) — a member self-editing via this form
+    // must leave the stored value exactly as-is, including its absence.
+    if (!currentUser?.isAdmin) {
+      delete member.reportsTo;
+      if (editingItem && Object.prototype.hasOwnProperty.call(editingItem, 'reportsTo')) {
+        member.reportsTo = editingItem.reportsTo;
+      }
+    }
     saveMemberCtx(member);
     setModalOpen(false);
     resetForm();
@@ -156,15 +167,12 @@ export default function Team() {
     setDeleteConfirm(null);
   };
 
-  // Archiving moves a member into the "former members" directory without deleting
-  // their record (reversible). Restoring returns them to the active team.
-  const handleArchiveMember = (m) => {
-    saveMemberCtx({ ...m, status: 'archived', archivedAt: new Date().toISOString() });
-  };
-  const handleRestoreMember = (m) => {
-    const { archivedAt: _archivedAt, ...rest } = m;
-    saveMemberCtx({ ...rest, status: 'active' });
-  };
+  // Archiving moves a member into the "former members" directory without
+  // deleting their record (reversible). In cloud mode this goes through the
+  // admin-only archiveMember Cloud Function, which ALSO revokes the member's
+  // access (claims + refresh tokens) — a former employee can no longer log in.
+  const handleArchiveMember = (m) => { archiveMemberCtx(m); };
+  const handleRestoreMember = (m) => { restoreMemberCtx(m); };
 
   // Reassign `dragged`'s manager to `targetId` (null = make top-level). Cycle-
   // safe — refuses to make someone report to one of their own reports, which

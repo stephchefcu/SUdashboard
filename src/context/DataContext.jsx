@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
-import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount } from '../firebase/auth';
+import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount } from '../firebase/auth';
 import { notifyTelegram, connectTelegram as connectTelegramFn } from '../firebase/telegram';
 import { useNotify } from './NotificationContext';
 import {
@@ -586,6 +586,35 @@ export function DataProvider({ children }) {
   const saveMember = useCallback((m) => saveItem('members', m, setMembers), [saveItem]);
   const deleteMember = useCallback((m) => deleteItem('members', m, setMembers), [deleteItem]);
 
+  // Archive / restore a member. In cloud mode these go through admin-only Cloud
+  // Functions so archiving also revokes the member's claims + refresh tokens
+  // (real offboarding) and maintains the public directory. Local mode falls back
+  // to a doc-only status flip.
+  const archiveMember = useCallback(async (m) => {
+    if (isFirebaseConfigured && db) {
+      try {
+        await archiveMemberAccount(String(m.id || m.uid));
+      } catch (err) {
+        notify(err?.message || 'Could not archive the member.', 'error');
+      }
+      return;
+    }
+    saveItem('members', { ...m, status: 'archived', archivedAt: new Date().toISOString() }, setMembers, { silent: true });
+  }, [saveItem, notify]);
+
+  const restoreMember = useCallback(async (m) => {
+    if (isFirebaseConfigured && db) {
+      try {
+        await restoreMemberAccount(String(m.id || m.uid));
+      } catch (err) {
+        notify(err?.message || 'Could not restore the member.', 'error');
+      }
+      return;
+    }
+    const { archivedAt: _archivedAt, ...rest } = m;
+    saveItem('members', { ...rest, status: 'active' }, setMembers, { silent: true });
+  }, [saveItem, notify]);
+
   const saveProject = useCallback((p, opts = {}) => {
     let updatedProject = p;
     if (p.status === 'done' && !p.completedAt) {
@@ -833,6 +862,8 @@ export function DataProvider({ children }) {
     isCloudConnected: isFirebaseConfigured && !!db,
     saveMember,
     deleteMember,
+    archiveMember,
+    restoreMember,
     saveProject,
     deleteProject,
     saveEvent,
@@ -880,7 +911,7 @@ export function DataProvider({ children }) {
     members, publicDirectory, projects, events, announcements, departments, eventTypes,
     applications, suggestions, meetings, settings, loading, error,
     currentUser, authLoading,
-    saveMember, deleteMember, saveProject, deleteProject, saveEvent, deleteEvent,
+    saveMember, deleteMember, archiveMember, restoreMember, saveProject, deleteProject, saveEvent, deleteEvent,
     saveAnnouncement, deleteAnnouncement, saveDepartment, deleteDepartment,
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
@@ -974,6 +1005,8 @@ export function DataProvider({ children }) {
  *
  * @property {(m: Member) => void} saveMember
  * @property {(m: Member) => void} deleteMember
+ * @property {(m: Member) => Promise<void>} archiveMember  Offboard to former members; in cloud mode also revokes claims + tokens.
+ * @property {(m: Member) => Promise<void>} restoreMember  Re-activate an archived member (approved claim only, never admin).
  * @property {(items: Member[]) => void} batchUpdateMembers
  * @property {(p: Project, opts?: {silent?: boolean}) => void} saveProject
  * @property {(p: Project) => void} deleteProject

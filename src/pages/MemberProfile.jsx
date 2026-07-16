@@ -18,28 +18,6 @@ import { useData } from '../context/DataContext';
 import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable, safeUrl } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
-const DEFAULT_ADMIN_FALLBACK = {
-  id: 'member-suadmin',
-  name: 'SU Administrator',
-  username: 'suadmin',
-  role: 'Executive Admin',
-  email: 'admin@studentunion.edu',
-  phone: '+44 20 7946 0921',
-  birthDate: '1998-05-15',
-  department: 'Executive',
-  city: 'London',
-  branch: 'Main Campus',
-  currentSchool: 'King\'s College London',
-  dreamUniversity: 'Oxford University',
-  major: 'Philosophy, Politics and Economics (PPE)',
-  skills: ['Leadership', 'Event Management', 'Governance', 'Budgeting'],
-  interests: ['Student Welfare', 'Public Speaking', 'Strategic Planning'],
-  socialLinks: {
-    linkedin: 'https://linkedin.com',
-    instagram: 'https://instagram.com'
-  }
-};
-
 export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
@@ -87,7 +65,6 @@ export default function MemberProfile() {
   };
 
   const isMyProfile = !memberId || memberId === 'profile' || memberId === 'me' || memberId === currentUser?.id || memberId === currentUser?.uid;
-  const currentAdmin = currentUser || DEFAULT_ADMIN_FALLBACK;
 
   // Breadcrumb source. Every link into a profile passes `state.from` describing
   // where the user came from, so the crumb reflects the real entry point rather
@@ -98,7 +75,7 @@ export default function MemberProfile() {
 
   const member = useMemo(() => {
     if (isMyProfile) {
-      if (!currentUser) return DEFAULT_ADMIN_FALLBACK;
+      if (!currentUser) return null;
       // ALWAYS extract info directly from database (members array)
       const dbMember = members.find(m => m && (
         m.id === currentUser.id ||
@@ -107,10 +84,12 @@ export default function MemberProfile() {
         (m.email && currentUser.email && m.email.toLowerCase() === currentUser.email.toLowerCase()) ||
         (m.username && currentUser.username && m.username.toLowerCase() === currentUser.username.toLowerCase())
       ));
-      return dbMember || currentUser || DEFAULT_ADMIN_FALLBACK;
+      return dbMember || currentUser;
     }
-    return members.find((m) => m && (m.id === memberId || m.username === memberId || m.uid === memberId)) || currentAdmin;
-  }, [members, memberId, isMyProfile, currentUser, currentAdmin]);
+    // Unknown ids fall through to the "member not found" screen — never to a
+    // fabricated placeholder profile.
+    return members.find((m) => m && (m.id === memberId || m.username === memberId || m.uid === memberId)) || null;
+  }, [members, memberId, isMyProfile, currentUser]);
 
   const canEdit = isMyProfile || currentUser?.isAdmin;
 
@@ -278,7 +257,7 @@ export default function MemberProfile() {
     const updatedMember = {
       ...member,
       ...editForm,
-      id: member.id || 'member-suadmin',
+      id: member.id,
       faculty: editForm.major, // Keep synchronized
       skills: skillsArray,
       interests: interestsArray,
@@ -287,6 +266,17 @@ export default function MemberProfile() {
         instagram: editForm.socialInstagram || ''
       }
     };
+
+    // reportsTo (who approves this member's proposals) is admin-managed org
+    // structure — the rules reject a non-admin write that touches it. Preserve
+    // the stored value byte-for-byte (including its absence) so a self-edit
+    // never trips that rule.
+    if (!currentUser?.isAdmin) {
+      delete updatedMember.reportsTo;
+      if (member && Object.prototype.hasOwnProperty.call(member, 'reportsTo')) {
+        updatedMember.reportsTo = member.reportsTo;
+      }
+    }
 
     setSaveError('');
     setSavingProfile(true);
@@ -926,12 +916,23 @@ export default function MemberProfile() {
                     </div>
                   </div>
 
-                  {/* Reports To Searchable Dropdown */}
+                  {/* Reports To Searchable Dropdown (admin-only: it decides who
+                      approves this member's proposals, so members can't pick
+                      their own manager — mirrors the firestore.rules block) */}
                   <div className="form-group" style={{ margin: 0 }}>
                     <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
                       Reports To (Manager / Lead)
                     </label>
-                    {selectedManager ? (
+                    {!currentUser?.isAdmin ? (
+                      <div style={{ padding: '12px 16px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', borderRadius: '12px' }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+                          {selectedManager ? selectedManager.name : 'None / Executive Leadership'}
+                        </div>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
+                          Set by an administrator.
+                        </span>
+                      </div>
+                    ) : selectedManager ? (
                       <div style={{
                         display: 'flex',
                         alignItems: 'center',

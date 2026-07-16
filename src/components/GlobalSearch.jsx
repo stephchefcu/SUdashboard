@@ -42,6 +42,8 @@ export default function GlobalSearch() {
         a === uid || a === currentUser?.uid || a === currentUser?.name || a === currentUser?.username || a === currentUser?.email));
 
     members.forEach((m) => {
+      // Former (archived) members are reachable via Team → Archive, not search.
+      if ((m?.status || '') === 'archived') return;
       if (m && (hit(m.name) || hit(m.role) || hit(m.department) || hit(m.email))) {
         out.push({ id: m.id, type: 'member', title: m.name, sub: [m.role, m.department].filter(Boolean).join(' · '), to: `/app/profile/${m.id}` });
       }

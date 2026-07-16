@@ -164,6 +164,34 @@ export async function rejectApplicationAccount(uid, reason) {
 }
 
 /**
+ * Archive a member (admin only) via Cloud Function: marks them a former member
+ * AND revokes their approved/admin claims + refresh tokens, so archiving is a
+ * real offboarding, not just a directory flag.
+ */
+export async function archiveMemberAccount(uid) {
+  if (!isFirebaseConfigured || !functions) {
+    throw new Error('Firebase is not configured.');
+  }
+  const fn = httpsCallable(functions, 'archiveMember');
+  const result = await fn({ uid });
+  return result.data;
+}
+
+/**
+ * Restore an archived member (admin only) via Cloud Function: re-activates the
+ * member doc and re-grants the `approved` claim (never `admin` — that requires
+ * an explicit re-promotion).
+ */
+export async function restoreMemberAccount(uid) {
+  if (!isFirebaseConfigured || !functions) {
+    throw new Error('Firebase is not configured.');
+  }
+  const fn = httpsCallable(functions, 'restoreMember');
+  const result = await fn({ uid });
+  return result.data;
+}
+
+/**
  * Promote an existing member to administrator via Cloud Function.
  */
 export async function promoteMemberToAdmin(targetUid) {
