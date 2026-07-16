@@ -66,14 +66,20 @@ export const isValidEmail = (email) =>
  * Minimum password length, shared by every place that creates or changes one
  * (registration, profile password change, and the auth error messages).
  *
- * This MUST stay >= the minimum length configured in the Firebase console's
- * Authentication → Password policy. The client is what tells the user the rule,
- * so if the server policy were stricter, a form would cheerfully accept a
- * password that Firebase then rejects with a raw error. Length is deliberately
- * the only rule: NIST SP 800-63B advises longer minimums over composition rules
- * (uppercase/symbol requirements), which mostly push people toward "Passw0rd!".
+ * ⚠️ This MUST equal `minPasswordLength` in the Firebase console's
+ * Authentication → Password policy (currently 9, enforcing). The server is the
+ * real enforcement point; this constant is only what the UI *tells* the user. If
+ * it drifts BELOW the server value, forms accept a password Firebase then
+ * refuses, and the error message contradicts itself ("must be at least 8" after
+ * the user typed 8) — an unescapable loop for the member.
+ *
+ * Verify the live policy at any time (read-only, public web API key):
+ *   curl "https://identitytoolkit.googleapis.com/v2/passwordPolicy?key=<VITE_FIREBASE_API_KEY>"
+ *
+ * Length is deliberately the only rule: NIST SP 800-63B advises longer minimums
+ * over composition rules (uppercase/symbol), which mostly yield "Passw0rd!".
  */
-export const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = 9;
 
 /**
  * Given a values object and a list of `{ key, label }` required fields, return
