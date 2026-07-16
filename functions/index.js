@@ -55,6 +55,57 @@ async function tgSend(chatId, text) {
   }
 }
 
+/* ---------------------------------------------------------------------------
+   Telegram account linking
+   ---------------------------------------------------------------------------
+   Telegram is the primary channel for this org (members are in Tashkent /
+   Bukhara / Andijan, where it's the default messenger) and, unlike email, it has
+   no spam filter. The constraint that shapes everything here: a bot CANNOT
+   initiate contact — the member must tap /start first. So every path below is
+   about getting a one-time deep link into the member's hands.
+   ------------------------------------------------------------------------- */
+
+// Self-service links are used immediately (the member is looking at the screen).
+const TELEGRAM_LINK_TTL_SELF_MS = 15 * 60 * 1000;          // 15 minutes
+// Links delivered by email or shared by an admin need time to be read/acted on;
+// 15 minutes would expire before the member ever opened the message.
+const TELEGRAM_LINK_TTL_DELIVERED_MS = 7 * 24 * 3600 * 1000; // 7 days
+
+// The bot's @username, resolved from the token via getMe and cached per warm
+// instance so we don't need a second config value that can drift from the token.
+let _botUsername = null;
+async function getBotUsername() {
+  if (_botUsername) return _botUsername;
+  const token = TELEGRAM_BOT_TOKEN.value();
+  if (!token) return null;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/getMe`);
+    if (!res.ok) return null;
+    const body = await res.json();
+    _botUsername = body?.result?.username || null;
+    return _botUsername;
+  } catch (err) {
+    console.warn("getBotUsername failed:", err);
+    return null;
+  }
+}
+
+/**
+ * Mint a one-time link code for `uid` and return the t.me deep link (or null if
+ * the bot username can't be resolved). Codes are single-use (the webhook deletes
+ * them) and expire at `expiresAt`.
+ */
+async function createTelegramLink(db, uid, ttlMs) {
+  const code = `su${crypto.randomBytes(12).toString("base64url")}`;
+  await db.collection("telegramLinks").doc(code).set({
+    uid: String(uid),
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    expiresAt: new Date(Date.now() + ttlMs).toISOString(),
+  });
+  const username = await getBotUsername();
+  return { code, url: username ? `https://t.me/${username}?start=${code}` : null };
+}
+
 /** Escape user-provided text before embedding it in an HTML email. */
 function escapeHtml(str) {
   return String(str || "").replace(/[&<>"']/g, (c) => (
@@ -87,6 +138,45 @@ function getTransporter() {
   return _transporter;
 }
 
+/**
+ * Build a DMARC-ALIGNED From header.
+ *
+ * We authenticate to smtp.gmail.com as MAIL_USER, so the From *address* must be
+ * that same mailbox. Sending as any other address (a custom domain, a "noreply@"
+ * that nobody owns) fails SPF/DKIM alignment and is filed as spam — or silently
+ * rewritten by Gmail. MAIL_FROM is therefore treated as a DISPLAY NAME ONLY; the
+ * address is always MAIL_USER. This makes the misconfiguration unrepresentable
+ * rather than relying on whoever edits .env to know the rule.
+ */
+function buildFrom() {
+  const user = process.env.MAIL_USER;
+  const raw = String(process.env.MAIL_FROM || "").trim();
+  // Accept either `Display Name <addr@x>` or a bare display name.
+  const m = raw.match(/^"?([^"<]*)"?\s*<[^>]*>$/);
+  const display = ((m ? m[1] : raw) || "Student Union Team").trim().replace(/"/g, "") || "Student Union Team";
+  return `"${display}" <${user}>`;
+}
+
+/**
+ * Derive a plain-text alternative from our HTML. Sending HTML-only is one of the
+ * oldest spam signals there is — every real mail client expects multipart with a
+ * text/plain part, and filters penalise its absence. Deliberately simple: our
+ * emails are built by emailShell(), not arbitrary HTML.
+ */
+function htmlToText(html) {
+  return String(html || "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, "$2 ($1)")
+    .replace(/<\/(p|tr|div|h[1-6]|table)>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, "\n\n")
+    .split("\n").map((l) => l.trim()).join("\n")
+    .trim();
+}
+
 async function sendEmail(to, subject, html) {
   if (!to) return;
   const transporter = getTransporter();
@@ -95,7 +185,20 @@ async function sendEmail(to, subject, html) {
     return;
   }
   try {
-    await transporter.sendMail({ from: process.env.MAIL_FROM || process.env.MAIL_USER, to, subject, html });
+    await transporter.sendMail({
+      from: buildFrom(),
+      to,
+      subject,
+      html,
+      // Multipart: text/plain alternative alongside the HTML (deliverability).
+      text: htmlToText(html),
+      headers: {
+        // Marks this as a transactional/internal message rather than a campaign,
+        // and gives filters the opt-out signal they now expect from bulk senders.
+        "List-Unsubscribe": `<mailto:${process.env.MAIL_USER}?subject=unsubscribe>`,
+        "Auto-Submitted": "auto-generated",
+      },
+    });
     console.log("Email sent to", to);
   } catch (err) {
     console.warn("sendEmail failed:", err);
@@ -331,6 +434,27 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] },
   // (a brand-new member can't link before approval, so it's usually a no-op).
   // Sent concurrently; a failed notification must never fail the approval.
   const chatId = safe.telegramChatId || existingSnap.data()?.telegramChatId;
+
+  // Embed a ready-to-tap Telegram link in the approval email. This is the single
+  // highest-leverage moment to get a member linked: it's the one message they're
+  // guaranteed to be waiting for, and Telegram is the only channel that reaches
+  // them reliably afterwards. Without this, linking is discoverable ONLY from
+  // inside the app — which they have to already be using. Best-effort: never let
+  // a link failure block the approval.
+  let linkUrl = null;
+  if (!chatId) {
+    try {
+      ({ url: linkUrl } = await createTelegramLink(db, uid, TELEGRAM_LINK_TTL_DELIVERED_MS));
+    } catch (err) {
+      console.warn("approveMember: could not mint a Telegram link:", err);
+    }
+  }
+  const telegramBlock = linkUrl
+    ? `<p style="margin:0 0 12px;">📣 <strong>Turn on notifications</strong> — tap the button below and press <strong>Start</strong> in Telegram. `
+      + `This is how you'll hear about meetings, deadlines and events (the link works for 7 days):</p>`
+      + `<p style="margin:0 0 16px;"><a href="${linkUrl}" style="color:#9c1b2f;font-weight:700;">Connect Telegram →</a></p>`
+    : `<p style="margin:0;">Tip: once you're in, open your profile and <strong>Connect Telegram</strong> to get instant notifications.</p>`;
+
   await Promise.allSettled([
     sendEmail(
       memberData.email,
@@ -339,7 +463,7 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] },
         heading: `Welcome, ${escapeHtml(memberData.name) || "there"}! 🎉`,
         bodyHtml: `<p style="margin:0 0 12px;">Good news — your registration has been <strong>approved</strong> and your account is now active.</p>`
           + `<p style="margin:0 0 12px;">Sign in with your email <strong>${escapeHtml(memberData.email)}</strong> and the password you chose when registering.</p>`
-          + `<p style="margin:0;">Tip: once you're in, open your profile and <strong>Connect Telegram</strong> to get instant notifications.</p>`,
+          + telegramBlock,
         ctaText: "Sign in to the dashboard",
         ctaUrl: SITE_URL,
       }),
@@ -613,20 +737,54 @@ exports.restoreMember = onCall(async (request) => {
  * deep-link payload. The member opens t.me/<bot>?start=<code>; the webhook then
  * ties their Telegram chat to their account.
  */
-exports.telegramLinkCode = onCall(async (request) => {
+exports.telegramLinkCode = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "You must be signed in to link Telegram.");
   }
-  const uid = request.auth.uid;
-  // Cryptographically random, single-use, and expired by the webhook after
-  // 15 minutes (see TELEGRAM_LINK_TTL_MS).
-  const code = `su${crypto.randomBytes(12).toString("base64url")}`;
   const db = admin.firestore();
-  await db.collection("telegramLinks").doc(code).set({
-    uid,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
-  });
+  const { code } = await createTelegramLink(db, request.auth.uid, TELEGRAM_LINK_TTL_SELF_MS);
   return { code };
+});
+
+/**
+ * Mint a Telegram link for ANOTHER member (admin only).
+ *
+ * Why this exists: self-service linking requires being signed in, so the members
+ * who never sign in can never get linked — precisely the ones we need to reach.
+ * That's a closed loop, and this is the way out: an admin generates the link and
+ * hands it to the member through a channel they already use (the union's own
+ * Telegram group), and the member taps Start. No login required.
+ *
+ * The link binds whoever taps it to `targetUid`'s notifications, so it must go
+ * to the right person — it is not a privilege escalation (admins can already
+ * read everything) but it IS a mis-delivery risk, hence the 7-day cap and
+ * single use. Audited.
+ */
+exports.adminTelegramLinkCode = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
+  if (!request.auth || !request.auth.token.admin) {
+    throw new HttpsError("permission-denied", "Only administrators can generate a link for another member.");
+  }
+  const { targetUid } = request.data || {};
+  if (!targetUid) {
+    throw new HttpsError("invalid-argument", "targetUid is required.");
+  }
+
+  const db = admin.firestore();
+  const snap = await db.collection("members").doc(String(targetUid)).get();
+  if (!snap.exists) {
+    throw new HttpsError("not-found", "Member not found.");
+  }
+  const m = snap.data() || {};
+  if (isArchivedMember(m)) {
+    throw new HttpsError("failed-precondition", "That member is archived.");
+  }
+
+  const { url } = await createTelegramLink(db, targetUid, TELEGRAM_LINK_TTL_DELIVERED_MS);
+  if (!url) {
+    throw new HttpsError("failed-precondition", "The Telegram bot is not configured.");
+  }
+  await writeAudit(db, request, "telegram_link_generated", { uid: String(targetUid), name: m.name });
+  return { url, name: m.name || "", expiresInDays: 7 };
 });
 
 /**
@@ -656,12 +814,16 @@ exports.telegramWebhook = onRequest(
         if (code) {
           const linkRef = db.collection("telegramLinks").doc(code);
           const linkSnap = await linkRef.get();
-          // Codes are single-use AND short-lived: a leaked/forwarded link can't
-          // bind someone's account days later.
-          const TELEGRAM_LINK_TTL_MS = 15 * 60 * 1000;
-          const createdAt = linkSnap.exists ? linkSnap.data().createdAt : null;
-          const ageMs = createdAt && createdAt.toMillis ? Date.now() - createdAt.toMillis() : 0;
-          if (linkSnap.exists && ageMs > TELEGRAM_LINK_TTL_MS) {
+          // Codes are single-use AND time-limited: a forwarded link must not
+          // bind someone's account indefinitely. The lifetime is set by the
+          // issuer (short for self-service, longer for a link delivered by email
+          // or an admin), so honour the stored expiresAt. Legacy docs written
+          // before expiresAt existed fall back to createdAt + 15 minutes.
+          const link = linkSnap.exists ? linkSnap.data() : null;
+          const expiresAtMs = link?.expiresAt
+            ? Date.parse(link.expiresAt)
+            : (link?.createdAt?.toMillis ? link.createdAt.toMillis() + TELEGRAM_LINK_TTL_SELF_MS : 0);
+          if (linkSnap.exists && Date.now() > expiresAtMs) {
             await linkRef.delete().catch(() => {});
             await tgSend(chatId, "This link has expired. Open the Student Union dashboard → your profile → <b>Connect Telegram</b> to get a fresh link.");
           } else if (linkSnap.exists) {
@@ -843,6 +1005,12 @@ exports.weeklyDigest = onSchedule(
     // with parse_mode "HTML"; only our own <b> tags survive sanitisation.
     const tgList = (items, render) => items.map((it) => `• ${render(it)}`).join("\n");
 
+    // Active projects nobody has picked up — the concrete "here's a way in" hook
+    // for a member with nothing of their own this week.
+    const unownedProjects = projects.filter((p) =>
+      ["todo", "in-progress"].includes((p.status || "").toLowerCase()) &&
+      !(Array.isArray(p.assignedMembers) && p.assignedMembers.length > 0));
+
     let sent = 0;
     await Promise.allSettled(members.map(async (m) => {
       if (!m.telegramChatId || isArchivedMember(m)) return;
@@ -853,14 +1021,22 @@ exports.weeklyDigest = onSchedule(
         !["archived", "done"].includes((p.status || "").toLowerCase()) &&
         Array.isArray(p.assignedMembers) && p.assignedMembers.some((a) => ids.includes(a)));
 
-      // Only message members who have something of their OWN this week (a meeting
-      // or a deadline). Community events are still listed for context below, but
-      // don't by themselves trigger a digest to everyone.
-      if (myMeetings.length === 0 && myDeadlines.length === 0) return;
+      const hasPersonal = myMeetings.length > 0 || myDeadlines.length > 0;
+
+      // This used to `return` unless the member had a meeting or a deadline,
+      // which inverted the whole point of a digest: members with nothing
+      // assigned — exactly the ones drifting away — were the only ones
+      // guaranteed to hear nothing, so disengagement fed itself. Everyone now
+      // gets the community view and a way back in. We still stay silent when
+      // there is genuinely nothing to report, because a hollow "nothing is
+      // happening" message is worse than quiet.
+      if (!hasPersonal && events.length === 0 && unownedProjects.length === 0) return;
 
       const sections = [
         `Hi ${escapeHtml(m.name) || "there"} 👋`,
-        `Here's your week ahead at the Student Union.`,
+        hasPersonal
+          ? `Here's your week ahead at the Student Union.`
+          : `Here's what's happening at the Student Union this week.`,
       ];
       if (myMeetings.length) {
         sections.push(`<b>Your meetings</b>\n` + tgList(myMeetings, (mt) => `${escapeHtml(mt.title)} — ${escapeHtml(mt.date)}${mt.startTime ? " " + escapeHtml(mt.startTime) : ""}`));
@@ -870,6 +1046,13 @@ exports.weeklyDigest = onSchedule(
       }
       if (events.length) {
         sections.push(`<b>Upcoming events</b>\n` + tgList(events.slice(0, 6), (e) => `${escapeHtml(e.title)} — ${escapeHtml(e.date)}${e.location ? " · " + escapeHtml(e.location) : ""}`));
+      }
+      // Only pitch open work to members who have none of their own — someone
+      // already loaded up doesn't need recruiting.
+      if (!hasPersonal && unownedProjects.length) {
+        sections.push(`<b>Projects looking for people</b>\n`
+          + tgList(unownedProjects.slice(0, 5), (p) => `${escapeHtml(p.title)}${p.dueDate ? ` — due ${escapeHtml(p.dueDate)}` : ""}`)
+          + `\n\nSee something you'd like to work on? Open the dashboard and add yourself.`);
       }
       sections.push(`Open the dashboard: ${SITE_URL}`);
 

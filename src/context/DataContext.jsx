@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
-import { notifyTelegram, connectTelegram as connectTelegramFn } from '../firebase/telegram';
+import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn } from '../firebase/telegram';
 import { useNotify } from './NotificationContext';
 import {
   collection,
@@ -219,6 +219,8 @@ export function DataProvider({ children }) {
   const getMinPasswordLength = useCallback(() => getMinPasswordLengthFn(), []);
   const changeMemberEmail = useCallback((uid, email) => changeMemberEmailAccount(uid, email), []);
   const connectTelegram = useCallback(() => connectTelegramFn(), []);
+  // Admin-only: a link an admin can hand to a member who never signs in.
+  const adminTelegramLink = useCallback((targetUid) => adminTelegramLinkFn(targetUid), []);
 
   const register = useCallback(async (emailOrData, passwordArg, nameArg, additionalData = {}) => {
     let email, password, name, data;
@@ -930,6 +932,7 @@ export function DataProvider({ children }) {
     getMinPasswordLength,
     changeMemberEmail,
     connectTelegram,
+    adminTelegramLink,
   }), [
     members, publicDirectory, projects, events, announcements, departments, eventTypes,
     applications, suggestions, meetings, settings, loading, error,
@@ -942,7 +945,7 @@ export function DataProvider({ children }) {
     subscribeNotificationState, saveNotificationState, subscribeAuditLog,
     batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
-    checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram,
+    checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink,
   ]);
 
   return (
@@ -1073,6 +1076,7 @@ export function DataProvider({ children }) {
  * @property {() => Promise<?number>} getMinPasswordLength  Live minimum length for form labels; null when unknown.
  * @property {(uid: string, email: string) => Promise<Object>} changeMemberEmail
  * @property {() => Promise<Object>} connectTelegram
+ * @property {(targetUid: string) => Promise<{url:string,name:string,expiresInDays:number}>} adminTelegramLink  Admin-only: a 7-day link to hand to a member who never signs in.
  */
 
 /**

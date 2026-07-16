@@ -21,6 +21,24 @@ export async function connectTelegram() {
 }
 
 /**
+ * Admin-only: get a Telegram deep link for ANOTHER member, to hand to them
+ * directly (e.g. in the union's Telegram group). Self-service linking requires
+ * the member to sign in, which the disengaged never do — this is the way out of
+ * that loop. The link is single-use and valid for 7 days.
+ *
+ * The bot username is resolved server-side from the token, so unlike
+ * connectTelegram() this doesn't depend on VITE_TELEGRAM_BOT_USERNAME.
+ */
+export async function adminTelegramLink(targetUid) {
+  if (!isFirebaseConfigured || !functions) {
+    throw new Error('Firebase is not configured.');
+  }
+  const fn = httpsCallable(functions, 'adminTelegramLinkCode');
+  const { data } = await fn({ targetUid });
+  return data; // { url, name, expiresInDays }
+}
+
+/**
  * Fire-and-forget targeted Telegram notification. Never blocks the UI or throws
  * — a failed/unconfigured notification must not break the underlying action.
  *   payload: { text, recipientIds?: string[], audience?: 'admins' | 'all' }

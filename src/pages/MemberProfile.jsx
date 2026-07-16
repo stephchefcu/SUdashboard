@@ -22,9 +22,13 @@ export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { members = [], currentUser, saveMember, settings, departments = [], changePassword, checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram } = useData();
+  const { members = [], currentUser, saveMember, settings, departments = [], changePassword, checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink } = useData();
   const [tgMsg, setTgMsg] = useState('');
   const [tgBusy, setTgBusy] = useState(false);
+  // Admin-generated invite link for a member who hasn't linked Telegram.
+  const [inviteLink, setInviteLink] = useState('');
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteErr, setInviteErr] = useState('');
 
   // Admin-only email change (email is the Auth sign-in identity, changed via a
   // Cloud Function that updates Auth + the member doc together).
@@ -44,6 +48,24 @@ export default function MemberProfile() {
       setTgMsg(err.message || 'Could not start Telegram linking.');
     } finally {
       setTgBusy(false);
+    }
+  };
+
+  // Generate a Telegram invite link for THIS member so an admin can send it to
+  // them directly (the union's Telegram group, a DM, wherever they actually
+  // are). Members who never sign in can't generate one themselves, which is
+  // exactly why they never get notifications and never come back.
+  const handleGenerateInvite = async () => {
+    setInviteErr('');
+    setInviteBusy(true);
+    try {
+      const { url } = await adminTelegramLink(member.id);
+      setInviteLink(url);
+      try { await navigator.clipboard.writeText(url); } catch { /* clipboard blocked — the link is shown below anyway */ }
+    } catch (err) {
+      setInviteErr(err?.message || 'Could not generate a Telegram link.');
+    } finally {
+      setInviteBusy(false);
     }
   };
 
@@ -465,10 +487,39 @@ export default function MemberProfile() {
                 {member.telegramChatId ? '✓ Telegram Connected' : (tgBusy ? 'Connecting…' : 'Connect Telegram')}
               </button>
             )}
+            {/* Admin viewing someone else who isn't reachable on Telegram yet.
+                They can't link themselves without signing in — so hand them a link. */}
+            {!isMyProfile && currentUser?.isAdmin && !member.telegramChatId && (
+              <button
+                onClick={handleGenerateInvite}
+                disabled={inviteBusy}
+                title="Generate a Telegram link to send this member directly"
+                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: 'rgba(34,158,217,0.14)', color: '#ffffff', border: '1.5px solid #229ED9', fontWeight: 700, cursor: inviteBusy ? 'not-allowed' : 'pointer' }}
+              >
+                {inviteBusy ? 'Generating…' : 'Get Telegram invite link'}
+              </button>
+            )}
+            {!isMyProfile && currentUser?.isAdmin && member.telegramChatId && (
+              <span style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: 'rgba(34,158,217,0.9)', color: '#ffffff', border: '1.5px solid #229ED9', fontWeight: 700 }}>
+                ✓ Telegram Connected
+              </span>
+            )}
           </div>
           {isMyProfile && tgMsg && (
             <div style={{ marginTop: '10px', fontSize: '0.82rem', color: '#ffffff', background: 'rgba(0,0,0,0.18)', padding: '8px 12px', borderRadius: '8px', display: 'inline-block' }}>
               {tgMsg}
+            </div>
+          )}
+          {!isMyProfile && inviteErr && (
+            <div style={{ marginTop: '10px', fontSize: '0.82rem', color: '#ffffff', background: 'rgba(0,0,0,0.28)', padding: '8px 12px', borderRadius: '8px', display: 'inline-block' }}>
+              {inviteErr}
+            </div>
+          )}
+          {!isMyProfile && inviteLink && (
+            <div style={{ marginTop: '10px', fontSize: '0.8rem', color: '#ffffff', background: 'rgba(0,0,0,0.28)', padding: '10px 12px', borderRadius: '8px', maxWidth: '520px' }}>
+              <div style={{ fontWeight: 700, marginBottom: '4px' }}>Copied — send this to {member.name?.split(' ')[0] || 'them'} (valid 7 days, single use):</div>
+              <code style={{ wordBreak: 'break-all', fontSize: '0.75rem', opacity: 0.95 }}>{inviteLink}</code>
+              <div style={{ marginTop: '6px', opacity: 0.8 }}>They tap it and press <strong>Start</strong> — no sign-in needed. Make sure it goes to the right person.</div>
             </div>
           )}
         </div>
