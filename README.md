@@ -14,7 +14,7 @@ registration/approval workflow, and Telegram + email notifications.
 | ---------------- | -------------------------------------------------------------- |
 | Frontend         | React 19, Vite, `react-router-dom` v7, `react-icons`           |
 | Backend          | Firebase — Firestore, Auth, Cloud Functions (v2), Hosting      |
-| Abuse protection | Firebase App Check (reCAPTCHA v3)                              |
+| Abuse protection | Firebase App Check (reCAPTCHA v3) — **monitoring only, not enforced** |
 | Notifications    | Telegram bot (per-member DMs) + transactional email (Gmail SMTP via nodemailer) |
 | Error tracking   | Sentry (`@sentry/react`)                                       |
 | Tests / lint     | Vitest, `@firebase/rules-unit-testing`, Oxlint                 |
@@ -123,10 +123,14 @@ npm run test:rules # Firestore security-rules tests via the emulator (needs JDK 
 ## Cloud Functions (`functions/`)
 
 - **Auth/admin:** `approveMember`, `rejectApplication`, `promoteToAdmin`, `changeMemberEmail`
+- **Member lifecycle:** `archiveMember` / `restoreMember` (reversible offboarding —
+  archiving also revokes claims and disables the Auth account), `deleteMember`
+  (permanent; revokes access *before* deleting the doc). Member docs are **not**
+  client-deletable — see [CLAUDE.md](CLAUDE.md).
 - **Telegram:** `telegramLinkCode`, `telegramWebhook`, `notifyTelegram`, `notifyNewRegistration`
 - **Scheduled:** `syncDirectory` (mirror members → public directory, every 5 min),
-  `archiveCompletedProjects` (hourly), `weeklyDigest` (Mon 08:00 Tashkent),
-  `sendReminders` (24h-before meeting reminders)
+  `archiveCompletedProjects` (every 15 min), `weeklyDigest` (Mon 08:00 Tashkent),
+  `sendReminders` (hourly; 24h-before meeting reminders)
 
 Email is reserved for approvals; everything else goes through the Telegram bot.
 

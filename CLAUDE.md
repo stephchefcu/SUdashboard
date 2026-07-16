@@ -1,0 +1,142 @@
+# CLAUDE.md
+
+Architecture, stack, structure and commands are in **[README.md](README.md)** — read it
+first and don't duplicate it here. This file covers what the README can't: the
+invariants that are load-bearing for security, *why* they're shaped the way they are,
+and the traps that have already bitten.
+
+---
+
+## Security invariants — do not "simplify" these away
+
+Each of these exists because the obvious-looking alternative was broken. They are
+enforced in `firestore.rules` + `functions/index.js` and covered by
+`test/firestore.rules.test.js` (run in CI). **A rules change without a test is not done.**
+
+1. **Privilege comes only from custom claims.**
+   `isAdmin` / `role` on a member doc are *editable UI mirrors* and must never be
+   trusted. Authorization derives from `request.auth.token.admin` / `.approved` in
+   rules, and from `authState.isAdmin` (the claim) in `DataContext`. Never re-derive
+   admin from document fields.
+
+2. **`isApproved()` checks the member doc, not just the claim.**
+   Revoking a custom claim does **not** invalidate an ID token the client already
+   holds (~1h lifetime), and rules read claims straight from that token. Without the
+   `isArchived()` doc check, a member archived mid-session keeps full access —
+   including member PII — until their token happens to expire. The `get()` path is
+   constant (always the caller's own doc), so it is cached per request evaluation:
+   one billed read, not one per document scanned.
+
+3. **A missing member doc is deliberately NOT treated as archived.**
+   Script-seeded admins can hold a claim without (or before) a member doc; failing
+   closed there would lock them out of every collection at once. Pinned by the tests
+   `claim but NO doc keeps access` and `NO member doc can still propose`. If you make
+   this fail closed, you will lock out the master admins.
+
+4. **Members are not client-deletable — `allow delete: if false`, admins included.**
+   Deletion goes through the `deleteMember` callable, which revokes claims, disables
+   and deletes the Auth account **before** removing the doc. The reverse order strands
+   a live `approved` claim with no member doc, which per (3) reads as "not archived" —
+   i.e. full access forever. Do not re-open this rule for convenience.
+
+5. **`proposedTo` is pinned server-side to the proposer's own `reportsTo`.**
+   Set at create (`isOwnProposalCreate`) and immutable while `proposed`. Otherwise a
+   member routes their own proposal to themselves and approves it instantly, bypassing
+   the whole approval workflow. `reportsTo` is admin-managed for the same reason —
+   members must not pick their own approver.
+
+6. **Never hardcode a password minimum.**
+   The rule lives in the Firebase console (Authentication → Password policy). The
+   client reads it at runtime via `checkPasswordPolicy()` / `getMinPasswordLength()`
+   in `src/firebase/auth.js`. A hardcoded copy drifted from the server within minutes
+   and produced an unescapable error ("must be at least 8" after the user typed 8).
+   Check the live policy any time (read-only, public key):
+   ```bash
+   curl "https://identitytoolkit.googleapis.com/v2/passwordPolicy?key=<VITE_FIREBASE_API_KEY>"
+   ```
+
+7. **Archived members are excluded everywhere**, not just the Team page: `syncDirectory`,
+   `weeklyDigest`, `sendReminders`, `notifyTelegram`, `notifyNewRegistration`, global
+   search, dashboard staffing counts, analytics. Archive = former member = invisible
+   and unreachable.
+
+8. **No PII in `localStorage`.** `setLocal()` is a deliberate no-op in cloud mode —
+   member email/phone/birthDate/telegram must not be cached client-side.
+
+### Offboarding model
+
+| Path | Access revoked | Reversible |
+|---|---|---|
+| **Archive** (`archiveMember`) | Immediately — rules check the doc; Auth account disabled | ✅ `restoreMember` |
+| **Delete** (`deleteMember`) | Immediately — revoked *before* the doc is removed | ❌ Auth account deleted, email freed |
+
+`restoreMember` re-grants `approved` but **never** `admin` — re-promotion must go
+through `promoteToAdmin` explicitly.
+
+---
+
+## App Check — deliberately NOT enforced
+
+App Check runs in **monitoring mode only**. Do not enforce it without checking metrics
+first: as of 2026-07-16 the Firestore metrics showed **92% verified / 8% invalid
+(~11K requests/week)**, so enforcing would reject roughly 1 in 12 requests from real
+members — most likely those running ad blockers, which block `google.com/recaptcha`
+and cannot be fixed from our side. For an internal tool where every user is already an
+authenticated, approved member, App Check buys little and risks a full outage.
+
+🚨 **`telegramWebhook` must never have App Check.** It's an `onRequest` called by
+Telegram's servers, not a browser; it's protected by its secret header (fail-closed).
+
+---
+
+## Deploy
+
+- **CI *does* auto-deploy hosting** on push to `main` (verified). **Rules and Functions
+  are manual.**
+- **Don't misread the deploy job.** It has two mutually-exclusive steps: `Deploy to
+  Firebase Hosting` and a `Service account not configured` warning that runs *only when
+  the secret is missing*. Seeing that name in a log tail does **not** mean the deploy
+  skipped — in `gh run watch`/`--log`, `✓` = ran, `-` = skipped. Check conclusions:
+  ```bash
+  gh api repos/stephchefcu/SUdashboard/actions/runs/<id>/jobs \
+    --jq '.jobs[]|select(.name=="deploy")|[.steps[]|{name,conclusion}]'
+  ```
+- **Deploy rules only after CI's rules tests pass** — they can't run locally without
+  JDK 21+, and CI is the only validation. Compile-check first:
+  `npx firebase-tools deploy --only firestore:rules --dry-run`
+- **Split full-stack deploys** — a combined `hosting,firestore:rules,functions` once
+  aborted on a transient Secret Manager error. Do `--only "hosting,firestore:rules"`
+  then `--only functions`.
+- Deploying is outward-facing and reaches production — confirm with the user first.
+
+## Testing
+
+```bash
+npm test            # unit (helpers, orgChart, permissions)
+npm run test:rules  # Firestore rules — needs JDK 21+, usually CI-only
+```
+
+`npm run test:rules` fails locally on this machine (JDK < 21); CI runs it and the
+deploy job depends on it, so a rules regression blocks the release.
+
+## Project rules
+
+- **Production:** https://su-dashboard-e7250.web.app
+- **Extract data from the database**, not hardcoded lists — users, profiles, and
+  dropdown options (branch, city, department) come from `members` / `departments` /
+  `settings`, never from a local default array, unless explicitly asked otherwise.
+- Commit and push straight to `main` (no feature-branch PRs).
+
+## Gotchas
+
+- **Local/offline mode** (`isFirebaseConfigured === false`, i.e. no `VITE_FIREBASE_API_KEY`):
+  registering `admin@su.edu` bootstraps an admin. The session is **memory-only** — any
+  full page reload logs you out, so navigate in-app (React Router) when testing. Archive
+  /restore fall back to a doc-only status flip here (no Cloud Function, no self-archive
+  guard), so local mode exercises the UI, not the revocation chain.
+- **The registration form's native `required` attributes block React's `onSubmit`** —
+  when driving it programmatically, set `form.noValidate = true` or validation never
+  runs and the form silently appears to pass.
+- **Legacy data tolerance:** `assignedMembers` / `createdBy` may hold a name, username or
+  email instead of a member id (see `src/utils/permissions.js`). Rules can only match
+  uid/email, so a member assigned purely *by name* has UI access but not rules access.
