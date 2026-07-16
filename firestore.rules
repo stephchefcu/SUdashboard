@@ -27,20 +27,33 @@ service cloud.firestore {
     // token, so a member archived mid-session would otherwise keep full access
     // (member PII included) until it happened to expire. Checking their member
     // doc makes revocation bite on the very next request instead.
-    //
-    // Cost: the get() path is constant — always the CALLER'S OWN doc — so it is
-    // cached for the whole request evaluation. A listener scanning 50 member docs
-    // pays one extra read, not fifty.
     function isApproved() {
       return isAuthenticated() && request.auth.token.approved == true && !isArchived(request.auth.uid);
+    }
+    // The caller's own member doc, or null when they have none. Every rule that
+    // needs it goes through here so the path stays constant (always the CALLER'S
+    // OWN doc) and Firestore's per-request cache collapses the repeats into a
+    // single billed read — a listener scanning 50 member docs pays 1 extra read,
+    // not 50, and isApproved()+isOwnProposalCreate() together still pay 1.
+    // Uses get() alone (not exists()+get()) so it is unambiguously one read.
+    function memberDoc(uid) {
+      return get(/databases/$(database)/documents/members/$(uid));
     }
     // True only when the member doc exists AND is archived. A MISSING doc is
     // deliberately not treated as archived: admins seeded by script may hold the
     // claim without (or before) a member doc, and failing closed here would lock
-    // them out of every collection at once.
+    // them out of every collection at once. (get() returns null for a missing
+    // doc; && short-circuits, so .data is never touched on null.)
     function isArchived(uid) {
-      return exists(/databases/$(database)/documents/members/$(uid))
-        && get(/databases/$(database)/documents/members/$(uid)).data.get('status', '') == 'archived';
+      let m = memberDoc(uid);
+      return m != null && m.data.get('status', '') == 'archived';
+    }
+    // The caller's manager, or null when they have no member doc / no manager.
+    // Guarded so a missing doc yields null (admin-only approval) rather than
+    // erroring the whole rule.
+    function myManager() {
+      let m = memberDoc(request.auth.uid);
+      return m != null ? m.data.get('reportsTo', null) : null;
     }
     // A "party" to a project / event / meeting: the person who created or
     // proposed it, the manager it was routed to for approval (proposedTo), the
@@ -75,7 +88,7 @@ service cloud.firestore {
     // self-approval via isAllowedPartyUpdate) or to any colluding member.
     // A null/absent reportsTo means only an admin can approve — safe default.
     function isOwnProposalCreate() {
-      let mgr = get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('reportsTo', null);
+      let mgr = myManager();
       return isApproved()
         && request.resource.data.get('status', '') == 'proposed'
         && request.resource.data.get('proposedBy', '') == request.auth.uid
@@ -130,7 +143,10 @@ service cloud.firestore {
       //  - status/archivedAt (an archived ex-member could un-archive themselves)
       //  - reportsTo         (decides who approves their proposals — admin-managed
       //                       org structure, see isOwnProposalCreate)
-      allow update: if isAdmin() || (isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role', 'status', 'archivedAt', 'reportsTo']));
+      // isApproved() (not just isOwner) so an ARCHIVED former member holding a
+      // still-valid ID token can't keep editing their own record: owning the doc
+      // is not the same as being entitled to write it.
+      allow update: if isAdmin() || (isApproved() && isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role', 'status', 'archivedAt', 'reportsTo']));
       // Deletion goes through the admin-only deleteMember Cloud Function, which
       // revokes the member's claims + Auth account BEFORE removing the doc. A
       // direct client delete would strand a live `approved` claim with no member
@@ -173,9 +189,10 @@ service cloud.firestore {
 
     // Per-user notification read/cleared state (the notification bell's read
     // receipts), keyed by the member's own uid. Private to that member — nobody
-    // else, admins included, needs to read or write it.
+    // else, admins included, needs to read or write it. Approved-only, so a
+    // former member's lingering token can't keep writing here either.
     match /notificationState/{uid} {
-      allow read, write: if isOwner(uid);
+      allow read, write: if isApproved() && isOwner(uid);
     }
 
     // Append-only admin audit trail (approvals, rejections, promotions, email
@@ -263,9 +280,11 @@ service cloud.firestore {
 
       // Read receipts: each member writes a doc keyed by their own uid when they
       // view the announcement. Admins read the set to show "seen by X / Y".
+      // Approved-only: an archived member can't read announcements, so they must
+      // not be able to stamp receipts against them either.
       match /reads/{uid} {
         allow read: if isAdmin();
-        allow create, update: if isOwner(uid);
+        allow create, update: if isApproved() && isOwner(uid);
         allow delete: if false;
       }
     }

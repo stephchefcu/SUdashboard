@@ -161,18 +161,37 @@ export default function Team() {
     resetForm();
   };
 
-  const handleDelete = () => {
-    if (!deleteConfirm) return;
-    delMemberCtx(deleteConfirm);
-    setDeleteConfirm(null);
+  // These now go through Cloud Functions (revoke-then-delete / revoke-then-
+  // archive), so they take a round-trip. Await them and keep a busy flag: the
+  // dialog must not close before the delete lands, and a double-click must not
+  // fire the callable twice.
+  const [memberBusy, setMemberBusy] = useState(false);
+
+  const handleDelete = async () => {
+    if (!deleteConfirm || memberBusy) return;
+    setMemberBusy(true);
+    try {
+      await delMemberCtx(deleteConfirm);
+      setDeleteConfirm(null);
+    } finally {
+      setMemberBusy(false);
+    }
   };
 
   // Archiving moves a member into the "former members" directory without
   // deleting their record (reversible). In cloud mode this goes through the
   // admin-only archiveMember Cloud Function, which ALSO revokes the member's
-  // access (claims + refresh tokens) — a former employee can no longer log in.
-  const handleArchiveMember = (m) => { archiveMemberCtx(m); };
-  const handleRestoreMember = (m) => { restoreMemberCtx(m); };
+  // access (claims + Auth account) — a former member can no longer log in.
+  const handleArchiveMember = async (m) => {
+    if (memberBusy) return;
+    setMemberBusy(true);
+    try { await archiveMemberCtx(m); } finally { setMemberBusy(false); }
+  };
+  const handleRestoreMember = async (m) => {
+    if (memberBusy) return;
+    setMemberBusy(true);
+    try { await restoreMemberCtx(m); } finally { setMemberBusy(false); }
+  };
 
   // Reassign `dragged`'s manager to `targetId` (null = make top-level). Cycle-
   // safe — refuses to make someone report to one of their own reports, which
@@ -542,8 +561,10 @@ export default function Team() {
             archive — use <strong>Archive</strong> instead.
           </p>
           <div className="form-actions" style={{ justifyContent: 'center' }}>
-            <button className="btn-secondary" onClick={() => setDeleteConfirm(null)}>Cancel</button>
-            <button className="btn-danger" onClick={handleDelete}>Delete</button>
+            <button className="btn-secondary" onClick={() => setDeleteConfirm(null)} disabled={memberBusy}>Cancel</button>
+            <button className="btn-danger" onClick={handleDelete} disabled={memberBusy}>
+              {memberBusy ? 'Deleting…' : 'Delete'}
+            </button>
           </div>
         </div>
       </Modal>

@@ -121,6 +121,27 @@ describe('archived members lose access despite a still-valid approved claim', ()
   it('an ARCHIVED member cannot un-archive themselves', async () => {
     await assertFails(updateDoc(doc(approved('gone'), 'members/gone'), { status: 'active' }));
   });
+  // Owning the doc is not the same as being entitled to write it: a former
+  // member's still-valid token must not keep editing their own record.
+  it('an ARCHIVED member cannot edit their OWN profile fields', async () => {
+    await assertFails(updateDoc(doc(approved('gone'), 'members/gone'), { name: 'Still Here' }));
+    await assertFails(updateDoc(doc(approved('gone'), 'members/gone'), { phone: '+000' }));
+  });
+  it('an ACTIVE member CAN still edit their own profile fields', async () => {
+    await assertSucceeds(updateDoc(doc(approved('active1'), 'members/active1'), { name: 'Renamed' }));
+  });
+  it('an ARCHIVED member cannot write their own notificationState', async () => {
+    await assertFails(setDoc(doc(approved('gone'), 'notificationState/gone'), { readIds: ['x'] }));
+  });
+  it('an ACTIVE member CAN write their own notificationState', async () => {
+    await assertSucceeds(setDoc(doc(approved('active1'), 'notificationState/active1'), { readIds: ['x'] }));
+  });
+  it('an ARCHIVED member cannot stamp an announcement read receipt', async () => {
+    await assertFails(setDoc(doc(approved('gone'), 'announcements/a9/reads/gone'), { uid: 'gone' }));
+  });
+  it('an ACTIVE member CAN stamp an announcement read receipt', async () => {
+    await assertSucceeds(setDoc(doc(approved('active1'), 'announcements/a9/reads/active1'), { uid: 'active1' }));
+  });
   it('an ARCHIVED member holding a stale ADMIN claim is still locked out', async () => {
     await assertFails(getDoc(doc(admin('gone'), 'members/active1')));
     await assertFails(getDoc(doc(admin('gone'), 'auditLog/whatever')));
@@ -155,6 +176,11 @@ describe('projects — tightened update', () => {
   });
   it('a member with no manager can create a PROPOSAL routed to nobody (admin-only approval)', async () => {
     await assertSucceeds(setDoc(doc(approved('orphan'), 'projects/p2b'), { id: 'p2b', title: 'New', status: 'proposed', proposedBy: 'orphan', createdBy: 'orphan', proposedTo: null }));
+  });
+  // myManager() is exists-guarded: a caller with no member doc at all must fall
+  // back to null (admin-only approval), not error the rule into a denial.
+  it('a member with NO member doc can still propose (routed to admins)', async () => {
+    await assertSucceeds(setDoc(doc(approved('ghostie'), 'projects/p2e'), { id: 'p2e', title: 'New', status: 'proposed', proposedBy: 'ghostie', createdBy: 'ghostie', proposedTo: null }));
   });
   it('a member CANNOT route a proposal to themselves (self-approval setup)', async () => {
     await assertFails(setDoc(doc(approved('anyone'), 'projects/p2c'), { id: 'p2c', title: 'Sneaky', status: 'proposed', proposedBy: 'anyone', createdBy: 'anyone', proposedTo: 'anyone' }));
