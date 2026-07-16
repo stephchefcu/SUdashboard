@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   LuChevronRight,
@@ -15,14 +15,14 @@ import {
   LuShare2,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
-import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable, safeUrl, MIN_PASSWORD_LENGTH } from '../utils/helpers';
+import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable, safeUrl } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
 export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { members = [], currentUser, saveMember, settings, departments = [], changePassword, changeMemberEmail, connectTelegram } = useData();
+  const { members = [], currentUser, saveMember, settings, departments = [], changePassword, checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram } = useData();
   const [tgMsg, setTgMsg] = useState('');
   const [tgBusy, setTgBusy] = useState(false);
 
@@ -130,6 +130,14 @@ export default function MemberProfile() {
 
   // Change-password modal state
   const [showPwModal, setShowPwModal] = useState(false);
+  // Live minimum from the server policy, for the field hint. Null => omit it
+  // rather than print a number that might contradict what Firebase enforces.
+  const [minPwLength, setMinPwLength] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    getMinPasswordLength?.().then((n) => { if (!cancelled) setMinPwLength(n); });
+    return () => { cancelled = true; };
+  }, [getMinPasswordLength]);
   const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' });
   const [pwError, setPwError] = useState('');
   const [pwDone, setPwDone] = useState(false);
@@ -138,8 +146,11 @@ export default function MemberProfile() {
   const handleChangePassword = async (e) => {
     e.preventDefault();
     setPwError('');
-    if (pwForm.next.length < MIN_PASSWORD_LENGTH) {
-      setPwError(`New password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+    // Validated against the live server policy (fails open — the server still
+    // enforces and its rejection is translated in changeAccountPassword).
+    const pwPolicyError = await checkPasswordPolicy?.(pwForm.next);
+    if (pwPolicyError) {
+      setPwError(pwPolicyError);
       return;
     }
     if (pwForm.next !== pwForm.confirm) {
@@ -1259,7 +1270,7 @@ export default function MemberProfile() {
             <h2 style={{ margin: '0 0 16px', fontSize: '1.3rem', color: 'var(--text-primary)' }}>Change Password</h2>
             <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <input type="password" required placeholder="Current password" value={pwForm.current} onChange={(e) => setPwForm((p) => ({ ...p, current: e.target.value }))} className="form-input" style={{ width: '100%' }} />
-              <input type="password" required placeholder={`New password (min ${MIN_PASSWORD_LENGTH} characters)`} value={pwForm.next} onChange={(e) => setPwForm((p) => ({ ...p, next: e.target.value }))} className="form-input" style={{ width: '100%' }} />
+              <input type="password" required placeholder={minPwLength ? `New password (min ${minPwLength} characters)` : 'New password'} value={pwForm.next} onChange={(e) => setPwForm((p) => ({ ...p, next: e.target.value }))} className="form-input" style={{ width: '100%' }} />
               <input type="password" required placeholder="Confirm new password" value={pwForm.confirm} onChange={(e) => setPwForm((p) => ({ ...p, confirm: e.target.value }))} className="form-input" style={{ width: '100%' }} />
               {pwError && <p style={{ color: 'var(--color-urgent, #ef4444)', fontSize: '0.82rem', margin: 0, fontWeight: 500 }}>{pwError}</p>}
               {pwDone && <p style={{ color: 'var(--color-done, #10b981)', fontSize: '0.82rem', margin: 0, fontWeight: 600 }}>Password updated!</p>}

@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
-import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount } from '../firebase/auth';
+import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
 import { notifyTelegram, connectTelegram as connectTelegramFn } from '../firebase/telegram';
 import { useNotify } from './NotificationContext';
 import {
@@ -214,6 +214,9 @@ export function DataProvider({ children }) {
   const rejectApplication = useCallback((uid, reason) => rejectApplicationAccount(uid, reason), []);
   const resetPassword = useCallback((email) => sendPasswordReset(email), []);
   const changePassword = useCallback((currentPassword, newPassword) => changeAccountPassword(currentPassword, newPassword), []);
+  // Password rules are read from the live server policy, never hardcoded here.
+  const checkPasswordPolicy = useCallback((password) => checkPasswordPolicyFn(password), []);
+  const getMinPasswordLength = useCallback(() => getMinPasswordLengthFn(), []);
   const changeMemberEmail = useCallback((uid, email) => changeMemberEmailAccount(uid, email), []);
   const connectTelegram = useCallback(() => connectTelegramFn(), []);
 
@@ -923,6 +926,8 @@ export function DataProvider({ children }) {
     rejectApplication,
     resetPassword,
     changePassword,
+    checkPasswordPolicy,
+    getMinPasswordLength,
     changeMemberEmail,
     connectTelegram,
   }), [
@@ -936,7 +941,8 @@ export function DataProvider({ children }) {
     subscribeTasks, saveTask, deleteTask, subscribeMyTasks, markAnnouncementRead, subscribeAnnouncementReads,
     subscribeNotificationState, saveNotificationState, subscribeAuditLog,
     batchUpdateMembers, batchUpdateEvents,
-    login, register, logout, approveMember, rejectApplication, resetPassword, changePassword, changeMemberEmail, connectTelegram,
+    login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
+    checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram,
   ]);
 
   return (
@@ -1063,6 +1069,8 @@ export function DataProvider({ children }) {
  * @property {(uid: string, reason?: string) => Promise<Object>} rejectApplication
  * @property {(email: string) => Promise<Object>} resetPassword
  * @property {(currentPassword: string, newPassword: string) => Promise<Object>} changePassword
+ * @property {(password: string) => Promise<?string>} checkPasswordPolicy  Validates against the LIVE server policy; null = OK, else a message. Fails open.
+ * @property {() => Promise<?number>} getMinPasswordLength  Live minimum length for form labels; null when unknown.
  * @property {(uid: string, email: string) => Promise<Object>} changeMemberEmail
  * @property {() => Promise<Object>} connectTelegram
  */

@@ -1,12 +1,22 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
-import { compressImage, snapToOption, MIN_PASSWORD_LENGTH } from '../utils/helpers';
+import { compressImage, snapToOption } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
 export default function Register() {
-  const { departments = [], directory = [], settings = {}, register } = useData();
+  const { departments = [], directory = [], settings = {}, register, checkPasswordPolicy, getMinPasswordLength } = useData();
   const navigate = useNavigate();
+
+  // Label the password field from the LIVE server policy rather than a
+  // hardcoded number, so the hint can't drift out of sync with what Firebase
+  // actually enforces. Stays null (and the hint is omitted) if it can't be read.
+  const [minPwLength, setMinPwLength] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    getMinPasswordLength?.().then((n) => { if (!cancelled) setMinPwLength(n); });
+    return () => { cancelled = true; };
+  }, [getMinPasswordLength]);
 
   // The registration page uses its own light palette; keep it light even if the
   // visitor previously enabled dark mode while signed in.
@@ -81,7 +91,7 @@ export default function Register() {
     return directory.find(m => m.id === form.reportsTo) || null;
   }, [directory, form.reportsTo]);
 
-  const validate = () => {
+  const validate = async () => {
     const newErrors = {};
     if (!form.name.trim()) newErrors.name = 'Full Name is required';
     if (!form.username.trim()) {
@@ -97,8 +107,11 @@ export default function Register() {
 
     if (!form.password) {
       newErrors.password = 'Password is required';
-    } else if (form.password.length < MIN_PASSWORD_LENGTH) {
-      newErrors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+    } else {
+      // Checked against the live server policy; fails open, so a network blip
+      // lets the submit through and the server returns the precise error.
+      const pwError = await checkPasswordPolicy?.(form.password);
+      if (pwError) newErrors.password = pwError;
     }
     if (form.password !== form.confirmPassword) {
       newErrors.confirmPassword = 'Passwords do not match';
@@ -162,7 +175,7 @@ export default function Register() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!(await validate())) return;
 
     setSubmitting(true);
     setErrors({});
@@ -353,7 +366,7 @@ export default function Register() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Password * (Min {MIN_PASSWORD_LENGTH} chars)</label>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Password *{minPwLength ? ` (Min ${minPwLength} chars)` : ''}</label>
                   <input
                     required
                     type="password"

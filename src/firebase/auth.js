@@ -7,11 +7,77 @@ import {
   reauthenticateWithCredential,
   EmailAuthProvider,
   sendPasswordResetEmail,
+  validatePassword,
 } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { auth, db, functions, isFirebaseConfigured } from './config';
-import { MIN_PASSWORD_LENGTH } from '../utils/helpers';
+
+/**
+ * Turn a failed PasswordValidationStatus into one human sentence naming exactly
+ * what's missing, built from the LIVE policy rather than any hardcoded rule.
+ */
+function describePasswordFailure(status) {
+  const opts = status?.passwordPolicy?.customStrengthOptions || {};
+  const needs = [];
+  if (status.meetsMinPasswordLength === false && opts.minPasswordLength) {
+    needs.push(`be at least ${opts.minPasswordLength} characters long`);
+  }
+  if (status.meetsMaxPasswordLength === false && opts.maxPasswordLength) {
+    needs.push(`be at most ${opts.maxPasswordLength} characters long`);
+  }
+  if (status.containsLowercaseLetter === false) needs.push('contain a lowercase letter');
+  if (status.containsUppercaseLetter === false) needs.push('contain an uppercase letter');
+  if (status.containsNumericCharacter === false) needs.push('contain a number');
+  if (status.containsNonAlphanumericCharacter === false) needs.push('contain a special character');
+  if (needs.length === 0) return 'Password does not meet the required strength.';
+  const list = needs.length === 1
+    ? needs[0]
+    : `${needs.slice(0, -1).join(', ')} and ${needs[needs.length - 1]}`;
+  return `Password must ${list}.`;
+}
+
+/**
+ * Validate a password against the LIVE server policy (Firebase console →
+ * Authentication → Password policy). Returns null when acceptable, else a
+ * human message. This replaces a hardcoded client minimum: the console value is
+ * the real enforcement point, and a local copy silently drifts out of sync — a
+ * client minimum BELOW the server's makes a form accept a password Firebase then
+ * refuses, with an error message that contradicts itself.
+ *
+ * Fails OPEN. If the policy can't be fetched (offline, or Firebase not
+ * configured in local dev), returns null and lets the server be the judge —
+ * registerAccount/changeAccountPassword already translate its rejection. Better
+ * to submit and get a precise server error than to block a legitimate sign-up on
+ * a flaky connection.
+ */
+export async function checkPasswordPolicy(password) {
+  if (!isFirebaseConfigured || !auth) return null;
+  try {
+    const status = await validatePassword(auth, password || '');
+    return status.isValid ? null : describePasswordFailure(status);
+  } catch (err) {
+    console.debug('Password policy check skipped:', err?.message || err);
+    return null;
+  }
+}
+
+/**
+ * The live minimum password length, so a form can label itself accurately
+ * ("Min 9 chars"). Returns null when it can't be determined — callers should
+ * then omit the hint rather than print a guess that might be wrong.
+ */
+export async function getMinPasswordLength() {
+  if (!isFirebaseConfigured || !auth) return null;
+  try {
+    // Validating an empty string is the supported way to read back the policy.
+    const status = await validatePassword(auth, '');
+    const n = status?.passwordPolicy?.customStrengthOptions?.minPasswordLength;
+    return typeof n === 'number' ? n : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Register a new account with Firebase Auth, then create a pending application.
@@ -32,9 +98,10 @@ export async function registerAccount(data) {
     }
     // 'weak-password' is the default length rejection; the second code is what
     // Firebase returns once a password policy is configured in the console.
-    // Both must be translated, or the user sees a raw SDK message.
+    // Both must be translated, or the user sees a raw SDK message. Re-validate
+    // to name the actual unmet requirement instead of guessing.
     if (err.code === 'auth/weak-password' || err.code === 'auth/password-does-not-meet-requirements') {
-      throw new Error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`);
+      throw new Error(await checkPasswordPolicy(password) || 'Password does not meet the required strength.');
     }
     throw new Error(err.message || 'Registration failed. Please try again.');
   }
@@ -137,7 +204,7 @@ export async function changeAccountPassword(currentPassword, newPassword) {
     // Same policy rejection as registration — translate it rather than leaking
     // the raw SDK message into the profile dialog.
     if (err?.code === 'auth/weak-password' || err?.code === 'auth/password-does-not-meet-requirements') {
-      throw new Error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`);
+      throw new Error(await checkPasswordPolicy(newPassword) || 'Password does not meet the required strength.');
     }
     throw err;
   }
