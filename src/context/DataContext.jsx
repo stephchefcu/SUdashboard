@@ -858,7 +858,7 @@ export function DataProvider({ children }) {
   const batchUpdateEvents = useCallback((items) => batchUpdateItems('events', items, setEvents), [batchUpdateItems]);
 
   // Note: auto-archiving of completed projects is handled server-side by the
-  // archiveCompletedProjects scheduled Cloud Function (runs hourly), rather
+  // archiveCompletedProjects scheduled Cloud Function (every 15 min), rather
   // than a client-side interval that fires in every open tab.
 
   // Expose the public directory to consumers. In local (no-Firebase) mode

@@ -127,7 +127,9 @@ npm run test:rules # Firestore security-rules tests via the emulator (needs JDK 
   archiving also revokes claims and disables the Auth account), `deleteMember`
   (permanent; revokes access *before* deleting the doc). Member docs are **not**
   client-deletable — see [CLAUDE.md](CLAUDE.md).
-- **Telegram:** `telegramLinkCode`, `telegramWebhook`, `notifyTelegram`, `notifyNewRegistration`
+- **Telegram:** `telegramLinkCode` (self-service link, 15 min), `adminTelegramLinkCode`
+  (admin-only; a single-use 7-day link to hand to a member who never signs in),
+  `telegramWebhook`, `notifyTelegram`, `notifyNewRegistration`
 - **Scheduled:** `syncDirectory` (mirror members → public directory, every 5 min),
   `archiveCompletedProjects` (every 15 min), `weeklyDigest` (Mon 08:00 Tashkent),
   `sendReminders` (hourly; 24h-before meeting reminders)
