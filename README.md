@@ -68,7 +68,7 @@ src/
     telegram.js           callable wrappers for the bot
   pages/                  AdminPortal (app shell) + one file per route
   components/             Sidebar, cards, modals, OrgChart, GlobalSearch, …
-  utils/                  helpers, orgChart (pure, unit-tested)
+  utils/                  helpers, orgChart, permissions (pure, unit-tested)
 functions/index.js        Cloud Functions (see below)
 firestore.rules           Security rules (deny-by-default)
 firestore.indexes.json    Composite / collection-group indexes

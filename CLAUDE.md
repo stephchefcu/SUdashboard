@@ -71,7 +71,9 @@ enforced in `firestore.rules` + `functions/index.js` and covered by
 | **Delete** (`deleteMember`) | Immediately — revoked *before* the doc is removed | ❌ Auth account deleted, email freed |
 
 `restoreMember` re-grants `approved` but **never** `admin` — re-promotion must go
-through `promoteToAdmin` explicitly.
+through `promoteToAdmin` explicitly. That's the shield button on a row in Team → DB
+List (admin-only, confirms first); it sets the claim server-side and audits it. There
+is deliberately no in-app demote, so it's one-way from the UI.
 
 ---
 
@@ -129,9 +131,18 @@ deploy job depends on it, so a rules regression blocks the release.
 
 ## Admin scripts run against PRODUCTION
 
-Everything in `scripts/` plus `cleanDb.js` / `cleanupStaleFields.js` authenticates with
-`serviceAccountKey.json` and uses the **Admin SDK, which bypasses every security rule**.
-There is no staging project. So:
+Most of `scripts/` plus `cleanDb.js` / `cleanupStaleFields.js` use the **Admin SDK, which
+bypasses every security rule**, against the live project. There is no staging project.
+They don't all authenticate the same way, so check before you run one:
+
+| Script | Auth | Bypasses rules? |
+|---|---|---|
+| `backfillDirectory`, `enableEmailAuth`, `makeAdmin`, `seedAdmin`, `cleanDb.js`, `cleanupStaleFields.js` | `serviceAccountKey.json` | ✅ yes |
+| `bootstrap_admin`, `migrate_users` | ADC (`GOOGLE_APPLICATION_CREDENTIALS` / `admin.initializeApp()` with no args) | ✅ yes |
+| `testAuthFlow` | **client** SDK, reads `.env` | ❌ no — subject to rules, like a browser |
+| `check-theme-colors.mjs` | none — it's the lint guard | ❌ n/a |
+
+So:
 
 - **Anything destructive must be interlocked.** `cleanDb.js` requires
   `--yes-delete-everything`; `cleanupStaleFields.js` is dry-run unless `--apply`.

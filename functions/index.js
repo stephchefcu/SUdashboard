@@ -856,12 +856,6 @@ exports.telegramWebhook = onRequest(
 );
 
 /**
- * Send a Telegram DM to a set of members. Called by the app whenever something
- * happens. Recipients are resolved to their linked chat ids; unlinked members
- * and the actor themselves are skipped.
- *   data: { text, recipientIds?: string[], audience?: 'admins' | 'all' }
- */
-/**
  * Announce a brand-new registration to admins via Telegram. Called by the client
  * during sign-up while the applicant is still (briefly) authenticated but NOT yet
  * approved — hence it can't use notifyTelegram (which requires an approved
@@ -897,6 +891,12 @@ exports.notifyNewRegistration = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async 
   return { sent };
 });
 
+/**
+ * Send a Telegram DM to a set of members. Called by the app whenever something
+ * happens. Recipients are resolved to their linked chat ids; unlinked members
+ * and the actor themselves are skipped.
+ *   data: { text, recipientIds?: string[], audience?: 'admins' | 'all' }
+ */
 exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
   // Must be an approved member (a bare Firebase Auth account isn't enough) —
   // otherwise an unapproved registrant could spam members directly.
