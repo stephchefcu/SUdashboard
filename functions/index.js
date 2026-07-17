@@ -503,6 +503,7 @@ exports.rejectApplication = onCall(async (request) => {
  * Promote an existing member to administrator (admin only):
  * - Sets { admin: true, approved: true } custom claims on the target user.
  * - Updates isAdmin on the member document for UI consistency.
+ * Refuses to promote an archived (former) member — see the guard below.
  */
 exports.promoteToAdmin = onCall(async (request) => {
   if (!request.auth || !request.auth.token.admin) {
@@ -514,6 +515,23 @@ exports.promoteToAdmin = onCall(async (request) => {
   }
 
   const db = admin.firestore();
+
+  // A FORMER member must not be promotable. This grants `approved: true` as well
+  // as `admin`, so promoting an archived account would re-approve it by a side
+  // door while its doc still reads 'archived' — a contradictory half-restored
+  // state. It isn't an access hole (isApproved()/isAdmin() in the rules also
+  // check the doc, so they'd stay locked out), but restoring must be the explicit
+  // restoreMember decision, not a side effect of promoting. Mirrors the archived
+  // check adminTelegramLinkCode already makes.
+  //
+  // A MISSING doc is deliberately NOT treated as archived, matching isArchived()
+  // in firestore.rules: script-seeded admins may hold a claim without a doc, and
+  // failing closed here would make them unpromotable.
+  const targetSnap = await db.collection("members").doc(String(targetUid)).get();
+  if (targetSnap.exists && isArchivedMember(targetSnap.data())) {
+    throw new HttpsError("failed-precondition", "That member is archived. Restore them before promoting.");
+  }
+
   await admin.auth().setCustomUserClaims(targetUid, { admin: true, approved: true });
   await db.collection("members").doc(targetUid).update({ isAdmin: true }).catch((err) => {
     console.warn(`Could not update member doc isAdmin flag for ${targetUid}:`, err);
