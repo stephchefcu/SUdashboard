@@ -1,4 +1,4 @@
-import { LuPencil, LuTrash2, LuArchive } from 'react-icons/lu';
+import { LuPencil, LuTrash2, LuArchive, LuShieldCheck } from 'react-icons/lu';
 import { getInitials } from '../utils/helpers';
 
 /**
@@ -12,9 +12,10 @@ import { getInitials } from '../utils/helpers';
  * @param {(member: Object) => void} props.onRowClick  Row click (e.g. open profile).
  * @param {(member: Object) => void} props.onEdit      Edit action.
  * @param {(member: Object) => void} [props.onArchive] Archive action (admin only).
+ * @param {(member: Object) => void} [props.onPromote] Promote-to-admin action (admin only).
  * @param {(member: Object) => void} props.onDelete    Delete action (admin only).
  */
-export default function MemberTable({ members, currentUser, onRowClick, onEdit, onArchive, onDelete }) {
+export default function MemberTable({ members, currentUser, onRowClick, onEdit, onArchive, onPromote, onDelete }) {
   return (
     <div className="glass-panel" style={{ padding: '0', overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '1080px', tableLayout: 'fixed' }}>
@@ -29,7 +30,7 @@ export default function MemberTable({ members, currentUser, onRowClick, onEdit, 
             <th style={{ padding: '14px 16px', fontWeight: 600, width: '12%' }}>Number</th>
             <th style={{ padding: '14px 16px', fontWeight: 600, width: '10%' }}>Major</th>
             <th style={{ padding: '14px 16px', fontWeight: 600, width: '10%' }}>Dream Uni</th>
-            <th style={{ padding: '14px 16px', fontWeight: 600, textAlign: 'right', width: '80px' }}>Actions</th>
+            <th style={{ padding: '14px 16px', fontWeight: 600, textAlign: 'right', width: '150px' }}>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -97,6 +98,19 @@ export default function MemberTable({ members, currentUser, onRowClick, onEdit, 
                           style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: 'var(--text-secondary)' }}
                         >
                           <LuArchive />
+                        </button>
+                      )}
+                      {/* Hidden for existing admins and for yourself. member.isAdmin is the
+                          doc mirror, fine for deciding what to SHOW — the Cloud Function is
+                          what actually enforces admin-only, and re-promoting is harmless. */}
+                      {currentUser?.isAdmin && onPromote && !member.isAdmin && member.id !== currentUser.id && (
+                        <button
+                          onClick={() => onPromote(member)}
+                          className="btn-icon"
+                          title="Promote to administrator"
+                          style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                        >
+                          <LuShieldCheck />
                         </button>
                       )}
                       {currentUser?.isAdmin && (

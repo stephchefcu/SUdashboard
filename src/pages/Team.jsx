@@ -7,6 +7,7 @@ import Modal from '../components/Modal';
 import MemberTable from '../components/MemberTable';
 import MemberFormModal from '../components/MemberFormModal';
 import { useData } from '../context/DataContext';
+import { useNotify } from '../context/NotificationContext';
 import { generateId, getMissingFields, isValidEmail } from '../utils/helpers';
 import { canReassign } from '../utils/orgChart';
 
@@ -17,6 +18,7 @@ export default function Team() {
     deleteMember: delMemberCtx,
     archiveMember: archiveMemberCtx,
     restoreMember: restoreMemberCtx,
+    promoteToAdmin: promoteToAdminCtx,
     batchUpdateMembers,
     departments = [],
     saveDepartment,
@@ -24,6 +26,7 @@ export default function Team() {
     settings = {},
     currentUser
   } = useData();
+  const { confirm } = useNotify();
 
   // Former members are kept (not deleted) with status 'archived' so their profile
   // history is preserved. They're split out here: active members drive the grid,
@@ -191,6 +194,21 @@ export default function Team() {
     if (memberBusy) return;
     setMemberBusy(true);
     try { await restoreMemberCtx(m); } finally { setMemberBusy(false); }
+  };
+
+  // Promoting grants the `admin` claim — full access to every member's PII, the
+  // approval queue and the audit log — and there is no in-app demote, so confirm
+  // first rather than making it a one-click action next to Edit.
+  const handlePromoteMember = async (m) => {
+    if (memberBusy) return;
+    const ok = await confirm({
+      title: 'Promote to administrator?',
+      message: `${m.name || 'This member'} will be able to approve and remove members, read every profile, and manage all projects and events. This cannot be undone from the app.`,
+      confirmText: 'Promote',
+    });
+    if (!ok) return;
+    setMemberBusy(true);
+    try { await promoteToAdminCtx(m); } finally { setMemberBusy(false); }
   };
 
   // Reassign `dragged`'s manager to `targetId` (null = make top-level). Cycle-
@@ -504,6 +522,7 @@ export default function Team() {
           onRowClick={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
           onEdit={openEdit}
           onArchive={handleArchiveMember}
+          onPromote={handlePromoteMember}
           onDelete={setDeleteConfirm}
         />
       ) : (

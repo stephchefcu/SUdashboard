@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
-import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
+import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
 import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn } from '../firebase/telegram';
 import { useNotify } from './NotificationContext';
 import {
@@ -638,6 +638,27 @@ export function DataProvider({ children }) {
     saveItem('members', { ...rest, status: 'active' }, setMembers, { silent: true });
   }, [saveItem, notify]);
 
+  // Promote a member to admin. Goes through the admin-only promoteToAdmin Cloud
+  // Function because the `admin` custom CLAIM is the only thing rules and the UI
+  // trust; the member doc's isAdmin is just the mirror the function updates
+  // alongside it. Writing that field from here would grant nothing and mislead.
+  // This is the only in-app way back to admin after restoreMember, which
+  // deliberately re-grants `approved` but never `admin`.
+  const promoteToAdmin = useCallback(async (m) => {
+    if (isFirebaseConfigured && db) {
+      try {
+        await promoteMemberToAdmin(String(m.id || m.uid));
+        notify(`${m.name || 'The member'} is now an administrator.`, 'success');
+      } catch (err) {
+        notify(err?.message || 'Could not promote the member.', 'error');
+      }
+      return;
+    }
+    // Local/offline mode has no Cloud Function and no claims, so mirror the
+    // doc-only flip archive/restore fall back to — enough to exercise the UI.
+    saveItem('members', { ...m, isAdmin: true }, setMembers, { silent: true });
+  }, [saveItem, notify]);
+
   const saveProject = useCallback((p, opts = {}) => {
     let updatedProject = p;
     if (p.status === 'done' && !p.completedAt) {
@@ -887,6 +908,7 @@ export function DataProvider({ children }) {
     deleteMember,
     archiveMember,
     restoreMember,
+    promoteToAdmin,
     saveProject,
     deleteProject,
     saveEvent,
@@ -937,7 +959,7 @@ export function DataProvider({ children }) {
     members, publicDirectory, projects, events, announcements, departments, eventTypes,
     applications, suggestions, meetings, settings, loading, error,
     currentUser, authLoading,
-    saveMember, deleteMember, archiveMember, restoreMember, saveProject, deleteProject, saveEvent, deleteEvent,
+    saveMember, deleteMember, archiveMember, restoreMember, promoteToAdmin, saveProject, deleteProject, saveEvent, deleteEvent,
     saveAnnouncement, deleteAnnouncement, saveDepartment, deleteDepartment,
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
@@ -1034,6 +1056,7 @@ export function DataProvider({ children }) {
  * @property {(m: Member) => Promise<void>} deleteMember  Permanent; revokes claims + Auth account before removing the doc.
  * @property {(m: Member) => Promise<void>} archiveMember  Offboard to former members; in cloud mode also revokes claims + tokens.
  * @property {(m: Member) => Promise<void>} restoreMember  Re-activate an archived member (approved claim only, never admin).
+ * @property {(m: Member) => Promise<void>} promoteToAdmin  Admin-only: grant the `admin` claim server-side (audited). The only in-app route back to admin after restoreMember.
  * @property {(items: Member[]) => void} batchUpdateMembers
  * @property {(p: Project, opts?: {silent?: boolean}) => void} saveProject
  * @property {(p: Project) => void} deleteProject
