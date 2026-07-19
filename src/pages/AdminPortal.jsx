@@ -23,7 +23,7 @@ const Settings = lazy(() => import('./Settings'));
 const Analytics = lazy(() => import('./Analytics'));
 
 export default function AdminPortal() {
-  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], events = [], currentUser, authLoading, logout, subscribeNotificationState, saveNotificationState } = useData();
+  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], events = [], currentUser, authLoading, dataReady, logout, subscribeNotificationState, saveNotificationState } = useData();
   const notifUid = currentUser?.id;
   const navigate = useNavigate();
 
@@ -207,18 +207,23 @@ export default function AdminPortal() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  // The WELCOME splash normally fires on the landing page. It's claimed here too
-  // for the visitor who arrives already signed in: App.jsx redirects '/' to
-  // '/app' whenever currentUser exists, so LandingPage never mounts for them and
-  // they'd otherwise be the only people who never get greeted. takeWelcomeSlot()
-  // is a once-per-page-load latch, so whichever page mounts first wins and the
-  // splash still can't play twice in a single visit.
-  // useLayoutEffect for the same reason as LandingPage: a passive effect lands
-  // after paint, which flashes the page underneath before the splash covers it.
+  // The WELCOME splash belongs to members who are actually in the system, so it
+  // fires only here — never on the public landing page — and only once the
+  // workspace genuinely has its data. Greeting someone over a screen of empty
+  // lists is worse than not greeting them at all.
+  //
+  // Both conditions carry weight: currentUser is non-null only for an APPROVED
+  // account, and dataReady waits for every approved-only subscription to deliver
+  // its first snapshot. takeWelcomeSlot() is a once-per-page-load latch, so this
+  // still cannot fire twice in one visit.
+  //
+  // useLayoutEffect so the splash is in the DOM before the browser paints the
+  // frame that satisfied the condition, instead of one frame after it.
   const [showWelcome, setShowWelcome] = useState(false);
   useLayoutEffect(() => {
+    if (!currentUser || !dataReady) return;
     if (takeWelcomeSlot()) setShowWelcome(true);
-  }, []);
+  }, [currentUser, dataReady]);
 
   const handleLogout = async () => {
     try {

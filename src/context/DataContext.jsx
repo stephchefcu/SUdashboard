@@ -168,6 +168,13 @@ export function DataProvider({ children }) {
   const [loading] = useState(false);
   const [error, setError] = useState(null);
 
+  // True once every approved-only subscription has delivered its first snapshot,
+  // i.e. the workspace actually has its data rather than rendering empty lists.
+  // `loading` above is a dead flag (useState with no setter, never anything but
+  // false), so this is the only real readiness signal in the app.
+  // In local/offline mode there are no subscriptions, so it starts true.
+  const [dataReady, setDataReady] = useState(!isFirebaseConfigured);
+
   const [authState, setAuthState] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
 
@@ -407,9 +414,28 @@ export function DataProvider({ children }) {
   // subscribe to them only once the user is approved. This also avoids
   // permission-denied noise for logged-out visitors.
   useEffect(() => {
-    if (!isFirebaseConfigured || !db || !authState?.approved) {
+    // Local/offline mode never subscribes to anything, so dataReady stays at its
+    // initial true. Bailing out BEFORE the reset below matters: folding this into
+    // one guard reset the flag to false on mount in offline mode and left it
+    // there, permanently blocking everything gated on it.
+    if (!isFirebaseConfigured || !db) return;
+
+    if (!authState?.approved) {
+      // Signing out (or losing approval) tears these subscriptions down, so the
+      // next session must wait for its own data rather than inheriting this
+      // one's "ready".
+      setDataReady(false);
       return;
     }
+
+    // Flip dataReady once every one of these has reported in. Errors count as
+    // "reported": a single permission-denied collection would otherwise leave
+    // the flag false forever and permanently gate anything waiting on it.
+    const pending = new Set(['members', 'projects', 'events', 'announcements', 'eventTypes', 'meetings']);
+    const arrived = (name) => {
+      if (!pending.delete(name)) return;   // only the FIRST snapshot counts
+      if (pending.size === 0) setDataReady(true);
+    };
 
     const unsubMembers = onSnapshot(collection(db, 'members'), (snap) => {
       const list = snap.docs.map((d) => {
@@ -418,9 +444,11 @@ export function DataProvider({ children }) {
       });
       setMembers(list);
       setLocal('su-members', list);
+      arrived('members');
     }, (err) => {
       setError(err.message);
       console.error('Firestore subscription error (members):', err);
+      arrived('members');
     });
 
     const unsubProjects = onSnapshot(collection(db, 'projects'), (snap) => {
@@ -430,45 +458,55 @@ export function DataProvider({ children }) {
       });
       setProjects(list);
       setLocal('su-projects', list);
+      arrived('projects');
     }, (err) => {
       setError(err.message);
       console.error('Firestore subscription error (projects):', err);
+      arrived('projects');
     });
 
     const unsubEvents = onSnapshot(collection(db, 'events'), (snap) => {
       const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
       setEvents(list);
       setLocal('su-events', list);
+      arrived('events');
     }, (err) => {
       setError(err.message);
       console.error('Firestore subscription error (events):', err);
+      arrived('events');
     });
 
     const unsubAnnouncements = onSnapshot(collection(db, 'announcements'), (snap) => {
       const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
       setAnnouncements(list);
       setLocal('su-announcements', list);
+      arrived('announcements');
     }, (err) => {
       setError(err.message);
       console.error('Firestore subscription error (announcements):', err);
+      arrived('announcements');
     });
 
     const unsubEventTypes = onSnapshot(collection(db, 'eventTypes'), (snap) => {
       const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
       setEventTypes(list);
       setLocal('su-event-types', list);
+      arrived('eventTypes');
     }, (err) => {
       setError(err.message);
       console.error('Firestore subscription error (eventTypes):', err);
+      arrived('eventTypes');
     });
 
     const unsubMeetings = onSnapshot(collection(db, 'meetings'), (snap) => {
       const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
       setMeetings(list);
       setLocal('su-meetings', list);
+      arrived('meetings');
     }, (err) => {
       setError(err.message);
       console.error('Firestore subscription error (meetings):', err);
+      arrived('meetings');
     });
 
     return () => {
@@ -902,6 +940,7 @@ export function DataProvider({ children }) {
     eventTypes,
     applications,
     loading,
+    dataReady,
     error,
     isCloudConnected: isFirebaseConfigured && !!db,
     saveMember,
@@ -957,7 +996,7 @@ export function DataProvider({ children }) {
     adminTelegramLink,
   }), [
     members, publicDirectory, projects, events, announcements, departments, eventTypes,
-    applications, suggestions, meetings, settings, loading, error,
+    applications, suggestions, meetings, settings, loading, dataReady, error,
     currentUser, authLoading,
     saveMember, deleteMember, archiveMember, restoreMember, promoteToAdmin, saveProject, deleteProject, saveEvent, deleteEvent,
     saveAnnouncement, deleteAnnouncement, saveDepartment, deleteDepartment,
@@ -1046,7 +1085,10 @@ export function DataProvider({ children }) {
  * @property {Object[]} suggestions   Member feedback (own for members, all for admins).
  * @property {Meeting[]} meetings
  * @property {Object} settings        Keyed by settings doc id (e.g. `registration`).
- * @property {boolean} loading
+ * @property {boolean} loading  Legacy no-op — always false. Use `dataReady`.
+ * @property {boolean} dataReady  True once every approved-only subscription has
+ *   delivered its first snapshot (or errored), i.e. the workspace has its data.
+ *   Always true in local/offline mode; resets to false on sign-out.
  * @property {?string} error
  * @property {boolean} isCloudConnected  True in Firebase-backed mode.
  * @property {?Member} currentUser    Non-null only for an approved account.

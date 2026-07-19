@@ -2875,17 +2875,15 @@ input, select, textarea {
 }
 
 /* ---------- "WELCOME" wordmark, shown once per visit ---------- */
-/* No backdrop: the word sits straight over the landing page, in RAL 3003 (ruby
-   red, #8D1D2C).
+/* No backdrop: the word sits straight over the workspace, in RAL 3003 (ruby
+   red, #8D1D2C). It is shown only to signed-in members with their data loaded,
+   so the thing behind it is always the dashboard — which has both a light and a
+   dark theme, and that is what the treatment below has to survive.
 
-   ⚠ Legibility caveat, by request. RAL 3003 is within a few percent of the
-   landing page's own crimson panel (#9c1b2f -> #7f1d1d), so over that LEFT half
-   the fill is nearly the same colour as its backdrop and the letters are held
-   almost entirely by the white halo below — they read as outlined rather than
-   solid. Over the white card on the right it reads as intended. The halo is
-   tuned harder than it would otherwise need to be for exactly this reason; if
-   the left half is still too faint, the fix is a white outline
-   (-webkit-text-stroke), not a darker red. */
+   RAL 3003 measures 8.96:1 against the light dashboard (fine on its own) but
+   only 1.94:1 against the dark one, where the fill nearly disappears. The white
+   outline is what carries it there; the dark-theme override further down swaps
+   the light-theme halo, which would otherwise haze a dark page. */
 .su-welcome {
   position: fixed;
   inset: 0;
@@ -2915,12 +2913,11 @@ input, select, textarea {
   line-height: 0.9;
   color: #8D1D2C;                            /* RAL 3003 — ruby red */
   text-transform: uppercase;
-  /* A crisp white outline, because RAL 3003 lands at 1.11:1 against the crimson
-     panel behind the left half of the word — a soft halo alone left those
-     letters washed out. The outline defines every glyph edge regardless of what
-     is behind it, and is simply invisible over the white card on the right.
-     paint-order puts the stroke BEHIND the fill; without it the stroke is
-     centred on the glyph outline and eats inward, thinning the letterforms. */
+  /* A crisp white outline. It defines every glyph edge whatever is behind it —
+     effectively invisible on the light dashboard, and the only thing keeping
+     RAL 3003 legible on the dark one at 1.94:1. paint-order puts the stroke
+     BEHIND the fill; without it the stroke is centred on the glyph outline and
+     eats inward, thinning the letterforms at this weight. */
   -webkit-text-stroke: 3px #ffffff;
   paint-order: stroke fill;
   /* Softer now that the outline does the separating — this just lifts the word
@@ -2952,6 +2949,17 @@ input, select, textarea {
   animation: su-name-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.42s both;
   text-align: center;
   padding: 0 24px;
+}
+
+/* Dark theme. The white halo above exists to separate the wordmark from a LIGHT
+   page; on the dark dashboard it just hazes everything around the letters, and
+   the white outline is already doing the separating. Swap it for a soft dark
+   shadow, which reads as depth instead of fog. */
+:root[data-theme="dark"] .su-welcome-word {
+  text-shadow: 0 4px 26px rgba(0, 0, 0, 0.65);
+}
+:root[data-theme="dark"] .su-welcome-name {
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
 }
 
 /* Exit continues the same downward travel the entrance started: it arrived from

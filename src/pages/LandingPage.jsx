@@ -1,8 +1,7 @@
-import { useState, useEffect, useLayoutEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { getInitials } from '../utils/helpers';
-import WelcomeOverlay, { takeWelcomeSlot } from '../components/WelcomeOverlay';
 
 export default function LandingPage() {
   const navigate = useNavigate();
@@ -12,18 +11,6 @@ export default function LandingPage() {
   // dark-mode preference (saved while signed in) doesn't bleed onto it.
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', 'light');
-  }, []);
-
-  // The WELCOME splash greets every visitor on arrival — this is the site's
-  // front door, so it fires here rather than behind the login.
-  //
-  // useLayoutEffect, NOT useEffect: a passive effect runs AFTER the browser
-  // paints, so the landing page was guaranteed to flash on screen for a frame
-  // before the splash appeared over it. Layout effects are flushed before paint,
-  // so the state update lands in the same commit the user first sees.
-  const [showWelcome, setShowWelcome] = useState(false);
-  useLayoutEffect(() => {
-    if (takeWelcomeSlot()) setShowWelcome(true);
   }, []);
 
   const [loginEmail, setLoginEmail] = useState('');
@@ -69,12 +56,6 @@ export default function LandingPage() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', padding: '24px' }}>
-      {showWelcome && (
-        <WelcomeOverlay
-          name={currentUser?.name}
-          onDone={() => setShowWelcome(false)}
-        />
-      )}
       <div style={{ maxWidth: '1080px', width: '100%', background: '#ffffff', borderRadius: '24px', boxShadow: '0 20px 60px rgba(0, 0, 0, 0.08)', border: '1px solid #e2e8f0', overflow: 'hidden', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))' }}>
         
         {/* Left Side: Brand Banner in Crimson Accent */}
