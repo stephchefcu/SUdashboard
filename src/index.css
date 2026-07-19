@@ -2821,3 +2821,190 @@ input, select, textarea {
 }
 .org-empty h3 { margin: 12px 0 6px; color: var(--text-primary); font-size: 1rem; }
 .org-empty p { margin: 0; font-size: 0.85rem; }
+
+/* ============================================================================
+   LANDING AMBIENCE + WELCOME OVERLAY
+   ----------------------------------------------------------------------------
+   Two entrance touches, both CSS-only (no animation library — the Firebase SDK
+   is deliberately code-split to keep this bundle lean, and paying ~50KB for a
+   login flourish would give that back).
+
+   Everything here is motion-only: nothing animates layout or blocks input, and
+   the whole section is disabled under prefers-reduced-motion at the bottom.
+   ========================================================================== */
+
+/* ---------- Drifting orbs on the landing page's crimson panel ---------- */
+.su-orb-field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;   /* never intercept clicks on the panel beneath */
+}
+
+.su-orb {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%,
+              rgba(255, 255, 255, 0.17),
+              rgba(255, 255, 255, 0.05) 58%,
+              transparent 72%);
+  will-change: transform;
+}
+
+/* Sizes/positions are staggered and the three drift paths run at different
+   durations so the field never visibly loops in lockstep. */
+.su-orb-1 { width: 260px; height: 260px; top: -70px;  left: -60px;  animation: su-drift-a 19s ease-in-out infinite; }
+.su-orb-2 { width: 180px; height: 180px; top: 34%;    right: -60px; animation: su-drift-b 23s ease-in-out infinite; }
+.su-orb-3 { width: 120px; height: 120px; bottom: 16%; left: 8%;     animation: su-drift-c 17s ease-in-out infinite; }
+.su-orb-4 { width: 300px; height: 300px; bottom: -110px; right: -80px; animation: su-drift-a 27s ease-in-out infinite reverse; }
+.su-orb-5 { width: 80px;  height: 80px;  top: 18%;    left: 42%;    animation: su-drift-b 15s ease-in-out infinite; }
+
+@keyframes su-drift-a {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%      { transform: translate(22px, -26px) scale(1.07); }
+  66%      { transform: translate(-14px, -14px) scale(0.96); }
+}
+@keyframes su-drift-b {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  40%      { transform: translate(-26px, 18px) scale(1.09); }
+  70%      { transform: translate(12px, 26px) scale(0.94); }
+}
+@keyframes su-drift-c {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50%      { transform: translate(20px, -20px) scale(1.12); }
+}
+
+/* ---------- "WELCOME" overlay, shown once on entering the workspace ---------- */
+.su-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: linear-gradient(135deg, #9c1b2f 0%, #7f1d1d 55%, #5f1420 100%);
+  color: #ffffff;
+  cursor: pointer;             /* click anywhere to skip */
+  overflow: hidden;
+  animation: su-welcome-in 0.28s ease both;
+}
+
+/* Soft breathing glow behind the wordmark. */
+.su-welcome-glow {
+  position: absolute;
+  width: 780px;
+  height: 780px;
+  max-width: 160vw;
+  max-height: 160vw;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.15), transparent 62%);
+  animation: su-welcome-glow 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.su-welcome-word {
+  position: relative;
+  display: flex;
+  gap: clamp(4px, 1.4vw, 14px);
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: clamp(2.2rem, 9vw, 5.5rem);
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+/* Each letter rises out of a blur. The stagger is set inline (per index) so the
+   cascade stays readable rather than being seven near-identical rules here. */
+.su-welcome-word span {
+  display: inline-block;
+  animation: su-letter-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.su-welcome-rule {
+  position: relative;
+  width: clamp(120px, 22vw, 260px);
+  height: 2px;
+  background: rgba(255, 255, 255, 0.55);
+  transform-origin: center;
+  animation: su-rule-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
+}
+
+.su-welcome-name {
+  position: relative;
+  font-size: clamp(0.95rem, 2.4vw, 1.25rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.9);
+  animation: su-fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.5s both;
+  text-align: center;
+  padding: 0 24px;
+}
+
+.su-welcome-skip {
+  position: absolute;
+  bottom: 28px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.42);
+  animation: su-fade-up 0.5s ease 1s both;
+}
+
+/* Exit: lift and dissolve, so the dashboard behind is revealed rather than
+   replaced. Applied by the component ~1.35s in (or immediately on skip). */
+.su-welcome.is-leaving {
+  animation: su-welcome-out 0.5s cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+@keyframes su-welcome-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes su-welcome-out {
+  from { opacity: 1; transform: scale(1);    filter: blur(0); }
+  to   { opacity: 0; transform: scale(1.06); filter: blur(6px); }
+}
+@keyframes su-letter-in {
+  from { opacity: 0; transform: translateY(46px) scale(0.86); filter: blur(14px); }
+  to   { opacity: 1; transform: translateY(0)    scale(1);    filter: blur(0); }
+}
+@keyframes su-rule-in {
+  from { transform: scaleX(0); opacity: 0; }
+  to   { transform: scaleX(1); opacity: 1; }
+}
+@keyframes su-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes su-welcome-glow {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50%      { opacity: 0.9;  transform: scale(1.08); }
+}
+
+/* Reduced motion: keep the moment, drop the movement. The overlay still shows
+   (the component also shortens its own timer), but nothing drifts, blurs or
+   travels — matching the existing view-transition policy further up this file. */
+@media (prefers-reduced-motion: reduce) {
+  .su-orb,
+  .su-welcome-glow {
+    animation: none !important;
+  }
+  .su-welcome,
+  .su-welcome-word span,
+  .su-welcome-rule,
+  .su-welcome-name,
+  .su-welcome-skip {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .su-welcome.is-leaving {
+    animation: su-welcome-in 0.2s ease reverse both !important;
+  }
+}

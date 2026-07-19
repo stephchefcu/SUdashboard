@@ -4,6 +4,7 @@ import { LuBell, LuMenu } from 'react-icons/lu';
 import { getInitials, clickable } from '../utils/helpers';
 import Sidebar from '../components/Sidebar';
 import GlobalSearch from '../components/GlobalSearch';
+import WelcomeOverlay from '../components/WelcomeOverlay';
 import { useData } from '../context/DataContext';
 
 // Lazy-load route pages so they are code-split out of the initial bundle.
@@ -206,6 +207,23 @@ export default function AdminPortal() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
+  // One-shot WELCOME splash, armed by LandingPage on a deliberate sign-in /
+  // "Go to Workspace". Read in an effect rather than a useState initializer:
+  // StrictMode double-invokes initializers in dev, and the second call would
+  // find the flag already consumed and settle on `false`. An effect is safe —
+  // the re-run finds nothing and simply doesn't set it again.
+  const [showWelcome, setShowWelcome] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem('su-welcome-pending')) {
+        window.sessionStorage.removeItem('su-welcome-pending');
+        setShowWelcome(true);
+      }
+    } catch {
+      // Storage unavailable — no splash, which is the right degradation.
+    }
+  }, []);
+
   const handleLogout = async () => {
     try {
       await logout();
@@ -231,6 +249,11 @@ export default function AdminPortal() {
 
   return (
     <div className="app-layout">
+      {/* Renders OVER the workspace, never instead of it — the dashboard mounts
+          and loads behind the splash, so this costs no time to first data. */}
+      {showWelcome && (
+        <WelcomeOverlay name={currentUser?.name} onDone={() => setShowWelcome(false)} />
+      )}
       <Sidebar
         collapsed={collapsed}
         onToggle={() => setCollapsed(!collapsed)}

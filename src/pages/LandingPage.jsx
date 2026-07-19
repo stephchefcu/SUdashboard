@@ -19,6 +19,21 @@ export default function LandingPage() {
   const [loginNotice, setLoginNotice] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
 
+  // Hand off to the workspace, arming the one-shot WELCOME overlay that
+  // AdminPortal consumes on arrival. The flag lives in sessionStorage (not
+  // state) because the navigation unmounts this page, and it is deliberately
+  // set ONLY here — on a deliberate act of entering — so a refresh or an
+  // in-app route change never replays the splash.
+  const enterWorkspace = () => {
+    try {
+      window.sessionStorage.setItem('su-welcome-pending', '1');
+    } catch {
+      // Private mode / storage disabled — the splash is decorative, so skipping
+      // it is the correct degradation. Never block sign-in over this.
+    }
+    navigate('/app');
+  };
+
   const handleLandingLogin = async (e) => {
     e.preventDefault();
     setLoginError('');
@@ -30,7 +45,7 @@ export default function LandingPage() {
     setLoginLoading(true);
     try {
       await login(loginEmail, loginPassword);
-      navigate('/app');
+      enterWorkspace();
     } catch (err) {
       console.error('Login error:', err);
       setLoginError(err.message || 'Invalid email or password. Please try again.');
@@ -59,8 +74,18 @@ export default function LandingPage() {
       <div style={{ maxWidth: '1080px', width: '100%', background: '#ffffff', borderRadius: '24px', boxShadow: '0 20px 60px rgba(0, 0, 0, 0.08)', border: '1px solid #e2e8f0', overflow: 'hidden', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))' }}>
         
         {/* Left Side: Brand Banner in Crimson Accent */}
-        <div style={{ background: 'linear-gradient(135deg, #9c1b2f 0%, #7f1d1d 100%)', color: '#ffffff', padding: '56px 48px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div>
+        <div style={{ background: 'linear-gradient(135deg, #9c1b2f 0%, #7f1d1d 100%)', color: '#ffffff', padding: '56px 48px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', position: 'relative', overflow: 'hidden' }}>
+          {/* Slow-drifting light orbs. Purely decorative and pointer-events:none,
+              so they sit behind the copy without ever catching a click. */}
+          <div className="su-orb-field" aria-hidden="true">
+            <div className="su-orb su-orb-1" />
+            <div className="su-orb su-orb-2" />
+            <div className="su-orb su-orb-3" />
+            <div className="su-orb su-orb-4" />
+            <div className="su-orb su-orb-5" />
+          </div>
+
+          <div style={{ position: 'relative' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '40px' }}>
               <img src="/logo.png" alt="Logo" style={{ width: '48px', height: '48px', objectFit: 'contain', background: '#ffffff', padding: '6px', borderRadius: '12px' }} />
               <span style={{ fontSize: '1.4rem', fontWeight: 800, letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
@@ -91,7 +116,7 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div style={{ fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.6)', fontWeight: 500, marginTop: '48px' }}>
+          <div style={{ fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.6)', fontWeight: 500, marginTop: '48px', position: 'relative' }}>
             &copy; 2026 Student Union Dashboard. All rights reserved.
           </div>
         </div>
@@ -116,7 +141,7 @@ export default function LandingPage() {
                   <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '4px 0 0' }}>{currentUser.role || 'Team Member'}</p>
                 </div>
                 <button
-                  onClick={() => navigate('/app')}
+                  onClick={enterWorkspace}
                   style={{
                     background: '#9c1b2f',
                     color: '#ffffff',

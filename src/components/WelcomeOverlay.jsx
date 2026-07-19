@@ -1,0 +1,95 @@
+import { useEffect, useRef, useState, useCallback } from 'react';
+
+/**
+ * The "WELCOME" splash shown once when a member enters the workspace.
+ *
+ * Deliberately short and skippable: 32 people sign into this daily, and an
+ * entrance flourish that delights on day one becomes an obstacle by day ten.
+ * It auto-dismisses in ~1.9s total, a click or any keypress cuts it short
+ * immediately, and it never gates the dashboard — AdminPortal renders behind it
+ * the whole time, so nothing is waiting on this to finish.
+ *
+ * Motion lives in index.css (.su-welcome*), which zeroes it all out under
+ * prefers-reduced-motion; this component shortens its own timer to match.
+ */
+
+const WORD = 'WELCOME';
+const LETTER_STAGGER_MS = 48;   // keep in step with the cascade in index.css
+const HOLD_MS = 1350;           // wordmark on screen before the exit begins
+const EXIT_MS = 500;            // must match .su-welcome.is-leaving duration
+const REDUCED_HOLD_MS = 700;    // no motion to admire, so linger less
+const REDUCED_EXIT_MS = 200;
+
+export default function WelcomeOverlay({ name, onDone }) {
+  const [leaving, setLeaving] = useState(false);
+  // Guards against a click and the auto-timer both firing onDone.
+  const finishedRef = useRef(false);
+  const timersRef = useRef([]);
+
+  const reduced = typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Held in a ref so `dismiss` (and the timer effect below) don't depend on the
+  // caller's callback identity. Callers pass an inline arrow, which is a new
+  // function every render — depending on it directly made the effect re-run on
+  // every parent render, clearing the pending auto-dismiss timer and starting a
+  // fresh one. Measured effect: the splash overstayed its 1350ms hold by ~650ms
+  // and would drift further on a busier page.
+  const onDoneRef = useRef(onDone);
+  useEffect(() => { onDoneRef.current = onDone; }, [onDone]);
+
+  const dismiss = useCallback(() => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    setLeaving(true);
+    timersRef.current.push(
+      setTimeout(() => onDoneRef.current && onDoneRef.current(), reduced ? REDUCED_EXIT_MS : EXIT_MS),
+    );
+  }, [reduced]);
+
+  useEffect(() => {
+    timersRef.current.push(setTimeout(dismiss, reduced ? REDUCED_HOLD_MS : HOLD_MS));
+
+    const onKey = () => dismiss();
+    document.addEventListener('keydown', onKey);
+
+    const timers = timersRef.current;
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      timers.forEach(clearTimeout);
+    };
+  }, [dismiss, reduced]);
+
+  return (
+    <div
+      className={`su-welcome${leaving ? ' is-leaving' : ''}`}
+      onClick={dismiss}
+      role="status"
+      aria-live="polite"
+      aria-label={name ? `Welcome, ${name}` : 'Welcome'}
+    >
+      <div className="su-welcome-glow" aria-hidden="true" />
+
+      {/* aria-hidden: the accessible name on the wrapper already announces this,
+          and letter-per-span markup reads as "W E L C O M E" to a screenreader. */}
+      <div className="su-welcome-word" aria-hidden="true">
+        {WORD.split('').map((ch, i) => (
+          <span key={`${ch}-${i}`} style={{ animationDelay: `${i * LETTER_STAGGER_MS}ms` }}>
+            {ch}
+          </span>
+        ))}
+      </div>
+
+      <div className="su-welcome-rule" aria-hidden="true" />
+
+      <div className="su-welcome-name">
+        {name || 'Student Union Workspace'}
+      </div>
+
+      <div className="su-welcome-skip" aria-hidden="true">
+        Click anywhere to continue
+      </div>
+    </div>
+  );
+}
