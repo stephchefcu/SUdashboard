@@ -165,14 +165,15 @@ export function DataProvider({ children }) {
     }
   }));
   
-  const [loading] = useState(false);
   const [error, setError] = useState(null);
 
   // True once every approved-only subscription has delivered its first snapshot,
   // i.e. the workspace actually has its data rather than rendering empty lists.
-  // `loading` above is a dead flag (useState with no setter, never anything but
-  // false), so this is the only real readiness signal in the app.
   // In local/offline mode there are no subscriptions, so it starts true.
+  //
+  // This replaced a `loading` flag that was declared useState(false) with no
+  // setter — permanently false, and consumed by nothing. Anything that needs to
+  // know whether the app has data should use this.
   const [dataReady, setDataReady] = useState(!isFirebaseConfigured);
 
   const [authState, setAuthState] = useState(null);
@@ -939,7 +940,6 @@ export function DataProvider({ children }) {
     departments,
     eventTypes,
     applications,
-    loading,
     dataReady,
     error,
     isCloudConnected: isFirebaseConfigured && !!db,
@@ -996,7 +996,7 @@ export function DataProvider({ children }) {
     adminTelegramLink,
   }), [
     members, publicDirectory, projects, events, announcements, departments, eventTypes,
-    applications, suggestions, meetings, settings, loading, dataReady, error,
+    applications, suggestions, meetings, settings, dataReady, error,
     currentUser, authLoading,
     saveMember, deleteMember, archiveMember, restoreMember, promoteToAdmin, saveProject, deleteProject, saveEvent, deleteEvent,
     saveAnnouncement, deleteAnnouncement, saveDepartment, deleteDepartment,
@@ -1085,7 +1085,6 @@ export function DataProvider({ children }) {
  * @property {Object[]} suggestions   Member feedback (own for members, all for admins).
  * @property {Meeting[]} meetings
  * @property {Object} settings        Keyed by settings doc id (e.g. `registration`).
- * @property {boolean} loading  Legacy no-op — always false. Use `dataReady`.
  * @property {boolean} dataReady  True once every approved-only subscription has
  *   delivered its first snapshot (or errored), i.e. the workspace has its data.
  *   Always true in local/offline mode; resets to false on sign-out.

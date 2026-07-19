@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
-import { getInitials } from '../utils/helpers';
 
 export default function LandingPage() {
   const navigate = useNavigate();
-  const { currentUser, login, logout, resetPassword } = useData();
+  const { login, resetPassword } = useData();
 
   // The public landing/login page has its own light palette, so make sure a
   // dark-mode preference (saved while signed in) doesn't bleed onto it.
@@ -116,157 +115,111 @@ export default function LandingPage() {
               Sign in to your portal or register a new member account
             </p>
 
-            {currentUser ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', textAlign: 'center', padding: '24px', background: '#f8fafc', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
-                <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'linear-gradient(135deg, #9c1b2f 0%, #7f1d1d 100%)', color: '#fff', fontSize: '1.4rem', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', boxShadow: '0 4px 12px rgba(156,27,47,0.25)' }}>
-                  {getInitials(currentUser.name || 'Member')}
+            {/* Sign-in only. There is deliberately no signed-in branch here:
+                App.jsx redirects '/' to '/app' whenever currentUser exists, so
+                an authenticated visitor never reaches this page. */}
+            <form onSubmit={handleLandingLogin} style={{ display: 'flex', flexDirection: 'column', gap: '20px', textAlign: 'left' }}>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '6px', display: 'block' }}>Email Address</label>
+                <input
+                  type="email"
+                  className="form-input"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="member@university.edu"
+                  required
+                  style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '0.95rem', background: '#f8fafc', outline: 'none' }}
+                />
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '6px', display: 'block' }}>Password</label>
+                <input
+                  type="password"
+                  className="form-input"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••••"
+                  required
+                  style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '0.95rem', background: '#f8fafc', outline: 'none' }}
+                />
+              </div>
+
+              {loginError && (
+                <div style={{ padding: '12px 16px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', borderRadius: '10px', fontSize: '0.85rem', fontWeight: 600 }}>
+                  {loginError}
                 </div>
-                <div>
-                  <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>Welcome back, {currentUser.name}!</h3>
-                  <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '4px 0 0' }}>{currentUser.role || 'Team Member'}</p>
+              )}
+
+              {loginNotice && (
+                <div style={{ padding: '12px 16px', background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#047857', borderRadius: '10px', fontSize: '0.85rem', fontWeight: 600 }}>
+                  {loginNotice}
                 </div>
+              )}
+
+              <div style={{ textAlign: 'right' }}>
                 <button
-                  onClick={() => navigate('/app')}
-                  style={{
-                    background: '#9c1b2f',
-                    color: '#ffffff',
-                    padding: '16px 24px',
-                    borderRadius: '50px',
-                    fontWeight: 700,
-                    fontSize: '1rem',
-                    border: 'none',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    boxShadow: '0 6px 20px rgba(156, 27, 47, 0.3)',
-                    transition: 'all 0.2s',
-                    marginTop: '8px'
-                  }}
+                  type="button"
+                  onClick={handleForgotPassword}
+                  style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}
                 >
-                  Go to Workspace &rarr;
-                </button>
-                <button
-                  onClick={() => logout()}
-                  style={{
-                    background: 'transparent',
-                    color: '#64748b',
-                    padding: '8px',
-                    border: 'none',
-                    fontWeight: 600,
-                    fontSize: '0.88rem',
-                    cursor: 'pointer',
-                    textDecoration: 'underline'
-                  }}
-                >
-                  Log Out
+                  Forgot password?
                 </button>
               </div>
-            ) : (
-              <form onSubmit={handleLandingLogin} style={{ display: 'flex', flexDirection: 'column', gap: '20px', textAlign: 'left' }}>
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '6px', display: 'block' }}>Email Address</label>
-                  <input
-                    type="email"
-                    className="form-input"
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder="member@university.edu"
-                    required
-                    style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '0.95rem', background: '#f8fafc', outline: 'none' }}
-                  />
-                </div>
 
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '6px', display: 'block' }}>Password</label>
-                  <input
-                    type="password"
-                    className="form-input"
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder="••••••••"
-                    required
-                    style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '0.95rem', background: '#f8fafc', outline: 'none' }}
-                  />
-                </div>
+              <button
+                type="submit"
+                disabled={loginLoading}
+                style={{
+                  background: '#9c1b2f',
+                  color: '#ffffff',
+                  padding: '16px 24px',
+                  borderRadius: '50px',
+                  fontWeight: 700,
+                  fontSize: '1rem',
+                  border: 'none',
+                  cursor: loginLoading ? 'not-allowed' : 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  boxShadow: '0 6px 20px rgba(156, 27, 47, 0.3)',
+                  marginTop: '4px',
+                  transition: 'all 0.2s',
+                  opacity: loginLoading ? 0.7 : 1
+                }}
+              >
+                {loginLoading ? 'Signing in...' : 'Sign In to Workspace'}
+              </button>
 
-                {loginError && (
-                  <div style={{ padding: '12px 16px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', borderRadius: '10px', fontSize: '0.85rem', fontWeight: 600 }}>
-                    {loginError}
-                  </div>
-                )}
-
-                {loginNotice && (
-                  <div style={{ padding: '12px 16px', background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#047857', borderRadius: '10px', fontSize: '0.85rem', fontWeight: 600 }}>
-                    {loginNotice}
-                  </div>
-                )}
-
-                <div style={{ textAlign: 'right' }}>
-                  <button
-                    type="button"
-                    onClick={handleForgotPassword}
-                    style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-
+              <div style={{ marginTop: '16px', paddingTop: '24px', borderTop: '1px solid #f1f5f9', textAlign: 'center' }}>
+                <p style={{ fontSize: '0.88rem', color: '#64748b', marginBottom: '14px', fontWeight: 500 }}>
+                  Don't have a member account?
+                </p>
                 <button
-                  type="submit"
-                  disabled={loginLoading}
+                  type="button"
+                  onClick={() => navigate('/register')}
                   style={{
-                    background: '#9c1b2f',
-                    color: '#ffffff',
-                    padding: '16px 24px',
+                    width: '100%',
+                    background: '#ffffff',
+                    color: '#9c1b2f',
+                    padding: '14px 24px',
                     borderRadius: '50px',
                     fontWeight: 700,
-                    fontSize: '1rem',
-                    border: 'none',
-                    cursor: loginLoading ? 'not-allowed' : 'pointer',
+                    fontSize: '0.95rem',
+                    border: '2px solid #9c1b2f',
+                    cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '8px',
-                    boxShadow: '0 6px 20px rgba(156, 27, 47, 0.3)',
-                    marginTop: '4px',
-                    transition: 'all 0.2s',
-                    opacity: loginLoading ? 0.7 : 1
+                    transition: 'all 0.2s'
                   }}
                 >
-                  {loginLoading ? 'Signing in...' : 'Sign In to Workspace'}
+                  Register as Member
                 </button>
-
-                <div style={{ marginTop: '16px', paddingTop: '24px', borderTop: '1px solid #f1f5f9', textAlign: 'center' }}>
-                  <p style={{ fontSize: '0.88rem', color: '#64748b', marginBottom: '14px', fontWeight: 500 }}>
-                    Don't have a member account?
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/register')}
-                    style={{
-                      width: '100%',
-                      background: '#ffffff',
-                      color: '#9c1b2f',
-                      padding: '14px 24px',
-                      borderRadius: '50px',
-                      fontWeight: 700,
-                      fontSize: '0.95rem',
-                      border: '2px solid #9c1b2f',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      transition: 'all 0.2s'
-                    }}
-                  >
-                    Register as Member
-                  </button>
-                </div>
-              </form>
-            )}
+              </div>
+            </form>
           </div>
         </div>
 
