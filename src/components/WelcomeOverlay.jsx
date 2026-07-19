@@ -5,9 +5,9 @@ import { useEffect, useRef, useState, useCallback } from 'react';
  *
  * Deliberately short and skippable: 32 people sign into this daily, and an
  * entrance flourish that delights on day one becomes an obstacle by day ten.
- * It auto-dismisses in ~1.9s total, a click or any keypress cuts it short
- * immediately, and it never gates the dashboard — AdminPortal renders behind it
- * the whole time, so nothing is waiting on this to finish.
+ * It auto-dismisses in ~1.9s total, any keypress cuts it short immediately, and
+ * it never gates the page — it has no backdrop and is pointer-events:none, so
+ * the login form underneath stays fully usable while it plays.
  *
  * Motion lives in index.css (.su-welcome*), which zeroes it all out under
  * prefers-reduced-motion; this component shortens its own timer to match.
@@ -47,7 +47,7 @@ export function takeWelcomeSlot() {
 
 export default function WelcomeOverlay({ name, onDone }) {
   const [leaving, setLeaving] = useState(false);
-  // Guards against a click and the auto-timer both firing onDone.
+  // Guards against a keypress and the auto-timer both firing onDone.
   const finishedRef = useRef(false);
   const timersRef = useRef([]);
 
@@ -86,16 +86,15 @@ export default function WelcomeOverlay({ name, onDone }) {
     };
   }, [dismiss, reduced]);
 
+  // No click handler: the overlay is transparent and pointer-events:none, so it
+  // must not sit between the visitor and the login form. Keypress still skips.
   return (
     <div
       className={`su-welcome${leaving ? ' is-leaving' : ''}`}
-      onClick={dismiss}
       role="status"
       aria-live="polite"
       aria-label={name ? `Welcome, ${name}` : 'Welcome'}
     >
-      <div className="su-welcome-glow" aria-hidden="true" />
-
       {/* aria-hidden: the accessible name on the wrapper already announces this,
           and letter-per-span markup reads as "W E L C O M E" to a screenreader. */}
       <div className="su-welcome-word" aria-hidden="true">
@@ -106,14 +105,8 @@ export default function WelcomeOverlay({ name, onDone }) {
         ))}
       </div>
 
-      <div className="su-welcome-rule" aria-hidden="true" />
-
       <div className="su-welcome-name">
-        {name || 'Student Union Workspace'}
-      </div>
-
-      <div className="su-welcome-skip" aria-hidden="true">
-        Click anywhere to continue
+        {name || 'Student Union'}
       </div>
     </div>
   );

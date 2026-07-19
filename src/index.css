@@ -2874,7 +2874,14 @@ input, select, textarea {
   50%      { transform: translate(20px, -20px) scale(1.12); }
 }
 
-/* ---------- "WELCOME" overlay, shown once on entering the workspace ---------- */
+/* ---------- "WELCOME" wordmark, shown once per visit ---------- */
+/* No backdrop: the word sits straight over the landing page. That makes
+   legibility the hard part, because the page underneath is split — a crimson
+   panel on the left, a white card on the right — so NO flat colour works across
+   both (white vanishes on the card, crimson vanishes on the panel). Solved with
+   dark ink plus a white halo: the halo does nothing over the light half and
+   separates the letters over the crimson half, so the type stays one consistent
+   colour throughout instead of going half-solid, half-hollow. */
 .su-welcome {
   position: fixed;
   inset: 0;
@@ -2883,82 +2890,60 @@ input, select, textarea {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 18px;
-  background: linear-gradient(135deg, #9c1b2f 0%, #7f1d1d 55%, #5f1420 100%);
-  color: #ffffff;
-  cursor: pointer;             /* click anywhere to skip */
-  overflow: hidden;
-  animation: su-welcome-in 0.28s ease both;
-}
-
-/* Soft breathing glow behind the wordmark. */
-.su-welcome-glow {
-  position: absolute;
-  width: 780px;
-  height: 780px;
-  max-width: 160vw;
-  max-height: 160vw;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.15), transparent 62%);
-  animation: su-welcome-glow 2.6s ease-in-out infinite;
+  gap: clamp(6px, 1.2vw, 14px);
+  background: none;
+  /* Transparent, so it must NOT swallow clicks — the login form underneath
+     stays usable for the ~1.9s this is on screen. Skipping is via any keypress
+     (see WelcomeOverlay), which needs no pointer target. */
   pointer-events: none;
+  overflow: hidden;
+  animation: su-welcome-in 0.2s ease both;
 }
 
 .su-welcome-word {
   position: relative;
   display: flex;
-  gap: clamp(4px, 1.4vw, 14px);
+  gap: clamp(1px, 0.3vw, 5px);
   font-family: var(--font-heading);
-  font-weight: 800;
-  font-size: clamp(2.2rem, 9vw, 5.5rem);
-  letter-spacing: 0.06em;
-  line-height: 1;
+  font-weight: 900;                          /* Outfit 900, loaded in index.html */
+  font-size: clamp(3.2rem, 17vw, 15rem);
+  letter-spacing: -0.045em;                  /* tight and heavy reads as impact */
+  line-height: 0.9;
+  color: #0f172a;
+  text-transform: uppercase;
+  /* The halo. Invisible over the white card, essential over the crimson panel. */
+  text-shadow:
+    0 0 28px rgba(255, 255, 255, 0.92),
+    0 0 10px rgba(255, 255, 255, 0.85),
+    0 2px 2px rgba(255, 255, 255, 0.7);
 }
 
-/* Each letter rises out of a blur. The stagger is set inline (per index) so the
-   cascade stays readable rather than being seven near-identical rules here. */
+/* Each letter drops in from ABOVE, staggered. The per-letter delay is set inline
+   (by index) rather than as seven near-identical rules here. */
 .su-welcome-word span {
   display: inline-block;
-  animation: su-letter-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: su-letter-in 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity, filter;
-}
-
-.su-welcome-rule {
-  position: relative;
-  width: clamp(120px, 22vw, 260px);
-  height: 2px;
-  background: rgba(255, 255, 255, 0.55);
-  transform-origin: center;
-  animation: su-rule-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
 }
 
 .su-welcome-name {
   position: relative;
-  font-size: clamp(0.95rem, 2.4vw, 1.25rem);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.9);
-  animation: su-fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.5s both;
+  font-family: var(--font-heading);
+  font-size: clamp(0.9rem, 2.2vw, 1.35rem);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #0f172a;
+  text-shadow: 0 0 18px rgba(255, 255, 255, 0.95), 0 0 6px rgba(255, 255, 255, 0.9);
+  animation: su-name-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.42s both;
   text-align: center;
   padding: 0 24px;
 }
 
-.su-welcome-skip {
-  position: absolute;
-  bottom: 28px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.42);
-  animation: su-fade-up 0.5s ease 1s both;
-}
-
-/* Exit: lift and dissolve, so the dashboard behind is revealed rather than
-   replaced. Applied by the component ~1.35s in (or immediately on skip). */
+/* Exit continues the same downward travel the entrance started: it arrived from
+   above, so it leaves by carrying on down and out, rather than reversing. */
 .su-welcome.is-leaving {
-  animation: su-welcome-out 0.5s cubic-bezier(0.4, 0, 1, 1) both;
-  pointer-events: none;
+  animation: su-welcome-out 0.52s cubic-bezier(0.55, 0, 0.85, 0.35) both;
 }
 
 @keyframes su-welcome-in {
@@ -2966,39 +2951,28 @@ input, select, textarea {
   to   { opacity: 1; }
 }
 @keyframes su-welcome-out {
-  from { opacity: 1; transform: scale(1);    filter: blur(0); }
-  to   { opacity: 0; transform: scale(1.06); filter: blur(6px); }
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(38vh); }
 }
 @keyframes su-letter-in {
-  from { opacity: 0; transform: translateY(46px) scale(0.86); filter: blur(14px); }
-  to   { opacity: 1; transform: translateY(0)    scale(1);    filter: blur(0); }
+  from { opacity: 0; transform: translateY(-0.9em) scale(1.04); filter: blur(16px); }
+  to   { opacity: 1; transform: translateY(0)      scale(1);    filter: blur(0); }
 }
-@keyframes su-rule-in {
-  from { transform: scaleX(0); opacity: 0; }
-  to   { transform: scaleX(1); opacity: 1; }
-}
-@keyframes su-fade-up {
-  from { opacity: 0; transform: translateY(14px); }
+@keyframes su-name-in {
+  from { opacity: 0; transform: translateY(-14px); }
   to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes su-welcome-glow {
-  0%, 100% { opacity: 0.55; transform: scale(1); }
-  50%      { opacity: 0.9;  transform: scale(1.08); }
 }
 
 /* Reduced motion: keep the moment, drop the movement. The overlay still shows
    (the component also shortens its own timer), but nothing drifts, blurs or
    travels — matching the existing view-transition policy further up this file. */
 @media (prefers-reduced-motion: reduce) {
-  .su-orb,
-  .su-welcome-glow {
+  .su-orb {
     animation: none !important;
   }
   .su-welcome,
   .su-welcome-word span,
-  .su-welcome-rule,
-  .su-welcome-name,
-  .su-welcome-skip {
+  .su-welcome-name {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
