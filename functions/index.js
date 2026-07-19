@@ -347,7 +347,77 @@ exports.syncDirectory = onSchedule("every 5 minutes", async () => {
     await batch.commit();
     console.log(`syncDirectory: reconciled ${writes} change(s) across ${membersSnap.size} member(s).`);
   }
+
+  // Piggy-backed integrity check — see reportOrphanedAccounts. Wrapped so a
+  // failure here can never stop the directory itself from syncing.
+  try {
+    const allMemberIds = new Set(membersSnap.docs.map((d) => d.id));
+    await reportOrphanedAccounts(db, allMemberIds);
+  } catch (err) {
+    console.warn("syncDirectory: orphan check failed (directory sync unaffected):", err);
+  }
 });
+
+/**
+ * Flag Auth accounts that still hold an `approved`/`admin` claim but have no
+ * member document.
+ *
+ * This state grants FULL access to member PII while being invisible everywhere
+ * in the app — absent from Team, the org chart, staffing counts and every
+ * notification path — and unmanageable, because there is no member row to
+ * archive or delete. It is produced by removing a member doc directly (console
+ * or script) instead of going through deleteMember, which revokes claims first.
+ * firestore.rules deliberately read a missing doc as "not archived" (so
+ * script-seeded admins aren't locked out), which is exactly what makes the
+ * account keep working. Nothing else in the system detects it.
+ *
+ * A seeded admin legitimately has a claim and no doc, so that is NOT flagged.
+ * The distinguishing signal is an application document: someone who came
+ * through the normal registration flow should have ended up with a member doc,
+ * so claim + application + no member doc means one went missing.
+ *
+ * Audit entries use a deterministic id (`orphan-<uid>-<date>`) so a persisting
+ * problem records at most one entry per account per day rather than 288.
+ */
+async function reportOrphanedAccounts(db, allMemberIds) {
+  const orphans = [];
+  let pageToken;
+  do {
+    const page = await admin.auth().listUsers(1000, pageToken);
+    for (const u of page.users) {
+      const c = u.customClaims || {};
+      if (c.approved !== true && c.admin !== true) continue;
+      if (allMemberIds.has(u.uid)) continue;
+      const appSnap = await db.collection("applications").doc(u.uid).get();
+      if (!appSnap.exists) continue;   // seeded admin, not an orphan — by design
+      orphans.push({ uid: u.uid, name: (appSnap.data() || {}).name || null, admin: c.admin === true });
+    }
+    pageToken = page.pageToken;
+  } while (pageToken);
+
+  if (orphans.length === 0) return;
+
+  console.error(
+    `syncDirectory: ${orphans.length} APPROVED account(s) with no member doc — ` +
+    `full PII access while invisible to the app: ` +
+    orphans.map((o) => `${o.name || "?"} (${o.uid})`).join(", "),
+  );
+
+  const day = new Date().toISOString().slice(0, 10);
+  await Promise.all(orphans.map((o) => db.collection("auditLog")
+    .doc(`orphan-${o.uid}-${day}`)
+    .set({
+      action: "orphaned_account_detected",
+      actorUid: null,
+      actorEmail: null,
+      targetUid: o.uid,
+      targetName: o.name,
+      details: `Approved account with no member doc${o.admin ? " (ADMIN)" : ""}. `
+        + "Restore the member doc, or run deleteMember to revoke access.",
+      at: admin.firestore.FieldValue.serverTimestamp(),
+    })
+    .catch((err) => console.warn("orphan audit write failed:", err))));
+}
 
 /**
  * Auto-archive projects that have been "done" for at least 30 minutes.
