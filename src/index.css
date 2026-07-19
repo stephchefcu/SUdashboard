@@ -2915,14 +2915,19 @@ input, select, textarea {
   line-height: 0.9;
   color: #8D1D2C;                            /* RAL 3003 — ruby red */
   text-transform: uppercase;
-  /* The halo. Invisible over the white card; over the crimson panel it is the
-     only thing separating a ruby-red letter from a crimson background, so it is
-     deliberately tight and opaque rather than a soft glow. */
+  /* A crisp white outline, because RAL 3003 lands at 1.11:1 against the crimson
+     panel behind the left half of the word — a soft halo alone left those
+     letters washed out. The outline defines every glyph edge regardless of what
+     is behind it, and is simply invisible over the white card on the right.
+     paint-order puts the stroke BEHIND the fill; without it the stroke is
+     centred on the glyph outline and eats inward, thinning the letterforms. */
+  -webkit-text-stroke: 3px #ffffff;
+  paint-order: stroke fill;
+  /* Softer now that the outline does the separating — this just lifts the word
+     off the background. */
   text-shadow:
-    0 0 2px rgba(255, 255, 255, 0.98),
-    0 0 6px rgba(255, 255, 255, 0.95),
-    0 0 18px rgba(255, 255, 255, 0.9),
-    0 0 38px rgba(255, 255, 255, 0.75);
+    0 0 12px rgba(255, 255, 255, 0.9),
+    0 0 34px rgba(255, 255, 255, 0.7);
 }
 
 /* Each letter drops in from ABOVE, staggered. The per-letter delay is set inline
@@ -2941,7 +2946,9 @@ input, select, textarea {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #8D1D2C;                            /* RAL 3003 */
-  text-shadow: 0 0 2px rgba(255, 255, 255, 0.98), 0 0 8px rgba(255, 255, 255, 0.95), 0 0 20px rgba(255, 255, 255, 0.85);
+  -webkit-text-stroke: 1px #ffffff;          /* same trick, scaled to the size */
+  paint-order: stroke fill;
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.95), 0 0 20px rgba(255, 255, 255, 0.85);
   animation: su-name-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.42s both;
   text-align: center;
   padding: 0 24px;

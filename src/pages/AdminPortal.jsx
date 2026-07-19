@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { LuBell, LuMenu } from 'react-icons/lu';
 import { getInitials, clickable } from '../utils/helpers';
@@ -213,8 +213,10 @@ export default function AdminPortal() {
   // they'd otherwise be the only people who never get greeted. takeWelcomeSlot()
   // is a once-per-page-load latch, so whichever page mounts first wins and the
   // splash still can't play twice in a single visit.
+  // useLayoutEffect for the same reason as LandingPage: a passive effect lands
+  // after paint, which flashes the page underneath before the splash covers it.
   const [showWelcome, setShowWelcome] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (takeWelcomeSlot()) setShowWelcome(true);
   }, []);
 

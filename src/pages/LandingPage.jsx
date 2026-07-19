@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { getInitials } from '../utils/helpers';
@@ -16,8 +16,13 @@ export default function LandingPage() {
 
   // The WELCOME splash greets every visitor on arrival — this is the site's
   // front door, so it fires here rather than behind the login.
+  //
+  // useLayoutEffect, NOT useEffect: a passive effect runs AFTER the browser
+  // paints, so the landing page was guaranteed to flash on screen for a frame
+  // before the splash appeared over it. Layout effects are flushed before paint,
+  // so the state update lands in the same commit the user first sees.
   const [showWelcome, setShowWelcome] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (takeWelcomeSlot()) setShowWelcome(true);
   }, []);
 
