@@ -2875,13 +2875,17 @@ input, select, textarea {
 }
 
 /* ---------- "WELCOME" wordmark, shown once per visit ---------- */
-/* No backdrop: the word sits straight over the landing page. That makes
-   legibility the hard part, because the page underneath is split — a crimson
-   panel on the left, a white card on the right — so NO flat colour works across
-   both (white vanishes on the card, crimson vanishes on the panel). Solved with
-   dark ink plus a white halo: the halo does nothing over the light half and
-   separates the letters over the crimson half, so the type stays one consistent
-   colour throughout instead of going half-solid, half-hollow. */
+/* No backdrop: the word sits straight over the landing page, in RAL 3003 (ruby
+   red, #8D1D2C).
+
+   ⚠ Legibility caveat, by request. RAL 3003 is within a few percent of the
+   landing page's own crimson panel (#9c1b2f -> #7f1d1d), so over that LEFT half
+   the fill is nearly the same colour as its backdrop and the letters are held
+   almost entirely by the white halo below — they read as outlined rather than
+   solid. Over the white card on the right it reads as intended. The halo is
+   tuned harder than it would otherwise need to be for exactly this reason; if
+   the left half is still too faint, the fix is a white outline
+   (-webkit-text-stroke), not a darker red. */
 .su-welcome {
   position: fixed;
   inset: 0;
@@ -2909,13 +2913,16 @@ input, select, textarea {
   font-size: clamp(3.2rem, 17vw, 15rem);
   letter-spacing: -0.045em;                  /* tight and heavy reads as impact */
   line-height: 0.9;
-  color: #0f172a;
+  color: #8D1D2C;                            /* RAL 3003 — ruby red */
   text-transform: uppercase;
-  /* The halo. Invisible over the white card, essential over the crimson panel. */
+  /* The halo. Invisible over the white card; over the crimson panel it is the
+     only thing separating a ruby-red letter from a crimson background, so it is
+     deliberately tight and opaque rather than a soft glow. */
   text-shadow:
-    0 0 28px rgba(255, 255, 255, 0.92),
-    0 0 10px rgba(255, 255, 255, 0.85),
-    0 2px 2px rgba(255, 255, 255, 0.7);
+    0 0 2px rgba(255, 255, 255, 0.98),
+    0 0 6px rgba(255, 255, 255, 0.95),
+    0 0 18px rgba(255, 255, 255, 0.9),
+    0 0 38px rgba(255, 255, 255, 0.75);
 }
 
 /* Each letter drops in from ABOVE, staggered. The per-letter delay is set inline
@@ -2933,8 +2940,8 @@ input, select, textarea {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #0f172a;
-  text-shadow: 0 0 18px rgba(255, 255, 255, 0.95), 0 0 6px rgba(255, 255, 255, 0.9);
+  color: #8D1D2C;                            /* RAL 3003 */
+  text-shadow: 0 0 2px rgba(255, 255, 255, 0.98), 0 0 8px rgba(255, 255, 255, 0.95), 0 0 20px rgba(255, 255, 255, 0.85);
   animation: su-name-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.42s both;
   text-align: center;
   padding: 0 24px;

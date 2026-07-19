@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
  *
  * Deliberately short and skippable: 32 people sign into this daily, and an
  * entrance flourish that delights on day one becomes an obstacle by day ten.
- * It auto-dismisses in ~1.9s total, any keypress cuts it short immediately, and
+ * It auto-dismisses in ~3.1s total, any keypress cuts it short immediately, and
  * it never gates the page — it has no backdrop and is pointer-events:none, so
  * the login form underneath stays fully usable while it plays.
  *
@@ -15,7 +15,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 
 const WORD = 'WELCOME';
 const LETTER_STAGGER_MS = 48;   // keep in step with the cascade in index.css
-const HOLD_MS = 1350;           // wordmark on screen before the exit begins
+const HOLD_MS = 2600;           // wordmark on screen before the exit begins
 const EXIT_MS = 500;            // must match .su-welcome.is-leaving duration
 const REDUCED_HOLD_MS = 700;    // no motion to admire, so linger less
 const REDUCED_EXIT_MS = 200;
@@ -57,10 +57,13 @@ export default function WelcomeOverlay({ name, onDone }) {
 
   // Held in a ref so `dismiss` (and the timer effect below) don't depend on the
   // caller's callback identity. Callers pass an inline arrow, which is a new
-  // function every render — depending on it directly made the effect re-run on
+  // function every render; depending on it directly would re-run the effect on
   // every parent render, clearing the pending auto-dismiss timer and starting a
-  // fresh one. Measured effect: the splash overstayed its 1350ms hold by ~650ms
-  // and would drift further on a busier page.
+  // fresh one. AdminPortal re-renders on every DataContext change and several
+  // Firestore snapshots land in the first seconds after sign-in, so the splash
+  // could keep having its countdown reset. Reasoned, not measured — the browser
+  // pane throttles background timers to 1s, which makes wall-clock timing of
+  // this unverifiable there.
   const onDoneRef = useRef(onDone);
   useEffect(() => { onDoneRef.current = onDone; }, [onDone]);
 
