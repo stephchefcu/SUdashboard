@@ -20,6 +20,31 @@ const EXIT_MS = 500;            // must match .su-welcome.is-leaving duration
 const REDUCED_HOLD_MS = 700;    // no motion to admire, so linger less
 const REDUCED_EXIT_MS = 200;
 
+/**
+ * One splash per visit.
+ *
+ * Module scope, deliberately NOT sessionStorage: this resets on every full page
+ * load, which is exactly "whenever someone visits the site". It also means the
+ * splash can't fire twice in one visit — a logged-out visitor sees it on the
+ * landing page, and signing in from there is an in-app route change, not a new
+ * visit, so the workspace doesn't replay it.
+ *
+ * Claimed from an effect (never a render body or a useState initializer): in
+ * dev StrictMode the double-invoke would consume the slot on the first call and
+ * report "already shown" on the second, hiding the splash entirely.
+ */
+let welcomeShown = false;
+// Co-located with the component on purpose: the latch and the splash are one
+// concern, and splitting a six-line function into its own module to satisfy
+// Fast Refresh would cost more clarity than it buys. Same exemption the
+// DataContext file takes for useData.
+// eslint-disable-next-line react-refresh/only-export-components
+export function takeWelcomeSlot() {
+  if (welcomeShown) return false;
+  welcomeShown = true;
+  return true;
+}
+
 export default function WelcomeOverlay({ name, onDone }) {
   const [leaving, setLeaving] = useState(false);
   // Guards against a click and the auto-timer both firing onDone.

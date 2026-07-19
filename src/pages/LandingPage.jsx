@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { getInitials } from '../utils/helpers';
+import WelcomeOverlay, { takeWelcomeSlot } from '../components/WelcomeOverlay';
 
 export default function LandingPage() {
   const navigate = useNavigate();
@@ -13,26 +14,18 @@ export default function LandingPage() {
     document.documentElement.setAttribute('data-theme', 'light');
   }, []);
 
+  // The WELCOME splash greets every visitor on arrival — this is the site's
+  // front door, so it fires here rather than behind the login.
+  const [showWelcome, setShowWelcome] = useState(false);
+  useEffect(() => {
+    if (takeWelcomeSlot()) setShowWelcome(true);
+  }, []);
+
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginNotice, setLoginNotice] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
-
-  // Hand off to the workspace, arming the one-shot WELCOME overlay that
-  // AdminPortal consumes on arrival. The flag lives in sessionStorage (not
-  // state) because the navigation unmounts this page, and it is deliberately
-  // set ONLY here — on a deliberate act of entering — so a refresh or an
-  // in-app route change never replays the splash.
-  const enterWorkspace = () => {
-    try {
-      window.sessionStorage.setItem('su-welcome-pending', '1');
-    } catch {
-      // Private mode / storage disabled — the splash is decorative, so skipping
-      // it is the correct degradation. Never block sign-in over this.
-    }
-    navigate('/app');
-  };
 
   const handleLandingLogin = async (e) => {
     e.preventDefault();
@@ -45,7 +38,7 @@ export default function LandingPage() {
     setLoginLoading(true);
     try {
       await login(loginEmail, loginPassword);
-      enterWorkspace();
+      navigate('/app');
     } catch (err) {
       console.error('Login error:', err);
       setLoginError(err.message || 'Invalid email or password. Please try again.');
@@ -71,6 +64,12 @@ export default function LandingPage() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', padding: '24px' }}>
+      {showWelcome && (
+        <WelcomeOverlay
+          name={currentUser?.name}
+          onDone={() => setShowWelcome(false)}
+        />
+      )}
       <div style={{ maxWidth: '1080px', width: '100%', background: '#ffffff', borderRadius: '24px', boxShadow: '0 20px 60px rgba(0, 0, 0, 0.08)', border: '1px solid #e2e8f0', overflow: 'hidden', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))' }}>
         
         {/* Left Side: Brand Banner in Crimson Accent */}
@@ -141,7 +140,7 @@ export default function LandingPage() {
                   <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '4px 0 0' }}>{currentUser.role || 'Team Member'}</p>
                 </div>
                 <button
-                  onClick={enterWorkspace}
+                  onClick={() => navigate('/app')}
                   style={{
                     background: '#9c1b2f',
                     color: '#ffffff',

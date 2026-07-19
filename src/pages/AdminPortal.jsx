@@ -4,7 +4,7 @@ import { LuBell, LuMenu } from 'react-icons/lu';
 import { getInitials, clickable } from '../utils/helpers';
 import Sidebar from '../components/Sidebar';
 import GlobalSearch from '../components/GlobalSearch';
-import WelcomeOverlay from '../components/WelcomeOverlay';
+import WelcomeOverlay, { takeWelcomeSlot } from '../components/WelcomeOverlay';
 import { useData } from '../context/DataContext';
 
 // Lazy-load route pages so they are code-split out of the initial bundle.
@@ -207,21 +207,15 @@ export default function AdminPortal() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  // One-shot WELCOME splash, armed by LandingPage on a deliberate sign-in /
-  // "Go to Workspace". Read in an effect rather than a useState initializer:
-  // StrictMode double-invokes initializers in dev, and the second call would
-  // find the flag already consumed and settle on `false`. An effect is safe —
-  // the re-run finds nothing and simply doesn't set it again.
+  // The WELCOME splash normally fires on the landing page. It's claimed here too
+  // for the visitor who arrives already signed in: App.jsx redirects '/' to
+  // '/app' whenever currentUser exists, so LandingPage never mounts for them and
+  // they'd otherwise be the only people who never get greeted. takeWelcomeSlot()
+  // is a once-per-page-load latch, so whichever page mounts first wins and the
+  // splash still can't play twice in a single visit.
   const [showWelcome, setShowWelcome] = useState(false);
   useEffect(() => {
-    try {
-      if (window.sessionStorage.getItem('su-welcome-pending')) {
-        window.sessionStorage.removeItem('su-welcome-pending');
-        setShowWelcome(true);
-      }
-    } catch {
-      // Storage unavailable — no splash, which is the right degradation.
-    }
+    if (takeWelcomeSlot()) setShowWelcome(true);
   }, []);
 
   const handleLogout = async () => {
