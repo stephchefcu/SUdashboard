@@ -19,6 +19,7 @@ import {
 import { defaultMeetings } from '../data/meetingsData';
 import { defaultTasksByProject } from '../data/tasksData';
 import { generateId } from '../utils/helpers';
+import { buildTelegramNotice } from '../utils/telegramMessage';
 
 const DataContext = createContext();
 
@@ -87,50 +88,9 @@ const clearLocalData = () => {
   }
 };
 
-// Build a targeted Telegram notice for a CRUD action. Returns { text, recipientIds,
-// audience } or null for collections we don't announce. Admins always get every
-// notice (audience 'admins'); the people involved (assignees/attendees/proposer/
-// manager/organizer) get it too. The Cloud Function skips the actor themselves.
-// Escape user text before embedding in Telegram's HTML parse mode; otherwise a
-// title containing <, & or > makes Telegram reject the message and the whole
-// notification silently fails to send.
-const escTg = (s) => String(s || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-
-const buildTelegramNotice = (colName, item = {}, action = 'updated') => {
-  const t = escTg(item.title || item.name || item.topic || 'item');
-  const ids = (arr) => arr.filter(Boolean);
-  switch (colName) {
-    case 'projects': {
-      const label = (item.status || '').toLowerCase() === 'proposed'
-        ? `📋 <b>Project proposal:</b> ${t} — awaiting approval`
-        : `📋 Project ${action}: <b>${t}</b>${item.status ? ` (${item.status})` : ''}`;
-      return { text: label, recipientIds: ids([...(item.assignedMembers || []), item.proposedBy, item.proposedTo]), audience: 'admins' };
-    }
-    case 'events':
-      return { text: `📅 Event ${action}: <b>${t}</b>${item.status ? ` (${item.status})` : ''}`, recipientIds: ids([...(item.assignedMembers || []), item.organizer, item.proposedBy, item.proposedTo]), audience: 'admins' };
-    case 'meetings':
-      return { text: `🕒 Meeting ${action}: <b>${t}</b>${item.status ? ` (${item.status})` : ''}`, recipientIds: ids([...(item.attendees || []), item.organizer, item.proposedBy, item.proposedTo]), audience: 'admins' };
-    case 'announcements': {
-      const annStatus = (item.status || '').toLowerCase();
-      if (annStatus === 'proposed') {
-        // A proposal isn't public yet — ping admins to review, not everyone.
-        return { text: `📣 <b>Announcement proposal:</b> ${t} — awaiting approval`, recipientIds: ids([item.proposedBy]), audience: 'admins' };
-      }
-      if (annStatus === 'denied') {
-        return { text: `📣 Announcement not approved: <b>${t}</b>`, recipientIds: ids([item.proposedBy]), audience: 'admins' };
-      }
-      return { text: `📣 Announcement: <b>${t}</b>`, recipientIds: [], audience: 'all' };
-    }
-    // members / departments / eventTypes are routine config or profile edits —
-    // deliberately NOT announced, to keep admins' Telegram from getting noisy.
-    // (New registrations are announced separately via notifyNewRegistration, and
-    // new members are added through the approveMember flow.)
-    case 'suggestions':
-      return { text: `💡 Suggestion ${action}: <b>${t}</b>`, recipientIds: [], audience: 'admins' };
-    default:
-      return null;
-  }
-};
+// The targeted Telegram notice for a CRUD action is built by the pure, unit-
+// tested helper in utils/telegramMessage. Kept out of this hub so the message
+// copy has one home and can be dry-rendered/tested without React or Firebase.
 
 export function DataProvider({ children }) {
   // Surface write failures (permission-denied, validation, quota) instead of

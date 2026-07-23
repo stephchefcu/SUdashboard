@@ -1,0 +1,159 @@
+// Pure, framework-free builder for the Telegram notices the app sends on a
+// CRUD action. Extracted from DataContext so the message text — the part users
+// actually read — lives in one unit-tested place instead of being inlined in
+// the data hub. No imports on purpose: it stays trivially testable and can be
+// dry-rendered without pulling in React or Firebase.
+//
+// The bot sends with parse_mode "HTML" and the Cloud Function's sanitiser keeps
+// only a small tag whitelist (b/strong/i/em/u/s/code/pre) — NOT <a>, so links
+// here are BARE URLs (Telegram auto-links them and they show their true
+// destination; a disguised <a href> would be stripped). Everything dynamic is
+// HTML-escaped: an unescaped <, & or > makes Telegram reject the whole message
+// and the notification silently fails.
+
+// Production dashboard. Hard-coded rather than read from window.location so a
+// message composed in dev/preview still deep-links members to the real app.
+export const SU_SITE_URL = 'https://su-dashboard-e7250.web.app';
+
+// Which dashboard section each collection's notice should open.
+const DASH_ROUTE = {
+  projects: '/app/projects',
+  events: '/app/events',
+  meetings: '/app/meetings',
+  announcements: '/app/announcements',
+  suggestions: '/app/suggestions',
+};
+
+/** Escape the three characters that break Telegram's HTML parse mode. */
+export const escTg = (s) =>
+  String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+/** Join the non-empty fragments with a middot. Fragments must already be escaped. */
+const meta = (parts) => parts.filter(Boolean).join(' · ');
+
+/** Collapse whitespace, truncate to n chars, THEN escape — for free-text previews. */
+const preview = (s, n = 160) => {
+  const str = String(s ?? '').replace(/\s+/g, ' ').trim();
+  if (!str) return '';
+  return escTg(str.length > n ? `${str.slice(0, n).trimEnd()}…` : str);
+};
+
+/** The bold call-to-action + deep link that ends every notice. */
+export const dashboardFooter = (colName) =>
+  `\n\n🔗 <b>Open in dashboard</b>\n${SU_SITE_URL}${DASH_ROUTE[colName] || '/app'}`;
+
+/**
+ * Build a targeted Telegram notice for a CRUD action, or null for collections
+ * we don't announce.
+ *
+ * Returns `{ text, recipientIds, audience }`:
+ *  - text:         HTML (parse_mode) message body, ending in the dashboard link.
+ *  - recipientIds: the people involved (assignees/attendees/organizer/proposer/
+ *                  routed manager) who should get a personal DM.
+ *  - audience:     'admins' (every admin also gets it) or 'all' (everyone).
+ * The Cloud Function skips the actor themselves and validates a non-admin's
+ * recipientIds against the item's real participants.
+ *
+ * @param {string} colName  Firestore collection the item belongs to.
+ * @param {Object} item     The saved document (all fields available here).
+ * @param {'created'|'updated'|'deleted'} action
+ */
+export function buildTelegramNotice(colName, item = {}, action = 'updated') {
+  const t = escTg(item.title || item.name || item.topic || 'item');
+  const ids = (arr) => arr.filter(Boolean);
+  const status = (item.status || '').toLowerCase();
+
+  switch (colName) {
+    case 'projects': {
+      const detail = meta([
+        // 'proposed' is already said by the "Awaiting approval" line below.
+        item.status && status !== 'proposed' ? `Status: ${escTg(item.status)}` : '',
+        item.priority ? `Priority: ${escTg(item.priority)}` : '',
+        item.dueDate ? `Due ${escTg(item.dueDate)}` : '',
+      ]);
+      const assigned = Array.isArray(item.assignedMembers) ? item.assignedMembers.filter(Boolean).length : 0;
+      const lines = [
+        status === 'proposed'
+          ? `📋 <b>Project proposal:</b> ${t}\n⏳ Awaiting approval`
+          : `📋 <b>Project ${escTg(action)}:</b> ${t}`,
+        detail,
+        assigned ? `👥 ${assigned} member${assigned > 1 ? 's' : ''} assigned` : '',
+      ];
+      return {
+        text: lines.filter(Boolean).join('\n') + dashboardFooter('projects'),
+        recipientIds: ids([...(item.assignedMembers || []), item.proposedBy, item.proposedTo]),
+        audience: 'admins',
+      };
+    }
+
+    case 'events': {
+      const when = meta([
+        item.date ? `🗓 ${escTg(item.date)}` : '',
+        item.time ? `${escTg(item.time)}${item.endTime ? `–${escTg(item.endTime)}` : ''}` : '',
+      ]);
+      const where = meta([
+        item.city ? escTg(item.city) : '',
+        item.branch ? escTg(item.branch) : '',
+        !item.city && !item.branch && item.location ? escTg(item.location) : '',
+      ]);
+      const lines = [
+        status === 'proposed'
+          ? `📅 <b>Event proposal:</b> ${t}\n⏳ Awaiting approval`
+          : `📅 <b>Event ${escTg(action)}:</b> ${t}`,
+        when,
+        where ? `📍 ${where}` : '',
+      ];
+      return {
+        text: lines.filter(Boolean).join('\n') + dashboardFooter('events'),
+        recipientIds: ids([...(item.assignedMembers || []), item.organizer, item.proposedBy, item.proposedTo]),
+        audience: 'admins',
+      };
+    }
+
+    case 'meetings': {
+      const when = meta([
+        item.date ? `🗓 ${escTg(item.date)}` : '',
+        item.startTime ? `${escTg(item.startTime)}${item.endTime ? `–${escTg(item.endTime)}` : ''}` : '',
+      ]);
+      const attendees = Array.isArray(item.attendees) ? item.attendees.filter(Boolean).length : 0;
+      const lines = [
+        status === 'proposed'
+          ? `🕒 <b>Meeting proposal:</b> ${t}\n⏳ Awaiting approval`
+          : `🕒 <b>Meeting ${escTg(action)}:</b> ${t}`,
+        when,
+        item.location ? `📍 ${escTg(item.location)}` : '',
+        attendees ? `👥 ${attendees} attending` : '',
+      ];
+      return {
+        text: lines.filter(Boolean).join('\n') + dashboardFooter('meetings'),
+        recipientIds: ids([...(item.attendees || []), item.organizer, item.proposedBy, item.proposedTo]),
+        audience: 'admins',
+      };
+    }
+
+    case 'announcements': {
+      const body = preview(item.content || item.message);
+      if (status === 'proposed') {
+        const lines = [`📣 <b>Announcement proposal:</b> ${t}`, '⏳ Awaiting approval', body ? `“${body}”` : ''];
+        return { text: lines.filter(Boolean).join('\n') + dashboardFooter('announcements'), recipientIds: ids([item.proposedBy]), audience: 'admins' };
+      }
+      if (status === 'denied') {
+        return { text: `📣 <b>Announcement not approved:</b> ${t}` + dashboardFooter('announcements'), recipientIds: ids([item.proposedBy]), audience: 'admins' };
+      }
+      const lines = [`📣 <b>New announcement:</b> ${t}`, body ? `“${body}”` : ''];
+      return { text: lines.filter(Boolean).join('\n') + dashboardFooter('announcements'), recipientIds: [], audience: 'all' };
+    }
+
+    // members / departments / eventTypes are routine config or profile edits —
+    // deliberately NOT announced, to keep admins' Telegram from getting noisy.
+    // (New registrations are announced separately via notifyNewRegistration.)
+    case 'suggestions': {
+      const body = preview(item.message || item.description);
+      const lines = [`💡 <b>New suggestion:</b> ${t}`, body ? `“${body}”` : ''];
+      return { text: lines.filter(Boolean).join('\n') + dashboardFooter('suggestions'), recipientIds: [], audience: 'admins' };
+    }
+
+    default:
+      return null;
+  }
+}
