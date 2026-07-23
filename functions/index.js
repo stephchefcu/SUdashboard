@@ -258,6 +258,14 @@ async function writeAudit(db, request, action, target = {}) {
 // Public dashboard URL used in email call-to-action buttons.
 const SITE_URL = "https://su-dashboard-e7250.web.app";
 
+// Bold "open the dashboard" footer that ends the bot's own messages (reminders,
+// digest, registration pings). A BARE URL, never an <a> tag: sanitizeTgHtml
+// strips anchors, and a plain URL shows its true destination. Deep-links to a
+// section when given a route.
+function tgDashboardFooter(route = "/app") {
+  return `\n\n🔗 <b>Open in dashboard</b>\n${SITE_URL}${route}`;
+}
+
 /** Wrap email body content in a simple, branded, email-client-safe HTML shell. */
 function emailShell({ heading, bodyHtml, ctaText, ctaUrl }) {
   const cta = ctaText && ctaUrl
@@ -539,7 +547,8 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] },
       }),
     ),
     chatId
-      ? tgSend(chatId, `🎉 <b>Approved!</b> Hi ${escapeHtml(memberData.name) || "there"}, your Student Union account is now active. Sign in with your email and password.`)
+      ? tgSend(chatId, `🎉 <b>Approved!</b> Hi ${escapeHtml(memberData.name) || "there"}, your Student Union account is now active. Sign in with your email and password.`
+        + tgDashboardFooter("/app"))
       : Promise.resolve(),
   ]);
 
@@ -963,7 +972,8 @@ exports.notifyNewRegistration = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async 
 
   const who = escapeHtml(a.name || a.email || "Someone");
   const dept = a.department ? ` (${escapeHtml(a.department)})` : "";
-  const text = `📝 <b>New registration:</b> ${who}${dept} — awaiting review in Applications.`;
+  const text = `📝 <b>New registration:</b> ${who}${dept}\n⏳ Awaiting review in Applications.`
+    + tgDashboardFooter("/app/applications");
 
   const membersSnap = await db.collection("members").get();
   let sent = 0;
@@ -1142,9 +1152,9 @@ exports.weeklyDigest = onSchedule(
           + tgList(unownedProjects.slice(0, 5), (p) => `${escapeHtml(p.title)}${p.dueDate ? ` — due ${escapeHtml(p.dueDate)}` : ""}`)
           + `\n\nSee something you'd like to work on? Open the dashboard and add yourself.`);
       }
-      sections.push(`Open the dashboard: ${SITE_URL}`);
-
-      const ok = await tgSend(m.telegramChatId, sections.join("\n\n"));
+      // Footer already begins with its own blank line, so append rather than
+      // push (push would double the spacing via the "\n\n" join below).
+      const ok = await tgSend(m.telegramChatId, sections.join("\n\n") + tgDashboardFooter("/app"));
       if (ok) sent += 1;
     }));
     console.log(`weeklyDigest: messaged ${sent} member(s) on Telegram.`);
@@ -1173,7 +1183,10 @@ exports.sendReminders = onSchedule(
       if (isNaN(t) || t < now || t > in24h) continue;
 
       const recipientIds = new Set([...(Array.isArray(m.attendees) ? m.attendees : []), m.organizer].filter(Boolean));
-      const text = `⏰ <b>Reminder:</b> "${escapeHtml(m.title)}" is on ${escapeHtml(m.date)}${m.startTime ? " at " + escapeHtml(m.startTime) : ""}${m.location ? " · " + escapeHtml(m.location) : ""}.`;
+      const text = `⏰ <b>Reminder — meeting tomorrow</b>\n🕒 ${escapeHtml(m.title)}`
+        + `\n🗓 ${escapeHtml(m.date)}${m.startTime ? " at " + escapeHtml(m.startTime) : ""}`
+        + `${m.location ? "\n📍 " + escapeHtml(m.location) : ""}`
+        + tgDashboardFooter("/app/meetings");
 
       await Promise.all([...recipientIds].map(async (id) => {
         const ms = await db.collection("members").doc(String(id)).get();
