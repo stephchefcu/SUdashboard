@@ -17,6 +17,7 @@ export default function LandingPage() {
   const [loginError, setLoginError] = useState('');
   const [loginNotice, setLoginNotice] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
 
   const handleLandingLogin = async (e) => {
     e.preventDefault();
@@ -45,12 +46,16 @@ export default function LandingPage() {
       setLoginError('Enter your email above first, then click "Forgot password".');
       return;
     }
+    setResetLoading(true);
     try {
       await resetPassword(loginEmail.trim());
+      setLoginNotice(`If an account exists for ${loginEmail.trim()}, a password reset email has been sent.`);
     } catch (err) {
       console.error('Password reset error:', err);
+      setLoginError(err.message || 'Failed to send password reset email. Please try again.');
+    } finally {
+      setResetLoading(false);
     }
-    setLoginNotice(`If an account exists for ${loginEmail.trim()}, a password reset email has been sent.`);
   };
 
   return (
@@ -161,9 +166,10 @@ export default function LandingPage() {
                 <button
                   type="button"
                   onClick={handleForgotPassword}
-                  style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}
+                  disabled={resetLoading}
+                  style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '0.82rem', fontWeight: 600, cursor: resetLoading ? 'not-allowed' : 'pointer', textDecoration: 'underline', padding: 0 }}
                 >
-                  Forgot password?
+                  {resetLoading ? 'Sending...' : 'Forgot password?'}
                 </button>
               </div>
 
