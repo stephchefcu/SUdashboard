@@ -6,13 +6,11 @@ import {
   LuUsers,
   LuKanban,
   LuCalendarDays,
-  LuCalendarRange,
   LuMegaphone,
   LuChevronsLeft,
   LuUserCheck,
   LuMessageSquare,
   LuLogOut,
-  LuClock,
   LuSettings,
   LuChartColumn,
   LuSun,
@@ -24,9 +22,8 @@ const navItems = [
   { label: 'Overview', icon: <LuLayoutDashboard />, route: '/app' },
   { label: 'Members / Team', icon: <LuUsers />, route: '/app/team' },
   { label: 'Projects', icon: <LuKanban />, route: '/app/projects' },
-  { label: 'Events', icon: <LuCalendarDays />, route: '/app/events' },
-  { label: 'Meetings', icon: <LuClock />, route: '/app/meetings' },
-  { label: 'Calendar', icon: <LuCalendarRange />, route: '/app/calendar' },
+  // Events + Meetings + Calendar as one item (tabs inside — see ScheduleTabs).
+  { label: 'Schedule', icon: <LuCalendarDays />, route: '/app/events', also: ['/app/meetings', '/app/calendar'] },
   { label: 'Announcements', icon: <LuMegaphone />, route: '/app/announcements' },
   { label: 'Applications', icon: <LuUserCheck />, route: '/app/applications', adminOnly: true },
   { label: 'Suggestions', memberLabel: 'Suggest / Feedback', icon: <LuMessageSquare />, route: '/app/suggestions' },
@@ -51,8 +48,8 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
 
   const badgeCounts = {
     '/app/projects': awaitingApproval(projects),
-    '/app/events': awaitingApproval(events),
-    '/app/meetings': awaitingApproval(meetings),
+    // Schedule: event + meeting proposals together.
+    '/app/events': awaitingApproval(events) + awaitingApproval(meetings),
     '/app/applications': applications.filter((app) => app.status === 'pending').length,
   };
 
@@ -107,9 +104,9 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
     onMobileClose?.();
   };
 
-  const isActive = (route) => {
+  const isActive = (route, also = []) => {
     if (route === '/app') return location.pathname === '/app' || location.pathname === '/app/';
-    return location.pathname.startsWith(route);
+    return [route, ...also].some((r) => location.pathname.startsWith(r));
   };
 
   return (
@@ -192,7 +189,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
         {navItems.filter(item => !item.adminOnly || currentUser?.isAdmin).map((item) => (
           <button
             key={item.route}
-            className={`sidebar-item${isActive(item.route) ? ' active' : ''}`}
+            className={`sidebar-item${isActive(item.route, item.also) ? ' active' : ''}`}
             onClick={() => go(item.route)}
             title={collapsed ? item.label : undefined}
             style={{ 

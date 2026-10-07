@@ -27,14 +27,17 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
 - **Team** — member directory with Grid, Org Chart (drag-to-reassign reporting lines),
   and an admin DB-list view; department/branch/city filters.
 - **Projects** — board with per-project task sub-boards (kanban), progress tracking,
-  archiving, and optional completion reports.
-- **Events / Meetings / Calendar** — scheduling with attendees, reminders, and reports.
+  archiving, and optional completion reports. Any member can **Join** a running project.
+- **Schedule** — Events, Meetings and a combined Calendar as tabs of one section
+  (each keeps its own URL), with attendees, reminders, reports and **"I'm going"** RSVPs.
 - **Announcements** — with per-member read receipts.
 - **Applications** — admin review queue for new registrations.
 - **Suggestions** — member feedback (members see their own; admins see all).
 - **Analytics & Settings** — admin-only.
 - **Proposals** — any member can *propose* a project/event/meeting/announcement; it stays
   `proposed` until a manager (their `reportsTo`) or an admin approves it.
+- **Telegram-first** — new events are announced to every linked member once, and the
+  bot's messages carry one-tap **"✅ I'm going"** / **"🙋 Join"** buttons.
 
 ## Architecture
 

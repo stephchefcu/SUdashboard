@@ -6,6 +6,7 @@ import Sidebar from '../components/Sidebar';
 import GlobalSearch from '../components/GlobalSearch';
 import WelcomeOverlay, { takeWelcomeSlot } from '../components/WelcomeOverlay';
 import { useData } from '../context/DataContext';
+import ScheduleTabs from '../components/ScheduleTabs';
 
 // Lazy-load route pages so they are code-split out of the initial bundle.
 const Dashboard = lazy(() => import('./Dashboard'));
@@ -473,9 +474,11 @@ export default function AdminPortal() {
             <Route path="members/*" element={<Navigate to="/app/team" replace />} />
             <Route path="projects" element={<Projects />} />
             <Route path="projects/:projectId" element={<ProjectDetail />} />
-            <Route path="events" element={<Events />} />
-            <Route path="meetings" element={<Meetings />} />
-            <Route path="calendar" element={<CalendarView />} />
+            {/* One "Schedule" section with tabs; each keeps its own URL. */}
+            <Route path="schedule" element={<Navigate to="/app/events" replace />} />
+            <Route path="events" element={<ScheduleTabs><Events /></ScheduleTabs>} />
+            <Route path="meetings" element={<ScheduleTabs><Meetings /></ScheduleTabs>} />
+            <Route path="calendar" element={<ScheduleTabs><CalendarView /></ScheduleTabs>} />
             <Route path="announcements" element={<Announcements />} />
             <Route path="applications" element={currentUser?.isAdmin ? <Applications /> : <Navigate to="" replace />} />
             <Route path="suggestions" element={<Suggestions />} />
