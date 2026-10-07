@@ -83,7 +83,11 @@ jobs:
         run: npm run build
       - name: Deploy to Firebase Hosting
         if: env.HAS_SERVICE_ACCOUNT == 'true'
-        uses: FirebaseExtended/action-hosting-deploy@v0
+        # Pinned to a commit, not the moving `v0` tag: this third-party action is
+        # handed the service-account secret, so a retagged release must not be
+        # able to change what runs with it. This SHA is what `v0` pointed to on
+        # 2026-10-07; bump it deliberately after reviewing the upstream diff.
+        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: su-dashboard-e7250

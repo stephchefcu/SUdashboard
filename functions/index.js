@@ -5,6 +5,7 @@ const admin = require("firebase-admin");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
 const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration } = require("./guards");
+const { isLiveItem } = require("./scheduling");
 
 // A member with status 'archived' is a FORMER member: no notifications, no
 // directory listing. (Access itself is revoked via claims in archiveMember.)
@@ -945,7 +946,9 @@ exports.telegramWebhook = onRequest(
             const { uid } = linkSnap.data();
             const memberRef = db.collection("members").doc(uid);
             const memberSnap = await memberRef.get();
-            const name = memberSnap.exists ? (memberSnap.data().name || "there") : "there";
+            // Escaped: the name is member-editable, and a stray & or < makes
+            // Telegram reject the whole (parse_mode HTML) confirmation.
+            const name = escapeHtml(memberSnap.exists ? (memberSnap.data().name || "there") : "there");
             await memberRef.set({ telegramChatId: String(chatId), telegramLinkedAt: new Date().toISOString() }, { merge: true });
             await linkRef.delete().catch(() => {});
             await tgSend(chatId, `✅ Connected, <b>${name}</b>! You'll now receive Student Union notifications here. Send /stop to unsubscribe.`);
@@ -1130,8 +1133,12 @@ exports.weeklyDigest = onSchedule(
       db.collection("projects").get(),
     ]);
     const members = membersSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    const meetings = meetingsSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => inWeek(m.date, m.startTime));
-    const events = eventsSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((e) => inWeek(e.date, e.time));
+    // Only items that are actually on: a proposed, denied or cancelled meeting
+    // or event is not "your week ahead" (see isLiveItem).
+    const meetings = meetingsSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .filter((m) => isLiveItem(m) && inWeek(m.date, m.startTime));
+    const events = eventsSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .filter((e) => isLiveItem(e) && inWeek(e.date, e.time));
     const projects = projectsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
     // Telegram bullet list. Dynamic content is HTML-escaped because tgSend sends
@@ -1151,7 +1158,7 @@ exports.weeklyDigest = onSchedule(
       const myMeetings = meetings.filter((mt) => ids.includes(mt.organizer) ||
         (Array.isArray(mt.attendees) && mt.attendees.some((a) => ids.includes(a))));
       const myDeadlines = projects.filter((p) => inWeek(p.dueDate) &&
-        !["archived", "done"].includes((p.status || "").toLowerCase()) &&
+        isLiveItem(p) && (p.status || "").toLowerCase() !== "done" &&
         Array.isArray(p.assignedMembers) && p.assignedMembers.some((a) => ids.includes(a)));
 
       const hasPersonal = myMeetings.length > 0 || myDeadlines.length > 0;
@@ -1213,7 +1220,10 @@ exports.sendReminders = onSchedule(
     for (const docSnap of snap.docs) {
       const m = docSnap.data() || {};
       if (m.reminder24hSentAt) continue;
-      if ((m.status || "").toLowerCase() === "completed") continue;
+      // Skip anything not actually on — completed, cancelled (what "Deny"
+      // sets), or still a proposal. Not stamped, so a proposal approved later
+      // still gets its reminder on a subsequent run.
+      if (!isLiveItem(m)) continue;
       const t = tashkentTime(m.date, m.startTime);
       if (isNaN(t) || t < now || t > in24h) continue;
 

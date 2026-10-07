@@ -123,12 +123,22 @@ Telegram's servers, not a browser; it's protected by its secret header (fail-clo
 ## Testing
 
 ```bash
-npm test            # unit (helpers, orgChart, permissions)
+npm test            # unit (helpers, orgChart, permissions, functions guards/scheduling)
 npm run test:rules  # Firestore rules — needs JDK 21+, usually CI-only
 ```
 
 `npm run test:rules` fails locally on this machine (JDK < 21); CI runs it and the
-deploy job depends on it, so a rules regression blocks the release.
+deploy job depends on it, so a rules regression blocks the release. Claude Code
+cloud sessions ship JDK 21, so the suite runs there — run it before pushing a
+rules change rather than waiting on CI. (The emulator's `firebase-debug.log` /
+`firestore-debug.log` are gitignored.)
+
+`npm test` also covers the pure Cloud Functions helpers (`functions/guards.js`,
+`functions/scheduling.js`). Testing a callable end-to-end needs the Auth +
+Functions emulators, which `firebase.json` doesn't configure; and in the
+Functions emulator `admin.firestore.FieldValue` is `undefined` (its admin-SDK
+proxy binds `admin.firestore`, dropping static props) — an emulator artifact,
+not a production bug.
 
 ## Project rules
 
@@ -167,8 +177,9 @@ So:
 `npm audit` reports ~8 moderate advisories, all one issue: `uuid` <11.1.1 (bounds check
 in v3/v5/v6 when `buf` is passed). It arrives transitively via
 `firebase-admin` → `@google-cloud/firestore`/`storage` → `uuid@9.0.1`. **Not reachable**
-— nothing here imports uuid, and Google's libs use `v4`. `firebase-admin@14` still pulls
-`uuid@9`, so "fixing" it means redeploying all functions for no security gain. Leave it;
+— nothing here imports uuid, and Google's libs use `v4`. `functions/` is on
+`firebase-admin@13.10`, and even `@14` (the root devDependency) still pulls `uuid@9`,
+so "fixing" it means redeploying all functions for no security gain. Leave it;
 re-check when Google bumps uuid.
 
 ## Gotchas
