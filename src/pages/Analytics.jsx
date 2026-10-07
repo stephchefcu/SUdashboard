@@ -14,7 +14,17 @@ const AUDIT_LABELS = {
   application_rejected: 'Rejected application',
   member_promoted_to_admin: 'Promoted to admin',
   member_email_changed: 'Changed member email',
+  member_archived: 'Archived member',
+  member_restored: 'Restored member',
+  member_deleted: 'Deleted member',
+  telegram_link_generated: 'Generated Telegram link',
+  orphaned_account_detected: 'Orphaned account detected',
 };
+
+// Fallback for codes added to the Functions before this map: "member_foo_bar"
+// reads "Member foo bar" rather than a raw snake_case code.
+const auditLabel = (action) => AUDIT_LABELS[action]
+  || String(action || 'Unknown action').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
 const fmtUZS = (n) => `${(Number(n) || 0).toLocaleString('en-US').replace(/,/g, ' ')} so'm`;
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
@@ -57,9 +67,20 @@ function BarRow({ label, value, max, color = ACCENT, suffix }) {
 }
 
 export default function Analytics() {
-  const { projects = [], meetings = [], events = [], members = [], departments = [], currentUser, subscribeAuditLog } = useData();
+  const { projects = [], meetings = [], events = [], members = [], departments = [], applications = [], currentUser, subscribeAuditLog } = useData();
 
   const [audit, setAudit] = useState([]);
+
+  // Promotions and rejections are logged with a uid but no name; resolve it from
+  // the live members / applications so the feed reads "— Jane Doe", not nothing.
+  const nameByUid = useMemo(() => {
+    const map = new Map();
+    (Array.isArray(applications) ? applications : []).forEach((a) => a?.id && a.name && map.set(a.id, a.name));
+    (Array.isArray(members) ? members : []).forEach((m) => m?.id && m.name && map.set(m.id, m.name));
+    return map;
+  }, [applications, members]);
+  const targetName = (e) => e.targetName || (e.targetUid && nameByUid.get(e.targetUid)) || '';
+
   useEffect(() => {
     if (!currentUser?.isAdmin || !subscribeAuditLog) return;
     const unsub = subscribeAuditLog(setAudit, 40);
@@ -230,7 +251,7 @@ export default function Analytics() {
       <div style={{ marginTop: '20px' }}>
         <Panel title="Recent admin activity" right={<span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><LuShieldCheck size={14} /> {audit.length} recent</span>}>
           {audit.length === 0 ? (
-            <Empty text="No recorded admin actions yet. Approvals, rejections, promotions and email changes appear here." />
+            <Empty text="No recorded admin actions yet. Approvals, rejections, promotions, archives, deletions and email changes appear here." />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               {audit.map((e) => {
@@ -238,10 +259,10 @@ export default function Analytics() {
                 return (
                   <div key={e.id} style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px', padding: '9px 0', borderBottom: '1px solid var(--border-subtle)' }}>
                     <div style={{ minWidth: 0 }}>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{AUDIT_LABELS[e.action] || e.action}</span>
-                      {e.targetName && <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}> — {e.targetName}</span>}
+                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{auditLabel(e.action)}</span>
+                      {targetName(e) && <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}> — {targetName(e)}</span>}
                       {e.details && <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}> ({e.details})</span>}
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>by {e.actorEmail || e.actorUid || 'unknown'}</div>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>by {e.actorEmail || e.actorUid || (e.action === 'orphaned_account_detected' ? 'system check' : 'unknown')}</div>
                     </div>
                     <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', flexShrink: 0 }}>
                       {when ? when.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}

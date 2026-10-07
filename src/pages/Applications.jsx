@@ -311,7 +311,7 @@ export default function Applications() {
                       </>
                     )}
                     {app.status !== 'pending' && (
-                      <span style={{
+                      <span title={app.status === 'rejected' && app.rejectionReason ? `Reason: ${app.rejectionReason}` : undefined} style={{
                         fontSize: '0.75rem',
                         fontWeight: 600,
                         color: app.status === 'approved' ? 'var(--color-done)' : 'var(--color-urgent)',
@@ -385,6 +385,15 @@ export default function Applications() {
                 value={<span style={{ fontWeight: 650, textTransform: 'capitalize', color: selectedApp.status === 'approved' ? 'var(--color-done)' : selectedApp.status === 'rejected' ? 'var(--color-urgent)' : 'var(--color-medium)' }}>{selectedApp.status}</span>}
               />
             </div>
+
+            {selectedApp.status === 'rejected' && (
+              <div style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '8px', border: '1px solid var(--border-subtle)', borderLeft: '3px solid var(--color-urgent)', background: 'var(--bg-secondary)' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '4px' }}>Rejection reason</div>
+                <div style={{ fontSize: '0.85rem', color: selectedApp.rejectionReason ? 'var(--text-primary)' : 'var(--text-muted)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                  {selectedApp.rejectionReason || 'No reason recorded.'}
+                </div>
+              </div>
+            )}
 
             {(toList(selectedApp.interests).length > 0 || toList(selectedApp.skills).length > 0) && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '16px' }}>

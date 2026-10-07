@@ -139,7 +139,10 @@ export default function Team() {
       ...form,
       id: editingItem ? editingItem.id : generateId('member'),
       username: (form.username || '').trim() || generatedUsername,
-      isAdmin: Boolean(form.role === 'Admin' || form.role === 'President' || form.role === 'Master Admin' || form.isAdmin === true || form.email?.toLowerCase() === 'admin@su.edu' || form.username?.toLowerCase() === 'admin'),
+      // isAdmin is NOT derived from role here. It mirrors the `admin` claim and
+      // only promoteToAdmin may set it: a doc-only flip granted nothing, yet hid
+      // the promote button, stranding the member as a fake admin. `...form`
+      // carries the stored value through unchanged.
       skills: Array.isArray(form.skills)
         ? form.skills
         : (typeof form.skills === 'string' ? form.skills.split(',').map((s) => s.trim()).filter(Boolean) : []),

@@ -7,6 +7,7 @@ import GlobalSearch from '../components/GlobalSearch';
 import WelcomeOverlay, { takeWelcomeSlot } from '../components/WelcomeOverlay';
 import { useData } from '../context/DataContext';
 import ScheduleTabs from '../components/ScheduleTabs';
+import OrphanAlert from '../components/OrphanAlert';
 
 // Lazy-load route pages so they are code-split out of the initial bundle.
 const Dashboard = lazy(() => import('./Dashboard'));
@@ -463,6 +464,9 @@ export default function AdminPortal() {
             </div>
           </div>
         </div>
+
+        {/* Admin-only; renders nothing unless syncDirectory flagged an account. */}
+        <OrphanAlert />
 
         <Suspense fallback={<div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: 600 }}>Loading…</div>}>
           <Routes>

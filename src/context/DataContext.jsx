@@ -653,13 +653,14 @@ export function DataProvider({ children }) {
         await deleteMemberAccount(String(m.id || m.uid));
       } catch (err) {
         notify(err?.message || 'Could not delete the member.', 'error');
-        return;
+        return false;
       }
       // The snapshot listener will drop it too; this just avoids the round-trip.
       setMembers((prev) => prev.filter((i) => i.id !== m.id));
-      return;
+      return true;
     }
     deleteItem('members', m, setMembers);
+    return true;
   }, [deleteItem, notify]);
 
   // Archive / restore a member. In cloud mode these go through admin-only Cloud
@@ -952,6 +953,19 @@ export function DataProvider({ children }) {
     }, (err) => { console.warn('auditLog subscription failed:', err.message); callback([]); });
   }, []);
 
+  // Admin-only: orphaned-account alerts written by syncDirectory (an approved
+  // Auth account with no member doc — full PII access while invisible to the
+  // app). Its own query rather than a filter over subscribeAuditLog, so an alert
+  // can't scroll out of the recent-activity window. Equality on one field needs
+  // no composite index.
+  const subscribeOrphanAlerts = useCallback((callback) => {
+    if (!isFirebaseConfigured || !db) { callback([]); return () => {}; }
+    const q = query(collection(db, 'auditLog'), where('action', '==', 'orphaned_account_detected'));
+    return onSnapshot(q, (snap) => {
+      callback(snap.docs.map((d) => ({ ...d.data(), id: d.id })));
+    }, (err) => { console.warn('orphan alert subscription failed:', err.message); callback([]); });
+  }, []);
+
   // Bulk version of saveItem for cascades (renaming a department / event type
   // relabels every member / event using it). Same field-level patches as
   // saveItem, relative to the live items — a whole-document batch.set here
@@ -1059,6 +1073,7 @@ export function DataProvider({ children }) {
     subscribeNotificationState,
     saveNotificationState,
     subscribeAuditLog,
+    subscribeOrphanAlerts,
     batchUpdateMembers,
     batchUpdateEvents,
     currentUser,
@@ -1085,7 +1100,7 @@ export function DataProvider({ children }) {
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
     subscribeTasks, saveTask, deleteTask, subscribeMyTasks, markAnnouncementRead, subscribeAnnouncementReads,
-    subscribeNotificationState, saveNotificationState, subscribeAuditLog,
+    subscribeNotificationState, saveNotificationState, subscribeAuditLog, subscribeOrphanAlerts,
     batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
     checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink,
@@ -1185,7 +1200,7 @@ export function DataProvider({ children }) {
  * @property {boolean} authLoading
  *
  * @property {(m: Member, opts?: SaveOptions) => void} saveMember
- * @property {(m: Member) => Promise<void>} deleteMember  Permanent; revokes claims + Auth account before removing the doc.
+ * @property {(m: Member) => Promise<boolean>} deleteMember  Permanent (resolves false if the callable failed — it already toasted); revokes claims + Auth account before removing the doc.
  * @property {(m: Member) => Promise<void>} archiveMember  Offboard to former members; in cloud mode also revokes claims + tokens.
  * @property {(m: Member) => Promise<void>} restoreMember  Re-activate an archived member (approved claim only, never admin).
  * @property {(m: Member) => Promise<void>} promoteToAdmin  Admin-only: grant the `admin` claim server-side (audited). The only in-app route back to admin after restoreMember.
@@ -1221,6 +1236,7 @@ export function DataProvider({ children }) {
  * @property {(uid: string, cb: (state: ?{readIds:string[],clearedIds:string[]}) => void) => () => void} subscribeNotificationState
  * @property {(uid: string, data: {readIds?:string[],clearedIds?:string[]}) => Promise<void>} saveNotificationState
  * @property {(cb: (entries: Object[]) => void, max?: number) => () => void} subscribeAuditLog  Admin-only audit trail.
+ * @property {(cb: (entries: Object[]) => void) => () => void} subscribeOrphanAlerts  Admin-only: syncDirectory's orphaned-account audit entries.
  *
  * @property {(email: string, password: string) => Promise<Object>} login
  * @property {(emailOrData: string|Object, password?: string, name?: string, extra?: Object) => Promise<Object>} register
