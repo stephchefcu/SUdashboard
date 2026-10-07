@@ -174,13 +174,21 @@ So:
 
 ## npm advisories in `functions/` — assessed, accepted
 
-`npm audit` reports ~8 moderate advisories, all one issue: `uuid` <11.1.1 (bounds check
+`npm audit` reports ~9 moderate advisories, all one issue: `uuid` <11.1.1 (bounds check
 in v3/v5/v6 when `buf` is passed). It arrives transitively via
-`firebase-admin` → `@google-cloud/firestore`/`storage` → `uuid@9.0.1`. **Not reachable**
-— nothing here imports uuid, and Google's libs use `v4`. `functions/` is on
-`firebase-admin@13.10`, and even `@14` (the root devDependency) still pulls `uuid@9`,
-so "fixing" it means redeploying all functions for no security gain. Leave it;
-re-check when Google bumps uuid.
+`firebase-admin` → Google's client libs (`gaxios`, `google-gax`, `teeny-request`) →
+`uuid@9.0.1`. **Not reachable** — nothing here imports uuid, and Google's libs use `v4`.
+`functions/` is on `firebase-admin@13.10`, and even `@14` (the root devDependency) still
+pulls `uuid@9`. Leave it; re-check when Google bumps uuid.
+
+Everything else was cleared on 2026-10-07: `nodemailer` 9 → 10.0.13 (10's only breaking
+change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `index.js`
+`require`s), plus in-range patch bumps of `proxy-addr`, `qs`, `body-parser`, `express`,
+`@fastify/busboy`, `@grpc/grpc-js` and `fast-xml-parser`. Two traps when redoing this:
+- **Don't accept `npm audit fix` downgrading `gaxios`** (it tried 6.7.1 → 6.3.0 to dodge
+  uuid, and uuid stayed anyway). Follow with `npx npm@11 update gaxios`.
+- **Edit lockfiles with npm 11** (`npx npm@11 …`). Older npm (10.x) silently strips the
+  `libc` fields from the root lockfile's native optional packages.
 
 ## Gotchas
 
