@@ -60,10 +60,10 @@ export default function LandingPage() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', padding: '24px' }}>
-      <div style={{ maxWidth: '1080px', width: '100%', background: '#ffffff', borderRadius: '24px', boxShadow: '0 20px 60px rgba(0, 0, 0, 0.08)', border: '1px solid #e2e8f0', overflow: 'hidden', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))' }}>
+      <div className="landing-shell" style={{ maxWidth: '1080px', width: '100%', background: '#ffffff', borderRadius: '24px', boxShadow: '0 20px 60px rgba(0, 0, 0, 0.08)', border: '1px solid #e2e8f0', overflow: 'hidden', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))' }}>
         
         {/* Left Side: Brand Banner in Crimson Accent */}
-        <div style={{ background: 'linear-gradient(135deg, #9c1b2f 0%, #7f1d1d 100%)', color: '#ffffff', padding: '56px 48px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', position: 'relative', overflow: 'hidden' }}>
+        <div className="landing-hero" style={{ background: 'linear-gradient(135deg, #9c1b2f 0%, #7f1d1d 100%)', color: '#ffffff', padding: '56px 48px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', position: 'relative', overflow: 'hidden' }}>
           {/* Slow-drifting light orbs. Purely decorative and pointer-events:none,
               so they sit behind the copy without ever catching a click. */}
           <div className="su-orb-field" aria-hidden="true">
@@ -83,24 +83,24 @@ export default function LandingPage() {
             </div>
 
             <h1 style={{ fontSize: '2.8rem', fontWeight: 800, lineHeight: 1.15, marginBottom: '20px', letterSpacing: '-0.03em', fontFamily: 'var(--font-heading)' }}>
-              Leadership &amp; Campus Portal
+              Your SU team, in one place
             </h1>
             <p style={{ fontSize: '1.05rem', color: 'rgba(255, 255, 255, 0.85)', lineHeight: 1.6, marginBottom: '40px' }}>
-              Welcome to the centralized executive workspace. Access member directories, manage initiatives, and collaborate seamlessly across departments.
+              See what's coming up, join projects and never miss a meeting — together with everyone on the Student Union team.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', borderTop: '1px solid rgba(255, 255, 255, 0.2)', paddingTop: '32px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '1rem', fontWeight: 600 }}>
                 <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#ffffff', flexShrink: 0 }} />
-                <span>Exclusive executive and officer directory</span>
+                <span>Meetings, events &amp; reminders — on Telegram too</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '1rem', fontWeight: 600 }}>
                 <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#ffffff', flexShrink: 0 }} />
-                <span>Centralized campus event management</span>
+                <span>Join projects and see who's working on what</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '1rem', fontWeight: 600 }}>
                 <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#ffffff', flexShrink: 0 }} />
-                <span>Real-time initiative tracking and reporting</span>
+                <span>Find and reach anyone on the team</span>
               </div>
             </div>
           </div>
@@ -111,13 +111,13 @@ export default function LandingPage() {
         </div>
 
         {/* Right Side: Clean Login & Registration Card */}
-        <div style={{ padding: '56px 48px', display: 'flex', flexDirection: 'column', justifyContent: 'center', background: '#ffffff' }}>
+        <div className="landing-signin" style={{ padding: '56px 48px', display: 'flex', flexDirection: 'column', justifyContent: 'center', background: '#ffffff' }}>
           <div style={{ width: '100%', maxWidth: '380px', margin: '0 auto' }}>
             <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px', letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
-              Workspace Access
+              Welcome back
             </h2>
             <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '32px' }}>
-              Sign in to your portal or register a new member account
+              Sign in with the email you registered with.
             </p>
 
             {/* Sign-in only. There is deliberately no signed-in branch here:
@@ -195,12 +195,12 @@ export default function LandingPage() {
                   opacity: loginLoading ? 0.7 : 1
                 }}
               >
-                {loginLoading ? 'Signing in...' : 'Sign In to Workspace'}
+                {loginLoading ? 'Signing in…' : 'Sign in'}
               </button>
 
               <div style={{ marginTop: '16px', paddingTop: '24px', borderTop: '1px solid #f1f5f9', textAlign: 'center' }}>
                 <p style={{ fontSize: '0.88rem', color: '#64748b', marginBottom: '14px', fontWeight: 500 }}>
-                  Don't have a member account?
+                  New to the SU team?
                 </p>
                 <button
                   type="button"
@@ -222,7 +222,7 @@ export default function LandingPage() {
                     transition: 'all 0.2s'
                   }}
                 >
-                  Register as Member
+                  Join the team
                 </button>
               </div>
             </form>

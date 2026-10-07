@@ -3004,3 +3004,14 @@ input, select, textarea {
     animation: su-welcome-in 0.2s ease reverse both !important;
   }
 }
+
+/* ---------- Landing page on phones: sign in first ----------
+   Most members arrive from a Telegram link on a phone, where the crimson
+   welcome panel used to fill the whole first screen and push the sign-in form
+   below the fold. Stacked layouts put the form first and slim the panel. The
+   panel's padding is an inline style, hence !important. */
+@media (max-width: 760px) {
+  .landing-signin { order: -1; padding: 36px 24px !important; }
+  .landing-hero { padding: 32px 24px !important; }
+  .landing-hero h1 { font-size: 1.9rem !important; }
+}

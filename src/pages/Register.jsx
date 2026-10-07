@@ -741,7 +741,7 @@ export default function Register() {
         <div style={{ textAlign: 'center', marginTop: '28px', paddingTop: '24px', borderTop: '1px solid #e2e8f0', fontSize: '0.95rem', color: '#64748b' }}>
           Already registered?{' '}
           <Link to="/" style={{ color: '#9c1b2f', fontWeight: 700, textDecoration: 'none' }}>
-            Sign In to Workspace
+            Sign in
           </Link>
         </div>
 
