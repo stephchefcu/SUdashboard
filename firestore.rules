@@ -143,10 +143,14 @@ service cloud.firestore {
       //  - status/archivedAt (an archived ex-member could un-archive themselves)
       //  - reportsTo         (decides who approves their proposals — admin-managed
       //                       org structure, see isOwnProposalCreate)
+      //  - telegramChatId / telegramLinkedAt
+      //                      (written only by the bot's webhook after a one-time
+      //                       /start link — otherwise a member could point their
+      //                       notifications at any chat id they like)
       // isApproved() (not just isOwner) so an ARCHIVED former member holding a
       // still-valid ID token can't keep editing their own record: owning the doc
       // is not the same as being entitled to write it.
-      allow update: if isAdmin() || (isApproved() && isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role', 'status', 'archivedAt', 'reportsTo']));
+      allow update: if isAdmin() || (isApproved() && isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role', 'status', 'archivedAt', 'reportsTo', 'telegramChatId', 'telegramLinkedAt']));
       // Deletion goes through the admin-only deleteMember Cloud Function, which
       // revokes the member's claims + Auth account BEFORE removing the doc. A
       // direct client delete would strand a live `approved` claim with no member
@@ -260,8 +264,16 @@ service cloud.firestore {
       allow read: if isApproved();
       // Admins manage announcements directly. Any approved member may PROPOSE
       // one — created as 'proposed' under their own uid — and keep editing their
-      // own proposal, but only an admin can publish it (set any status other
-      // than 'proposed'), approve/deny it, or touch a published one.
+      // own proposal (or resubmit a denied one), but only an admin can publish
+      // it (set any status other than 'proposed'), approve/deny it, or touch a
+      // published one.
+      //
+      // "Published" includes legacy docs with no status at all — the UI shows
+      // those to everyone exactly like 'published' ones, hence the default.
+      // Without the resource-side status check, a proposer could rewrite their
+      // own LIVE announcement and pull it back to 'proposed' (out of everyone's
+      // view) in one write. proposedBy is pinned so a proposer can't hand their
+      // proposal over to someone else's name either.
       allow create: if isAdmin() || (
         isApproved() &&
         request.resource.data.status == 'proposed' &&
@@ -270,12 +282,14 @@ service cloud.firestore {
       allow update: if isAdmin() || (
         isApproved() &&
         resource.data.get('proposedBy', '') == request.auth.uid &&
-        request.resource.data.status == 'proposed'
+        resource.data.get('status', 'published') != 'published' &&
+        request.resource.data.status == 'proposed' &&
+        request.resource.data.get('proposedBy', '') == request.auth.uid
       );
       allow delete: if isAdmin() || (
         isApproved() &&
         resource.data.get('proposedBy', '') == request.auth.uid &&
-        resource.data.get('status', '') != 'published'
+        resource.data.get('status', 'published') != 'published'
       );
 
       // Read receipts: each member writes a doc keyed by their own uid when they

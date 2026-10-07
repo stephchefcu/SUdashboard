@@ -67,6 +67,21 @@ describe('members', () => {
   it('the owner cannot change their own reportsTo (approval routing)', async () => {
     await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { reportsTo: 'crony' }));
   });
+  // Only the bot's webhook (Admin SDK) links a chat, after a one-time /start
+  // code. A self-set chat id would redirect this member's notifications anywhere.
+  it('the owner cannot set their own telegramChatId / telegramLinkedAt', async () => {
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { telegramChatId: '999' }));
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { telegramLinkedAt: 'now' }));
+  });
+  it('a linked owner can still edit their profile (chat id carried through unchanged)', async () => {
+    await seed('members/u1', { id: 'u1', name: 'U1', telegramChatId: '111', telegramLinkedAt: 'then' });
+    await assertSucceeds(setDoc(doc(approved('u1'), 'members/u1'), { id: 'u1', name: 'Renamed', telegramChatId: '111', telegramLinkedAt: 'then' }));
+  });
+  it('the owner cannot unlink or re-point an existing link either', async () => {
+    await seed('members/u1', { id: 'u1', name: 'U1', telegramChatId: '111' });
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { telegramChatId: '222' }));
+    await assertFails(setDoc(doc(approved('u1'), 'members/u1'), { id: 'u1', name: 'U1' }));
+  });
   it('an admin CAN archive/restore and reassign a member', async () => {
     await assertSucceeds(updateDoc(doc(admin(), 'members/u1'), { status: 'archived', archivedAt: 'now' }));
     await assertSucceeds(updateDoc(doc(admin(), 'members/u1'), { reportsTo: 'mgr' }));
@@ -348,6 +363,29 @@ describe('announcements — members may propose, only admins publish', () => {
   it('an admin can approve (publish) a proposal', async () => {
     await seed('announcements/p7', { id: 'p7', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
     await assertSucceeds(updateDoc(doc(admin(), 'announcements/p7'), { status: 'published' }));
+  });
+  // The UI hides "edit" on a published announcement; the rules must agree, or a
+  // proposer can rewrite their live post and pull it out of everyone's view.
+  it('a proposer CANNOT edit or un-publish their own PUBLISHED announcement', async () => {
+    await seed('announcements/pa', { id: 'pa', title: 'Live', status: 'published', proposedBy: 'mia' });
+    await assertFails(updateDoc(doc(approved('mia'), 'announcements/pa'), { title: 'Rewritten', status: 'proposed' }));
+  });
+  it('a legacy status-less announcement counts as published', async () => {
+    await seed('announcements/pb', { id: 'pb', title: 'Old', proposedBy: 'mia' });
+    await assertFails(updateDoc(doc(approved('mia'), 'announcements/pb'), { title: 'Rewritten', status: 'proposed' }));
+    await assertFails(deleteDoc(doc(approved('mia'), 'announcements/pb')));
+  });
+  it('a proposer CAN resubmit a denied proposal', async () => {
+    await seed('announcements/pc', { id: 'pc', title: 'Draft', status: 'denied', proposedBy: 'mia' });
+    await assertSucceeds(updateDoc(doc(approved('mia'), 'announcements/pc'), { title: 'Draft v2', status: 'proposed' }));
+  });
+  it('a proposer CANNOT re-attribute their proposal to someone else', async () => {
+    await seed('announcements/pd', { id: 'pd', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
+    await assertFails(updateDoc(doc(approved('mia'), 'announcements/pd'), { proposedBy: 'bob' }));
+  });
+  it('an admin can still edit a published announcement', async () => {
+    await seed('announcements/pe', { id: 'pe', title: 'Live', status: 'published', proposedBy: 'mia' });
+    await assertSucceeds(updateDoc(doc(admin(), 'announcements/pe'), { title: 'Fixed typo' }));
   });
   it('a member can delete their own unpublished proposal but not a published one', async () => {
     await seed('announcements/p8', { id: 'p8', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
