@@ -7,7 +7,7 @@ import { defineConfig } from 'vitest/config';
 // This keeps `npm test` (and CI) green without spinning up any external service.
 export default defineConfig({
   test: {
-    include: ['src/**/*.{test,spec}.{js,jsx}', 'functions/*.test.js'],
+    include: ['src/**/*.{test,spec}.{js,jsx}', 'functions/*.test.js', 'scripts/lib/*.test.mjs'],
     environment: 'node',
   },
 });

@@ -186,6 +186,7 @@ They don't all authenticate the same way, so check before you run one:
 |---|---|---|
 | `backfillDirectory`, `enableEmailAuth`, `makeAdmin`, `seedAdmin`, `cleanDb.js`, `cleanupStaleFields.js` | `serviceAccountKey.json` | ✅ yes |
 | `bootstrap_admin`, `migrate_users` | ADC (`GOOGLE_APPLICATION_CREDENTIALS` / `admin.initializeApp()` with no args) | ✅ yes |
+| `activityReport` | `serviceAccountKey.json` | ✅ yes — but **read-only** (prints names/departments, last active, Telegram linked) |
 | `testAuthFlow` | **client** SDK, reads `.env` | ❌ no — subject to rules, like a browser |
 | `check-theme-colors.mjs` | none — it's the lint guard | ❌ n/a |
 
