@@ -74,6 +74,7 @@ export default function Register() {
   const [submitted, setSubmitted] = useState(false);
   const [managerSearch, setManagerSearch] = useState('');
   const [showManagerDropdown, setShowManagerDropdown] = useState(false);
+  const [showMore, setShowMore] = useState(false); // optional details, collapsed by default
 
   const filteredManagers = useMemo(() => {
     if (!managerSearch.trim()) return directory;
@@ -94,9 +95,8 @@ export default function Register() {
   const validate = async () => {
     const newErrors = {};
     if (!form.name.trim()) newErrors.name = 'Full Name is required';
-    if (!form.username.trim()) {
-      newErrors.username = 'Username is required';
-    } else if (!/^[a-zA-Z0-9_.-]+$/.test(form.username.trim())) {
+    // Username is optional (one is generated from the email); validate only if given.
+    if (form.username.trim() && !/^[a-zA-Z0-9_.-]+$/.test(form.username.trim())) {
       newErrors.username = 'Only letters, numbers, dots, and underscores allowed';
     }
     if (!form.email.trim()) {
@@ -117,20 +117,14 @@ export default function Register() {
       newErrors.confirmPassword = 'Passwords do not match';
     }
 
-    if (!form.phone.trim()) newErrors.phone = 'Phone number is required';
+    // Only what an admin needs to approve someone and what we need to reach
+    // them. Everything else is optional and can be filled in later from the
+    // profile — the old all-mandatory form was where people gave up.
     if (!form.telegram.trim()) newErrors.telegram = 'Telegram username is required';
-    if (!form.birthDate) newErrors.birthDate = 'Birth date is required';
     if (!form.department) newErrors.department = 'Department is required';
-    if (!form.role.trim()) newErrors.role = 'Role is required';
-    if (!form.city) newErrors.city = 'City is required';
-    if (!form.branch) newErrors.branch = 'Branch/Campus is required';
-    if (!form.currentSchool.trim()) newErrors.currentSchool = 'Current school is required';
-    if (!form.dreamUniversity.trim()) newErrors.dreamUniversity = 'Dream university is required';
-    if (!form.major.trim()) newErrors.major = 'Major / Faculty is required';
-    if (!form.interests.length) newErrors.interests = 'Add at least one interest';
-    if (!form.skills.length) newErrors.skills = 'Add at least one skill';
-    if (!form.avatar.trim()) newErrors.avatar = 'Profile picture upload is mandatory';
 
+    // An error inside the collapsed optional section must be visible.
+    if (newErrors.username || newErrors.avatar) setShowMore(true);
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -230,21 +224,21 @@ export default function Register() {
             ✓
           </div>
           <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginBottom: '12px', fontFamily: 'var(--font-heading)' }}>
-            Application Submitted!
+            You're almost in!
           </h2>
           <p style={{ fontSize: '1rem', color: '#475569', lineHeight: '1.6', marginBottom: '28px' }}>
-            Thank you for registering! Your application to join the Student Union has been successfully submitted to the <strong>Applications Queue</strong>.
+            Thanks for signing up! Your request to join the SU team is with the admins now.
           </p>
           <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '14px', border: '1px solid #e2e8f0', marginBottom: '32px', textAlign: 'left', fontSize: '0.9rem', color: '#334155' }}>
             <div style={{ fontWeight: 700, marginBottom: '8px', color: '#0f172a' }}>What happens next?</div>
             <ul style={{ margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <li>The Student Union Executive Board will review your application.</li>
-              <li>Once approved, your official member account will be activated.</li>
-              <li>You can then log into the portal using your email and password.</li>
+              <li>An admin reviews your request.</li>
+              <li>You'll get an email when you're approved — with a link to connect Telegram, so you never miss a meeting or event.</li>
+              <li>Then sign in with your email and password, and fill in the rest of your profile whenever you like.</li>
             </ul>
           </div>
           <Link to="/" className="btn-primary" style={{ display: 'inline-block', width: '100%', padding: '14px 28px', textDecoration: 'none', fontWeight: 700, borderRadius: '12px', background: '#9c1b2f', color: '#ffffff', textAlign: 'center', fontSize: '1rem' }}>
-            Return to Login Portal
+            Back to sign in
           </Link>
         </div>
       </div>
@@ -258,17 +252,17 @@ export default function Register() {
         {/* Back Link */}
         <div style={{ marginBottom: '32px' }}>
           <Link to="/" style={{ color: '#64748b', textDecoration: 'none', fontSize: '0.9rem', fontWeight: 600, transition: 'color 0.2s' }}>
-            &larr; Back to Portal Login
+            &larr; Back to sign in
           </Link>
         </div>
 
         {/* Header (No Logo, Normal Case) */}
         <div style={{ textAlign: 'center', marginBottom: '40px' }}>
           <h1 style={{ fontSize: '2.2rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px', letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
-            Member Registration
+            Join the SU team
           </h1>
           <p style={{ color: '#64748b', fontSize: '1rem' }}>
-            Complete all mandatory fields below to create your official Student Union account.
+            It takes a minute — just the essentials. An admin approves new members before they can sign in.
           </p>
         </div>
 
@@ -280,17 +274,14 @@ export default function Register() {
 
         <form onSubmit={handleSubmit}>
           
-          {/* 4 Minimalistic Sections going two in a row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: '24px', marginBottom: '32px' }}>
-            
-            {/* SECTION 1: IDENTITY & CONTACT */}
-            <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
-                1. Identity &amp; Contact
-              </h3>
-              
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div className="form-group" style={{ margin: 0 }}>
+          {/* The only required part: what an admin needs to approve someone and
+              what we need to reach them. Everything else is optional below and
+              can be added later from the profile — a 3½-screen form of
+              mandatory fields was where people gave up. */}
+          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '28px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }} >
+            <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px', margin: 0, fontFamily: 'var(--font-heading)' }}>Your account</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
+<div className="form-group" style={{ margin: 0 }}>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Full Name *</label>
                   <input
                     required
@@ -303,24 +294,7 @@ export default function Register() {
                   />
                   {errors.name && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.name}</span>}
                 </div>
-
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Username *</label>
-                  <input
-                    required
-                    type="text"
-                    placeholder="alexrivera"
-                    value={form.username}
-                    onChange={(e) => handleChange('username', e.target.value)}
-                    className={`form-input ${errors.username ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                  {errors.username && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.username}</span>}
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '16px' }}>
-                <div className="form-group" style={{ margin: 0 }}>
+<div className="form-group" style={{ margin: 0 }}>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Email Address *</label>
                   <input
                     required
@@ -333,39 +307,9 @@ export default function Register() {
                   />
                   {errors.email && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.email}</span>}
                 </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Phone Number *</label>
-                  <input
-                    required
-                    type="text"
-                    placeholder="+998 90 000 0000"
-                    value={form.phone}
-                    onChange={(e) => handleChange('phone', e.target.value)}
-                    className={`form-input ${errors.phone ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                  {errors.phone && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.phone}</span>}
-                </div>
-
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Birth Date *</label>
-                  <input
-                    required
-                    type="date"
-                    value={form.birthDate}
-                    onChange={(e) => handleChange('birthDate', e.target.value)}
-                    className={`form-input ${errors.birthDate ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                  {errors.birthDate && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.birthDate}</span>}
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div className="form-group" style={{ margin: 0 }}>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
+<div className="form-group" style={{ margin: 0 }}>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Password *{minPwLength ? ` (Min ${minPwLength} chars)` : ''}</label>
                   <input
                     required
@@ -378,8 +322,7 @@ export default function Register() {
                   />
                   {errors.password && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.password}</span>}
                 </div>
-
-                <div className="form-group" style={{ margin: 0 }}>
+<div className="form-group" style={{ margin: 0 }}>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Confirm Password *</label>
                   <input
                     required
@@ -392,17 +335,9 @@ export default function Register() {
                   />
                   {errors.confirmPassword && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.confirmPassword}</span>}
                 </div>
-              </div>
             </div>
-
-            {/* SECTION 2: UNION ASSIGNMENT & LOCATION (DYNAMIC FROM DB) */}
-            <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
-                2. Union Assignment &amp; Location
-              </h3>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div className="form-group" style={{ margin: 0 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
+<div className="form-group" style={{ margin: 0 }}>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Department *</label>
                   <select
                     required
@@ -416,25 +351,23 @@ export default function Register() {
                     ))}
                   </select>
                 </div>
-
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Union Title / Role *</label>
+<div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Telegram Username *</label>
                   <input
                     required
                     type="text"
-                    placeholder="Events Officer / Member"
-                    value={form.role}
-                    onChange={(e) => handleChange('role', e.target.value)}
-                    className={`form-input ${errors.role ? 'input-error' : ''}`}
+                    placeholder="@username"
+                    value={form.telegram}
+                    onChange={(e) => handleChange('telegram', e.target.value)}
+                    className={`form-input ${errors.telegram ? 'input-error' : ''}`}
                     style={{ margin: 0 }}
                   />
+                  {errors.telegram && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.telegram}</span>}
                 </div>
-              </div>
-
-              {/* Reports To Searchable Dropdown */}
-              <div className="form-group" style={{ margin: 0 }}>
+            </div>
+<div className="form-group" style={{ margin: 0 }}>
                 <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
-                  Reports To (Manager / Lead)
+                  Who's your lead? <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional — an admin can set this)</span>
                 </label>
                 {selectedManager ? (
                   <div style={{
@@ -571,12 +504,77 @@ export default function Register() {
                   </div>
                 )}
               </div>
+          </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>City *</label>
+          {/* Optional details, collapsed by default */}
+          <button
+            type="button"
+            onClick={() => setShowMore((v) => !v)}
+            aria-expanded={showMore}
+            style={{ width: '100%', margin: '20px 0', padding: '14px 18px', borderRadius: '14px', border: '1px dashed #cbd5e1', background: '#f8fafc', color: '#334155', fontWeight: 650, fontSize: '0.92rem', cursor: 'pointer', textAlign: 'left', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+          >
+            <span>More about you <span style={{ fontWeight: 500, color: '#64748b' }}>— optional, you can add this later from your profile</span></span>
+            <span aria-hidden="true">{showMore ? '−' : '+'}</span>
+          </button>
+
+          {showMore && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: '24px', marginBottom: '28px' }}>
+            <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '28px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px', margin: 0, fontFamily: 'var(--font-heading)' }}>About you</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
+<div className="form-group" style={{ margin: 0 }}>
+                  <label title="Leave blank and we'll make one from your email" style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Username <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
+                  <input
+                    type="text"
+                    placeholder="alexrivera"
+                    value={form.username}
+                    onChange={(e) => handleChange('username', e.target.value)}
+                    className={`form-input ${errors.username ? 'input-error' : ''}`}
+                    style={{ margin: 0 }}
+                  />
+                  {errors.username && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.username}</span>}
+                </div>
+<div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Union Title / Role <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
+                  <input
+                    type="text"
+                    placeholder="Events Officer / Member"
+                    value={form.role}
+                    onChange={(e) => handleChange('role', e.target.value)}
+                    className={`form-input ${errors.role ? 'input-error' : ''}`}
+                    style={{ margin: 0 }}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
+<div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Phone Number <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
+                  <input
+                    type="text"
+                    placeholder="+998 90 000 0000"
+                    value={form.phone}
+                    onChange={(e) => handleChange('phone', e.target.value)}
+                    className={`form-input ${errors.phone ? 'input-error' : ''}`}
+                    style={{ margin: 0 }}
+                  />
+                  {errors.phone && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.phone}</span>}
+                </div>
+<div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Birth Date <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
+                  <input
+                    type="date"
+                    value={form.birthDate}
+                    onChange={(e) => handleChange('birthDate', e.target.value)}
+                    className={`form-input ${errors.birthDate ? 'input-error' : ''}`}
+                    style={{ margin: 0 }}
+                  />
+                  {errors.birthDate && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.birthDate}</span>}
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
+<div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>City <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
                   <select
-                    required
                     value={form.city}
                     onChange={(e) => handleChange('city', e.target.value)}
                     className={`form-select ${errors.city ? 'input-error' : ''}`}
@@ -587,11 +585,9 @@ export default function Register() {
                     ))}
                   </select>
                 </div>
-
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Branch / Campus *</label>
+<div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Branch / Campus <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
                   <select
-                    required
                     value={form.branch}
                     onChange={(e) => handleChange('branch', e.target.value)}
                     className={`form-select ${errors.branch ? 'input-error' : ''}`}
@@ -605,17 +601,12 @@ export default function Register() {
               </div>
             </div>
 
-            {/* SECTION 3: ACADEMIC & PERSONAL BACKGROUND */}
-            <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
-                3. Academic &amp; Personal Background
-              </h3>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Current School / College *</label>
+            <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '28px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px', margin: 0, fontFamily: 'var(--font-heading)' }}>Studies &amp; interests</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
+<div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Current School / College <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
                   <input
-                    required
                     type="text"
                     placeholder="Academic Lyceum / WIUT"
                     value={form.currentSchool}
@@ -624,11 +615,9 @@ export default function Register() {
                     style={{ margin: 0 }}
                   />
                 </div>
-
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Dream University / Ambition *</label>
+<div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Dream University / Ambition <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
                   <input
-                    required
                     type="text"
                     placeholder="Oxford / Cambridge / Harvard"
                     value={form.dreamUniversity}
@@ -638,11 +627,9 @@ export default function Register() {
                   />
                 </div>
               </div>
-
-              <div className="form-group" style={{ margin: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Major / Faculty *</label>
+<div className="form-group" style={{ margin: 0 }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Major / Faculty <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
                 <input
-                  required
                   type="text"
                   placeholder="Economics / Business / IT"
                   value={form.major}
@@ -651,10 +638,9 @@ export default function Register() {
                   style={{ margin: 0 }}
                 />
               </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Interests *</label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
+<div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Interests <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
                   <TagInput
                     value={form.interests}
                     onChange={(next) => handleChange('interests', next)}
@@ -662,9 +648,8 @@ export default function Register() {
                     error={!!errors.interests}
                   />
                 </div>
-
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Skills &amp; Competencies *</label>
+<div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Skills &amp; Competencies <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
                   <TagInput
                     value={form.skills}
                     onChange={(next) => handleChange('skills', next)}
@@ -675,16 +660,11 @@ export default function Register() {
               </div>
             </div>
 
-            {/* SECTION 4: PROFILE PICTURE & SOCIAL LINKS */}
-            <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '32px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', margin: 0, fontFamily: 'var(--font-heading)' }}>
-                4. Profile Picture &amp; Social Links
-              </h3>
-
-              {/* MANDATORY PROFILE PICTURE (UPLOAD ONLY) */}
-              <div style={{ padding: '20px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px' }}>
+            <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '28px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px', margin: 0, fontFamily: 'var(--font-heading)' }}>Photo &amp; links</h3>
+<div style={{ padding: '20px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px' }}>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#0f172a', marginBottom: '14px' }}>
-                  Profile Picture * (Mandatory Upload)
+                  Profile Picture <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span>
                 </label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
                   <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: '#f1f5f9', border: '1px solid #cbd5e1', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0, fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>
@@ -706,24 +686,9 @@ export default function Register() {
                   </div>
                 </div>
               </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Telegram Username *</label>
-                  <input
-                    required
-                    type="text"
-                    placeholder="@username"
-                    value={form.telegram}
-                    onChange={(e) => handleChange('telegram', e.target.value)}
-                    className={`form-input ${errors.telegram ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                  {errors.telegram && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.telegram}</span>}
-                </div>
-
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>LinkedIn URL (Optional)</label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
+<div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>LinkedIn URL <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
                   <input
                     type="url"
                     placeholder="https://linkedin.com/in/..."
@@ -733,9 +698,8 @@ export default function Register() {
                     style={{ margin: 0 }}
                   />
                 </div>
-
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Instagram URL (Optional)</label>
+<div className="form-group" style={{ margin: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Instagram URL <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
                   <input
                     type="url"
                     placeholder="https://instagram.com/..."
@@ -747,8 +711,8 @@ export default function Register() {
                 </div>
               </div>
             </div>
-
           </div>
+          )}
 
           {/* Submit Button */}
           <button
@@ -770,7 +734,7 @@ export default function Register() {
               textAlign: 'center'
             }}
           >
-            {submitting ? 'Creating Account...' : 'Complete Mandatory Registration & Join'}
+            {submitting ? 'Creating your account…' : 'Join the SU team'}
           </button>
         </form>
 

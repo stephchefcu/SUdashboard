@@ -13,6 +13,7 @@ import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { isMine as isPartyMine } from '../utils/permissions';
 import TelegramNudge from '../components/TelegramNudge';
+import ProfileNudge from '../components/ProfileNudge';
 
 export default function Dashboard() {
   const { members = [], projects = [], events = [], announcements = [], departments = [], currentUser, applications = [], suggestions = [], meetings: meetingsList = [], subscribeMyTasks, joinProject } = useData();
@@ -214,6 +215,7 @@ export default function Dashboard() {
       </div>
 
       <TelegramNudge />
+      <ProfileNudge />
 
       {/* ---------- My Work: this member's own tasks, meetings & projects ---------- */}
       <div style={{ marginBottom: 'var(--space-lg)' }}>

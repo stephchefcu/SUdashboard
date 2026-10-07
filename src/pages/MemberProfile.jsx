@@ -258,26 +258,17 @@ export default function MemberProfile() {
     // Email is intentionally omitted — it's the read-only sign-in address, so
     // validating (and potentially blocking on) a value the user can't edit would
     // trap anyone whose stored email is legacy/malformed.
+    // Same essentials as registration — everything else is optional, so a
+    // member who joined with the short form can still save a partial profile.
     const missing = getMissingFields(editForm, [
       { key: 'name', label: 'Full Name' },
       { key: 'username', label: 'Username' },
       { key: 'telegram', label: 'Telegram' },
-      { key: 'phone', label: 'Phone Number' },
-      { key: 'birthDate', label: 'Birth Date' },
       { key: 'department', label: 'Department' },
-      { key: 'role', label: 'Role' },
-      { key: 'city', label: 'City' },
-      { key: 'branch', label: 'Branch' },
-      { key: 'currentSchool', label: 'Current School' },
-      { key: 'dreamUniversity', label: 'Dream University' },
-      { key: 'major', label: 'Major / Faculty' },
-      { key: 'interests', label: 'Interests' },
-      { key: 'skills', label: 'Skills' },
-      { key: 'avatar', label: 'Profile Picture' },
     ]);
 
     if (missing.length > 0) {
-      setSaveError(`Please fill in all mandatory fields: ${missing.join(', ')}.`);
+      setSaveError(`Please fill in: ${missing.join(', ')}.`);
       return;
     }
 
@@ -908,9 +899,8 @@ export default function MemberProfile() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Phone Number *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Phone Number <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional)</span></label>
                       <input
-                        required
                         type="text"
                         value={editForm.phone}
                         onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
@@ -920,9 +910,8 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Birth Date *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Birth Date <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional)</span></label>
                       <input
-                        required
                         type="date"
                         value={editForm.birthDate}
                         onChange={(e) => setEditForm({ ...editForm, birthDate: e.target.value })}
@@ -956,9 +945,8 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Union Title / Role *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Union Title / Role <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional)</span></label>
                       <input
-                        required
                         type="text"
                         value={editForm.role}
                         onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
@@ -1123,9 +1111,8 @@ export default function MemberProfile() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>City *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>City <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional)</span></label>
                       <select
-                        required
                         value={editForm.city}
                         onChange={(e) => setEditForm({ ...editForm, city: e.target.value })}
                         className="form-select"
@@ -1138,9 +1125,8 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Branch / Campus *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Branch / Campus <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional)</span></label>
                       <select
-                        required
                         value={editForm.branch}
                         onChange={(e) => setEditForm({ ...editForm, branch: e.target.value })}
                         className="form-select"
@@ -1162,9 +1148,8 @@ export default function MemberProfile() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Current School / College *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Current School / College <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional)</span></label>
                       <input
-                        required
                         type="text"
                         value={editForm.currentSchool}
                         onChange={(e) => setEditForm({ ...editForm, currentSchool: e.target.value })}
@@ -1174,9 +1159,8 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Dream University / Ambition *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Dream University / Ambition <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional)</span></label>
                       <input
-                        required
                         type="text"
                         value={editForm.dreamUniversity}
                         onChange={(e) => setEditForm({ ...editForm, dreamUniversity: e.target.value })}
@@ -1187,9 +1171,8 @@ export default function MemberProfile() {
                   </div>
 
                   <div className="form-group" style={{ margin: 0 }}>
-                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Major / Faculty *</label>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Major / Faculty <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional)</span></label>
                     <input
-                      required
                       type="text"
                       value={editForm.major}
                       onChange={(e) => setEditForm({ ...editForm, major: e.target.value })}
@@ -1200,7 +1183,7 @@ export default function MemberProfile() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Interests *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Interests <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional)</span></label>
                       <TagInput
                         value={editForm.interests}
                         onChange={(next) => setEditForm({ ...editForm, interests: next })}
@@ -1209,7 +1192,7 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Skills &amp; Competencies *</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Skills &amp; Competencies <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional)</span></label>
                       <TagInput
                         value={editForm.skills}
                         onChange={(next) => setEditForm({ ...editForm, skills: next })}
