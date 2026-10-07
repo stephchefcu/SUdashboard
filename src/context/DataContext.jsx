@@ -849,11 +849,24 @@ export function DataProvider({ children }) {
     }
   }, []);
 
-  const saveTask = useCallback(async (projectId, task) => {
+  // Task saves are field-level patches too (see saveItem). With opts.base —
+  // the task as the caller last saw it (an edit form's copy, or the card being
+  // dragged) — only fields that differ from it are written, so a drag or an
+  // edit can't revert what someone else changed meanwhile. A field merely
+  // missing from `task` is left alone (the edit form doesn't carry every field,
+  // e.g. the reminder stamp); `field: undefined` deletes it. No base = create.
+  const saveTask = useCallback(async (projectId, task, opts = {}) => {
     if (isFirebaseConfigured && db) {
       const docRef = doc(db, 'projects', String(projectId), 'tasks', String(task.id));
-      await setDoc(docRef, task);
+      if (opts.base) {
+        const patch = computeSavePatch(opts.base, task);
+        if (isEmptyPatch(patch)) return;
+        await updateDoc(docRef, ...toUpdateArgs(patch, { FieldPath, deleteField }));
+      } else {
+        await setDoc(docRef, withoutUndefined(task));
+      }
     } else {
+      task = withoutUndefined(task);
       const currentTasks = getLocal(`su-tasks-${projectId}`, defaultTasksByProject[projectId] || []);
       const index = currentTasks.findIndex(t => t.id === task.id);
       let nextTasks;
@@ -1244,7 +1257,7 @@ export function DataProvider({ children }) {
  * @property {(docId: string, data: Object) => Promise<void>} saveSetting
  *
  * @property {(projectId: string, cb: (tasks: Object[]) => void) => () => void} subscribeTasks
- * @property {(projectId: string, task: Object) => Promise<void>} saveTask
+ * @property {(projectId: string, task: Object, opts?: {base?: Object}) => Promise<void>} saveTask  Field-level patch when given the base the edit started from; create otherwise.
  * @property {(projectId: string, taskId: string) => Promise<void>} deleteTask
  * @property {(uid: string, cb: (tasks: Object[]) => void) => () => void} subscribeMyTasks
  * @property {(announcementId: string, uid: string) => Promise<void>} markAnnouncementRead

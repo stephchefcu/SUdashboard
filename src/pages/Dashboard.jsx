@@ -243,7 +243,7 @@ export default function Dashboard() {
                     >
                       <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title || 'Untitled task'}</div>
                       <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                        {proj?.title || 'Project'} · {(t.status || 'todo').replace('-', ' ')}
+                        {proj?.title || 'Project'} · {(t.status || 'todo').replace('-', ' ')}{t.dueDate ? ` · due ${t.dueDate}` : ''}
                       </div>
                     </div>
                   );

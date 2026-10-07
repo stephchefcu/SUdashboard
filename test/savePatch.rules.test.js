@@ -110,3 +110,41 @@ describe('explicit deletions still work', () => {
     expect(after.a).toBeUndefined();
   });
 });
+
+describe('task saves are patches too', () => {
+  const project = { id: 'pt', title: 'Run', status: 'todo', createdBy: 'mia', assignedMembers: ['mia', 'bob'] };
+  const taskPath = 'projects/pt/tasks/t1';
+  const openedTask = { id: 't1', title: 'Book hall', status: 'todo', assignedTo: 'mia', dueReminderSentAt: 'then' };
+  const savePatchKeep = (db, path, base, item) => {
+    const [col, ...rest] = path.split('/');
+    const patch = computeSavePatch(base, item);          // task mode: omission keeps fields
+    return updateDoc(doc(db, col, ...rest), ...toUpdateArgs(patch, { FieldPath, deleteField }));
+  };
+  beforeEach(async () => { await seed('projects/pt', project); });
+
+  it('a drag from a stale copy keeps a title edit made meanwhile', async () => {
+    await seed(taskPath, { ...openedTask, title: 'Book the big hall' });   // bob renamed it
+    await assertSucceeds(savePatchKeep(approved('mia'), taskPath, openedTask, { ...openedTask, status: 'done' }));
+    const after = await read(taskPath);
+    expect(after.status).toBe('done');
+    expect(after.title).toBe('Book the big hall');
+  });
+  it('the edit form (which carries only its own fields) keeps the reminder stamp', async () => {
+    await seed(taskPath, openedTask);
+    const { dueReminderSentAt: _s, ...formFields } = openedTask;
+    await assertSucceeds(savePatchKeep(approved('mia'), taskPath, openedTask, { ...formFields, title: 'Book hall A' }));
+    expect((await read(taskPath)).dueReminderSentAt).toBe('then');
+  });
+  it('a changed due date clears the stamp via explicit undefined', async () => {
+    await seed(taskPath, { ...openedTask, dueDate: '2026-10-10' });
+    const base = { ...openedTask, dueDate: '2026-10-10' };
+    await assertSucceeds(savePatchKeep(approved('mia'), taskPath, base, { ...base, dueDate: '2026-10-12', dueReminderSentAt: undefined }));
+    const after = await read(taskPath);
+    expect(after.dueDate).toBe('2026-10-12');
+    expect('dueReminderSentAt' in after).toBe(false);
+  });
+  it('a stranger still cannot patch a task (project rules apply)', async () => {
+    await seed(taskPath, openedTask);
+    await assertFails(savePatchKeep(approved('eve'), taskPath, openedTask, { ...openedTask, status: 'done' }));
+  });
+});

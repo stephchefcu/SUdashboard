@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
-import { clickable } from '../utils/helpers';
+import { clickable, formatDate } from '../utils/helpers';
 import { canAccess } from '../utils/permissions';
 import CompletionReportModal from '../components/CompletionReportModal';
 import {
@@ -57,6 +57,7 @@ export default function ProjectDetail() {
   const [taskDesc, setTaskDesc] = useState('');
   const [taskStatus, setTaskStatus] = useState('todo');
   const [taskAssignee, setTaskAssignee] = useState('');
+  const [taskDue, setTaskDue] = useState(''); // YYYY-MM-DD; drives the Telegram "due tomorrow" reminder
 
   // Manual Progress Override Modal/State
   const [editingProgress, setEditingProgress] = useState(false);
@@ -148,6 +149,7 @@ export default function ProjectDetail() {
     setTaskDesc('');
     setTaskStatus(defaultStatus);
     setTaskAssignee(assignedMembers[0]?.id || currentUser?.id || '');
+    setTaskDue('');
     setShowTaskModal(true);
   };
 
@@ -157,6 +159,7 @@ export default function ProjectDetail() {
     setTaskDesc(t.description || '');
     setTaskStatus(t.status || 'todo');
     setTaskAssignee(t.assignedTo || '');
+    setTaskDue(t.dueDate || '');
     setShowTaskModal(true);
   };
 
@@ -172,13 +175,22 @@ export default function ProjectDetail() {
       description: taskDesc.trim(),
       status: taskStatus,
       assignedTo: taskAssignee,
+      // Empty = no due date: explicit undefined deletes it from the stored task.
+      dueDate: taskDue || undefined,
       order: editingTask ? (editingTask.order || 1) : tasks.length + 1,
       createdAt: editingTask ? (editingTask.createdAt || new Date().toISOString()) : new Date().toISOString(),
     };
+    // A new due date (or assignee) is a new reminder to send: clear the
+    // server's "already reminded" stamp, as meetings do on reschedule.
+    if (editingTask && editingTask.dueReminderSentAt
+      && ((editingTask.dueDate || '') !== (taskDue || '') || (editingTask.assignedTo || '') !== (taskAssignee || ''))) {
+      newTask.dueReminderSentAt = undefined;
+    }
 
     setSavingTask(true);
     try {
-      await saveTask(projectId, newTask);
+      // base = the task as the form opened it: only changed fields are written.
+      await saveTask(projectId, newTask, editingTask ? { base: editingTask } : undefined);
       setShowTaskModal(false);
     } finally {
       setSavingTask(false);
@@ -203,7 +215,7 @@ export default function ProjectDetail() {
     const task = tasks.find((t) => String(t.id) === String(draggedTaskId));
     if (task && task.status !== targetStatus) {
       const updatedTask = { ...task, status: targetStatus };
-      await saveTask(projectId, updatedTask);
+      await saveTask(projectId, updatedTask, { base: task });
     }
     setDraggedTaskId(null);
   };
@@ -492,7 +504,7 @@ export default function ProjectDetail() {
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)' }}>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          Assignee:
+                          {t.dueDate ? `Due ${formatDate(t.dueDate)}` : 'Assignee:'}
                         </span>
                         <span style={{ fontSize: '0.78rem', fontWeight: 600, padding: '2px 8px', borderRadius: '6px', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
                           {getMemberName(t.assignedTo)}
@@ -583,6 +595,13 @@ export default function ProjectDetail() {
                     )}
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                  Due date <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional — the assignee gets a Telegram reminder the day before)</span>
+                </label>
+                <input type="date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} className="form-input" style={{ width: '100%' }} />
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '12px' }}>
