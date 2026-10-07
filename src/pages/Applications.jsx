@@ -5,6 +5,7 @@ import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { generateId, getInitials, toList, buildApprovedMemberData, safeUrl } from '../utils/helpers';
+import PageHeader from '../components/PageHeader';
 
 // A single label/value row in the applicant detail grid. Renders nothing when
 // the value is empty so the modal only shows what the applicant actually filled.
@@ -162,10 +163,7 @@ export default function Applications() {
 
   return (
     <div style={{ animation: 'fadeIn 0.3s ease' }}>
-      <div className="page-header" style={{ marginBottom: 'var(--space-lg)' }}>
-        <h1>Leadership & Officer Applications</h1>
-        <p>Review internal committee and leadership applications submitted by student union members.</p>
-      </div>
+      <PageHeader title="Applications" subtitle="New member sign-ups waiting for review. Approving gives them access to the dashboard." />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-md)' }}>

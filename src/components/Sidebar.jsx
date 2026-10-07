@@ -20,13 +20,13 @@ import { useData } from '../context/DataContext';
 
 const navItems = [
   { label: 'Overview', icon: <LuLayoutDashboard />, route: '/app' },
-  { label: 'Members / Team', icon: <LuUsers />, route: '/app/team' },
+  { label: 'Team', icon: <LuUsers />, route: '/app/team' },
   { label: 'Projects', icon: <LuKanban />, route: '/app/projects' },
   // Events + Meetings + Calendar as one item (tabs inside — see ScheduleTabs).
   { label: 'Schedule', icon: <LuCalendarDays />, route: '/app/events', also: ['/app/meetings', '/app/calendar'] },
   { label: 'Announcements', icon: <LuMegaphone />, route: '/app/announcements' },
   { label: 'Applications', icon: <LuUserCheck />, route: '/app/applications', adminOnly: true },
-  { label: 'Suggestions', memberLabel: 'Suggest / Feedback', icon: <LuMessageSquare />, route: '/app/suggestions' },
+  { label: 'Suggestions', icon: <LuMessageSquare />, route: '/app/suggestions' },
   { label: 'Analytics', icon: <LuChartColumn />, route: '/app/analytics', adminOnly: true },
   { label: 'Settings', icon: <LuSettings />, route: '/app/settings', adminOnly: true },
 ];
@@ -212,7 +212,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
               overflow: 'hidden',
               transition: 'opacity 0.2s ease',
               pointerEvents: collapsed ? 'none' : 'auto'
-            }}>{!currentUser?.isAdmin && item.memberLabel ? item.memberLabel : item.label}</span>
+            }}>{item.label}</span>
             {badgeCounts[item.route] > 0 && (
               <span className="sidebar-badge" style={{
                 background: 'var(--accent-start)',

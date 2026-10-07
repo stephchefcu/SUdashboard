@@ -20,6 +20,7 @@ import {
   LuFilter,
   LuUser,
 } from 'react-icons/lu';
+import PageHeader from '../components/PageHeader';
 
 // A label/value row for the meeting details modal; hidden when the value is empty.
 function Detail({ label, value }) {
@@ -237,23 +238,13 @@ export default function Meetings() {
   };
 
   return (
-    <div className="admin-page animate-fade-in" style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto' }}>
+    <div className="admin-page animate-fade-in">
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <h1 style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Section Meetings</h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '4px' }}>
-            Schedule department syncs, set rooms, and manage attendees.
-          </p>
-        </div>
-        <button
-          onClick={handleOpenNew}
-          className="btn-primary"
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)' }}
-        >
-          <LuPlus /> {currentUser?.isAdmin ? 'Schedule Meeting' : 'Propose Meeting'}
-        </button>
-      </div>
+      <PageHeader
+        title="Meetings"
+        subtitle="Schedule department syncs, set rooms, and manage attendees."
+        actions={<button onClick={handleOpenNew} className="btn-primary"><LuPlus /> {currentUser?.isAdmin ? 'Schedule Meeting' : 'Propose Meeting'}</button>}
+      />
 
       {/* Filter Bar */}
       <div className="glass-panel" style={{ padding: '16px 20px', borderRadius: '12px', marginBottom: '24px', display: 'flex', gap: '16px', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>

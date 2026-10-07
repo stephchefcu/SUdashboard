@@ -3,6 +3,7 @@ import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { LuPlus, LuTrash2, LuSave, LuCheck, LuMapPin, LuBuilding2, LuBriefcase } from 'react-icons/lu';
 import { generateId } from '../utils/helpers';
+import PageHeader from '../components/PageHeader';
 
 export default function Settings() {
   const { settings = {}, saveSetting, isCloudConnected, departments = [], saveDepartment, deleteDepartment, members = [] } = useData();
@@ -107,42 +108,24 @@ export default function Settings() {
   };
 
   return (
-    <div className="page-container" style={{ padding: '24px', maxWidth: '1100px', margin: '0 auto' }}>
+    <div className="page-container">
       
       {/* Page Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <h1 style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px 0', fontFamily: 'var(--font-heading)' }}>
-            System Settings &amp; Dropdown Options
-          </h1>
-          <p style={{ color: '#64748b', fontSize: '0.95rem', margin: 0 }}>
-            Manage database options for registration dropdowns and general portal settings.
-          </p>
-        </div>
-
-        <button
-          onClick={handleSaveAll}
-          disabled={saving}
-          style={{
-            background: saved ? '#10b981' : '#9c1b2f',
-            color: '#ffffff',
-            padding: '12px 24px',
-            borderRadius: '12px',
-            fontWeight: 700,
-            fontSize: '0.95rem',
-            border: 'none',
-            cursor: saving ? 'not-allowed' : 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)',
-            transition: 'all 0.2s'
-          }}
-        >
-          {saved ? <LuCheck /> : <LuSave />}
-          {saving ? 'Saving to Database...' : saved ? 'All Saved!' : 'Save Options to Database'}
-        </button>
-      </div>
+      <PageHeader
+        title="Settings"
+        subtitle="Dropdown options for registration (cities, campuses, departments) and general portal settings."
+        actions={
+          <button
+            onClick={handleSaveAll}
+            disabled={saving}
+            className="btn-primary"
+            style={saved ? { background: '#10b981' } : undefined}
+          >
+            {saved ? <LuCheck /> : <LuSave />}
+            {saving ? 'Saving…' : saved ? 'All saved' : 'Save changes'}
+          </button>
+        }
+      />
 
       {!isCloudConnected && (
         <div style={{ background: '#fef3c7', border: '1px solid #fde68a', color: '#92400e', padding: '14px 18px', borderRadius: '12px', fontSize: '0.9rem', fontWeight: 600, marginBottom: '24px' }}>

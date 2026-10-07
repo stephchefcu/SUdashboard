@@ -3,6 +3,7 @@ import { LuPin, LuPlus, LuPencil, LuTrash2, LuTriangleAlert, LuEye, LuCheck, LuX
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
+import PageHeader from '../components/PageHeader';
 
 // Admin-only "seen by X / Y" badge for an announcement. Subscribes to the
 // announcement's `reads` subcollection.
@@ -162,32 +163,13 @@ export default function Announcements() {
 
   return (
     <div>
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h1>Announcements</h1>
-          <p>Important updates and official notices from the Student Union Team.</p>
-        </div>
-        {currentUser && (
-          <button
-            onClick={openAddAnnouncement}
-            style={{
-              background: 'var(--accent-start)',
-              color: '#ffffff',
-              padding: '8px 16px',
-              borderRadius: '6px',
-              fontWeight: 500,
-              fontSize: '0.85rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              border: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <LuPlus /> {isAdmin ? 'Add Announcement' : 'Propose Announcement'}
-          </button>
+      <PageHeader
+        title="Announcements"
+        subtitle="Important updates and official notices from the Student Union Team."
+        actions={currentUser && (
+          <button onClick={openAddAnnouncement} className="btn-primary"><LuPlus /> {isAdmin ? 'Add Announcement' : 'Propose Announcement'}</button>
         )}
-      </div>
+      />
 
       <div className="announcements-list" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
         {sortedAnnouncements.map((a) => (

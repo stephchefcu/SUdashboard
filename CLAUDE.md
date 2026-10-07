@@ -221,6 +221,11 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
 
 ## Gotchas
 
+- **Every app page starts with `<PageHeader title subtitle actions />`**
+  (`src/components/PageHeader.jsx`), and its main action is a `className="btn-primary"`
+  button in `actions`. Don't wrap a page in its own padding / centred `maxWidth` —
+  the main layout already pads it, and the extra wrapper is what made Meetings and
+  Settings sit off-axis. Page titles match their sidebar labels.
 - **Saves are field-level patches, not whole-document writes** (`saveItem` +
   `src/utils/savePatch.js`). Every edit form must pass the copy it opened with:
   `saveX(item, { base: editingItem })` — then only fields the user changed are

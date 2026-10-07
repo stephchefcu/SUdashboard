@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { LuCalendarDays, LuClock, LuFlag } from 'react-icons/lu';
 import Calendar from '../components/Calendar';
 import { useData } from '../context/DataContext';
+import PageHeader from '../components/PageHeader';
 
 const TYPES = {
   event: { label: 'Events', color: '#3b82f6', icon: <LuCalendarDays /> },
@@ -61,10 +62,7 @@ export default function CalendarView() {
 
   return (
     <div style={{ animation: 'fadeIn 0.3s ease' }}>
-      <div className="page-header" style={{ marginBottom: 'var(--space-md)' }}>
-        <h1>Calendar</h1>
-        <p>Events, meetings and project deadlines in one place.</p>
-      </div>
+      <PageHeader title="Calendar" subtitle="Events, meetings and project deadlines in one place." />
 
       {/* Scope: My calendar vs everyone's */}
       <div className="view-toggle" style={{ marginBottom: 'var(--space-md)', display: 'inline-flex' }}>

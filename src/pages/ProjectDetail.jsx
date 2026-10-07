@@ -247,7 +247,7 @@ export default function ProjectDetail() {
   const priorityStyle = priorityStyles[(project.priority || 'medium').toLowerCase()] || priorityStyles.medium;
 
   return (
-    <div className="admin-page animate-fade-in" style={{ padding: '24px', maxWidth: '1400px', margin: '0 auto' }}>
+    <div className="admin-page animate-fade-in">
       {/* Top Nav */}
       <button
         onClick={() => navigate('/app/projects')}

@@ -7,6 +7,7 @@ import CompletionReportModal from '../components/CompletionReportModal';
 import { useData } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
 import { canApproveProposal } from '../utils/permissions';
+import PageHeader from '../components/PageHeader';
 
 // A single label/value row in the event details modal. Renders nothing when the
 // value is empty, so the grid only shows what the event actually has.
@@ -339,27 +340,18 @@ export default function Events() {
 
   return (
     <div>
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
-        <div>
-          <h1>Events</h1>
-          <p>Stay up to date with Student Union Team events, socials, and calendar schedules.</p>
-        </div>
-        <div style={{ display: 'flex', gap: 'var(--space-md)', alignItems: 'center' }}>
-          {currentUser?.isAdmin && (
-            <button onClick={() => setEventTypeModalOpen(true)} className="btn-manage-depts">
-              Manage Event Types
-            </button>
-          )}
-          {currentUser && (
-            <button
-              onClick={openAddEvent}
-              style={{ background: 'var(--accent-start)', color: '#ffffff', padding: '8px 16px', borderRadius: '6px', fontWeight: 500, fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px', border: 'none', cursor: 'pointer' }}
-            >
-              <LuPlus /> {currentUser.isAdmin ? 'Add Event' : 'Propose Event'}
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="Events"
+        subtitle="Stay up to date with Student Union Team events, socials, and calendar schedules."
+        actions={currentUser && (
+          <>
+            {currentUser.isAdmin && (
+              <button onClick={() => setEventTypeModalOpen(true)} className="btn-manage-depts">Manage Event Types</button>
+            )}
+            <button onClick={openAddEvent} className="btn-primary"><LuPlus /> {currentUser.isAdmin ? 'Add Event' : 'Propose Event'}</button>
+          </>
+        )}
+      />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
         <div className="team-filters" style={{ margin: 0 }}>

@@ -7,6 +7,7 @@ import CompletionReportModal from '../components/CompletionReportModal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { canAccess, isMine as isPartyMine, canApproveProposal as canApproveProposalOf } from '../utils/permissions';
+import PageHeader from '../components/PageHeader';
 
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
 
@@ -179,10 +180,13 @@ export default function Projects() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>Projects</h1>
-        <p>Track and manage all Student Union Team projects and initiatives. Click any card to view its task board.</p>
-      </div>
+      <PageHeader
+        title="Projects"
+        subtitle="Track and manage all Student Union Team projects and initiatives. Click any card to view its task board."
+        actions={viewMode === 'active' && currentUser && (
+          <button onClick={openAdd} className="btn-primary"><LuPlus /> {currentUser.isAdmin ? 'Add Project' : 'Propose Project'}</button>
+        )}
+      />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
@@ -213,26 +217,6 @@ export default function Projects() {
             </div>
           </div>
 
-          {viewMode === 'active' && currentUser && (
-            <button
-              onClick={openAdd}
-              style={{
-                background: 'var(--accent-start)',
-                color: '#ffffff',
-                padding: '8px 16px',
-                borderRadius: '6px',
-                fontWeight: 500,
-                fontSize: '0.85rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                border: 'none',
-                cursor: 'pointer'
-              }}
-            >
-              <LuPlus /> {currentUser.isAdmin ? 'Add Project' : 'Propose Project'}
-            </button>
-          )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>

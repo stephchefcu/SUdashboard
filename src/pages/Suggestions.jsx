@@ -3,6 +3,7 @@ import { LuTrash2, LuSearch, LuCalendarDays, LuMessageSquare, LuImage } from 're
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { compressImage } from '../utils/helpers';
+import PageHeader from '../components/PageHeader';
 
 export default function Suggestions() {
   const { suggestions = [], deleteSuggestion, saveSuggestion, currentUser } = useData();
@@ -96,31 +97,11 @@ export default function Suggestions() {
 
   return (
     <div style={{ animation: 'fadeIn 0.3s ease' }}>
-      {/* Page Header */}
-      <div className="page-header" style={{ marginBottom: 'var(--space-lg)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <h1>Student Voice Suggestions</h1>
-          <p>{currentUser?.isAdmin ? 'Review suggestions and feedback sent in by students and team members.' : 'Submit and track your feedback and suggestions for the Student Union.'}</p>
-        </div>
-        <button
-          onClick={() => setSubmitModalOpen(true)}
-          style={{
-            background: 'var(--accent-start)',
-            color: '#ffffff',
-            padding: '8px 16px',
-            borderRadius: '6px',
-            fontWeight: 500,
-            fontSize: '0.85rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            border: 'none',
-            cursor: 'pointer'
-          }}
-        >
-          + Submit Suggestion
-        </button>
-      </div>
+      <PageHeader
+        title="Suggestions"
+        subtitle={currentUser?.isAdmin ? 'Review suggestions and feedback sent in by team members.' : 'Submit and track your feedback and suggestions for the Student Union.'}
+        actions={<button onClick={() => setSubmitModalOpen(true)} className="btn-primary">+ Submit Suggestion</button>}
+      />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
         <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-md)' }}>

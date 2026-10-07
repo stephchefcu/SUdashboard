@@ -10,6 +10,7 @@ import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { generateId, getMissingFields, isValidEmail } from '../utils/helpers';
 import { canReassign } from '../utils/orgChart';
+import PageHeader from '../components/PageHeader';
 
 export default function Team() {
   const {
@@ -331,10 +332,16 @@ export default function Team() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>Team & Organization</h1>
-        <p>Meet the Student Union Team and explore our community across campuses.</p>
-      </div>
+      <PageHeader
+        title="Team"
+        subtitle="Everyone on the SU team — browse by department, campus or city."
+        actions={currentUser?.isAdmin && (
+          <>
+            <button onClick={() => setDeptModalOpen(true)} className="btn-manage-depts">Manage Departments</button>
+            <button onClick={openAdd} className="btn-primary"><LuPlus /> Add Member</button>
+          </>
+        )}
+      />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
         {view !== 'org' && (
@@ -423,36 +430,6 @@ export default function Team() {
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
           <div style={{ display: 'flex', gap: 'var(--space-md)', alignItems: 'center', flexWrap: 'wrap' }}>
-            {currentUser?.isAdmin && (
-              <>
-                <button
-                  onClick={() => setDeptModalOpen(true)}
-                  className="btn-manage-depts"
-                >
-                  Manage Departments
-                </button>
-
-                <button
-                  onClick={openAdd}
-                  style={{
-                    background: 'var(--accent-start)',
-                    color: '#ffffff',
-                    padding: '8px 16px',
-                    borderRadius: '6px',
-                    fontWeight: 500,
-                    fontSize: '0.85rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    border: 'none',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <LuPlus /> Add Member
-                </button>
-              </>
-            )}
-
             <div className="view-toggle">
               <button
                 className={`view-toggle-btn ${view === 'grid' ? 'active' : ''}`}

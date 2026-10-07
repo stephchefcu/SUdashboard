@@ -507,8 +507,25 @@ input, select, textarea {
 
 /* ---------- Page Header ---------- */
 .page-header {
-  margin-bottom: var(--space-xl);
+  margin-bottom: var(--space-lg);
   animation: fadeInDown 0.4s ease;
+}
+
+/* PageHeader component: title block left, page actions right (wrapping
+   underneath on narrow screens). */
+.page-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+.page-header-text { min-width: 0; }
+.page-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
 }
 
 .page-header h1 {
@@ -1906,12 +1923,18 @@ input, select, textarea {
 }
 
 .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   padding: 8px 24px;
+  border: none;
   border-radius: var(--radius-md);
   background: var(--gradient-primary);
   color: white;
   font-size: 0.85rem;
   font-weight: 600;
+  cursor: pointer;
   transition: all var(--transition-fast);
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
 }
@@ -1919,6 +1942,12 @@ input, select, textarea {
 .btn-primary:hover {
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25);
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .btn-secondary {

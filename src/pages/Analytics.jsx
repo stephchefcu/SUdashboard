@@ -4,6 +4,7 @@ import {
   LuKanban, LuClock, LuCalendarDays, LuUsers, LuWallet, LuStar, LuFileText, LuShieldCheck,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
+import PageHeader from '../components/PageHeader';
 
 const ACCENT = 'var(--accent-start)';
 
@@ -132,10 +133,7 @@ export default function Analytics() {
 
   return (
     <div style={{ animation: 'fadeIn 0.3s ease' }}>
-      <div className="page-header" style={{ marginBottom: 'var(--space-lg)' }}>
-        <h1>Analytics</h1>
-        <p>Team performance, budgets, and satisfaction across projects, meetings, and events.</p>
-      </div>
+      <PageHeader title="Analytics" subtitle="Team performance, budgets, and satisfaction across projects, meetings, and events." />
 
       {/* KPI cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '16px', marginBottom: '20px' }}>
