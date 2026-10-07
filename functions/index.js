@@ -10,6 +10,7 @@ const crypto = require("crypto");
 const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration } = require("./guards");
 const { isLiveItem } = require("./scheduling");
 const tgActions = require("./telegramActions");
+const { sendTaskReminders } = require("./taskReminders");
 
 // A member with status 'archived' is a FORMER member: no notifications, no
 // directory listing. (Access itself is revoked via claims in archiveMember.)
@@ -956,6 +957,8 @@ async function handleTelegramPress(db, cq) {
   const refusal = tgActions.memberDenialReason(member, userRecord);
   if (refusal) return answer(tgActions.REFUSAL_REPLY[refusal]);
 
+  if (parsed.action === "done") return handleTaskDonePress(db, cq, parsed, member, answer);
+
   const ref = db.collection(parsed.action === "rsvp" ? "events" : "projects").doc(parsed.id);
   // Decide and write in one transaction, so a toggle reads the current list.
   const { decision, item } = await db.runTransaction(async (tx) => {
@@ -979,6 +982,37 @@ async function handleTelegramPress(db, cq) {
       const ms = await db.collection("members").doc(String(id)).get();
       if (ms.exists && !isArchivedMember(ms.data()) && ms.data().telegramChatId) await tgSend(ms.data().telegramChatId, text);
     }));
+  }
+}
+
+/**
+ * "✔️ Done" on a task reminder. Marks the task done and — unless an admin has
+ * pinned the project's progress manually — recomputes the project's progress
+ * from its tasks with the same formula ProjectDetail uses, all in one
+ * transaction. The presser (already re-authorised by handleTelegramPress) must
+ * be the task's assignee or one of the project's people (decideTaskDone).
+ * On success the button is removed from the message, so it can't be re-tapped.
+ */
+async function handleTaskDonePress(db, cq, parsed, member, answer) {
+  const projectRef = db.collection("projects").doc(parsed.projectId);
+  const taskRef = projectRef.collection("tasks").doc(parsed.taskId);
+  const decision = await db.runTransaction(async (tx) => {
+    const [pSnap, tSnap, allSnap] = await Promise.all([tx.get(projectRef), tx.get(taskRef), tx.get(projectRef.collection("tasks"))]);
+    const project = pSnap.exists ? { id: pSnap.id, ...pSnap.data() } : null;
+    const task = tSnap.exists ? { id: tSnap.id, ...tSnap.data() } : null;
+    const d = tgActions.decideTaskDone({ task, project, memberId: member.id });
+    if (!d.done) return d;
+    tx.update(taskRef, { status: "done" });
+    if (!project.progressManual) {
+      const tasks = allSnap.docs.map((t) => (t.id === task.id ? { ...t.data(), status: "done" } : t.data()));
+      const progress = tgActions.progressFromTasks(tasks);
+      if (progress !== null && progress !== project.progress) tx.update(projectRef, { progress });
+    }
+    return d;
+  });
+  await answer(decision.reply);
+  if (decision.done && cq.message && cq.message.chat) {
+    await tgCall("editMessageReplyMarkup", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
   }
 }
 
@@ -1351,9 +1385,11 @@ exports.weeklyDigest = onSchedule(
 );
 
 /**
- * Meeting reminders — runs hourly. DMs each linked attendee (and the organizer)
- * a Telegram reminder ~24h before a meeting, exactly once (deduped by stamping
- * `reminder24hSentAt` on the meeting doc). Unlinked members are skipped.
+ * Reminders — runs hourly. DMs each linked attendee (and the organizer) a
+ * Telegram reminder ~24h before a meeting, exactly once (deduped by stamping
+ * `reminder24hSentAt` on the meeting doc), and each task's assignee the day
+ * before it's due, with a "✔️ Done" button (taskReminders.js). Unlinked
+ * members are skipped.
  */
 exports.sendReminders = onSchedule(
   { schedule: "every 60 minutes", secrets: [TELEGRAM_BOT_TOKEN] },
@@ -1393,6 +1429,8 @@ exports.sendReminders = onSchedule(
       // Stamp so the next hourly run doesn't re-send.
       await docSnap.ref.set({ reminder24hSentAt: new Date().toISOString() }, { merge: true }).catch(() => {});
     }
+    // Tasks due tomorrow → the assignee, once, with a "✔️ Done" button.
+    sent += await sendTaskReminders({ db, send: tgSend, siteUrl: SITE_URL });
     console.log(`sendReminders: sent ${sent} reminder DM(s).`);
   },
 );

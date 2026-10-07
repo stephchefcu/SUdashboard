@@ -17,9 +17,16 @@ const ACTIONS = { g: "rsvp", j: "join" };
 const ID_RE = /^[A-Za-z0-9_-]{1,60}$/;
 const JOINABLE = ["todo", "in-progress", "review"];
 
-/** "g:<eventId>" / "j:<projectId>" -> { action, id }, or null if malformed. */
+/**
+ * "g:<eventId>" / "j:<projectId>" -> { action, id };
+ * "d:<projectId>:<taskId>" -> { action: 'done', projectId, taskId };
+ * null if malformed.
+ */
 function parseCallbackData(data) {
-  const m = /^([gj]):(.+)$/.exec(String(data || ""));
+  const str = String(data || "");
+  const d = /^d:([^:]+):([^:]+)$/.exec(str);
+  if (d) return ID_RE.test(d[1]) && ID_RE.test(d[2]) ? { action: "done", projectId: d[1], taskId: d[2] } : null;
+  const m = /^([gj]):(.+)$/.exec(str);
   if (!m || !ID_RE.test(m[2])) return null;
   return { action: ACTIONS[m[1]], id: m[2] };
 }
@@ -48,6 +55,16 @@ function rsvpButton(event, { withTitle = false } = {}) {
 function joinButton(project) {
   if (!project || !ID_RE.test(String(project.id || ""))) return null;
   return [{ text: `🙋 Join: ${shortTitle(project.title)}`, callback_data: `j:${project.id}` }];
+}
+
+/** Inline-keyboard row with a "Done" button for a task, or null (bad ids / too long). */
+function taskDoneButton(projectId, task) {
+  const pid = String(projectId || "");
+  const tid = String((task && task.id) || "");
+  if (!ID_RE.test(pid) || !ID_RE.test(tid)) return null;
+  const data = `d:${pid}:${tid}`;
+  if (Buffer.byteLength(data) > 64) return null;
+  return [{ text: "✔️ Done", callback_data: data }];
 }
 
 /** Wrap rows into Telegram's reply_markup, or undefined when there are none. */
@@ -117,6 +134,55 @@ function eventAnnouncementText(event, siteUrl) {
   ].filter((l, i, a) => l !== "" || (a[i - 1] !== "" && i > 0)).join("\n");
 }
 
+/** Should this task get its "due tomorrow" reminder now? (once; open; assigned) */
+function shouldRemindTask(task, tomorrowStr) {
+  return !!task && !!task.assignedTo && !task.dueReminderSentAt
+    && String(task.status || "todo").toLowerCase() !== "done"
+    && String(task.dueDate || "") === String(tomorrowStr || "-");
+}
+
+/** The "due tomorrow" reminder text (escaped), with a dashboard link to the project. */
+function taskReminderText(task, project, siteUrl) {
+  return [
+    `📝 <b>Task due tomorrow:</b> ${esc(task.title || "Untitled task")}`,
+    `📁 ${esc((project && project.title) || "Project")}`,
+    "",
+    "Finished it? Tap Done below 👇",
+    "",
+    `🔗 <b>Open in dashboard</b>\n${siteUrl}/app/projects/${project && project.id ? project.id : ""}`,
+  ].join("\n");
+}
+
+/** Is uid one of the project's people? (uid-only mirror of isPartyTo in the rules) */
+function isProjectParty(project, uid) {
+  if (!project || !uid) return false;
+  return [project.createdBy, project.organizer, project.proposedBy, project.proposedTo].includes(uid)
+    || (Array.isArray(project.assignedMembers) && project.assignedMembers.includes(uid));
+}
+
+/**
+ * Decide a "Done" press on a task. The presser must be its assignee or one of
+ * the project's people (the same set firestore.rules let write tasks), the
+ * project must be running and the task not already done.
+ * @returns {{ done: boolean, reply: string }}
+ */
+function decideTaskDone({ task, project, memberId }) {
+  if (!task || !project) return { done: false, reply: "That task is no longer available." };
+  if (!JOINABLE.includes(String(project.status || "").toLowerCase())) return { done: false, reply: "This project isn't active any more." };
+  if (String(task.status || "").toLowerCase() === "done") return { done: false, reply: "Already done ✔️" };
+  if (task.assignedTo !== memberId && !isProjectParty(project, memberId)) {
+    return { done: false, reply: "Only the person it's assigned to — or the project's team — can tick this off." };
+  }
+  return { done: true, reply: `✔️ Marked “${shortTitle(task.title, 40)}” done — nice work!` };
+}
+
+/** Project progress from its tasks — the same formula ProjectDetail uses. */
+function progressFromTasks(tasks) {
+  const list = Array.isArray(tasks) ? tasks : [];
+  if (list.length === 0) return null;
+  return Math.round((list.filter((t) => t && t.status === "done").length / list.length) * 100);
+}
+
 /** May this caller trigger the one-time announcement of this event? */
 function mayAnnounce(event, callerUid, isAdmin) {
   if (isAdmin) return true;
@@ -134,4 +200,5 @@ module.exports = {
   parseCallbackData, isRsvpOpen, rsvpButton, joinButton, keyboard,
   memberDenialReason, decidePress, REFUSAL_REPLY, JOINABLE,
   eventAnnouncementText, mayAnnounce, ID_RE,
+  taskDoneButton, shouldRemindTask, taskReminderText, isProjectParty, decideTaskDone, progressFromTasks,
 };

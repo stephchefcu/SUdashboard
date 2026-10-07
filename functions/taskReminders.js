@@ -1,0 +1,51 @@
+// "Task due tomorrow" Telegram reminders, called hourly from sendReminders.
+// A separate module with its I/O passed in (db, send, now), so it can be run
+// against the Firestore emulator at any chosen time of day.
+
+const tgActions = require("./telegramActions");
+
+const isArchived = (m) => ((m && m.status) || "") === "archived";
+
+/**
+ * DM each open task's assignee once, the day before its due date, with a
+ * "✔️ Done" button. Runs from 09:00 Tashkent (nobody is pinged at night).
+ * Only running projects; tasks are read per project (an equality query on a
+ * subcollection needs no extra index). Each reminded task is stamped
+ * `dueReminderSentAt` — also when the assignee hasn't linked Telegram, so the
+ * job doesn't re-check it every hour (the app clears the stamp when the due
+ * date or assignee changes).
+ *
+ * @param {object} deps
+ * @param {FirebaseFirestore.Firestore} deps.db
+ * @param {(chatId, text, replyMarkup) => Promise<boolean>} deps.send
+ * @param {string} deps.siteUrl
+ * @param {Date} [deps.now]
+ * @returns {Promise<number>} reminders delivered
+ */
+async function sendTaskReminders({ db, send, siteUrl, now = new Date() }) {
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tashkent", hour: "numeric", hourCycle: "h23" }).format(now));
+  if (hour < 9) return 0;
+  const tomorrow = new Date(now.getTime() + 24 * 3600 * 1000).toLocaleDateString("en-CA", { timeZone: "Asia/Tashkent" });
+
+  let sent = 0;
+  const projects = await db.collection("projects").where("status", "in", tgActions.JOINABLE).get();
+  for (const pDoc of projects.docs) {
+    const project = { id: pDoc.id, ...pDoc.data() };
+    const due = await pDoc.ref.collection("tasks").where("dueDate", "==", tomorrow).get();
+    for (const tDoc of due.docs) {
+      const task = { id: tDoc.id, ...tDoc.data() };
+      if (!tgActions.shouldRemindTask(task, tomorrow)) continue;
+      const ms = await db.collection("members").doc(String(task.assignedTo)).get();
+      const m = ms.exists ? ms.data() : null;
+      if (m && !isArchived(m) && m.telegramChatId) {
+        const ok = await send(m.telegramChatId, tgActions.taskReminderText(task, project, siteUrl),
+          tgActions.keyboard([tgActions.taskDoneButton(project.id, task)]));
+        if (ok) sent += 1;
+      }
+      await tDoc.ref.update({ dueReminderSentAt: now.toISOString() }).catch(() => {});
+    }
+  }
+  return sent;
+}
+
+module.exports = { sendTaskReminders };

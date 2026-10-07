@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 const {
   parseCallbackData, isRsvpOpen, rsvpButton, joinButton, keyboard, memberDenialReason, decidePress,
   eventAnnouncementText, mayAnnounce,
+  taskDoneButton, shouldRemindTask, taskReminderText, decideTaskDone, progressFromTasks,
 } = require('./telegramActions.js');
 
 describe('parseCallbackData (untrusted input)', () => {
@@ -115,5 +116,64 @@ describe('mayAnnounce', () => {
   it('an uninvolved member may not', () => {
     expect(mayAnnounce(ev, 'stranger', false)).toBe(false);
     expect(mayAnnounce(null, 'org', false)).toBe(false);
+  });
+});
+
+describe('task Done button', () => {
+  it('round-trips through parseCallbackData', () => {
+    const row = taskDoneButton('project-1728000000000', { id: 'task-1728000000001' });
+    expect(row[0].text).toBe('✔️ Done');
+    expect(parseCallbackData(row[0].callback_data)).toEqual({ action: 'done', projectId: 'project-1728000000000', taskId: 'task-1728000000001' });
+  });
+  it('is omitted when ids are unsafe or the data would exceed 64 bytes', () => {
+    expect(taskDoneButton('p/1', { id: 't1' })).toBeNull();
+    expect(taskDoneButton('p'.repeat(40), { id: 't'.repeat(40) })).toBeNull();
+  });
+  it('rejects malformed done data', () => {
+    for (const bad of ['d:p1', 'd:p1:', 'd::t1', 'd:p1:t1:x', 'd:p/1:t1']) expect(parseCallbackData(bad)).toBeNull();
+  });
+});
+
+describe('shouldRemindTask', () => {
+  const t = { title: 'Book hall', status: 'todo', assignedTo: 'mia', dueDate: '2026-10-08' };
+  it('reminds an open, assigned task due tomorrow, once', () => {
+    expect(shouldRemindTask(t, '2026-10-08')).toBe(true);
+    expect(shouldRemindTask({ ...t, dueReminderSentAt: 'x' }, '2026-10-08')).toBe(false);
+  });
+  it('skips done, unassigned, undated or not-tomorrow tasks', () => {
+    expect(shouldRemindTask({ ...t, status: 'done' }, '2026-10-08')).toBe(false);
+    expect(shouldRemindTask({ ...t, assignedTo: '' }, '2026-10-08')).toBe(false);
+    expect(shouldRemindTask({ ...t, dueDate: undefined }, '2026-10-08')).toBe(false);
+    expect(shouldRemindTask(t, '2026-10-09')).toBe(false);
+  });
+  it('reminder text is escaped and links to the project', () => {
+    const txt = taskReminderText({ title: 'A & <B>' }, { id: 'p1', title: 'Run' }, 'https://x.app');
+    expect(txt).toContain('📝 <b>Task due tomorrow:</b> A &amp; &lt;B&gt;');
+    expect(txt).toContain('https://x.app/app/projects/p1');
+  });
+});
+
+describe('decideTaskDone', () => {
+  const project = { status: 'in-progress', createdBy: 'lead', assignedMembers: ['lead', 'bob'] };
+  const task = { title: 'Book hall', status: 'todo', assignedTo: 'mia' };
+  it('the assignee or a project party may mark it done', () => {
+    expect(decideTaskDone({ task, project, memberId: 'mia' }).done).toBe(true);
+    expect(decideTaskDone({ task, project, memberId: 'bob' }).done).toBe(true);
+    expect(decideTaskDone({ task, project, memberId: 'lead' }).done).toBe(true);
+  });
+  it('anyone else may not', () => {
+    expect(decideTaskDone({ task, project, memberId: 'eve' }).done).toBe(false);
+  });
+  it('refuses finished/archived projects, done tasks and missing docs', () => {
+    expect(decideTaskDone({ task, project: { ...project, status: 'archived' }, memberId: 'mia' }).done).toBe(false);
+    expect(decideTaskDone({ task: { ...task, status: 'done' }, project, memberId: 'mia' }).done).toBe(false);
+    expect(decideTaskDone({ task: null, project, memberId: 'mia' }).done).toBe(false);
+  });
+});
+
+describe('progressFromTasks (same formula as ProjectDetail)', () => {
+  it('rounds done / total', () => {
+    expect(progressFromTasks([{ status: 'done' }, { status: 'todo' }, { status: 'done' }])).toBe(67);
+    expect(progressFromTasks([])).toBeNull();
   });
 });

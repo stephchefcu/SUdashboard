@@ -61,7 +61,10 @@ above with `&allowed_updates=["message","callback_query"]` (URL-encoded).
   to every linked member with an "I'm going" button; the server stamps
   `announcedAt` on the event, so edits never re-announce it.
 - The Monday digest carries "Going" buttons for upcoming events and "Join"
-  buttons for open projects. Every tap is re-checked on the server (see
+  buttons for open projects.
+- A task with a due date reminds its assignee the day before (from 09:00
+  Tashkent, once) with a "✔️ Done" button; tapping it marks the task done and
+  updates the project's progress. Every tap is re-checked on the server (see
   `functions/telegramActions.js`).
 - Automatic progress recalculation (task drags) is intentionally silent to avoid
   spam; explicit status changes/edits do notify.
