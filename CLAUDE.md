@@ -192,6 +192,15 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
 
 ## Gotchas
 
+- **Saves are field-level patches, not whole-document writes** (`saveItem` +
+  `src/utils/savePatch.js`). Every edit form must pass the copy it opened with:
+  `saveX(item, { base: editingItem })` — then only fields the user changed are
+  written, and a field removed from that base is deleted. Without `base`, the live
+  item is the base (fine for `{ ...live, status }` quick actions) and omitting a
+  field does **not** delete it — set it to `undefined` explicitly (see
+  `saveProject`'s `completedAt`). A whole-doc write from a stale form copy used to
+  revert anything changed meanwhile, e.g. a manager's approval undone by the
+  proposer's title edit (pinned in `test/savePatch.rules.test.js`).
 - **Local/offline mode** (`isFirebaseConfigured === false`, i.e. no `VITE_FIREBASE_API_KEY`):
   registering `admin@su.edu` bootstraps an admin. The session is **memory-only** — any
   full page reload logs you out, so navigate in-app (React Router) when testing. Archive

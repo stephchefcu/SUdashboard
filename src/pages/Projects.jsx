@@ -117,7 +117,9 @@ export default function Projects() {
       project = { ...base, status: form.status || 'todo' };
     }
 
-    saveProjectCtx(project);
+    // base = the copy the form opened with: only fields changed in the form are
+    // written, so an approval or edit made meanwhile isn't reverted.
+    saveProjectCtx(project, editingItem ? { base: editingItem } : undefined);
     setModalOpen(false);
     resetForm();
   };
@@ -128,7 +130,7 @@ export default function Projects() {
 
   const handleProjectReportSubmit = (report) => {
     if (!reportProject) return;
-    saveProjectCtx({ ...reportProject, report });
+    saveProjectCtx({ ...reportProject, report }, { base: reportProject });
     setReportProject(null);
   };
 

@@ -102,7 +102,8 @@ export default function Announcements() {
           status: 'proposed',
           proposedBy: currentUser?.id || null,
         };
-    saveAnnouncementCtx(announcement);
+    // base = the copy the form opened with (see SaveOptions in DataContext).
+    saveAnnouncementCtx(announcement, editing ? { base: editing } : undefined);
     setAnnouncementModalOpen(false);
     setAnnouncementForm({});
   };

@@ -137,6 +137,10 @@ export default function MemberProfile() {
   // Edit State (Matching exact registration structure)
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({});
+  // The member as the edit form first saw it — the base for a field-level save
+  // (see SaveOptions in DataContext), so changes made elsewhere while the form
+  // is open (e.g. a Telegram link) aren't overwritten.
+  const [editBase, setEditBase] = useState(null);
   const [managerSearch, setManagerSearch] = useState('');
   const [showManagerDropdown, setShowManagerDropdown] = useState(false);
   const [avatarError, setAvatarError] = useState('');
@@ -192,6 +196,7 @@ export default function MemberProfile() {
     // Always extract latest info directly from db — by exact id only, so the
     // form can never be filled from (and saved over) a different member's doc.
     const dbMember = members.find((m) => m && m.id === member.id) || member;
+    setEditBase(dbMember);
 
     setEditForm({
       name: dbMember.name || '',
@@ -307,7 +312,7 @@ export default function MemberProfile() {
     setSavingProfile(true);
     try {
       if (saveMember) {
-        await saveMember(updatedMember);
+        await saveMember(updatedMember, editBase ? { base: editBase } : undefined);
       }
       setIsEditing(false);
       setProfileSaved(true);

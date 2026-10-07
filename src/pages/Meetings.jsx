@@ -160,10 +160,11 @@ export default function Meetings() {
     // don't re-send, but a changed date/start time is a new time to remind
     // about — otherwise the stale stamp suppresses the reminder forever.
     if (editingMeeting && (editingMeeting.date !== date || editingMeeting.startTime !== startTime)) {
-      delete meetingData.reminder24hSentAt;
+      meetingData.reminder24hSentAt = undefined; // explicit undefined = delete the field
     }
 
-    saveMeeting(meetingData);
+    // base = the copy the form opened with (see SaveOptions in DataContext).
+    saveMeeting(meetingData, editingMeeting ? { base: editingMeeting } : undefined);
     setShowModal(false);
   };
 
@@ -186,7 +187,7 @@ export default function Meetings() {
   const handleReportSubmit = (report) => {
     if (!reportMeeting) return;
     // The meeting is already completed; the report is an optional add-on.
-    saveMeeting({ ...reportMeeting, report });
+    saveMeeting({ ...reportMeeting, report }, { base: reportMeeting });
     setReportMeeting(null);
   };
 

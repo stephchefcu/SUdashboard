@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
 import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn } from '../firebase/telegram';
@@ -8,7 +8,10 @@ import {
   collectionGroup,
   doc,
   setDoc,
+  updateDoc,
   deleteDoc,
+  deleteField,
+  FieldPath,
   onSnapshot,
   writeBatch,
   query,
@@ -21,6 +24,7 @@ import { defaultTasksByProject } from '../data/tasksData';
 import { generateId } from '../utils/helpers';
 import { buildTelegramNotice } from '../utils/telegramMessage';
 import { findOwnMember } from '../utils/permissions';
+import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateArgs } from '../utils/savePatch';
 
 const DataContext = createContext();
 
@@ -524,37 +528,80 @@ export function DataProvider({ children }) {
   // All handlers use functional state updates and stable setters, so they are
   // wrapped in useCallback([]) to keep a stable identity across renders. This
   // lets the context value memo below change only when actual data changes.
+  // The live collections, readable from inside the stable (useCallback([]))
+  // handlers below without re-creating them on every data change. saveItem
+  // diffs against these to decide what a save actually changed.
+  const liveRef = useRef({});
+  liveRef.current = { members, projects, events, announcements, departments, eventTypes, applications, suggestions, meetings };
+
+  // Saves write a PATCH, not the whole document (see utils/savePatch.js): only
+  // the fields this save changed relative to where the edit started.
+  //   opts.base   the item as the editor first saw it (an edit form's copy).
+  //               Without it the base is the live item, which suits callers
+  //               that spread the live object at save time ({ ...m, status }).
+  //               With it, a field present in base but missing from item is
+  //               deleted — the editor removed it.
+  //   field: undefined   deletes that field, with or without a base.
+  //   opts.silent        skip the Telegram notice (internal recalculations).
+  // A save that changes nothing writes nothing and notifies no one.
   const saveItem = useCallback(async (colName, item, localSetter, opts = {}) => {
-    let wasCreate = false;
-    localSetter((prev) => {
-      const exists = prev.some((i) => i.id === item.id);
-      wasCreate = !exists;
-      const updated = exists
-        ? prev.map((i) => (i.id === item.id ? item : i))
-        : [...prev, item];
-      setLocal(`su-${colName}`, updated);
-      return updated;
-    });
-    if (isFirebaseConfigured && db) {
-      try {
-        await setDoc(doc(db, colName, String(item.id)), item);
-      } catch (err) {
-        console.warn(`Background Firestore save warning (${colName}):`, err);
-        notify(
-          err?.code === 'permission-denied'
-            ? "You don't have permission to make that change."
+    if (!isFirebaseConfigured || !db) {
+      // Local/offline mode: localStorage is the source of truth; whole-item replace.
+      const clean = withoutUndefined(item);
+      localSetter((prev) => {
+        const exists = prev.some((i) => i.id === clean.id);
+        const updated = exists ? prev.map((i) => (i.id === clean.id ? clean : i)) : [...prev, clean];
+        setLocal(`su-${colName}`, updated);
+        return updated;
+      });
+      return;
+    }
+
+    const live = (liveRef.current[colName] || []).find((i) => i && i.id === item.id);
+    const isCreate = !live && !opts.base;
+    const patch = isCreate
+      ? { set: withoutUndefined(item), remove: [] }
+      : computeSavePatch(opts.base || live, item, { deleteOmitted: !!opts.base });
+    if (!isCreate && isEmptyPatch(patch)) return;
+
+    const optimistic = isCreate ? patch.set : applyPatch(live, patch);
+    // No optimistic copy when the item vanished mid-edit (no live doc but an
+    // edit base): the update will fail with not-found, and a half-built
+    // placeholder would linger in the list until the next snapshot.
+    if (isCreate || live) {
+      localSetter((prev) => (prev.some((i) => i.id === item.id)
+        ? prev.map((i) => (i.id === item.id ? optimistic : i))
+        : [...prev, optimistic]));
+    }
+
+    const ref = doc(db, colName, String(item.id));
+    try {
+      if (isCreate) {
+        await setDoc(ref, patch.set);
+      } else {
+        // updateDoc (not setDoc) fails on a deleted doc instead of silently
+        // resurrecting it.
+        await updateDoc(ref, ...toUpdateArgs(patch, { FieldPath, deleteField }));
+      }
+    } catch (err) {
+      console.warn(`Background Firestore save warning (${colName}):`, err);
+      notify(
+        err?.code === 'permission-denied'
+          ? "You don't have permission to make that change."
+          : err?.code === 'not-found'
+            ? 'That item no longer exists — it may have been deleted.'
             : 'Could not save your change. Please check your connection and try again.',
-          'error',
-        );
-      }
-      // Telegram DM to the people involved (fire-and-forget). `silent` skips
-      // noisy internal writes such as automatic progress recalculation.
-      if (!opts.silent) {
-        const notice = buildTelegramNotice(colName, item, wasCreate ? 'created' : 'updated');
-        // Pass the item reference so the Cloud Function can verify a non-admin's
-        // recipients are actual participants (anti-spam) instead of arbitrary uids.
-        if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(item.id) } });
-      }
+        'error',
+      );
+      return;
+    }
+    // Telegram DM to the people involved (fire-and-forget). Built from the full
+    // resulting item so the notice can describe it, not just the changed fields.
+    if (!opts.silent) {
+      const notice = buildTelegramNotice(colName, optimistic, isCreate ? 'created' : 'updated');
+      // Pass the item reference so the Cloud Function can verify a non-admin's
+      // recipients are actual participants (anti-spam) instead of arbitrary uids.
+      if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(item.id) } });
     }
   }, [notify]);
 
@@ -586,7 +633,7 @@ export function DataProvider({ children }) {
     }
   }, [notify]);
 
-  const saveMember = useCallback((m) => saveItem('members', m, setMembers), [saveItem]);
+  const saveMember = useCallback((m, opts) => saveItem('members', m, setMembers, opts), [saveItem]);
 
   // Deleting a member must revoke their access, not just drop the doc: the rules
   // read a MISSING member doc as "not archived", so a doc-only delete would leave
@@ -662,17 +709,19 @@ export function DataProvider({ children }) {
     if (p.status === 'done' && !p.completedAt) {
       updatedProject = { ...p, completedAt: new Date().toISOString() };
     } else if (p.status !== 'done' && p.completedAt) {
-      const { completedAt: _, ...rest } = p;
-      updatedProject = rest;
+      // Explicit undefined = delete the field (saveItem writes patches, so
+      // merely omitting it would leave the stale stamp on the server and the
+      // project would auto-archive the moment it was marked done again).
+      updatedProject = { ...p, completedAt: undefined };
     }
     saveItem('projects', updatedProject, setProjects, opts);
   }, [saveItem]);
   const deleteProject = useCallback((p) => deleteItem('projects', p, setProjects), [deleteItem]);
 
-  const saveEvent = useCallback((e) => saveItem('events', e, setEvents), [saveItem]);
+  const saveEvent = useCallback((e, opts) => saveItem('events', e, setEvents, opts), [saveItem]);
   const deleteEvent = useCallback((e) => deleteItem('events', e, setEvents), [deleteItem]);
 
-  const saveAnnouncement = useCallback((a) => saveItem('announcements', a, setAnnouncements), [saveItem]);
+  const saveAnnouncement = useCallback((a, opts) => saveItem('announcements', a, setAnnouncements, opts), [saveItem]);
   const deleteAnnouncement = useCallback((a) => deleteItem('announcements', a, setAnnouncements), [deleteItem]);
 
   const saveDepartment = useCallback((d) => saveItem('departments', d, setDepartments), [saveItem]);
@@ -687,7 +736,7 @@ export function DataProvider({ children }) {
   const saveSuggestion = useCallback((sug) => saveItem('suggestions', sug, setSuggestions), [saveItem]);
   const deleteSuggestion = useCallback((sug) => deleteItem('suggestions', sug, setSuggestions), [deleteItem]);
 
-  const saveMeeting = useCallback((m) => saveItem('meetings', m, setMeetings), [saveItem]);
+  const saveMeeting = useCallback((m, opts) => saveItem('meetings', m, setMeetings, opts), [saveItem]);
 
   const saveSetting = useCallback(async (docId, data) => {
     if (!isFirebaseConfigured || !db) {
@@ -976,6 +1025,15 @@ export function DataProvider({ children }) {
 }
 
 /**
+ * @typedef {Object} SaveOptions
+ * @property {Object}  [base]   The item as the editor first saw it (an edit
+ *   form's starting copy). Only fields changed relative to it are written, and
+ *   fields removed from it are deleted. Pass it from every edit form, so a save
+ *   can't revert what others changed while the form was open.
+ * @property {boolean} [silent] Skip the Telegram notice.
+ */
+
+/**
  * @typedef {Object} Member A person in the org. Extra profile fields (phone,
  *   birthDate, telegram, skills, interests, socialLinks, …) are omitted here.
  * @property {string} id             Firestore doc id (== auth uid for real accounts).
@@ -1052,18 +1110,18 @@ export function DataProvider({ children }) {
  * @property {?Member} currentUser    Non-null only for an approved account.
  * @property {boolean} authLoading
  *
- * @property {(m: Member) => void} saveMember
+ * @property {(m: Member, opts?: SaveOptions) => void} saveMember
  * @property {(m: Member) => Promise<void>} deleteMember  Permanent; revokes claims + Auth account before removing the doc.
  * @property {(m: Member) => Promise<void>} archiveMember  Offboard to former members; in cloud mode also revokes claims + tokens.
  * @property {(m: Member) => Promise<void>} restoreMember  Re-activate an archived member (approved claim only, never admin).
  * @property {(m: Member) => Promise<void>} promoteToAdmin  Admin-only: grant the `admin` claim server-side (audited). The only in-app route back to admin after restoreMember.
  * @property {(items: Member[]) => void} batchUpdateMembers
- * @property {(p: Project, opts?: {silent?: boolean}) => void} saveProject
+ * @property {(p: Project, opts?: SaveOptions) => void} saveProject
  * @property {(p: Project) => void} deleteProject
- * @property {(e: EventItem) => void} saveEvent
+ * @property {(e: EventItem, opts?: SaveOptions) => void} saveEvent
  * @property {(e: EventItem) => void} deleteEvent
  * @property {(items: EventItem[]) => void} batchUpdateEvents
- * @property {(a: Announcement) => void} saveAnnouncement
+ * @property {(a: Announcement, opts?: SaveOptions) => void} saveAnnouncement
  * @property {(a: Announcement) => void} deleteAnnouncement
  * @property {(d: Object) => void} saveDepartment
  * @property {(d: Object|string) => void} deleteDepartment
@@ -1073,7 +1131,7 @@ export function DataProvider({ children }) {
  * @property {(app: Object) => void} deleteApplication
  * @property {(s: Object) => void} saveSuggestion
  * @property {(s: Object) => void} deleteSuggestion
- * @property {(m: Meeting) => void} saveMeeting
+ * @property {(m: Meeting, opts?: SaveOptions) => void} saveMeeting
  * @property {(m: Meeting) => void} deleteMeeting
  * @property {(docId: string, data: Object) => Promise<void>} saveSetting
  *

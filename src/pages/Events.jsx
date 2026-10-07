@@ -187,12 +187,13 @@ export default function Events() {
       }
     }
 
-    saveEventCtx(event);
+    // base = the copy the form opened with (see SaveOptions in DataContext).
+    saveEventCtx(event, editingEvent ? { base: editingEvent } : undefined);
     closeEventModal();
   };
 
   const forceSaveEvent = () => {
-    if (pendingEvent) saveEventCtx(pendingEvent);
+    if (pendingEvent) saveEventCtx(pendingEvent, editingEvent ? { base: editingEvent } : undefined);
     setConflictModalOpen(false);
     setConflictingEvents([]);
     setPendingEvent(null);
@@ -304,7 +305,7 @@ export default function Events() {
 
   const handleEventReportSubmit = (report) => {
     if (!reportEvent) return;
-    saveEventCtx({ ...reportEvent, report });
+    saveEventCtx({ ...reportEvent, report }, { base: reportEvent });
     setReportEvent(null);
   };
 

@@ -159,7 +159,9 @@ export default function Team() {
         member.reportsTo = editingItem.reportsTo;
       }
     }
-    saveMemberCtx(member);
+    // base = the copy the form opened with: a Telegram link or archive made
+    // while the form was open is kept, not overwritten.
+    saveMemberCtx(member, editingItem ? { base: editingItem } : undefined);
     setModalOpen(false);
     resetForm();
   };
