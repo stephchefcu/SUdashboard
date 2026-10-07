@@ -2,10 +2,14 @@ const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https")
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
+// Modular import: identical in production, and (unlike admin.firestore.FieldValue)
+// also defined inside the Functions emulator, so new code stays emulator-testable.
+const { FieldValue } = require("firebase-admin/firestore");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
 const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration } = require("./guards");
 const { isLiveItem } = require("./scheduling");
+const tgActions = require("./telegramActions");
 
 // A member with status 'archived' is a FORMER member: no notifications, no
 // directory listing. (Access itself is revoked via claims in archiveMember.)
@@ -61,8 +65,12 @@ function sanitizeTgHtml(text) {
   ));
 }
 
-/** Send a Telegram message to a chat. No-op-safe: never throws to the caller. */
-async function tgSend(chatId, text) {
+/**
+ * Send a Telegram message to a chat. No-op-safe: never throws to the caller.
+ * `replyMarkup` (optional) is an inline keyboard built SERVER-SIDE by
+ * telegramActions.js — never pass one through from a client.
+ */
+async function tgSend(chatId, text, replyMarkup) {
   if (!chatId) return false;
   const token = TELEGRAM_BOT_TOKEN.value();
   if (!token) {
@@ -70,10 +78,12 @@ async function tgSend(chatId, text) {
     return false;
   }
   try {
+    const body = { chat_id: chatId, text: sanitizeTgHtml(text), parse_mode: "HTML", disable_web_page_preview: true };
+    if (replyMarkup) body.reply_markup = replyMarkup;
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text: sanitizeTgHtml(text), parse_mode: "HTML", disable_web_page_preview: true }),
+      body: JSON.stringify(body),
     });
     if (!res.ok) console.warn("tgSend failed:", res.status, await res.text().catch(() => ""));
     return res.ok;
@@ -82,6 +92,27 @@ async function tgSend(chatId, text) {
     return false;
   }
 }
+
+/** Call any other Bot API method (e.g. answerCallbackQuery). Never throws. */
+async function tgCall(method, payload) {
+  const token = TELEGRAM_BOT_TOKEN.value();
+  if (!token) return false;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) console.warn(`tg ${method} failed:`, res.status, await res.text().catch(() => ""));
+    return res.ok;
+  } catch (err) {
+    console.warn(`tg ${method} error:`, err);
+    return false;
+  }
+}
+
+// Today's date in Tashkent (YYYY-MM-DD) — event dates are stored as local dates.
+const tashkentToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tashkent" });
 
 /* ---------------------------------------------------------------------------
    Telegram account linking
@@ -904,8 +935,57 @@ exports.adminTelegramLinkCode = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async 
 });
 
 /**
- * Telegram webhook. Handles /start <code> (link), /stop (unsubscribe) and plain
- * messages. Verifies the secret header so only Telegram can call it.
+ * A tap on one of the bot's inline buttons ("✅ I'm going" / "🙋 Join").
+ * Security model (see telegramActions.js): callback_data is untrusted; the
+ * presser is identified by THEIR linked Telegram account and re-authorised
+ * (active, approved, not archived), and the only possible write is adding or
+ * removing themselves in one list field of a live item — what firestore.rules
+ * allow the same member in the app (isSelfRsvp / isSelfJoin).
+ */
+async function handleTelegramPress(db, cq) {
+  const answer = (text) => tgCall("answerCallbackQuery", { callback_query_id: cq.id, text });
+  const parsed = tgActions.parseCallbackData(cq.data);
+  if (!parsed) return answer("Sorry, that button isn't supported.");
+  const fromId = cq.from && cq.from.id;
+  if (!fromId) return answer(tgActions.REFUSAL_REPLY["not-linked"]);
+
+  const found = await db.collection("members").where("telegramChatId", "==", String(fromId)).get();
+  const memberSnap = found.docs.find((d) => !isArchivedMember(d.data())) || found.docs[0] || null;
+  const member = memberSnap ? { id: memberSnap.id, ...memberSnap.data() } : null;
+  const userRecord = member ? await admin.auth().getUser(member.id).catch(() => null) : null;
+  const refusal = tgActions.memberDenialReason(member, userRecord);
+  if (refusal) return answer(tgActions.REFUSAL_REPLY[refusal]);
+
+  const ref = db.collection(parsed.action === "rsvp" ? "events" : "projects").doc(parsed.id);
+  // Decide and write in one transaction, so a toggle reads the current list.
+  const { decision, item } = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const it = snap.exists ? { id: snap.id, ...snap.data() } : null;
+    const d = tgActions.decidePress({ action: parsed.action, item: it, memberId: member.id, todayStr: tashkentToday() });
+    if (d.change) {
+      tx.update(ref, { [d.change.field]: d.change.op === "add" ? FieldValue.arrayUnion(member.id) : FieldValue.arrayRemove(member.id) });
+    }
+    return { decision: d, item: it };
+  });
+  await answer(decision.reply);
+
+  // Joining from Telegram tells the project's people, as joining in the app does.
+  if (parsed.action === "join" && decision.change) {
+    const ids = new Set([...(item.assignedMembers || []), item.createdBy, item.proposedBy].filter(Boolean));
+    ids.delete(member.id);
+    const text = `🙋 <b>${escapeHtml(member.name || "A member")}</b> joined project <b>${escapeHtml(item.title || "a project")}</b>`
+      + tgDashboardFooter("/app/projects");
+    await Promise.all([...ids].map(async (id) => {
+      const ms = await db.collection("members").doc(String(id)).get();
+      if (ms.exists && !isArchivedMember(ms.data()) && ms.data().telegramChatId) await tgSend(ms.data().telegramChatId, text);
+    }));
+  }
+}
+
+/**
+ * Telegram webhook. Handles /start <code> (link), /stop (unsubscribe), plain
+ * messages and inline-button taps (callback_query). Verifies the secret header
+ * so only Telegram can call it.
  */
 exports.telegramWebhook = onRequest(
   { secrets: [TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET] },
@@ -918,6 +998,12 @@ exports.telegramWebhook = onRequest(
       return;
     }
     try {
+      const cq = req.body && req.body.callback_query;
+      if (cq) {
+        await handleTelegramPress(admin.firestore(), cq);
+        res.status(200).send("ok");
+        return;
+      }
       const msg = req.body && req.body.message;
       const chatId = msg && msg.chat && msg.chat.id;
       const text = (msg && msg.text) || "";
@@ -1024,6 +1110,43 @@ exports.notifyNewRegistration = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async 
 });
 
 /**
+ * The one-time "New event" announcement to EVERY active, linked member, with an
+ * "I'm going" button. Triggered by notifyTelegram when the app reports that an
+ * event was just created live or approved (context.action), but decided here:
+ * the event must be open (live, not past), the caller must be an admin or one
+ * of the event's own people, and it must not have been announced before —
+ * `announcedAt` is stamped in a transaction, so it fires at most once per
+ * event no matter how often (or by whom) it is requested. The text is built
+ * from the stored event, never from client-supplied text.
+ * @returns {Promise<number|null>} messages sent, or null when not announced
+ */
+async function announceEventOnce(db, eventId, callerUid, isAdmin) {
+  if (!tgActions.ID_RE.test(String(eventId || ""))) return null;
+  const ref = db.collection("events").doc(String(eventId));
+  const event = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return null;
+    const ev = { id: snap.id, ...snap.data() };
+    if (ev.announcedAt || !tgActions.isRsvpOpen(ev, tashkentToday()) || !tgActions.mayAnnounce(ev, callerUid, isAdmin)) return null;
+    tx.update(ref, { announcedAt: new Date().toISOString() });
+    return ev;
+  });
+  if (!event) return null;
+
+  const text = tgActions.eventAnnouncementText(event, SITE_URL);
+  const markup = tgActions.keyboard([tgActions.rsvpButton(event)]);
+  const members = await db.collection("members").get();
+  let sent = 0;
+  await Promise.all(members.docs.map(async (d) => {
+    const m = d.data() || {};
+    if (d.id === callerUid || isArchivedMember(m) || !m.telegramChatId) return;
+    if (await tgSend(m.telegramChatId, text, markup)) sent += 1;
+  }));
+  console.log(`announceEventOnce: "${event.title}" sent to ${sent} member(s).`);
+  return sent;
+}
+
+/**
  * Send a Telegram DM to a set of members. Called by the app whenever something
  * happens. Recipients are resolved to their linked chat ids; unlinked members
  * and the actor themselves are skipped.
@@ -1048,6 +1171,21 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
 
   const db = admin.firestore();
   const isAdmin = request.auth.token.admin === true;
+
+  // A newly created (live) or just-approved event goes to everyone, once, as a
+  // server-built announcement with an "I'm going" button — it replaces the
+  // usual CRUD notice (whose recipients are all included anyway).
+  if (context && context.col === "events" && ["created", "published"].includes(context.action)) {
+    const announced = await announceEventOnce(db, context.id, request.auth.uid, isAdmin);
+    if (announced !== null) return { sent: announced, announced: true };
+  }
+  // Other notices about an event that's still open carry the same button.
+  let replyMarkup;
+  if (context && context.col === "events" && tgActions.ID_RE.test(String(context.id || ""))) {
+    const evSnap = await db.collection("events").doc(String(context.id)).get();
+    const ev = evSnap.exists ? { id: evSnap.id, ...evSnap.data() } : null;
+    if (tgActions.isRsvpOpen(ev, tashkentToday())) replyMarkup = tgActions.keyboard([tgActions.rsvpButton(ev)]);
+  }
 
   // A non-admin may only DM people actually involved in the item they touched —
   // not arbitrary members — and only if they are involved in it themselves.
@@ -1089,7 +1227,7 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
     if (!snap.exists || isArchivedMember(snap.data())) return;
     const chatId = snap.data().telegramChatId;
     if (chatId) {
-      const ok = await tgSend(chatId, text);
+      const ok = await tgSend(chatId, text, replyMarkup);
       if (ok) sent += 1;
     }
   }));
@@ -1192,11 +1330,20 @@ exports.weeklyDigest = onSchedule(
       if (!hasPersonal && unownedProjects.length) {
         sections.push(`<b>Projects looking for people</b>\n`
           + tgList(unownedProjects.slice(0, 5), (p) => `${escapeHtml(p.title)}${p.dueDate ? ` — due ${escapeHtml(p.dueDate)}` : ""}`)
-          + `\n\nSee something you'd like to work on? Open the dashboard and add yourself.`);
+          + `\n\nWant in? Tap Join below — or open the dashboard.`);
       }
       // Footer already begins with its own blank line, so append rather than
       // push (push would double the spacing via the "\n\n" join below).
-      const ok = await tgSend(m.telegramChatId, sections.join("\n\n") + tgDashboardFooter("/app"));
+      // One-tap actions: "Going" for up to 3 upcoming events this member hasn't
+      // said yes to yet, and "Join" for open projects when they have nothing of
+      // their own (see telegramActions.js; presses are re-checked server-side).
+      const today = tashkentToday();
+      const rows = events
+        .filter((e) => tgActions.isRsvpOpen(e, today) && !(Array.isArray(e.going) && e.going.some((g) => ids.includes(g))))
+        .slice(0, 3)
+        .map((e) => tgActions.rsvpButton(e, { withTitle: true }));
+      if (!hasPersonal) unownedProjects.slice(0, 3).forEach((p) => rows.push(tgActions.joinButton(p)));
+      const ok = await tgSend(m.telegramChatId, sections.join("\n\n") + tgDashboardFooter("/app"), tgActions.keyboard(rows));
       if (ok) sent += 1;
     }));
     console.log(`weeklyDigest: messaged ${sent} member(s) on Telegram.`);

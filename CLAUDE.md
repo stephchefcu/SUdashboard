@@ -100,6 +100,20 @@ Telegram's servers, not a browser; it's protected by its secret header (fail-clo
 
 ---
 
+## Telegram buttons — a press carries no authority
+
+The bot's inline buttons ("✅ I'm going", "🙋 Join") reach `telegramWebhook` as
+`callback_query` updates whose `callback_data` is **untrusted** (a modified client
+can send anything). So the data only names an action + an item id, and every press
+is re-authorised in `handleTelegramPress` via `functions/telegramActions.js`: the
+presser is identified by *their own* linked chat id, must be an active approved
+member (same bar as `isApproved()`), and the only possible write is adding or
+removing **themselves** in one list field of a live item — mirroring the app's
+`isSelfRsvp` / `isSelfJoin` rules. Buttons are built server-side only; never let a
+client pass a `reply_markup` through `notifyTelegram`. The all-members "New event"
+announcement is server-built text, gated by `mayAnnounce` and stamped once with
+`announcedAt` in a transaction.
+
 ## Content-Security-Policy — report-only (since 2026-10-07)
 
 `firebase.json` sends `Content-Security-Policy-Report-Only`: browsers **report**

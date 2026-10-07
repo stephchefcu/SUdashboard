@@ -600,10 +600,16 @@ export function DataProvider({ children }) {
     // Telegram DM to the people involved (fire-and-forget). Built from the full
     // resulting item so the notice can describe it, not just the changed fields.
     if (!opts.silent) {
-      const notice = buildTelegramNotice(colName, optimistic, isCreate ? 'created' : 'updated');
+      // 'published' = a proposal just approved (moved out of 'proposed' to a
+      // live status). The Cloud Function uses created/published to decide —
+      // itself — whether a new event gets its one-time all-members announcement.
+      const wasProposed = (live?.status || '') === 'proposed';
+      const nowLive = !['proposed', 'denied', 'cancelled'].includes((optimistic.status || '').toLowerCase());
+      const action = isCreate ? 'created' : (wasProposed && nowLive ? 'published' : 'updated');
+      const notice = buildTelegramNotice(colName, optimistic, action);
       // Pass the item reference so the Cloud Function can verify a non-admin's
       // recipients are actual participants (anti-spam) instead of arbitrary uids.
-      if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(item.id) } });
+      if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(item.id), action } });
     }
   }, [notify]);
 

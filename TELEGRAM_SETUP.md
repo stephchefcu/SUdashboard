@@ -37,6 +37,16 @@ curl "https://api.telegram.org/bot<TOKEN>/setWebhook?url=<WEBHOOK_URL>&secret_to
 ```
 You should get `{"ok":true,...}`.
 
+The bot's **"✅ I'm going" / "🙋 Join" buttons** arrive as `callback_query`
+updates. Telegram sends those by default, but a webhook registered with an
+explicit `allowed_updates` list that omits them would silently break the buttons.
+Check with:
+```bash
+curl "https://api.telegram.org/bot<TOKEN>/getWebhookInfo"
+```
+If `allowed_updates` is present and lacks `callback_query`, re-run `setWebhook`
+above with `&allowed_updates=["message","callback_query"]` (URL-encoded).
+
 ## 6. Try it
 - Open the dashboard → your profile → **Connect Telegram** → tap **START** in the
   chat. You should get a "✅ Connected" message.
@@ -47,5 +57,11 @@ You should get `{"ok":true,...}`.
 - The bot can only DM members who have linked (Telegram limitation) — that's why
   the one-time linking step exists.
 - The actor who performs an action is never notified about their own action.
+- A new event (created live, or a proposal just approved) is announced **once**
+  to every linked member with an "I'm going" button; the server stamps
+  `announcedAt` on the event, so edits never re-announce it.
+- The Monday digest carries "Going" buttons for upcoming events and "Join"
+  buttons for open projects. Every tap is re-checked on the server (see
+  `functions/telegramActions.js`).
 - Automatic progress recalculation (task drags) is intentionally silent to avoid
   spam; explicit status changes/edits do notify.
