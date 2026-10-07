@@ -162,8 +162,12 @@ export const safeUrl = (url) => {
 export const buildApprovedMemberData = (app = {}, form = {}) => {
   const trim = (v) => (v == null ? '' : String(v).trim());
   const skills = toList(form.skills).length ? toList(form.skills) : toList(app.skills);
+  // An explicit allowlist — deliberately NOT `...app`. The application doc is
+  // written by the applicant, so spreading it would let them pre-seed any field
+  // they like on their future member doc (e.g. telegramChatId, which members
+  // can't set themselves). Every field registration collects is listed here;
+  // id/uid/status/isAdmin are set server-side by approveMember.
   const member = {
-    ...app,
     name: trim(form.name),
     email: trim(form.email),
     username: trim(form.username),
@@ -185,11 +189,6 @@ export const buildApprovedMemberData = (app = {}, form = {}) => {
     avatar: app.avatar || '',
     joinDate: app.joinDate || app.date || new Date().toISOString().split('T')[0],
   };
-  // Never sent from the client — approveMember derives these from the claim.
-  delete member.status;
-  delete member.isAdmin;
-  delete member.createdAt;
-  delete member.emailLowerCase;
   return member;
 };
 

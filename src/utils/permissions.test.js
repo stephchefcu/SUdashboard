@@ -7,6 +7,8 @@ import {
   canAccess,
   isMine,
   canApproveProposal,
+  findOwnMember,
+  findMemberByRef,
 } from './permissions';
 
 // Alice carries every identity kind, so we can assert legacy name/email matches.
@@ -111,5 +113,51 @@ describe('canApproveProposal', () => {
   });
   it('does not let an unrelated member approve', () => {
     expect(canApproveProposal({ proposedTo: 'u-mgr' }, bob)).toBe(false);
+  });
+});
+
+describe('findOwnMember', () => {
+  const mine = { id: 'A', uid: 'A', email: 'a@x.com', name: 'Alice' };
+  // B copied A's email (and username) onto their own doc, and sorts first.
+  const impostor = { id: 'B', uid: 'B', email: 'a@x.com', username: 'alice', name: 'Bob' };
+
+  it('prefers the doc keyed by my uid even when another doc sorts first with my email', () => {
+    expect(findOwnMember([impostor, mine], 'A', 'a@x.com')).toBe(mine);
+  });
+  it('matches by the uid field when the doc id is different', () => {
+    const legacyKeyed = { id: 'member_1', uid: 'A', email: 'old@x.com' };
+    expect(findOwnMember([impostor, legacyKeyed], 'A', 'a@x.com')).toBe(legacyKeyed);
+  });
+  it('falls back to email only for an unbound legacy doc', () => {
+    const docOnly = { id: 'member_2', email: 'A@X.com', name: 'Alice (added by hand)' };
+    expect(findOwnMember([docOnly], 'A', 'a@x.com')).toBe(docOnly);
+  });
+  it('never resolves to a doc bound to a DIFFERENT account via email', () => {
+    expect(findOwnMember([impostor], 'A', 'a@x.com')).toBeUndefined();
+  });
+  it('returns undefined for missing input', () => {
+    expect(findOwnMember(undefined, 'A', 'a@x.com')).toBeUndefined();
+    expect(findOwnMember([mine], null, 'a@x.com')).toBeUndefined();
+    expect(findOwnMember([{ id: 'member_3' }], 'A', '')).toBeUndefined();
+  });
+});
+
+describe('findMemberByRef', () => {
+  const real = { id: 'A', uid: 'A', username: 'alice' };
+  const squatter = { id: 'B', uid: 'B', username: 'A' }; // username set to A's id
+
+  it('an exact id wins over another doc whose username equals it', () => {
+    expect(findMemberByRef([squatter, real], 'A')).toBe(real);
+  });
+  it('still resolves legacy username links', () => {
+    expect(findMemberByRef([squatter, real], 'alice')).toBe(real);
+  });
+  it('matches by uid field', () => {
+    const keyed = { id: 'member_1', uid: 'C' };
+    expect(findMemberByRef([keyed], 'C')).toBe(keyed);
+  });
+  it('returns undefined for unknown or empty refs', () => {
+    expect(findMemberByRef([real], 'nobody')).toBeUndefined();
+    expect(findMemberByRef([real], '')).toBeUndefined();
   });
 });

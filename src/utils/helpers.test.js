@@ -141,6 +141,16 @@ describe('buildApprovedMemberData', () => {
     expect(out.emailLowerCase).toBeUndefined();
   });
 
+  it('does not copy arbitrary applicant-written fields onto the member doc', () => {
+    const form = { name: 'A', email: 'a@a.co', username: 'a', department: 'Operations', role: 'x', skills: '' };
+    const out = buildApprovedMemberData({ ...app, telegramChatId: '999', archivedAt: 'x', notifiedAt: 'y', anything: 1 }, form);
+    expect(out.telegramChatId).toBeUndefined();
+    expect(out.archivedAt).toBeUndefined();
+    expect(out.notifiedAt).toBeUndefined();
+    expect(out.anything).toBeUndefined();
+    expect(out.id).toBeUndefined(); // approveMember sets id/uid from the call's uid
+  });
+
   it('carries city/branch from the application', () => {
     const form = { name: 'A', email: 'a@a.co', username: 'a', department: 'Operations', role: 'x', skills: '' };
     const out = buildApprovedMemberData(app, form);

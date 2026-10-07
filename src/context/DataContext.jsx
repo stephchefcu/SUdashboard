@@ -20,6 +20,7 @@ import { defaultMeetings } from '../data/meetingsData';
 import { defaultTasksByProject } from '../data/tasksData';
 import { generateId } from '../utils/helpers';
 import { buildTelegramNotice } from '../utils/telegramMessage';
+import { findOwnMember } from '../utils/permissions';
 
 const DataContext = createContext();
 
@@ -153,11 +154,9 @@ export function DataProvider({ children }) {
     if (!authState || (isFirebaseConfigured && !authState.approved)) {
       return null;
     }
-    const foundMember = members.find((m) => {
-      return (m.uid && m.uid === authState.uid) ||
-             (m.id && m.id === authState.uid) ||
-             (m.email && m.email.toLowerCase() === authState.email?.toLowerCase());
-    });
+    // Strict priority (id, then uid field, then email for unbound legacy docs
+    // only) — see findOwnMember for why an any-field match is unsafe here.
+    const foundMember = findOwnMember(members, authState.uid, authState.email);
     // Admin UI state comes ONLY from the trusted auth claim (authState.isAdmin —
     // set from the `admin` custom claim in cloud mode, or by the local-dev
     // bootstrap in register). It is deliberately NOT derived from the member

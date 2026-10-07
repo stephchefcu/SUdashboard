@@ -71,3 +71,39 @@ export function isMine(item, user) {
 export function canApproveProposal(item, user) {
   return !!user && (user.isAdmin === true || isRoutedManager(item, user));
 }
+
+/**
+ * The member doc that belongs to the signed-in account (`uid` / `email` from
+ * Firebase Auth), or undefined.
+ *
+ * Matched in strict priority order — doc id, then the doc's `uid` field, and
+ * only then email — never "first doc matching ANY of them". Members can edit
+ * the email (and username) on their own doc, so with a single any-match
+ * `find`, member B could copy A's email onto B's doc and, if B's doc happened
+ * to sort first, A's session would resolve to B's profile. The email fallback
+ * exists only for legacy doc-only members (added by hand, no `uid` field), so
+ * it never matches a doc that is already bound to a different account.
+ */
+export function findOwnMember(members, uid, email) {
+  if (!Array.isArray(members) || !uid) return undefined;
+  const byId = members.find((m) => m && m.id === uid);
+  if (byId) return byId;
+  const byUid = members.find((m) => m && m.uid === uid);
+  if (byUid) return byUid;
+  const e = String(email || '').toLowerCase();
+  if (!e) return undefined;
+  return members.find((m) => m && !m.uid && m.email && String(m.email).toLowerCase() === e);
+}
+
+/**
+ * Resolve a member from a route/reference value that may be a doc id, a uid or
+ * (legacy links) a username — in that priority order, for the same reason as
+ * {@link findOwnMember}: a username is self-editable, so it must never win over
+ * an exact id match on another doc.
+ */
+export function findMemberByRef(members, ref) {
+  if (!Array.isArray(members) || !ref) return undefined;
+  return members.find((m) => m && m.id === ref)
+    || members.find((m) => m && m.uid === ref)
+    || members.find((m) => m && m.username === ref);
+}

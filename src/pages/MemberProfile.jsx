@@ -15,6 +15,7 @@ import {
   LuShare2,
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
+import { findMemberByRef } from '../utils/permissions';
 import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable, safeUrl } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
@@ -98,19 +99,14 @@ export default function MemberProfile() {
   const member = useMemo(() => {
     if (isMyProfile) {
       if (!currentUser) return null;
-      // ALWAYS extract info directly from database (members array)
-      const dbMember = members.find(m => m && (
-        m.id === currentUser.id ||
-        m.id === currentUser.uid ||
-        m.uid === currentUser.uid ||
-        (m.email && currentUser.email && m.email.toLowerCase() === currentUser.email.toLowerCase()) ||
-        (m.username && currentUser.username && m.username.toLowerCase() === currentUser.username.toLowerCase())
-      ));
-      return dbMember || currentUser;
+      // currentUser.id is already the doc DataContext resolved for this account
+      // (findOwnMember). Re-matching here by email/username — both
+      // self-editable — could land on someone else's doc.
+      return members.find((m) => m && m.id === currentUser.id) || currentUser;
     }
     // Unknown ids fall through to the "member not found" screen — never to a
     // fabricated placeholder profile.
-    return members.find((m) => m && (m.id === memberId || m.username === memberId || m.uid === memberId)) || null;
+    return findMemberByRef(members, memberId) || null;
   }, [members, memberId, isMyProfile, currentUser]);
 
   const canEdit = isMyProfile || currentUser?.isAdmin;
@@ -193,13 +189,9 @@ export default function MemberProfile() {
   };
 
   const handleOpenEdit = () => {
-    // Always extract latest info directly from db
-    const dbMember = members.find(m => m && (
-      m.id === member.id ||
-      m.uid === member.uid ||
-      (m.email && member.email && m.email.toLowerCase() === member.email.toLowerCase()) ||
-      (m.username && member.username && m.username.toLowerCase() === member.username.toLowerCase())
-    )) || member;
+    // Always extract latest info directly from db — by exact id only, so the
+    // form can never be filled from (and saved over) a different member's doc.
+    const dbMember = members.find((m) => m && m.id === member.id) || member;
 
     setEditForm({
       name: dbMember.name || '',
