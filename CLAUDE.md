@@ -100,6 +100,20 @@ Telegram's servers, not a browser; it's protected by its secret header (fail-clo
 
 ---
 
+## Content-Security-Policy — report-only (since 2026-10-07)
+
+`firebase.json` sends `Content-Security-Policy-Report-Only`: browsers **report**
+violations but block nothing. Reports go to the existing Sentry project's
+security endpoint (Sentry → Issues, type "CSP"), so a missed origin shows up
+there instead of breaking reCAPTCHA / Firestore / Auth for members. The listed
+origins come from what the app loads (fonts, reCAPTCHA) and what the Firebase SDKs
+call (Firestore, Auth, App Check, the `us-central1` Functions host, Sentry); only
+the page load could be exercised in a sandbox, so **watch Sentry for a week or two
+before enforcing**. To enforce: rename the header to `Content-Security-Policy`,
+after fixing any reported origins. `index.html`'s inline theme script is allowed
+by hash — `src/securityHeaders.test.js` fails (printing the new hash) if the
+script changes without the policy.
+
 ## Deploy
 
 - **CI *does* auto-deploy hosting** on push to `main` (verified). **Rules and Functions
