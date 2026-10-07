@@ -1,0 +1,96 @@
+// Unit tests for functions/guards.js — the authorization decisions behind the
+// admin callables, notifyTelegram and notifyNewRegistration. Run by `npm test`.
+// guards.js is CommonJS (like the rest of functions/), so load it via require.
+import { createRequire } from 'node:module';
+import { describe, it, expect } from 'vitest';
+
+const require = createRequire(import.meta.url);
+const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration } = require('./guards.js');
+
+describe('adminDenialReason', () => {
+  const token = { admin: true };
+  const liveAdmin = { disabled: false, customClaims: { admin: true, approved: true } };
+  const activeDoc = { status: 'active' };
+
+  it('allows an active admin', () => {
+    expect(adminDenialReason(token, liveAdmin, activeDoc)).toBeNull();
+  });
+  it('allows a seeded admin with NO member doc (matches isArchived() in the rules)', () => {
+    expect(adminDenialReason(token, liveAdmin, null)).toBeNull();
+  });
+  it('allows a legacy member doc with no status field', () => {
+    expect(adminDenialReason(token, liveAdmin, { name: 'Old admin' })).toBeNull();
+  });
+  it('refuses a token without the admin claim', () => {
+    expect(adminDenialReason({ approved: true }, liveAdmin, activeDoc)).not.toBeNull();
+    expect(adminDenialReason({ admin: 'true' }, liveAdmin, activeDoc)).not.toBeNull();
+    expect(adminDenialReason(null, liveAdmin, activeDoc)).not.toBeNull();
+  });
+  // The stale-token cases: the token still says admin, but archive/delete has
+  // already revoked it on the account.
+  it('refuses an ARCHIVED admin whose old token still says admin', () => {
+    const archivedAccount = { disabled: true, customClaims: { admin: false, approved: false } };
+    expect(adminDenialReason(token, archivedAccount, { status: 'archived' })).not.toBeNull();
+  });
+  it('refuses when the account is disabled even if its claims were not revoked', () => {
+    expect(adminDenialReason(token, { disabled: true, customClaims: { admin: true } }, activeDoc)).not.toBeNull();
+  });
+  it('refuses when the admin claim was revoked on the account', () => {
+    expect(adminDenialReason(token, { disabled: false, customClaims: { approved: true } }, activeDoc)).not.toBeNull();
+    expect(adminDenialReason(token, { disabled: false }, activeDoc)).not.toBeNull();
+  });
+  it('refuses a DELETED admin (no Auth account any more)', () => {
+    expect(adminDenialReason(token, null, null)).not.toBeNull();
+  });
+  it('refuses when the member doc is archived even if the account looks live', () => {
+    expect(adminDenialReason(token, liveAdmin, { status: 'archived' })).not.toBeNull();
+  });
+});
+
+describe('permittedRecipients', () => {
+  const allowed = new Set(['mia', 'bob', 'carol@x.com']);
+  const base = { callerUid: 'mia', callerEmail: 'mia@x.com', isAdmin: false, allowed, cap: 40 };
+
+  it('a participant may notify the other participants', () => {
+    expect(permittedRecipients({ ...base, requested: ['bob'] })).toEqual(['bob']);
+  });
+  it('drops recipients who are not participants of the item', () => {
+    expect(permittedRecipients({ ...base, requested: ['bob', 'stranger'] })).toEqual(['bob']);
+  });
+  it('a NON-participant reaches nobody, even listing real participants', () => {
+    expect(permittedRecipients({ ...base, callerUid: 'eve', callerEmail: 'eve@x.com', requested: ['mia', 'bob'] })).toEqual([]);
+  });
+  it('a caller referenced by (legacy) email counts as a participant', () => {
+    expect(permittedRecipients({ ...base, callerUid: 'carol', callerEmail: 'carol@x.com', requested: ['bob'] })).toEqual(['bob']);
+  });
+  it('no valid item reference (empty set) means no explicit recipients', () => {
+    expect(permittedRecipients({ ...base, allowed: new Set(), requested: ['bob'] })).toEqual([]);
+  });
+  it('caps a non-admin\'s recipients', () => {
+    const many = Array.from({ length: 50 }, (_, i) => `u${i}`);
+    const big = new Set(['mia', ...many]);
+    expect(permittedRecipients({ ...base, allowed: big, requested: many })).toHaveLength(40);
+  });
+  it('admins are unrestricted', () => {
+    expect(permittedRecipients({ ...base, isAdmin: true, allowed: new Set(), requested: ['anyone', 'else'] }))
+      .toEqual(['anyone', 'else']);
+  });
+  it('tolerates junk input', () => {
+    expect(permittedRecipients({ ...base, requested: undefined })).toEqual([]);
+    expect(permittedRecipients({ ...base, requested: [null, '', 'bob'] })).toEqual(['bob']);
+  });
+});
+
+describe('shouldAnnounceRegistration', () => {
+  it('announces a pending application once', () => {
+    expect(shouldAnnounceRegistration({ status: 'pending' })).toBe(true);
+  });
+  it('does not announce it again once stamped', () => {
+    expect(shouldAnnounceRegistration({ status: 'pending', notifiedAt: '2026-10-07T00:00:00Z' })).toBe(false);
+  });
+  it('does not announce a missing, approved or rejected application', () => {
+    expect(shouldAnnounceRegistration(null)).toBe(false);
+    expect(shouldAnnounceRegistration({ status: 'approved' })).toBe(false);
+    expect(shouldAnnounceRegistration({ status: 'rejected' })).toBe(false);
+  });
+});

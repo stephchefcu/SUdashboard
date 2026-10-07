@@ -4,12 +4,39 @@ const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
+const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration } = require("./guards");
 
 // A member with status 'archived' is a FORMER member: no notifications, no
 // directory listing. (Access itself is revoked via claims in archiveMember.)
 const isArchivedMember = (m) => ((m && m.status) || "") === "archived";
 
 admin.initializeApp();
+
+/**
+ * Gate for every admin-only callable. Checks the token claim AND re-reads the
+ * caller's Auth account + member doc, because an archived/deleted admin's ID
+ * token still says `admin: true` for up to ~1h — see adminDenialReason in
+ * guards.js. Costs one Auth lookup + one doc read per admin call. Fails closed:
+ * an unexpected lookup error propagates rather than letting the call through.
+ */
+async function requireAdmin(request, message) {
+  if (!request.auth || request.auth.token.admin !== true) {
+    throw new HttpsError("permission-denied", message);
+  }
+  const uid = request.auth.uid;
+  const [userRecord, memberSnap] = await Promise.all([
+    admin.auth().getUser(uid).catch((err) => {
+      if (err.code === "auth/user-not-found") return null;
+      throw err;
+    }),
+    admin.firestore().collection("members").doc(uid).get(),
+  ]);
+  const reason = adminDenialReason(request.auth.token, userRecord, memberSnap.exists ? memberSnap.data() : null);
+  if (reason) {
+    console.warn(`requireAdmin: refused ${uid}: ${reason}`);
+    throw new HttpsError("permission-denied", message);
+  }
+}
 
 // Gmail app password, stored in Secret Manager (not in the repo). The sender
 // address is in functions/.env (MAIL_USER / MAIL_FROM), also gitignored.
@@ -465,9 +492,7 @@ exports.archiveCompletedProjects = onSchedule("every 15 minutes", async () => {
  * authorization (claims) and the member profile.
  */
 exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] }, async (request) => {
-  if (!request.auth || !request.auth.token.admin) {
-    throw new HttpsError("permission-denied", "Only administrators can approve members.");
-  }
+  await requireAdmin(request, "Only administrators can approve members.");
   const { uid, memberData } = request.data || {};
   if (!uid || !memberData || typeof memberData !== "object") {
     throw new HttpsError("invalid-argument", "uid and memberData are required.");
@@ -562,9 +587,7 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] },
  * here — the applicant sees the outcome reflected in the dashboard.
  */
 exports.rejectApplication = onCall(async (request) => {
-  if (!request.auth || !request.auth.token.admin) {
-    throw new HttpsError("permission-denied", "Only administrators can reject applications.");
-  }
+  await requireAdmin(request, "Only administrators can reject applications.");
   const { uid, reason } = request.data || {};
   if (!uid) {
     throw new HttpsError("invalid-argument", "uid is required.");
@@ -585,9 +608,7 @@ exports.rejectApplication = onCall(async (request) => {
  * Refuses to promote an archived (former) member — see the guard below.
  */
 exports.promoteToAdmin = onCall(async (request) => {
-  if (!request.auth || !request.auth.token.admin) {
-    throw new HttpsError("permission-denied", "Only administrators can promote members to admin.");
-  }
+  await requireAdmin(request, "Only administrators can promote members to admin.");
   const { targetUid } = request.data || {};
   if (!targetUid) {
     throw new HttpsError("invalid-argument", "Target UID is required.");
@@ -627,9 +648,7 @@ exports.promoteToAdmin = onCall(async (request) => {
  * manually-added members that have no Auth account by updating just their doc.
  */
 exports.changeMemberEmail = onCall(async (request) => {
-  if (!request.auth || !request.auth.token.admin) {
-    throw new HttpsError("permission-denied", "Only administrators can change a member's email.");
-  }
+  await requireAdmin(request, "Only administrators can change a member's email.");
   const { uid, email } = request.data || {};
   if (!uid || !email) {
     throw new HttpsError("invalid-argument", "uid and email are required.");
@@ -671,9 +690,7 @@ exports.changeMemberEmail = onCall(async (request) => {
  * restoreMember.
  */
 exports.archiveMember = onCall(async (request) => {
-  if (!request.auth || !request.auth.token.admin) {
-    throw new HttpsError("permission-denied", "Only administrators can archive members.");
-  }
+  await requireAdmin(request, "Only administrators can archive members.");
   const { uid } = request.data || {};
   if (!uid) {
     throw new HttpsError("invalid-argument", "uid is required.");
@@ -723,9 +740,7 @@ exports.archiveMember = onCall(async (request) => {
  * Irreversible — use archiveMember when the intent is reversible offboarding.
  */
 exports.deleteMember = onCall(async (request) => {
-  if (!request.auth || !request.auth.token.admin) {
-    throw new HttpsError("permission-denied", "Only administrators can delete members.");
-  }
+  await requireAdmin(request, "Only administrators can delete members.");
   const { uid } = request.data || {};
   if (!uid) {
     throw new HttpsError("invalid-argument", "uid is required.");
@@ -782,12 +797,17 @@ exports.deleteMember = onCall(async (request) => {
  * the explicit promoteToAdmin flow. Re-creates their directory entry.
  */
 exports.restoreMember = onCall(async (request) => {
-  if (!request.auth || !request.auth.token.admin) {
-    throw new HttpsError("permission-denied", "Only administrators can restore members.");
-  }
+  await requireAdmin(request, "Only administrators can restore members.");
   const { uid } = request.data || {};
   if (!uid) {
     throw new HttpsError("invalid-argument", "uid is required.");
+  }
+  // Restoring is something done TO a former member by someone else. An active
+  // admin has nothing to restore, and an archived one must not be able to
+  // reinstate themselves (requireAdmin already refuses them; this is the
+  // belt-and-braces mirror of archiveMember's own self-guard).
+  if (String(uid) === request.auth.uid) {
+    throw new HttpsError("failed-precondition", "You cannot restore your own account.");
   }
 
   const db = admin.firestore();
@@ -858,9 +878,7 @@ exports.telegramLinkCode = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (requ
  * single use. Audited.
  */
 exports.adminTelegramLinkCode = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
-  if (!request.auth || !request.auth.token.admin) {
-    throw new HttpsError("permission-denied", "Only administrators can generate a link for another member.");
-  }
+  await requireAdmin(request, "Only administrators can generate a link for another member.");
   const { targetUid } = request.data || {};
   if (!targetUid) {
     throw new HttpsError("invalid-argument", "targetUid is required.");
@@ -959,16 +977,29 @@ exports.telegramWebhook = onRequest(
  * account). Safe to allow an unapproved caller: it only sends a fixed-format
  * message about the CALLER'S OWN pending application (looked up server-side), so
  * it can't be used to send arbitrary content to members.
+ *
+ * Announced at most ONCE per application: the first call stamps `notifiedAt`
+ * in a transaction and later calls are no-ops. Without that, an applicant could
+ * call this in a loop and flood every admin's Telegram. (Applicants can't
+ * update their application — rules make that admin-only — so they can't clear
+ * the stamp to go again.)
  */
 exports.notifyNewRegistration = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Sign in required.");
   }
   const db = admin.firestore();
-  const appSnap = await db.collection("applications").doc(request.auth.uid).get();
-  if (!appSnap.exists) return { sent: 0 };
-  const a = appSnap.data() || {};
-  if (a.status !== "pending") return { sent: 0 };
+  const appRef = db.collection("applications").doc(request.auth.uid);
+  // The transaction makes check-and-stamp atomic, so concurrent calls can't
+  // both see "not yet announced" and both send.
+  const a = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(appRef);
+    const data = snap.exists ? (snap.data() || {}) : null;
+    if (!shouldAnnounceRegistration(data)) return null;
+    tx.update(appRef, { notifiedAt: new Date().toISOString() });
+    return data;
+  });
+  if (!a) return { sent: 0 };
 
   const who = escapeHtml(a.name || a.email || "Someone");
   const dept = a.department ? ` (${escapeHtml(a.department)})` : "";
@@ -1016,15 +1047,19 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
   const isAdmin = request.auth.token.admin === true;
 
   // A non-admin may only DM people actually involved in the item they touched —
-  // not arbitrary members. Restrict their explicit recipients to that item's
-  // participants (resolved server-side from the referenced doc), so the callable
-  // can't be driven as a mass-DM spam tool. Without a valid reference the list is
-  // dropped (they can still reach admins via `audience`). Admins are exempt.
-  let requested = Array.isArray(recipientIds) ? recipientIds.filter(Boolean) : [];
-  if (!isAdmin) {
-    const allowed = await allowedRecipientsFor(db, context);
-    requested = requested.filter((uid) => allowed.has(String(uid))).slice(0, NON_ADMIN_RECIPIENT_CAP);
-  }
+  // not arbitrary members — and only if they are involved in it themselves.
+  // Participants are resolved server-side from the referenced doc, so the
+  // callable can't be driven as a mass-DM spam tool. Without a valid reference
+  // (or when the caller isn't a participant) the list is dropped; they can still
+  // reach admins via `audience`. Admins are exempt. See permittedRecipients.
+  const requested = permittedRecipients({
+    callerUid: request.auth.uid,
+    callerEmail: request.auth.token.email || null,
+    isAdmin,
+    allowed: isAdmin ? new Set() : await allowedRecipientsFor(db, context),
+    requested: recipientIds,
+    cap: NON_ADMIN_RECIPIENT_CAP,
+  });
   const uids = new Set(requested);
 
   // Broadcasting to *everyone* is limited to admins; a non-admin's "all"

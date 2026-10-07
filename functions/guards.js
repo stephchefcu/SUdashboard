@@ -1,0 +1,74 @@
+// Pure authorization decisions for the callables in index.js. Kept free of any
+// Firebase import so they can be unit-tested without the Functions runtime
+// (see guards.test.js, run by `npm test`).
+
+/**
+ * Why a caller holding an `admin` token claim may NOT act as an admin, or null
+ * when they may.
+ *
+ * The token claim alone is not enough, for the same reason firestore.rules
+ * check the member doc in isApproved(): archiving or deleting an admin revokes
+ * their claims and refresh tokens, but onCall only verifies the ID token's
+ * signature and expiry — not revocation — so the token they already hold keeps
+ * saying `admin: true` for up to ~1h. Without this check an archived admin
+ * could, in that window, restore their own account or approve a sock-puppet
+ * application as Admin. So the claim is re-read from the Auth account itself
+ * (what archive/delete actually change) along with the member doc.
+ *
+ * A MISSING member doc is deliberately not a denial, matching isArchived() in
+ * firestore.rules: script-seeded admins may hold the claim without a doc.
+ *
+ * @param {object} tokenClaims  request.auth.token
+ * @param {object|null} userRecord  admin.auth().getUser(uid), or null if the account is gone
+ * @param {object|null} memberData  the caller's member doc data, or null if none
+ * @returns {string|null}
+ */
+function adminDenialReason(tokenClaims, userRecord, memberData) {
+  if (!tokenClaims || tokenClaims.admin !== true) return "no admin claim on token";
+  if (!userRecord) return "auth account no longer exists";
+  if (userRecord.disabled) return "auth account is disabled";
+  if ((userRecord.customClaims || {}).admin !== true) return "admin claim has been revoked";
+  if (memberData && memberData.status === "archived") return "member is archived";
+  return null;
+}
+
+/**
+ * The explicit recipients a notifyTelegram caller may actually reach.
+ *
+ * Admins are unrestricted. A non-admin may only notify the participants of the
+ * item the notice is about (`allowed`, resolved server-side from that doc), and
+ * only if they are a participant themselves — otherwise any approved member
+ * could DM the whole team of a project they have nothing to do with. Items may
+ * reference people by uid or (legacy) email, so the caller matches on either,
+ * mirroring isPartyTo() in firestore.rules.
+ *
+ * @param {object} opts
+ * @param {string} opts.callerUid
+ * @param {string|null} opts.callerEmail
+ * @param {boolean} opts.isAdmin
+ * @param {Set<string>} opts.allowed  participants of the referenced item
+ * @param {Array} opts.requested  recipientIds from the caller
+ * @param {number} opts.cap  max recipients for a non-admin
+ * @returns {string[]}
+ */
+function permittedRecipients({ callerUid, callerEmail, isAdmin, allowed, requested, cap }) {
+  const list = (Array.isArray(requested) ? requested : []).filter(Boolean).map(String);
+  if (isAdmin) return list;
+  const callerIsParty = allowed.has(String(callerUid)) || (!!callerEmail && allowed.has(String(callerEmail)));
+  if (!callerIsParty) return [];
+  return list.filter((uid) => allowed.has(uid)).slice(0, cap);
+}
+
+/**
+ * Whether notifyNewRegistration should announce this application. Only a
+ * pending application that has not been announced yet — otherwise an applicant
+ * could call the function in a loop and flood every admin's Telegram.
+ *
+ * @param {object|null} application  the caller's application doc data
+ * @returns {boolean}
+ */
+function shouldAnnounceRegistration(application) {
+  return !!application && application.status === "pending" && !application.notifiedAt;
+}
+
+module.exports = { adminDenialReason, permittedRecipients, shouldAnnounceRegistration };

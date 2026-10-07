@@ -60,7 +60,16 @@ enforced in `firestore.rules` + `functions/index.js` and covered by
    search, dashboard staffing counts, analytics. Archive = former member = invisible
    and unreachable.
 
-8. **No PII in `localStorage`.** `setLocal()` is a deliberate no-op in cloud mode —
+8. **Admin callables gate on `requireAdmin()`, never on `request.auth.token.admin` alone.**
+   Same stale-token problem as (2), on the Functions side: `onCall` checks the ID
+   token's signature and expiry, not revocation, so an archived/deleted admin's
+   token says `admin: true` for up to ~1h. Before the fix, an archived admin could
+   approve a sock-puppet application as Admin in that window (reproduced in the
+   emulators). `requireAdmin` re-reads the Auth account (disabled? claim revoked?)
+   and the member doc; the decision lives in `functions/guards.js` and is
+   unit-tested in `functions/guards.test.js`. Every new admin callable uses it.
+
+9. **No PII in `localStorage`.** `setLocal()` is a deliberate no-op in cloud mode —
    member email/phone/birthDate/telegram must not be cached client-side.
 
 ### Offboarding model
