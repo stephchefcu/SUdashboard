@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { LuCheck, LuX, LuSearch, LuUserCheck, LuMapPin, LuCalendarDays, LuTriangleAlert } from 'react-icons/lu';
 import Modal from '../components/Modal';
@@ -6,6 +6,7 @@ import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { generateId, getInitials, toList, buildApprovedMemberData, safeUrl } from '../utils/helpers';
 import PageHeader from '../components/PageHeader';
+import { findPossibleDuplicates, isNameOnly, decisionsByApplication, managerOptionGroups } from '../utils/applicationReview';
 
 // A single label/value row in the applicant detail grid. Renders nothing when
 // the value is empty so the modal only shows what the applicant actually filled.
@@ -19,6 +20,40 @@ function Detail({ label, value }) {
   );
 }
 
+const FIELD_LABELS = { email: 'email', phone: 'phone', name: 'name' };
+
+// Warns that an applicant looks like someone already in the system. A name-only
+// match is shown softer (amber) than an email/phone match (red): common names
+// collide, contact details rarely do.
+function DuplicateWarning({ dupes }) {
+  if (!dupes || dupes.length === 0) return null;
+  const soft = isNameOnly(dupes);
+  const tone = soft ? 'var(--color-medium)' : 'var(--color-urgent)';
+  return (
+    <div role="alert" style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '8px', border: '1px solid var(--border-subtle)', borderLeft: `3px solid ${tone}`, background: 'var(--bg-secondary)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', fontWeight: 700, color: tone, marginBottom: '6px' }}>
+        <LuTriangleAlert style={{ flexShrink: 0 }} />
+        {soft ? 'Same name as someone already on record' : 'This may be someone already on record'}
+      </div>
+      <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+        {dupes.slice(0, 5).map((d) => (
+          <li key={`${d.kind}-${d.id}`} style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <strong style={{ color: 'var(--text-primary)' }}>{d.name || 'Unnamed'}</strong>
+            {' — '}
+            {d.kind === 'member'
+              ? (d.status === 'archived' ? 'former (archived) member' : 'current member')
+              : `${d.status} application`}
+            {', same '}{d.on.map((f) => FIELD_LABELS[f] || f).join(' + ')}
+          </li>
+        ))}
+      </ul>
+      {dupes.length > 5 && (
+        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>…and {dupes.length - 5} more</div>
+      )}
+    </div>
+  );
+}
+
 export default function Applications() {
   const {
     applications = [],
@@ -26,10 +61,12 @@ export default function Applications() {
     approveMember,
     rejectApplication,
     departments = [],
-    currentUser
+    currentUser,
+    subscribeApplicationDecisions
   } = useData();
 
   const { notify, dismiss, promptText } = useNotify();
+  const isAdmin = currentUser?.isAdmin === true;
   const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'approved' | 'rejected'
   const [search, setSearch] = useState('');
   const [selectedApp, setSelectedApp] = useState(null);
@@ -42,6 +79,39 @@ export default function Applications() {
   const [approvalForm, setApprovalForm] = useState({});
   const [approving, setApproving] = useState(false);
   const [rejectingId, setRejectingId] = useState(null);
+  // Bulk reject (Pending tab only) — for clearing spam/test sign-ups. Approving
+  // stays one at a time: each approval sets a role and a manager.
+  const [checkedIds, setCheckedIds] = useState(() => new Set());
+  const [bulkRejecting, setBulkRejecting] = useState(false);
+
+  // Who approved/rejected each application and when. The application doc only
+  // stores the resulting status; the decision lives in the audit log.
+  const [decisionEntries, setDecisionEntries] = useState([]);
+  useEffect(() => {
+    if (!isAdmin || !subscribeApplicationDecisions) return;
+    const unsub = subscribeApplicationDecisions(setDecisionEntries);
+    return () => unsub && unsub();
+  }, [isAdmin, subscribeApplicationDecisions]);
+  const decisions = useMemo(() => decisionsByApplication(decisionEntries), [decisionEntries]);
+
+  // Possible duplicates for every pending application (cheap: a few hundred
+  // records at most), so the table can flag them before anyone opens a row.
+  const dupesById = useMemo(() => {
+    const map = new Map();
+    (Array.isArray(applications) ? applications : []).forEach((a) => {
+      if (a?.status !== 'pending') return;
+      const d = findPossibleDuplicates(a, members, applications);
+      if (d.length) map.set(a.id, d);
+    });
+    return map;
+  }, [applications, members]);
+
+  const managerGroups = useMemo(() => managerOptionGroups(members), [members]);
+
+  const switchTab = (tab) => {
+    setActiveTab(tab);
+    setCheckedIds(new Set());
+  };
 
   const closeApprovalModal = () => {
     setApprovalModalOpen(false);
@@ -73,6 +143,51 @@ export default function Applications() {
     }
   };
 
+  const handleBulkReject = async () => {
+    const targets = (Array.isArray(applications) ? applications : [])
+      .filter((a) => a && a.status === 'pending' && checkedIds.has(a.id));
+    if (targets.length === 0 || bulkRejecting) return;
+    const reason = await promptText({
+      title: `Reject ${targets.length} application${targets.length === 1 ? '' : 's'}?`,
+      message: 'The same reason is recorded on each (applicants are not emailed). Leave blank to skip.',
+      placeholder: 'Reason for rejection…',
+      multiline: true,
+      confirmText: `Reject ${targets.length}`,
+      cancelText: 'Cancel',
+    });
+    if (reason === null) return;
+    setBulkRejecting(true);
+    const toastId = notify(`Rejecting ${targets.length} application(s)…`, 'info', { duration: 0 });
+    const failed = [];
+    try {
+      // Small batches: each is a Cloud Function call; don't fire 50 at once.
+      for (let i = 0; i < targets.length; i += 5) {
+        const batch = targets.slice(i, i + 5);
+        const results = await Promise.allSettled(batch.map((a) => rejectApplication(a.id, reason.trim())));
+        results.forEach((r, j) => { if (r.status === 'rejected') failed.push(batch[j]); });
+      }
+    } finally {
+      dismiss(toastId);
+      setBulkRejecting(false);
+    }
+    const done = targets.length - failed.length;
+    // Keep only the failures selected, so a retry is one click.
+    setCheckedIds(new Set(failed.map((a) => a.id)));
+    if (failed.length === 0) {
+      notify(`${done} application${done === 1 ? '' : 's'} rejected.`, 'success');
+    } else {
+      notify(`${done} rejected; ${failed.length} failed (${failed.map((a) => a.name || a.id).join(', ')}). They're still selected — try again.`, 'error');
+    }
+  };
+
+  const toggleChecked = (id) => {
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
   const handleApprovalChange = (field, value) => {
     setApprovalForm((prev) => ({ ...prev, [field]: value }));
   };
@@ -100,8 +215,8 @@ export default function Applications() {
       skills: app.skills || '',
       // Pre-fill the manager the applicant chose during registration so the
       // "Reports To" dropdown reflects their selection instead of defaulting to
-      // "None". Only keep it if that manager is still an actual member.
-      reportsTo: members.some((m) => m && m.id === app.reportsTo) ? app.reportsTo : ''
+      // "None". Only keep it if that manager is still an active member.
+      reportsTo: managerGroups.some((g) => g.members.some((m) => m.id === app.reportsTo)) ? app.reportsTo : ''
     });
     setApprovingApp(app);
     setApprovalModalOpen(true);
@@ -157,6 +272,29 @@ export default function Applications() {
     return m ? m.name : '';
   };
 
+  // "Approved by Jane Doe · 7 Oct 2026" — the actor's member name when we have
+  // it, else the email the audit entry recorded.
+  const decisionText = (appId) => {
+    const d = decisions.get(appId);
+    if (!d) return '';
+    const who = getMemberName(d.actorUid) || d.actorEmail || 'an admin';
+    const when = new Date(d.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    return `${d.action === 'member_approved' ? 'Approved' : 'Rejected'} by ${who} · ${when}`;
+  };
+
+  // Checkbox state for the visible pending rows (filtered by search).
+  const visiblePendingIds = activeTab === 'pending' ? filtered.map((a) => a.id) : [];
+  const allVisibleChecked = visiblePendingIds.length > 0 && visiblePendingIds.every((id) => checkedIds.has(id));
+  const checkedCount = visiblePendingIds.filter((id) => checkedIds.has(id)).length;
+  const toggleAllVisible = () => {
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleChecked) visiblePendingIds.forEach((id) => next.delete(id));
+      else visiblePendingIds.forEach((id) => next.add(id));
+      return next;
+    });
+  };
+
   if (!currentUser?.isAdmin) {
     return <Navigate to="/app" replace />;
   }
@@ -171,19 +309,19 @@ export default function Applications() {
           <div className="view-toggle" style={{ margin: 0 }}>
             <button
               className={`view-toggle-btn ${activeTab === 'pending' ? 'active' : ''}`}
-              onClick={() => setActiveTab('pending')}
+              onClick={() => switchTab('pending')}
             >
               Pending ({applications.filter(a => a?.status === 'pending').length})
             </button>
             <button
               className={`view-toggle-btn ${activeTab === 'approved' ? 'active' : ''}`}
-              onClick={() => setActiveTab('approved')}
+              onClick={() => switchTab('approved')}
             >
               Approved ({applications.filter(a => a?.status === 'approved').length})
             </button>
             <button
               className={`view-toggle-btn ${activeTab === 'rejected' ? 'active' : ''}`}
-              onClick={() => setActiveTab('rejected')}
+              onClick={() => switchTab('rejected')}
             >
               Rejected ({applications.filter(a => a?.status === 'rejected').length})
             </button>
@@ -202,10 +340,38 @@ export default function Applications() {
         </div>
       </div>
 
+      {activeTab === 'pending' && checkedCount > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: 'var(--space-md)', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)' }}>
+          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{checkedCount} selected</span>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button type="button" className="btn-secondary" onClick={() => setCheckedIds(new Set())} disabled={bulkRejecting}>Clear</button>
+            <button
+              type="button"
+              onClick={handleBulkReject}
+              disabled={bulkRejecting}
+              style={{ background: 'var(--color-urgent)', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 14px', fontWeight: 600, fontSize: '0.82rem', cursor: bulkRejecting ? 'not-allowed' : 'pointer', opacity: bulkRejecting ? 0.6 : 1, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <LuX size={14} /> {bulkRejecting ? 'Rejecting…' : `Reject ${checkedCount}`}
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="admin-table-container">
         <table className="admin-table">
           <thead className="admin-table-header">
             <tr>
+              {activeTab === 'pending' && (
+                <th style={{ width: '36px' }}>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all visible applications"
+                    checked={allVisibleChecked}
+                    onChange={toggleAllVisible}
+                    disabled={visiblePendingIds.length === 0}
+                  />
+                </th>
+              )}
               <th>Full Name</th>
               <th>City</th>
               <th>Branch</th>
@@ -217,6 +383,16 @@ export default function Applications() {
           <tbody>
             {filtered.map((app) => (
               <tr key={app.id} className="admin-table-row" style={{ cursor: 'pointer' }} onClick={() => setSelectedApp(app)}>
+                {activeTab === 'pending' && (
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${app.name || 'application'}`}
+                      checked={checkedIds.has(app.id)}
+                      onChange={() => toggleChecked(app.id)}
+                    />
+                  </td>
+                )}
                 <td>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <div style={{
@@ -233,7 +409,20 @@ export default function Applications() {
                     }}>
                       {app.name ? app.name.charAt(0).toUpperCase() : '?'}
                     </div>
-                    <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{app.name || '—'}</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                      <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{app.name || '—'}</span>
+                      {dupesById.has(app.id) && (
+                        <span
+                          title="Matches someone already on record — open to review"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.7rem', fontWeight: 600, color: isNameOnly(dupesById.get(app.id)) ? 'var(--color-medium)' : 'var(--color-urgent)' }}
+                        >
+                          <LuTriangleAlert size={11} /> {isNameOnly(dupesById.get(app.id)) ? 'Same name on record' : 'Possible duplicate'}
+                        </span>
+                      )}
+                      {app.status !== 'pending' && decisions.has(app.id) && (
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{decisionText(app.id)}</span>
+                      )}
+                    </div>
                   </div>
                 </td>
                 <td>
@@ -326,7 +515,7 @@ export default function Applications() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan="6" style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
+                <td colSpan={activeTab === 'pending' ? 7 : 6} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
                   No applications found in this queue.
                 </td>
               </tr>
@@ -385,6 +574,12 @@ export default function Applications() {
                 value={<span style={{ fontWeight: 650, textTransform: 'capitalize', color: selectedApp.status === 'approved' ? 'var(--color-done)' : selectedApp.status === 'rejected' ? 'var(--color-urgent)' : 'var(--color-medium)' }}>{selectedApp.status}</span>}
               />
             </div>
+
+            {selectedApp.status === 'pending' && <DuplicateWarning dupes={dupesById.get(selectedApp.id)} />}
+
+            {selectedApp.status !== 'pending' && decisions.has(selectedApp.id) && (
+              <p style={{ margin: '0 0 12px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>{decisionText(selectedApp.id)}</p>
+            )}
 
             {selectedApp.status === 'rejected' && (
               <div style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '8px', border: '1px solid var(--border-subtle)', borderLeft: '3px solid var(--color-urgent)', background: 'var(--bg-secondary)' }}>
@@ -482,6 +677,8 @@ export default function Applications() {
             </span>
           </div>
 
+          {approvingApp && <DuplicateWarning dupes={dupesById.get(approvingApp.id)} />}
+
           <div className="form-row">
             <div className="form-group">
               <label>Name</label>
@@ -535,7 +732,11 @@ export default function Applications() {
             <label>Reports To</label>
             <select className="form-select" value={approvalForm.reportsTo || ''} onChange={(e) => handleApprovalChange('reportsTo', e.target.value)}>
               <option value="">None (Top level)</option>
-              {members.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
+              {managerGroups.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.members.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? ` (${m.role})` : ''}</option>)}
+                </optgroup>
+              ))}
             </select>
           </div>
 

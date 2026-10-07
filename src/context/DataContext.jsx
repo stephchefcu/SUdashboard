@@ -488,7 +488,10 @@ export function DataProvider({ children }) {
   // Applications are admin-only reads (see firestore.rules). Subscribe only for
   // admins so regular/logged-out users don't trigger permission-denied errors.
   useEffect(() => {
-    if (!isFirebaseConfigured || !db || !currentUser?.isAdmin) {
+    // Local mode: localStorage is the source of truth — clearing here wiped every
+    // application (including ones just registered locally) on first render.
+    if (!isFirebaseConfigured) return;
+    if (!db || !currentUser?.isAdmin) {
       setApplications((prev) => (prev.length ? [] : prev));
       return;
     }
@@ -953,18 +956,30 @@ export function DataProvider({ children }) {
     }, (err) => { console.warn('auditLog subscription failed:', err.message); callback([]); });
   }, []);
 
-  // Admin-only: orphaned-account alerts written by syncDirectory (an approved
-  // Auth account with no member doc — full PII access while invisible to the
-  // app). Its own query rather than a filter over subscribeAuditLog, so an alert
-  // can't scroll out of the recent-activity window. Equality on one field needs
-  // no composite index.
-  const subscribeOrphanAlerts = useCallback((callback) => {
+  // Admin-only: every audit entry with one of `actions`, for features that need
+  // a full history of one kind rather than the recent-activity window (orphan
+  // alerts, who decided each application). `in` on one field needs no
+  // composite index.
+  const subscribeAuditByAction = useCallback((actions, callback) => {
     if (!isFirebaseConfigured || !db) { callback([]); return () => {}; }
-    const q = query(collection(db, 'auditLog'), where('action', '==', 'orphaned_account_detected'));
+    const q = query(collection(db, 'auditLog'), where('action', 'in', actions));
     return onSnapshot(q, (snap) => {
       callback(snap.docs.map((d) => ({ ...d.data(), id: d.id })));
-    }, (err) => { console.warn('orphan alert subscription failed:', err.message); callback([]); });
+    }, (err) => { console.warn('auditLog subscription failed:', err.message); callback([]); });
   }, []);
+
+  // Orphaned-account alerts written by syncDirectory (an approved Auth account
+  // with no member doc — full PII access while invisible to the app).
+  const subscribeOrphanAlerts = useCallback(
+    (callback) => subscribeAuditByAction(['orphaned_account_detected'], callback),
+    [subscribeAuditByAction],
+  );
+
+  // Approve/reject decisions, so Applications can show who decided and when.
+  const subscribeApplicationDecisions = useCallback(
+    (callback) => subscribeAuditByAction(['member_approved', 'application_rejected'], callback),
+    [subscribeAuditByAction],
+  );
 
   // Bulk version of saveItem for cascades (renaming a department / event type
   // relabels every member / event using it). Same field-level patches as
@@ -1074,6 +1089,7 @@ export function DataProvider({ children }) {
     saveNotificationState,
     subscribeAuditLog,
     subscribeOrphanAlerts,
+    subscribeApplicationDecisions,
     batchUpdateMembers,
     batchUpdateEvents,
     currentUser,
@@ -1100,7 +1116,7 @@ export function DataProvider({ children }) {
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
     subscribeTasks, saveTask, deleteTask, subscribeMyTasks, markAnnouncementRead, subscribeAnnouncementReads,
-    subscribeNotificationState, saveNotificationState, subscribeAuditLog, subscribeOrphanAlerts,
+    subscribeNotificationState, saveNotificationState, subscribeAuditLog, subscribeOrphanAlerts, subscribeApplicationDecisions,
     batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
     checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink,
@@ -1237,6 +1253,7 @@ export function DataProvider({ children }) {
  * @property {(uid: string, data: {readIds?:string[],clearedIds?:string[]}) => Promise<void>} saveNotificationState
  * @property {(cb: (entries: Object[]) => void, max?: number) => () => void} subscribeAuditLog  Admin-only audit trail.
  * @property {(cb: (entries: Object[]) => void) => () => void} subscribeOrphanAlerts  Admin-only: syncDirectory's orphaned-account audit entries.
+ * @property {(cb: (entries: Object[]) => void) => () => void} subscribeApplicationDecisions  Admin-only: member_approved / application_rejected audit entries.
  *
  * @property {(email: string, password: string) => Promise<Object>} login
  * @property {(emailOrData: string|Object, password?: string, name?: string, extra?: Object) => Promise<Object>} register
