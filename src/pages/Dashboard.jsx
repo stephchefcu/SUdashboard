@@ -6,14 +6,33 @@ import {
   LuSparkles,
   LuListChecks,
   LuClock,
-  LuKanban
+  LuKanban,
+  LuUserPlus
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
+import { useNotify } from '../context/NotificationContext';
+import { isMine as isPartyMine } from '../utils/permissions';
 import TelegramNudge from '../components/TelegramNudge';
 
 export default function Dashboard() {
-  const { members = [], projects = [], events = [], announcements = [], departments = [], currentUser, applications = [], suggestions = [], meetings: meetingsList = [], subscribeMyTasks } = useData();
+  const { members = [], projects = [], events = [], announcements = [], departments = [], currentUser, applications = [], suggestions = [], meetings: meetingsList = [], subscribeMyTasks, joinProject } = useData();
+  const { notify } = useNotify();
   const navigate = useNavigate();
+
+  // ----- "Join a project": running projects this member isn't on yet -----
+  // Fewest people first — those are the ones that most need a hand. This is the
+  // in-app half of the weekly digest's "Projects looking for people".
+  const openProjects = useMemo(() => (Array.isArray(projects) ? projects : [])
+    .filter((p) => p && ['todo', 'in-progress'].includes((p.status || '').toLowerCase()) && !isPartyMine(p, currentUser))
+    .sort((a, b) => (a.assignedMembers?.length || 0) - (b.assignedMembers?.length || 0))
+    .slice(0, 3), [projects, currentUser]);
+  const [joiningId, setJoiningId] = useState(null);
+  const handleJoin = async (p) => {
+    setJoiningId(p.id);
+    const ok = await joinProject(p);
+    setJoiningId(null);
+    if (ok) notify(`You joined “${p.title || 'the project'}” 🎉`, 'success');
+  };
 
   // ----- "My Work": the signed-in member's own tasks, meetings and projects -----
   // Identifiers a record might reference this member by (id/uid/name/username).
@@ -285,6 +304,37 @@ export default function Dashboard() {
         </div>
       </div>
 
+
+      {/* ---------- Join a project ---------- */}
+      {openProjects.length > 0 && (
+        <div style={{ marginBottom: 'var(--space-lg)', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '18px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.92rem', fontWeight: 650, color: 'var(--text-primary)', marginBottom: '4px' }}>
+            <LuUserPlus style={{ color: 'var(--accent-start)' }} /> Join a project
+          </div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '12px' }}>These are running now and could use a hand.</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {openProjects.map((p) => {
+              const count = p.assignedMembers?.length || 0;
+              return (
+                <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.title}</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                      {count === 0 ? 'No one yet — be the first' : `${count} member${count > 1 ? 's' : ''}`}{p.dueDate ? ` · due ${p.dueDate}` : ''}
+                    </div>
+                  </div>
+                  <button className="btn-primary" disabled={joiningId === p.id} onClick={() => handleJoin(p)} style={{ padding: '6px 14px', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
+                    {joiningId === p.id ? 'Joining…' : 'Join'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <button onClick={() => navigate('/app/projects?scope=all')} style={{ marginTop: '10px', background: 'none', border: 'none', color: 'var(--accent-start)', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', padding: 0 }}>
+            See all projects →
+          </button>
+        </div>
+      )}
 
       {/* Admin-Only Metrics & Staffing Allocation Row */}
       {currentUser?.isAdmin && (

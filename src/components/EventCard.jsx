@@ -11,7 +11,7 @@ const statusMap = {
 
 const MAX_AVATARS = 4;
 
-export default function EventCard({ event, members = [], onEdit, onDelete, onApprove, onDeny, onFinished, onReport, style, onClick }) {
+export default function EventCard({ event, members = [], onEdit, onDelete, onApprove, onDeny, onFinished, onReport, isGoing = false, onToggleGoing, style, onClick }) {
   const catColor = categoryColors[event.category] || '#6366f1';
   const status = (event.status || 'upcoming').toLowerCase();
   const st = statusMap[status] || statusMap.upcoming;
@@ -24,6 +24,7 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
     .filter(Boolean);
   const proposer = members.find((m) => m && m.id === (event.proposedBy || event.organizer));
   const place = [event.city, event.branch].filter(Boolean).join(' · ') || event.location;
+  const goingCount = Array.isArray(event.going) ? event.going.length : 0;
 
   return (
     <div
@@ -126,6 +127,28 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
               style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'rgba(239,68,68,0.12)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.3)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
               <LuCircleX size={14} /> Deny
             </button>
+          )}
+        </div>
+      )}
+
+      {/* "I'm going" — the parent passes onToggleGoing only for an event that's on
+          and not over yet. The count shows whenever anyone has said yes. */}
+      {(onToggleGoing || goingCount > 0) && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '12px' }} onClick={(e) => e.stopPropagation()}>
+          {onToggleGoing && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onToggleGoing(event, !isGoing); }}
+              aria-pressed={isGoing}
+              className={isGoing ? undefined : 'btn-primary'}
+              style={isGoing
+                ? { flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'rgba(16,185,129,0.12)', color: '#059669', border: '1px solid rgba(16,185,129,0.4)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }
+                : { flex: 1, padding: '7px 10px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
+            >
+              <LuCircleCheck size={14} /> {isGoing ? "You're going" : "I'm going"}
+            </button>
+          )}
+          {goingCount > 0 && (
+            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{goingCount} going</span>
           )}
         </div>
       )}

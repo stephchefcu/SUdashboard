@@ -1,22 +1,27 @@
 import { useState, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LuSearch, LuPlus, LuTriangleAlert, LuArchive, LuRotateCcw } from 'react-icons/lu';
 import ProjectCard from '../components/ProjectCard';
 import Modal from '../components/Modal';
 import CompletionReportModal from '../components/CompletionReportModal';
 import { useData } from '../context/DataContext';
+import { useNotify } from '../context/NotificationContext';
 import { canAccess, isMine as isPartyMine, canApproveProposal as canApproveProposalOf } from '../utils/permissions';
 
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
 
 export default function Projects() {
-  const { members, projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, currentUser } = useData();
+  const { members, projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, joinProject, currentUser } = useData();
+  const { notify } = useNotify();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [filterPriority, setFilterPriority] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState('active');
-  const [scope, setScope] = useState('mine'); // 'all' | 'mine' — default to the user's own projects
+  // 'all' | 'mine' — default to the user's own projects; ?scope=all (used by
+  // Telegram links to open projects) starts on All Projects instead.
+  const [scope, setScope] = useState(() => (searchParams.get('scope') === 'all' ? 'all' : 'mine'));
 
   // Modals & Form State
   const [modalOpen, setModalOpen] = useState(false);
@@ -83,6 +88,10 @@ export default function Projects() {
   const isMine = useCallback((p) => isPartyMine(p, currentUser), [currentUser]);
 
   const isProposer = currentUser && !currentUser.isAdmin;
+
+  const handleJoin = async (p) => {
+    if (await joinProject(p)) notify(`You joined “${p.title || 'the project'}” 🎉`, 'success');
+  };
 
   const handleSave = () => {
     let assigned = Array.isArray(form.assignedMembers) ? [...form.assignedMembers] : [];
@@ -316,6 +325,8 @@ export default function Projects() {
             const canOpen = isUserAssigned(project);
             // Optional completion report, offered once a project is finished (done).
             const isFinished = (project.status || '').toLowerCase() === 'done';
+            // Self-service Join: any running project the user isn't on yet.
+            const canJoin = ['todo', 'in-progress'].includes((project.status || '').toLowerCase()) && !isMine(project);
             return (
             <ProjectCard
               key={project.id}
@@ -331,6 +342,7 @@ export default function Projects() {
               onApprove={proposed && canApprove ? handleApproveProposal : undefined}
               onDeny={proposed && canApprove ? handleDenyProposal : undefined}
               onReport={isFinished && canManage ? setReportProject : undefined}
+              onJoin={canJoin ? handleJoin : undefined}
               onClick={canOpen ? () => navigate(`/app/projects/${project.id}`) : undefined}
               locked={!canOpen}
             />
@@ -338,7 +350,14 @@ export default function Projects() {
           })}
           {filtered.length === 0 && (
             <div className="empty-state" style={{ gridColumn: '1 / -1', padding: '64px 0', textAlign: 'center', background: 'var(--bg-secondary)', borderRadius: '12px' }}>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>No active projects match your filters.</p>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+                {scope === 'mine' ? "You're not on any projects yet." : 'No active projects match your filters.'}
+              </p>
+              {scope === 'mine' && (
+                <button className="btn-primary" style={{ marginTop: '12px' }} onClick={() => setScope('all')}>
+                  Browse all projects to join one
+                </button>
+              )}
             </div>
           )}
         </div>

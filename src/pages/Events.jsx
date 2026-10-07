@@ -36,11 +36,15 @@ export default function Events() {
     eventTypes = [],
     saveEventType,
     deleteEventType,
+    setGoing,
     currentUser
   } = useData();
 
   const [view, setView] = useState('calendar'); // 'calendar' | 'list'
-  const [scope, setScope] = useState('mine');    // 'all' | 'mine' | 'archived' — default to the user's own events
+  // 'all' | 'mine' | 'archived'. Defaults to ALL: events are for everyone to
+  // attend, and "mine" (events you organize / are assigned to) left a regular
+  // member looking at an empty page with nothing to say "I'm going" to.
+  const [scope, setScope] = useState('all');
   const [filterCat, setFilterCat] = useState('All');
   const [filterBranch, setFilterBranch] = useState('All'); // 'All' | a branch name
   const [selectedDate, setSelectedDate] = useState(null);
@@ -208,6 +212,14 @@ export default function Events() {
 
   // Proposal / lifecycle helpers
   const canManageEvent = (e) => currentUser?.isAdmin || e.organizer === currentUser?.id || e.proposedBy === currentUser?.id;
+
+  // RSVP: the auth uid is what the rules check (isSelfRsvp).
+  const myUid = currentUser?.uid || currentUser?.id;
+  const todayStr = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local
+  const canRsvp = (e) => !!myUid
+    && !['proposed', 'denied', 'cancelled', 'archived', 'completed'].includes((e.status || 'upcoming').toLowerCase())
+    && (!e.date || e.date >= todayStr);
+  const handleToggleGoing = (e, going) => { setGoing(e, going); };
   const canApproveEvent = (e) => canApproveProposal(e, currentUser);
   const handleApproveEvent = (e) => saveEventCtx({ ...e, status: 'upcoming' });
   const handleDenyEvent = (e) => saveEventCtx({ ...e, status: 'denied' });
@@ -301,6 +313,9 @@ export default function Events() {
     onFinished: canManageEvent(event) ? handleFinishEvent : undefined,
     // Optional completion report, offered once the event is finished (archived).
     onReport: canManageEvent(event) ? setReportEvent : undefined,
+    // "I'm going": anyone, on an event that's on and not in the past.
+    isGoing: Array.isArray(event.going) && event.going.includes(myUid),
+    onToggleGoing: canRsvp(event) ? handleToggleGoing : undefined,
   });
 
   const handleEventReportSubmit = (report) => {

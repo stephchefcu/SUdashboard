@@ -119,6 +119,41 @@ service cloud.firestore {
       );
     }
 
+    // Self-service participation (Join a project / "I'm going" to an event):
+    // an approved member may add or remove ONLY THEMSELVES in one list field
+    // of a live item, and touch nothing else. Without this, a member who isn't
+    // already a party couldn't join anything — every update needs isPartyTo().
+    function onlyChanges(field) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([field]);
+    }
+    function addsOnlySelf(field) {
+      let before = resource.data.get(field, []).toSet();
+      let after = request.resource.data.get(field, []).toSet();
+      return after == before.union([request.auth.uid].toSet());
+    }
+    function removesOnlySelf(field) {
+      let before = resource.data.get(field, []).toSet();
+      let after = request.resource.data.get(field, []).toSet();
+      return after == before.difference([request.auth.uid].toSet());
+    }
+    // Join a running project (todo / in-progress; 'review' is a legacy alias).
+    // Leaving needs no rule of its own: an assigned member is already a party.
+    function isSelfJoin() {
+      return isApproved()
+        && resource.data.get('status', '') in ['todo', 'in-progress', 'review']
+        && onlyChanges('assignedMembers')
+        && addsOnlySelf('assignedMembers');
+    }
+
+    // "I'm going" on an event that's actually on: add or remove yourself in
+    // `going`, nothing else. Same shape as isSelfJoin.
+    function isSelfRsvp() {
+      return isApproved()
+        && !(resource.data.get('status', '') in ['proposed', 'denied', 'cancelled', 'archived', 'completed'])
+        && onlyChanges('going')
+        && (addsOnlySelf('going') || removesOnlySelf('going'));
+    }
+
     // Deny all by default
     match /{document=**} {
       allow read, write: if false;
@@ -223,7 +258,7 @@ service cloud.firestore {
       // party, and only an admin or the routed manager (proposedTo) may approve
       // it (move it out of 'proposed') — a proposer can't self-approve.
       allow create: if isAdmin() || isOwnProposalCreate();
-      allow update: if isAdmin() || isAllowedPartyUpdate();
+      allow update: if isAdmin() || isAllowedPartyUpdate() || isSelfJoin();
       // Deletion is limited to an admin, the creator, or an assigned member
       // (matching the UI) — so a member can't delete a project they have no
       // involvement in. Uses .get() so missing fields don't error the rule.
@@ -257,7 +292,7 @@ service cloud.firestore {
       // events directly. Editing is limited to a party, and only an admin or the
       // routed manager (proposedTo) may move it out of 'proposed'.
       allow create: if isAdmin() || isOwnProposalCreate();
-      allow update: if isAdmin() || isAllowedPartyUpdate();
+      allow update: if isAdmin() || isAllowedPartyUpdate() || isSelfRsvp();
       allow delete: if isAdmin() || (isApproved() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
     }
     match /announcements/{docId} {

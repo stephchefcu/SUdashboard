@@ -157,3 +157,16 @@ export function buildTelegramNotice(colName, item = {}, action = 'updated') {
       return null;
   }
 }
+
+/**
+ * Notice for "a member joined this project" (self-service Join). Goes to the
+ * project's existing people — its lead/creator and assignees — not to admins:
+ * it's team news, and admins would drown in it.
+ */
+export function buildJoinNotice(project = {}, memberName = 'Someone') {
+  const ids = [...(project.assignedMembers || []), project.createdBy, project.proposedBy].filter(Boolean);
+  return {
+    text: `🙋 <b>${escTg(memberName)}</b> joined project <b>${escTg(project.title || 'a project')}</b>` + dashboardFooter('projects'),
+    recipientIds: Array.from(new Set(ids)),
+  };
+}

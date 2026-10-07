@@ -1,4 +1,4 @@
-import { LuCalendarDays, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX, LuLock, LuFileText } from 'react-icons/lu';
+import { LuCalendarDays, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX, LuLock, LuFileText, LuUserPlus } from 'react-icons/lu';
 import { getInitials, formatDate } from '../utils/helpers';
 
 const priorityColors = {
@@ -10,7 +10,7 @@ const priorityColors = {
 
 const MAX_AVATARS = 3;
 
-export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onStatusChange, onApprove, onDeny, onReport, onClick, locked = false }) {
+export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onStatusChange, onApprove, onDeny, onReport, onJoin, onClick, locked = false }) {
   const isProposed = (project?.status || '').toLowerCase() === 'proposed';
   const isDenied = (project?.status || '').toLowerCase() === 'denied';
   const assigneesList = project.assignedMembers || project.assignees || [];
@@ -230,6 +230,20 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
           </span>
         )}
       </div>
+
+      {/* Self-service Join — the parent passes onJoin only for a running project
+          the user isn't on yet. */}
+      {onJoin && (
+        <div style={{ marginTop: '12px' }} onClick={(e) => e.stopPropagation()}>
+          <button
+            className="btn-primary"
+            onClick={(e) => { e.stopPropagation(); onJoin(project); }}
+            style={{ width: '100%', padding: '8px 10px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+          >
+            <LuUserPlus size={15} /> Join this project
+          </button>
+        </div>
+      )}
 
       {/* Finished projects: optional completion report (parent decides who can add
           one — only passes onReport for done/archived projects the user manages). */}

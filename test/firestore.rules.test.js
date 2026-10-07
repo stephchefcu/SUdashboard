@@ -15,7 +15,7 @@ import {
   assertFails,
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, getDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, getDoc, deleteDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 
 let testEnv;
 
@@ -246,6 +246,47 @@ describe('projects — tightened update', () => {
   });
 });
 
+// Self-service Join: any approved member may add ONLY themselves to a running
+// project's assignedMembers — and nothing else. (Before, a non-party couldn't
+// join at all, while the weekly digest told them to "add yourself".)
+describe('projects — self-service Join', () => {
+  const live = { id: 'pj', title: 'Charity Run', status: 'todo', assignedMembers: ['lead'], createdBy: 'lead' };
+  beforeEach(() => seed('projects/pj', live));
+
+  it('a non-party member CAN join a running project', async () => {
+    await assertSucceeds(updateDoc(doc(approved('mia'), 'projects/pj'), { assignedMembers: arrayUnion('mia') }));
+  });
+  it('joining works on in-progress projects too', async () => {
+    await seed('projects/pj', { ...live, status: 'in-progress' });
+    await assertSucceeds(updateDoc(doc(approved('mia'), 'projects/pj'), { assignedMembers: arrayUnion('mia') }));
+  });
+  it('CANNOT add someone else', async () => {
+    await assertFails(updateDoc(doc(approved('mia'), 'projects/pj'), { assignedMembers: arrayUnion('bob') }));
+    await assertFails(updateDoc(doc(approved('mia'), 'projects/pj'), { assignedMembers: arrayUnion('mia', 'bob') }));
+  });
+  it('CANNOT remove others while joining', async () => {
+    await assertFails(updateDoc(doc(approved('mia'), 'projects/pj'), { assignedMembers: ['mia'] }));
+  });
+  it('CANNOT change anything else in the same write', async () => {
+    await assertFails(updateDoc(doc(approved('mia'), 'projects/pj'), { assignedMembers: arrayUnion('mia'), title: 'Mine now' }));
+  });
+  it('CANNOT join a proposal, a finished or an archived project', async () => {
+    for (const status of ['proposed', 'done', 'archived', 'denied']) {
+      await seed('projects/pj', { ...live, status });
+      await assertFails(updateDoc(doc(approved('mia'), 'projects/pj'), { assignedMembers: arrayUnion('mia') }));
+    }
+  });
+  it('an unapproved or archived account CANNOT join', async () => {
+    await assertFails(updateDoc(doc(unapproved('mia'), 'projects/pj'), { assignedMembers: arrayUnion('mia') }));
+    await seed('members/gone', { id: 'gone', status: 'archived' });
+    await assertFails(updateDoc(doc(approved('gone'), 'projects/pj'), { assignedMembers: arrayUnion('gone') }));
+  });
+  it('a joined member can leave again (they are a party now)', async () => {
+    await seed('projects/pj', { ...live, assignedMembers: ['lead', 'mia'] });
+    await assertSucceeds(updateDoc(doc(approved('mia'), 'projects/pj'), { assignedMembers: arrayRemove('mia') }));
+  });
+});
+
 describe('projects/tasks — tightened write', () => {
   beforeEach(async () => {
     await seed('projects/p1', { id: 'p1', createdBy: 'owner', assignedMembers: ['member'] });
@@ -285,6 +326,42 @@ describe('events — approver is the routed manager (proposedTo)', () => {
   it('a member CANNOT route an event proposal to themselves', async () => {
     await seed('members/zoe', { id: 'zoe', name: 'Zoe', reportsTo: 'mgr' });
     await assertFails(setDoc(doc(approved('zoe'), 'events/e4'), { id: 'e4', status: 'proposed', proposedBy: 'zoe', proposedTo: 'zoe' }));
+  });
+});
+
+// "I'm going": any approved member may add/remove ONLY themselves in `going`
+// on an event that's on — nothing else.
+describe('events — self-service RSVP', () => {
+  const ev = { id: 'ev', title: 'Freshers Fair', status: 'upcoming', organizer: 'org', going: ['org'] };
+  beforeEach(() => seed('events/ev', ev));
+
+  it('a member CAN say they are going, and un-say it', async () => {
+    await assertSucceeds(updateDoc(doc(approved('mia'), 'events/ev'), { going: arrayUnion('mia') }));
+    await assertSucceeds(updateDoc(doc(approved('mia'), 'events/ev'), { going: arrayRemove('mia') }));
+  });
+  it('works on a legacy event with no going list yet', async () => {
+    const { going: _g, ...noList } = ev;
+    await seed('events/ev', noList);
+    await assertSucceeds(updateDoc(doc(approved('mia'), 'events/ev'), { going: arrayUnion('mia') }));
+  });
+  it('CANNOT add or remove someone else', async () => {
+    await assertFails(updateDoc(doc(approved('mia'), 'events/ev'), { going: arrayUnion('bob') }));
+    await assertFails(updateDoc(doc(approved('mia'), 'events/ev'), { going: arrayRemove('org') }));
+    await assertFails(updateDoc(doc(approved('mia'), 'events/ev'), { going: ['mia'] }));
+  });
+  it('CANNOT change anything else in the same write', async () => {
+    await assertFails(updateDoc(doc(approved('mia'), 'events/ev'), { going: arrayUnion('mia'), title: 'Hijacked' }));
+  });
+  it('CANNOT RSVP to a proposed, denied, cancelled or archived event', async () => {
+    for (const status of ['proposed', 'denied', 'cancelled', 'archived']) {
+      await seed('events/ev', { ...ev, status });
+      await assertFails(updateDoc(doc(approved('mia'), 'events/ev'), { going: arrayUnion('mia') }));
+    }
+  });
+  it('an unapproved or archived account CANNOT RSVP', async () => {
+    await assertFails(updateDoc(doc(unapproved('mia'), 'events/ev'), { going: arrayUnion('mia') }));
+    await seed('members/gone', { id: 'gone', status: 'archived' });
+    await assertFails(updateDoc(doc(approved('gone'), 'events/ev'), { going: arrayUnion('gone') }));
   });
 });
 

@@ -12,6 +12,8 @@ import {
   deleteDoc,
   deleteField,
   FieldPath,
+  arrayUnion,
+  arrayRemove,
   onSnapshot,
   writeBatch,
   query,
@@ -22,7 +24,7 @@ import {
 import { defaultMeetings } from '../data/meetingsData';
 import { defaultTasksByProject } from '../data/tasksData';
 import { generateId } from '../utils/helpers';
-import { buildTelegramNotice } from '../utils/telegramMessage';
+import { buildTelegramNotice, buildJoinNotice } from '../utils/telegramMessage';
 import { findOwnMember } from '../utils/permissions';
 import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateArgs } from '../utils/savePatch';
 
@@ -718,7 +720,55 @@ export function DataProvider({ children }) {
   }, [saveItem]);
   const deleteProject = useCallback((p) => deleteItem('projects', p, setProjects), [deleteItem]);
 
+  // Self-service participation: add (include) or remove the signed-in member in
+  // one list field — a project's assignedMembers (Join) or an event's going
+  // (RSVP). Written with arrayUnion/arrayRemove, so two people joining at once
+  // can't overwrite each other, and exactly the shape firestore.rules allow a
+  // non-party (isSelfJoin / isSelfRsvp). Optimistic; rolled back on failure.
+  // Resolves true when the change landed.
+  const setSelfIn = useCallback(async (colName, item, field, include, localSetter) => {
+    const uid = currentUser?.uid || currentUser?.id;
+    if (!uid || !item?.id) return false;
+    const toggled = (list) => {
+      const rest = (Array.isArray(list) ? list : []).filter((x) => x !== uid);
+      return include ? [...rest, uid] : rest;
+    };
+    if (!isFirebaseConfigured || !db) {
+      saveItem(colName, { ...item, [field]: toggled(item[field]) }, localSetter, { silent: true });
+      return true;
+    }
+    localSetter((prev) => prev.map((i) => (i.id === item.id ? { ...i, [field]: toggled(i[field]) } : i)));
+    try {
+      await updateDoc(doc(db, colName, String(item.id)), { [field]: include ? arrayUnion(uid) : arrayRemove(uid) });
+      return true;
+    } catch (err) {
+      console.warn(`setSelfIn failed (${colName}.${field}):`, err);
+      localSetter((prev) => prev.map((i) => (i.id === item.id ? { ...i, [field]: item[field] } : i)));
+      notify(
+        err?.code === 'permission-denied'
+          ? "That's no longer open — it may have just been closed or changed."
+          : 'Could not save. Please check your connection and try again.',
+        'error',
+      );
+      return false;
+    }
+  }, [currentUser?.uid, currentUser?.id, notify, saveItem]);
+
+  // Join a running project. Its people (lead + assignees) get a Telegram note.
+  const joinProject = useCallback(async (p) => {
+    const ok = await setSelfIn('projects', p, 'assignedMembers', true, setProjects);
+    if (ok && isFirebaseConfigured) {
+      const notice = buildJoinNotice(p, currentUser?.name || 'A member');
+      notifyTelegram({ ...notice, context: { col: 'projects', id: String(p.id) } });
+    }
+    return ok;
+  }, [setSelfIn, currentUser?.name]);
+  const leaveProject = useCallback((p) => setSelfIn('projects', p, 'assignedMembers', false, setProjects), [setSelfIn]);
+
   const saveEvent = useCallback((e, opts) => saveItem('events', e, setEvents, opts), [saveItem]);
+  // "I'm going" toggle (event.going). No Telegram notice — an RSVP is a count,
+  // not news; organizers see it on the event.
+  const setGoing = useCallback((e, going) => setSelfIn('events', e, 'going', going, setEvents), [setSelfIn]);
   const deleteEvent = useCallback((e) => deleteItem('events', e, setEvents), [deleteItem]);
 
   const saveAnnouncement = useCallback((a, opts) => saveItem('announcements', a, setAnnouncements, opts), [saveItem]);
@@ -896,21 +946,36 @@ export function DataProvider({ children }) {
     }, (err) => { console.warn('auditLog subscription failed:', err.message); callback([]); });
   }, []);
 
+  // Bulk version of saveItem for cascades (renaming a department / event type
+  // relabels every member / event using it). Same field-level patches as
+  // saveItem, relative to the live items — a whole-document batch.set here
+  // would wipe anything written meanwhile on any of those docs (RSVPs on an
+  // event, a member's Telegram link).
   const batchUpdateItems = useCallback(async (colName, itemsToUpdate, localSetter) => {
     if (!itemsToUpdate || itemsToUpdate.length === 0) return;
     if (isFirebaseConfigured && db) {
+      const liveList = liveRef.current[colName] || [];
+      const writes = itemsToUpdate
+        .map((item) => {
+          const live = liveList.find((i) => i && i.id === item.id);
+          return live ? { item, live, patch: computeSavePatch(live, item) } : null;
+        })
+        .filter((w) => w && !isEmptyPatch(w.patch));
+      if (writes.length === 0) return;
+      const byId = new Map(writes.map((w) => [w.item.id, applyPatch(w.live, w.patch)]));
+      localSetter((prev) => prev.map((i) => byId.get(i.id) || i));
       try {
         const batch = writeBatch(db);
-        itemsToUpdate.forEach((item) => {
-          batch.set(doc(db, colName, String(item.id)), item);
+        writes.forEach(({ item, patch }) => {
+          batch.update(doc(db, colName, String(item.id)), ...toUpdateArgs(patch, { FieldPath, deleteField }));
         });
         await batch.commit();
       } catch (err) {
         console.error(`Error batch updating ${colName}:`, err);
-        localSetter((prev) => {
-          const map = new Map(itemsToUpdate.map((i) => [i.id, i]));
-          return prev.map((i) => map.get(i.id) || i);
-        });
+        // The batch is atomic: nothing was written, so restore the live copies.
+        const liveById = new Map(writes.map((w) => [w.item.id, w.live]));
+        localSetter((prev) => prev.map((i) => liveById.get(i.id) || i));
+        notify('Could not update the related items. Please try again.', 'error');
       }
     } else {
       localSetter((prev) => {
@@ -920,7 +985,7 @@ export function DataProvider({ children }) {
         return updated;
       });
     }
-  }, []);
+  }, [notify]);
 
   const batchUpdateMembers = useCallback((items) => batchUpdateItems('members', items, setMembers), [batchUpdateItems]);
   const batchUpdateEvents = useCallback((items) => batchUpdateItems('events', items, setEvents), [batchUpdateItems]);
@@ -958,6 +1023,9 @@ export function DataProvider({ children }) {
     promoteToAdmin,
     saveProject,
     deleteProject,
+    joinProject,
+    leaveProject,
+    setGoing,
     saveEvent,
     deleteEvent,
     saveAnnouncement,
@@ -1006,7 +1074,7 @@ export function DataProvider({ children }) {
     members, publicDirectory, projects, events, announcements, departments, eventTypes,
     applications, suggestions, meetings, settings, dataReady, error,
     currentUser, authLoading,
-    saveMember, deleteMember, archiveMember, restoreMember, promoteToAdmin, saveProject, deleteProject, saveEvent, deleteEvent,
+    saveMember, deleteMember, archiveMember, restoreMember, promoteToAdmin, saveProject, deleteProject, joinProject, leaveProject, saveEvent, deleteEvent, setGoing,
     saveAnnouncement, deleteAnnouncement, saveDepartment, deleteDepartment,
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
@@ -1118,6 +1186,9 @@ export function DataProvider({ children }) {
  * @property {(items: Member[]) => void} batchUpdateMembers
  * @property {(p: Project, opts?: SaveOptions) => void} saveProject
  * @property {(p: Project) => void} deleteProject
+ * @property {(p: Project) => Promise<boolean>} joinProject  Add the signed-in member to a running project.
+ * @property {(p: Project) => Promise<boolean>} leaveProject Remove the signed-in member from a project.
+ * @property {(e: EventItem, going: boolean) => Promise<boolean>} setGoing  RSVP the signed-in member to an event.
  * @property {(e: EventItem, opts?: SaveOptions) => void} saveEvent
  * @property {(e: EventItem) => void} deleteEvent
  * @property {(items: EventItem[]) => void} batchUpdateEvents

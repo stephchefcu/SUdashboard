@@ -40,8 +40,8 @@ const priorityStyles = {
 export default function ProjectDetail() {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const { projects = [], members = [], currentUser, saveProject, subscribeTasks, saveTask, deleteTask } = useData();
-  const { confirm } = useNotify();
+  const { projects = [], members = [], currentUser, saveProject, subscribeTasks, saveTask, deleteTask, leaveProject } = useData();
+  const { confirm, notify } = useNotify();
 
   const project = useMemo(() => projects.find((p) => String(p.id) === String(projectId)), [projects, projectId]);
 
@@ -275,6 +275,18 @@ export default function ProjectDetail() {
                   style={{ fontSize: '0.72rem', fontWeight: 700, padding: '5px 12px', borderRadius: '20px', border: '1px solid var(--accent-start)', background: project.report ? 'var(--accent-start)' : 'rgba(156,27,47,0.06)', color: project.report ? '#fff' : 'var(--accent-start)', cursor: 'pointer' }}
                 >
                   {project.report ? `Report ✓ (${project.report.satisfaction || 0}/10)` : '+ Completion Report'}
+                </button>
+              )}
+              {/* Leave: for a member on the team who didn't create it (e.g. joined by mistake). */}
+              {(project.assignedMembers || []).includes(currentUser?.uid || currentUser?.id) && project.createdBy !== (currentUser?.uid || currentUser?.id) && (
+                <button
+                  onClick={async () => {
+                    const ok = await confirm({ title: 'Leave this project?', message: `You'll be removed from “${project.title}”. You can join again any time while it's running.`, confirmText: 'Leave' });
+                    if (ok && await leaveProject(project)) { notify('You left the project.', 'success'); navigate('/app/projects'); }
+                  }}
+                  style={{ fontSize: '0.72rem', fontWeight: 700, padding: '5px 12px', borderRadius: '20px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-secondary)', cursor: 'pointer' }}
+                >
+                  Leave project
                 </button>
               )}
             </div>
