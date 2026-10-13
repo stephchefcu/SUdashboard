@@ -35,6 +35,14 @@ describe('summarizeActivity', () => {
     expect(rows.find((r) => r.uid === 'onetime').neverReturned).toBe(true);
     expect(rows.find((r) => r.uid === 'lapsed').neverReturned).toBe(false);
   });
+  it('does not flag a brand-new account as "never came back" before it is a week old', () => {
+    const fresh = summarizeActivity(
+      [{ uid: 'new', creationTime: iso(2), lastSignInTime: iso(2), claims: { approved: true } }],
+      new Map([['new', { name: 'New' }]]), NOW,
+    );
+    expect(fresh.rows[0].neverReturned).toBe(false);
+    expect(fresh.totals.neverReturned).toBe(0);
+  });
   it('totals', () => {
     expect(totals).toEqual({ members: 4, active7: 2, active30: 2, neverReturned: 1, telegramLinked: 2 });
   });

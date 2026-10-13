@@ -170,3 +170,14 @@ export function buildJoinNotice(project = {}, memberName = 'Someone') {
     recipientIds: Array.from(new Set(ids)),
   };
 }
+
+/**
+ * A friendly "we miss you" nudge an admin can send from Analytics → Member
+ * activity to a member who hasn't opened the dashboard in a while.
+ */
+export function buildNudgeText(name = '') {
+  const first = String(name || '').trim().split(/\s+/)[0];
+  return `👋 Hi${first ? ` <b>${escTg(first)}</b>` : ''}! It's been a while since you opened the SU dashboard.\n`
+    + `There are events coming up and projects looking for people — and you can now join a project or say "I'm going" in one tap.`
+    + `\n\n🔗 <b>Open in dashboard</b>\n${SU_SITE_URL}/app`;
+}

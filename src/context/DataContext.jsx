@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
-import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn } from '../firebase/telegram';
+import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge } from '../firebase/telegram';
 import { useNotify } from './NotificationContext';
 import {
   collection,
@@ -24,7 +24,7 @@ import {
 import { defaultMeetings } from '../data/meetingsData';
 import { defaultTasksByProject } from '../data/tasksData';
 import { generateId } from '../utils/helpers';
-import { buildTelegramNotice, buildJoinNotice } from '../utils/telegramMessage';
+import { buildTelegramNotice, buildJoinNotice, buildNudgeText } from '../utils/telegramMessage';
 import { findOwnMember } from '../utils/permissions';
 import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateArgs } from '../utils/savePatch';
 
@@ -194,6 +194,10 @@ export function DataProvider({ children }) {
   const connectTelegram = useCallback(() => connectTelegramFn(), []);
   // Admin-only: a link an admin can hand to a member who never signs in.
   const adminTelegramLink = useCallback((targetUid) => adminTelegramLinkFn(targetUid), []);
+  // Admin-only: Analytics → Member activity (see the memberActivity function).
+  const getMemberActivity = useCallback(() => fetchMemberActivity(), []);
+  // Admin-only: send one member the "we miss you" Telegram nudge; resolves to messages sent.
+  const nudgeMember = useCallback((uid, name) => sendTelegramNudge(uid, buildNudgeText(name)), []);
 
   const register = useCallback(async (emailOrData, passwordArg, nameArg, additionalData = {}) => {
     let email, password, name, data;
@@ -1074,6 +1078,8 @@ export function DataProvider({ children }) {
     joinProject,
     leaveProject,
     setGoing,
+    getMemberActivity,
+    nudgeMember,
     saveEvent,
     deleteEvent,
     saveAnnouncement,
@@ -1124,7 +1130,7 @@ export function DataProvider({ children }) {
     members, publicDirectory, projects, events, announcements, departments, eventTypes,
     applications, suggestions, meetings, settings, dataReady, error,
     currentUser, authLoading,
-    saveMember, deleteMember, archiveMember, restoreMember, promoteToAdmin, saveProject, deleteProject, joinProject, leaveProject, saveEvent, deleteEvent, setGoing,
+    saveMember, deleteMember, archiveMember, restoreMember, promoteToAdmin, saveProject, deleteProject, joinProject, leaveProject, saveEvent, deleteEvent, setGoing, getMemberActivity, nudgeMember,
     saveAnnouncement, deleteAnnouncement, saveDepartment, deleteDepartment,
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
@@ -1239,6 +1245,8 @@ export function DataProvider({ children }) {
  * @property {(p: Project) => Promise<boolean>} joinProject  Add the signed-in member to a running project.
  * @property {(p: Project) => Promise<boolean>} leaveProject Remove the signed-in member from a project.
  * @property {(e: EventItem, going: boolean) => Promise<boolean>} setGoing  RSVP the signed-in member to an event.
+ * @property {() => Promise<{generatedAt: number, totals: Object, rows: Object[]}>} getMemberActivity  Admin-only member activity.
+ * @property {(uid: string, name: string) => Promise<number>} nudgeMember  Admin-only Telegram nudge; resolves to messages sent.
  * @property {(e: EventItem, opts?: SaveOptions) => void} saveEvent
  * @property {(e: EventItem) => void} deleteEvent
  * @property {(items: EventItem[]) => void} batchUpdateEvents

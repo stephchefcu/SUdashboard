@@ -52,3 +52,27 @@ export function notifyTelegram(payload) {
     console.debug('notifyTelegram error:', err);
   }
 }
+
+/**
+ * Admin-only: send one member the "we miss you" nudge on Telegram. Unlike the
+ * fire-and-forget notifyTelegram(), this waits for the result so the admin
+ * sees whether it was delivered. Resolves to the number of messages sent (0 =
+ * not delivered, e.g. Telegram no longer linked).
+ */
+export async function sendTelegramNudge(uid, text) {
+  if (!isFirebaseConfigured || !functions) throw new Error('Firebase is not configured.');
+  const fn = httpsCallable(functions, 'notifyTelegram');
+  const { data } = await fn({ text, recipientIds: [String(uid)] });
+  return data?.sent || 0;
+}
+
+/**
+ * Admin-only: member activity for Analytics (see the memberActivity Cloud
+ * Function) — { generatedAt, totals, rows }.
+ */
+export async function fetchMemberActivity() {
+  if (!isFirebaseConfigured || !functions) throw new Error('Firebase is not configured.');
+  const fn = httpsCallable(functions, 'memberActivity');
+  const { data } = await fn({});
+  return data;
+}

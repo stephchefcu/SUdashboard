@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTelegramNotice, buildJoinNotice, escTg, dashboardFooter, SU_SITE_URL } from './telegramMessage';
+import { buildTelegramNotice, buildJoinNotice, buildNudgeText, escTg, dashboardFooter, SU_SITE_URL } from './telegramMessage';
 
 describe('escTg', () => {
   it('escapes the three parse-mode-breaking characters', () => {
@@ -150,5 +150,17 @@ describe('buildJoinNotice', () => {
     const n = buildJoinNotice({ assignedMembers: ['a', 'b'], createdBy: 'a', proposedBy: 'c' }, 'Mia');
     expect(n.recipientIds).toEqual(['a', 'b', 'c']);
     expect(n.audience).toBeUndefined();
+  });
+});
+
+describe('buildNudgeText', () => {
+  it('greets by first name (escaped) and links to the dashboard', () => {
+    const t = buildNudgeText('Mia <Rahimova>');
+    expect(t).toContain('Hi <b>Mia</b>!');
+    expect(t).toContain(`${SU_SITE_URL}/app`);
+    expect(buildNudgeText('<b>x').split('\n')[0]).toContain('&lt;b&gt;x');
+  });
+  it('works without a name', () => {
+    expect(buildNudgeText('')).toMatch(/^👋 Hi! /);
   });
 });

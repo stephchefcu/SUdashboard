@@ -5,6 +5,7 @@ import {
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 import PageHeader from '../components/PageHeader';
+import MemberActivityPanel from '../components/MemberActivityPanel';
 
 const ACCENT = 'var(--accent-start)';
 
@@ -246,6 +247,11 @@ export default function Analytics() {
           </div>
         )}
       </Panel>
+
+      {/* Who uses the dashboard, and a way to bring people back */}
+      <div style={{ marginTop: '20px' }}>
+        <MemberActivityPanel />
+      </div>
 
       {/* Recent admin activity (audit trail) */}
       <div style={{ marginTop: '20px' }}>

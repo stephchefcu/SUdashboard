@@ -11,6 +11,7 @@ const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration } = r
 const { isLiveItem } = require("./scheduling");
 const tgActions = require("./telegramActions");
 const { sendTaskReminders } = require("./taskReminders");
+const { summarizeActivity } = require("./activity");
 
 // A member with status 'archived' is a FORMER member: no notifications, no
 // directory listing. (Access itself is revoked via claims in archiveMember.)
@@ -1015,6 +1016,42 @@ async function handleTaskDonePress(db, cq, parsed, member, answer) {
     await tgCall("editMessageReplyMarkup", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
   }
 }
+
+/**
+ * Member activity for admins (Analytics → Member activity): who actually uses
+ * the dashboard, who never came back after signing up, who has Telegram linked.
+ * "Last active" is Auth's lastRefreshTime, which only the Admin SDK can read —
+ * hence a callable. Read-only; returns names, departments, dates and a linked
+ * flag — no emails or phone numbers. Same summary as scripts/activityReport.js.
+ */
+exports.memberActivity = onCall(async (request) => {
+  await requireAdmin(request, "Only administrators can view member activity.");
+  const users = [];
+  let pageToken;
+  do {
+    const page = await admin.auth().listUsers(1000, pageToken);
+    page.users.forEach((u) => users.push({
+      uid: u.uid,
+      creationTime: u.metadata.creationTime,
+      lastSignInTime: u.metadata.lastSignInTime,
+      lastRefreshTime: u.metadata.lastRefreshTime,
+      disabled: u.disabled,
+      claims: u.customClaims || {},
+    }));
+    pageToken = page.pageToken;
+  } while (pageToken);
+  const snap = await admin.firestore().collection("members").get();
+  const members = new Map(snap.docs.map((d) => [d.id, d.data()]));
+  const { rows, totals } = summarizeActivity(users, members, Date.now());
+  return {
+    generatedAt: Date.now(),
+    totals,
+    rows: rows.map((r) => ({
+      uid: r.uid, name: r.name, department: r.department, lastActive: r.lastActive,
+      daysSinceActive: r.daysSinceActive, neverReturned: r.neverReturned, telegram: r.telegram,
+    })),
+  };
+});
 
 /**
  * Telegram webhook. Handles /start <code> (link), /stop (unsubscribe), plain

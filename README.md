@@ -125,7 +125,8 @@ npm run test:rules # Firestore security-rules tests via the emulator (needs JDK 
 
 ## Cloud Functions (`functions/`)
 
-- **Auth/admin:** `approveMember`, `rejectApplication`, `promoteToAdmin`, `changeMemberEmail`
+- **Auth/admin:** `approveMember`, `rejectApplication`, `promoteToAdmin`, `changeMemberEmail`,
+  `memberActivity` (Analytics → Member activity: last active, never came back, Telegram linked)
 - **Member lifecycle:** `archiveMember` / `restoreMember` (reversible offboarding —
   archiving also revokes claims and disables the Auth account), `deleteMember`
   (permanent; revokes access *before* deleting the doc). Member docs are **not**
