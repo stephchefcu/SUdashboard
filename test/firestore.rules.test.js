@@ -491,3 +491,38 @@ describe('deny-by-default', () => {
     await assertFails(setDoc(doc(admin(), 'secrets/x'), { a: 1 }));
   });
 });
+
+describe('usage (website analytics counters)', () => {
+  const day = { uid: 'u1', date: '2026-10-30', seconds: 60, views: 2, sessions: 1, pages: { projects: { seconds: 60, views: 2 } }, hours: { '09': 60 }, devices: { mobile: 60 } };
+  beforeEach(async () => {
+    await seed('members/u1', { id: 'u1', name: 'U1', status: 'active' });
+    await seed('members/gone', { id: 'gone', name: 'Gone', status: 'archived' });
+  });
+
+  it('a member can create and add to their own day', async () => {
+    await assertSucceeds(setDoc(doc(approved('u1'), 'usage/u1_2026-10-30'), day, { merge: true }));
+    await assertSucceeds(setDoc(doc(approved('u1'), 'usage/u1_2026-10-30'), { uid: 'u1', date: '2026-10-30', seconds: 120 }, { merge: true }));
+  });
+  it("cannot write someone else's usage, or a doc id that doesn't match its date", async () => {
+    await assertFails(setDoc(doc(approved('u2'), 'usage/u1_2026-10-30'), day));
+    await assertFails(setDoc(doc(approved('u2'), 'usage/u2_2026-10-30'), day)); // uid field is u1
+    await assertFails(setDoc(doc(approved('u1'), 'usage/u1_2026-10-31'), day));
+    await assertFails(setDoc(doc(approved('u1'), 'usage/u1_x'), { ...day, date: 'x' }));
+  });
+  it('the shape is fixed and bounded', async () => {
+    await assertFails(setDoc(doc(approved('u1'), 'usage/u1_2026-10-30'), { ...day, note: 'storage' }));
+    await assertFails(setDoc(doc(approved('u1'), 'usage/u1_2026-10-30'), { ...day, seconds: 999999 }));
+    await assertFails(setDoc(doc(approved('u1'), 'usage/u1_2026-10-30'), { ...day, seconds: '60' }));
+    await assertFails(setDoc(doc(approved('u1'), 'usage/u1_2026-10-30'), { ...day, devices: { fridge: 1 } }));
+  });
+  it('unapproved and archived accounts cannot write', async () => {
+    await assertFails(setDoc(doc(unapproved('u1'), 'usage/u1_2026-10-30'), day));
+    await assertFails(setDoc(doc(approved('gone'), 'usage/gone_2026-10-30'), { ...day, uid: 'gone' }));
+  });
+  it('only admins read it; nobody deletes it', async () => {
+    await seed('usage/u1_2026-10-30', day);
+    await assertFails(getDoc(doc(approved('u1'), 'usage/u1_2026-10-30')));
+    await assertSucceeds(getDoc(doc(admin(), 'usage/u1_2026-10-30')));
+    await assertFails(deleteDoc(doc(admin(), 'usage/u1_2026-10-30')));
+  });
+});

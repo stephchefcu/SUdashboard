@@ -1,8 +1,9 @@
 import { useState, useEffect, useLayoutEffect, useMemo, lazy, Suspense } from 'react';
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { LuBell, LuMenu } from 'react-icons/lu';
 import { getInitials, clickable } from '../utils/helpers';
 import Sidebar from '../components/Sidebar';
+import useUsageTracking from '../hooks/useUsageTracking';
 import GlobalSearch from '../components/GlobalSearch';
 import WelcomeOverlay, { takeWelcomeSlot } from '../components/WelcomeOverlay';
 import { useData } from '../context/DataContext';
@@ -25,9 +26,12 @@ const Settings = lazy(() => import('./Settings'));
 const Analytics = lazy(() => import('./Analytics'));
 
 export default function AdminPortal() {
-  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], events = [], currentUser, authLoading, dataReady, logout, subscribeNotificationState, saveNotificationState } = useData();
+  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], events = [], currentUser, authLoading, dataReady, logout, subscribeNotificationState, saveNotificationState, recordUsage } = useData();
   const notifUid = currentUser?.id;
   const navigate = useNavigate();
+  const location = useLocation();
+  // Website usage for Analytics (time spent, pages, devices) — see utils/usage.js.
+  useUsageTracking(currentUser?.id, location.pathname, recordUsage);
 
   // Notification States
   const [showNotifications, setShowNotifications] = useState(false);

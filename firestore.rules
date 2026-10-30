@@ -234,6 +234,30 @@ service cloud.firestore {
       allow read, write: if isApproved() && isOwner(uid);
     }
 
+    // Website usage (Analytics → Website usage). Each member adds to their own
+    // one-doc-per-day counter, usage/{uid}_{YYYY-MM-DD}, by increments from the
+    // app (src/utils/usage.js). Only admins read it. The id must be the caller's
+    // own uid + the doc's date, so nobody can write (or inflate) someone else's
+    // usage; the shape is fixed and bounded so the doc can't be used as storage.
+    // Approved-only, like every other write, so an archived member's lingering
+    // token adds nothing. Never client-deleted.
+    match /usage/{docId} {
+      allow read: if isAdmin();
+      allow create, update: if isApproved()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && docId == request.auth.uid + '_' + request.resource.data.date
+        && request.resource.data.keys().hasOnly(['uid', 'date', 'seconds', 'views', 'sessions', 'pages', 'hours', 'devices', 'lastAt'])
+        && request.resource.data.get('seconds', 0) is int && request.resource.data.get('seconds', 0) <= 172800
+        && request.resource.data.get('views', 0) is int && request.resource.data.get('views', 0) <= 100000
+        && request.resource.data.get('sessions', 0) is int && request.resource.data.get('sessions', 0) <= 10000
+        && request.resource.data.get('pages', {}) is map && request.resource.data.get('pages', {}).size() <= 20
+        && request.resource.data.get('hours', {}) is map && request.resource.data.get('hours', {}).size() <= 24
+        && request.resource.data.get('devices', {}) is map && request.resource.data.get('devices', {}).keys().hasOnly(['mobile', 'desktop']);
+      allow delete: if false;
+    }
+
     // Append-only admin audit trail (approvals, rejections, promotions, email
     // changes). Written ONLY by Cloud Functions via the Admin SDK (which bypasses
     // rules); admins may read it, and no client may write or delete an entry.

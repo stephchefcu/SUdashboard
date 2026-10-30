@@ -33,7 +33,7 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
 - **Announcements** — with per-member read receipts.
 - **Applications** — admin review queue for new registrations.
 - **Suggestions** — member feedback (members see their own; admins see all).
-- **Analytics & Settings** — admin-only.
+- **Analytics & Settings** — admin-only. Analytics shows **website usage** (active members per day, time spent, time by page, busiest hours, phone vs computer, departments, most active members), Member activity with Telegram nudges, and the admin audit trail. Usage is measured first-party (`src/utils/usage.js` → `usage/{uid}_{date}`, no Google Analytics, no cookies): only time with the tab visible and touched in the last 2 minutes counts.
 - **Proposals** — any member can *propose* a project/event/meeting/announcement; it stays
   `proposed` until a manager (their `reportsTo`) or an admin approves it.
 - **Telegram-first** — new events are announced to every linked member once, and the

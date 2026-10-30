@@ -26,6 +26,9 @@
   --accent-start: #9c1b2f;
   --accent-mid: #b81d33;
   --accent-end: #ef4444;
+  /* Second categorical chart colour (the first is --accent-start). Checked
+     for colour-blind separation against the accent on both themes' cards. */
+  --chart-2: #2563eb;
   --gradient-primary: #9c1b2f;
   --gradient-subtle: #f8fafc;
   --gradient-card: #ffffff;
@@ -123,6 +126,7 @@
   --accent-start: #cf2740;
   --accent-mid: #e23b52;
   --accent-end: #f76d7d;
+  --chart-2: #3b82f6;
   --gradient-primary: #c1223a;
   --gradient-subtle: #1c2740;
   --gradient-card: #141c2c;

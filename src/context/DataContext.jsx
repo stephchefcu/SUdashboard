@@ -20,6 +20,9 @@ import {
   where,
   orderBy,
   limit,
+  getDocs,
+  increment,
+  serverTimestamp,
 } from 'firebase/firestore';
 import { defaultMeetings } from '../data/meetingsData';
 import { defaultTasksByProject } from '../data/tasksData';
@@ -27,6 +30,7 @@ import { generateId, isArchivedMember } from '../utils/helpers';
 import { buildTelegramNotice, buildJoinNotice, buildNudgeText } from '../utils/telegramMessage';
 import { findOwnMember } from '../utils/permissions';
 import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateArgs } from '../utils/savePatch';
+import { toUsageWrite } from '../utils/usage';
 
 const DataContext = createContext();
 
@@ -962,6 +966,27 @@ export function DataProvider({ children }) {
     }
   }, []);
 
+  // Website usage (see utils/usage.js): add one day's batch to the member's own
+  // usage/{uid}_{date} doc. Increments, so several tabs/devices add up. Cloud
+  // mode only — local mode has nobody to measure. Best-effort: a failed write
+  // just loses a few minutes of stats, never bothers the member.
+  const recordUsage = useCallback(async (uid, date, day) => {
+    if (!uid || !isFirebaseConfigured || !db) return;
+    try {
+      await setDoc(doc(db, 'usage', `${uid}_${date}`), { ...toUsageWrite(String(uid), date, day, increment), lastAt: serverTimestamp() }, { merge: true });
+    } catch (err) {
+      console.warn('recordUsage failed:', err.message);
+    }
+  }, []);
+
+  // Admin-only: every usage doc from `fromDate` (YYYY-MM-DD) on. One read per
+  // member per active day, fetched once per view (not a live listener).
+  const fetchUsage = useCallback(async (fromDate) => {
+    if (!isFirebaseConfigured || !db) return [];
+    const snap = await getDocs(query(collection(db, 'usage'), where('date', '>=', fromDate)));
+    return snap.docs.map((d) => d.data());
+  }, []);
+
   // Admin-only feed of the audit trail (approvals, rejections, promotions, email
   // changes), newest first. Written server-side by Cloud Functions; the rules
   // allow only admins to read it, so non-admin callers get an empty list.
@@ -1115,6 +1140,8 @@ export function DataProvider({ children }) {
     subscribeNotificationState,
     saveNotificationState,
     subscribeAuditLog,
+    recordUsage,
+    fetchUsage,
     subscribeOrphanAlerts,
     subscribeApplicationDecisions,
     batchUpdateMembers,
@@ -1143,7 +1170,7 @@ export function DataProvider({ children }) {
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
     subscribeTasks, saveTask, deleteTask, subscribeMyTasks, markAnnouncementRead, subscribeAnnouncementReads,
-    subscribeNotificationState, saveNotificationState, subscribeAuditLog, subscribeOrphanAlerts, subscribeApplicationDecisions,
+    subscribeNotificationState, saveNotificationState, subscribeAuditLog, recordUsage, fetchUsage, subscribeOrphanAlerts, subscribeApplicationDecisions,
     batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
     checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink,
@@ -1282,6 +1309,8 @@ export function DataProvider({ children }) {
  * @property {(uid: string, cb: (state: ?{readIds:string[],clearedIds:string[]}) => void) => () => void} subscribeNotificationState
  * @property {(uid: string, data: {readIds?:string[],clearedIds?:string[]}) => Promise<void>} saveNotificationState
  * @property {(cb: (entries: Object[]) => void, max?: number) => () => void} subscribeAuditLog  Admin-only audit trail.
+ * @property {(uid: string, date: string, day: Object) => Promise<void>} recordUsage  Add a day's usage batch to usage/{uid}_{date}.
+ * @property {(fromDate: string) => Promise<Object[]>} fetchUsage  Admin-only: usage docs from a date on.
  * @property {(cb: (entries: Object[]) => void) => () => void} subscribeOrphanAlerts  Admin-only: syncDirectory's orphaned-account audit entries.
  * @property {(cb: (entries: Object[]) => void) => () => void} subscribeApplicationDecisions  Admin-only: member_approved / application_rejected audit entries.
  *
