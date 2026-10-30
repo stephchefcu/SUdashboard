@@ -16,7 +16,7 @@ import {
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 import { findMemberByRef } from '../utils/permissions';
-import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable, safeUrl, socialLink } from '../utils/helpers';
+import { getInitials, formatDate, isArchivedMember, compressImage, getMissingFields, isValidEmail, clickable, safeUrl, socialLink } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
 export default function MemberProfile() {
@@ -315,25 +315,30 @@ export default function MemberProfile() {
     }
   };
 
+  // Archived (former) members are invisible outside Team → Archive: they
+  // don't appear in anyone's reporting line, and can't be picked as a manager
+  // (an archived member can't approve anything).
+  const activeMembers = useMemo(() => members.filter((m) => m && !isArchivedMember(m)), [members]);
+
   const reportsTo = useMemo(() => {
     if (!member || !member.reportsTo) return null;
-    return members.find((m) => m.id === member.reportsTo);
-  }, [members, member]);
+    return activeMembers.find((m) => m.id === member.reportsTo) || null;
+  }, [activeMembers, member]);
 
   const directReports = useMemo(() => {
     if (!member) return [];
-    return members.filter((m) => m.reportsTo === member.id);
-  }, [members, member]);
+    return activeMembers.filter((m) => m.reportsTo === member.id);
+  }, [activeMembers, member]);
 
   const filteredManagers = useMemo(() => {
-    if (!managerSearch.trim()) return members;
+    if (!managerSearch.trim()) return activeMembers;
     const q = managerSearch.toLowerCase();
-    return members.filter(m => 
+    return activeMembers.filter(m => 
       (m.name && m.name.toLowerCase().includes(q)) ||
       (m.role && m.role.toLowerCase().includes(q)) ||
       (m.department && m.department.toLowerCase().includes(q))
     );
-  }, [members, managerSearch]);
+  }, [activeMembers, managerSearch]);
 
   const selectedManager = useMemo(() => {
     if (!editForm.reportsTo) return null;

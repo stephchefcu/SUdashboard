@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay, isValidEmail, getMissingFields, safeUrl, profileCompletion, socialLink, photoFileProblem, MAX_PHOTO_BYTES } from './helpers';
+import { isArchivedMember, getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay, isValidEmail, getMissingFields, safeUrl, profileCompletion, socialLink, photoFileProblem, MAX_PHOTO_BYTES } from './helpers';
 
 describe('safeUrl', () => {
   it('passes through http and https URLs', () => {
@@ -307,5 +307,17 @@ describe('photoFileProblem', () => {
     expect(photoFileProblem(file('application/pdf', 1024))).toMatch(/photo/);
     expect(photoFileProblem(file('image/png', MAX_PHOTO_BYTES + 1))).toMatch(/too large/);
     expect(photoFileProblem(null)).toBeTruthy();
+  });
+});
+
+describe('isArchivedMember', () => {
+  it('matches archived status case-insensitively', () => {
+    expect(isArchivedMember({ status: 'archived' })).toBe(true);
+    expect(isArchivedMember({ status: 'Archived' })).toBe(true);
+  });
+  it('treats missing or other statuses as active', () => {
+    expect(isArchivedMember({ status: 'active' })).toBe(false);
+    expect(isArchivedMember({})).toBe(false);
+    expect(isArchivedMember(null)).toBe(false);
   });
 });

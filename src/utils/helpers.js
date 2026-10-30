@@ -42,6 +42,13 @@ export const toList = (v) => (
 );
 
 /**
+ * Former members are kept with status 'archived' (see Team). They must not
+ * surface anywhere outside the admin Archive view — reporting lines, pickers,
+ * counts — so every member list filters through this.
+ */
+export const isArchivedMember = (m) => (m?.status || '').toLowerCase() === 'archived';
+
+/**
  * Spread onto a non-button element (div/span) that acts as a button so it is
  * keyboard-operable and announced correctly: adds button role, focusability and
  * Enter/Space activation.  <div {...clickable(() => navigate(to))}>…</div>
