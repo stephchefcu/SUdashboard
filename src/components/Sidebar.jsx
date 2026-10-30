@@ -34,7 +34,7 @@ const navItems = [
 export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, onMobileClose }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { applications = [], projects = [], events = [], meetings = [], currentUser } = useData();
+  const { applications = [], projects = [], events = [], meetings = [], currentUser, unreadChats = {} } = useData();
 
   // Sidebar badges surface work that needs attention. Applications counts every
   // pending registration (only admins see that nav item). Projects/Events/Meetings
@@ -46,10 +46,13 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
   const awaitingApproval = (list) =>
     list.filter((i) => i.status === 'proposed' && (isAdmin || i.proposedTo === uid)).length;
 
+  // Plus chats with messages the member hasn't seen (see unreadChats).
+  const unreadIn = (kind) => Object.keys(unreadChats).filter((k) => k.startsWith(`${kind}_`)).length;
+
   const badgeCounts = {
-    '/app/projects': awaitingApproval(projects),
+    '/app/projects': awaitingApproval(projects) + unreadIn('projects'),
     // Schedule: event + meeting proposals together.
-    '/app/events': awaitingApproval(events) + awaitingApproval(meetings),
+    '/app/events': awaitingApproval(events) + awaitingApproval(meetings) + unreadIn('events'),
     '/app/applications': applications.filter((app) => app.status === 'pending').length,
   };
 

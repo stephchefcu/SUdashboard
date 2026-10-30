@@ -1604,6 +1604,9 @@ input, select, textarea {
 }
 
 .view-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 14px;
   border-radius: var(--radius-full);
   font-size: 0.8rem;
@@ -3047,4 +3050,28 @@ input, select, textarea {
   .landing-signin { order: -1; padding: 36px 24px !important; }
   .landing-hero { padding: 32px 24px !important; }
   .landing-hero h1 { font-size: 1.9rem !important; }
+}
+
+/* Chat: the delete button shows on hover / focus with a mouse; always (faintly) on touch. */
+.chat-row .chat-delete { opacity: 0; transition: opacity 0.15s ease; }
+.chat-row:hover .chat-delete,
+.chat-row .chat-delete:focus-visible { opacity: 1; }
+@media (hover: none) {
+  .chat-row .chat-delete { opacity: 0.6; }
+}
+
+/* "New messages" marker on project / event cards with unread chat. */
+.chat-new-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  width: fit-content;
+  margin: 2px 0 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent-start);
+  background: color-mix(in srgb, var(--accent-start) 12%, transparent);
 }

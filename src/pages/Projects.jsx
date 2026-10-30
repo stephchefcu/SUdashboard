@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LuSearch, LuPlus, LuTriangleAlert, LuArchive, LuRotateCcw } from 'react-icons/lu';
 import ProjectCard from '../components/ProjectCard';
+import { chatKey } from '../utils/chat';
 import Modal from '../components/Modal';
 import CompletionReportModal from '../components/CompletionReportModal';
 import { useData } from '../context/DataContext';
@@ -12,7 +13,7 @@ import PageHeader from '../components/PageHeader';
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
 
 export default function Projects() {
-  const { members, activeMembers = [], projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, joinProject, currentUser } = useData();
+  const { members, activeMembers = [], projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, joinProject, currentUser, unreadChats = {} } = useData();
   const { notify } = useNotify();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -327,7 +328,9 @@ export default function Projects() {
               onDeny={proposed && canApprove ? handleDenyProposal : undefined}
               onReport={isFinished && canManage ? setReportProject : undefined}
               onJoin={canJoin ? handleJoin : undefined}
-              onClick={canOpen ? () => navigate(`/app/projects/${project.id}`) : undefined}
+              // New chat messages: open straight on the Chat tab.
+              unreadChat={canOpen && !!unreadChats[chatKey('projects', project.id)]}
+              onClick={canOpen ? () => navigate(`/app/projects/${project.id}${unreadChats[chatKey('projects', project.id)] ? '?tab=chat' : ''}`) : undefined}
               locked={!canOpen}
             />
             );

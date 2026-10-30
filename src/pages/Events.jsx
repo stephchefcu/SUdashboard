@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { LuPlus, LuPencil, LuTrash2, LuTriangleAlert } from 'react-icons/lu';
 import Calendar from '../components/Calendar';
 import EventCard from '../components/EventCard';
@@ -8,6 +9,8 @@ import { useData } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
 import { canApproveProposal } from '../utils/permissions';
 import PageHeader from '../components/PageHeader';
+import ChatPanel from '../components/ChatPanel';
+import { chatKey } from '../utils/chat';
 
 // A single label/value row in the event details modal. Renders nothing when the
 // value is empty, so the grid only shows what the event actually has.
@@ -39,7 +42,8 @@ export default function Events() {
     saveEventType,
     deleteEventType,
     setGoing,
-    currentUser
+    currentUser,
+    unreadChats = {},
   } = useData();
 
   const [view, setView] = useState('calendar'); // 'calendar' | 'list'
@@ -51,6 +55,27 @@ export default function Events() {
   const [filterBranch, setFilterBranch] = useState('All'); // 'All' | a branch name
   const [selectedDate, setSelectedDate] = useState(null);
   const [detailEvent, setDetailEvent] = useState(null); // event shown in the details modal
+  // The open event as it is NOW (e.g. after tapping "I'm going" inside it).
+  const liveDetail = detailEvent ? ((events || []).find((e) => e && e.id === detailEvent.id) || detailEvent) : null;
+  // /app/events?chat=<id> (Telegram's "Open chat") opens that event at its chat.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const chatParam = searchParams.get('chat');
+  const [focusChat, setFocusChat] = useState(false);
+  const chatRef = useRef(null);
+  useEffect(() => {
+    if (!chatParam) return;
+    const ev = (events || []).find((e) => e && String(e.id) === chatParam);
+    if (!ev) return;
+    setDetailEvent(ev);
+    setFocusChat(true);
+    setSearchParams({}, { replace: true });
+  }, [chatParam, events, setSearchParams]);
+  useEffect(() => {
+    if (detailEvent && focusChat && chatRef.current) {
+      chatRef.current.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      setFocusChat(false);
+    }
+  }, [detailEvent, focusChat]);
   const [reportEvent, setReportEvent] = useState(null); // finished event whose (optional) report is being filled
 
   // Event Modal & Form State
@@ -318,6 +343,7 @@ export default function Events() {
     // "I'm going": anyone, on an event that's on and not in the past.
     isGoing: Array.isArray(event.going) && event.going.includes(myUid),
     onToggleGoing: canRsvp(event) ? handleToggleGoing : undefined,
+    unreadChat: !!unreadChats[chatKey('events', event.id)],
   });
 
   const handleEventReportSubmit = (report) => {
@@ -697,6 +723,19 @@ export default function Events() {
                 </div>
               </div>
             )}
+
+            <div ref={chatRef} style={{ marginBottom: '16px', scrollMarginTop: '12px' }}>
+              <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>
+                Event chat
+              </div>
+              <ChatPanel
+                kind="events"
+                item={liveDetail}
+                height={300}
+                notMemberHint="The chat is for the organisers and everyone going."
+                notMemberAction={canRsvp(liveDetail) ? { label: "✅ I'm going — join the chat", onClick: () => handleToggleGoing(liveDetail, true) } : undefined}
+              />
+            </div>
 
             <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
               <button className="btn-secondary" onClick={() => setDetailEvent(null)}>Close</button>

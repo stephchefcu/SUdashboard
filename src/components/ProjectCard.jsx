@@ -10,7 +10,7 @@ const priorityColors = {
 
 const MAX_AVATARS = 3;
 
-export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onStatusChange, onApprove, onDeny, onReport, onJoin, onClick, locked = false }) {
+export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onStatusChange, onApprove, onDeny, onReport, onJoin, onClick, locked = false, unreadChat = false }) {
   const isProposed = (project?.status || '').toLowerCase() === 'proposed';
   const isDenied = (project?.status || '').toLowerCase() === 'denied';
   const assigneesList = project.assignedMembers || project.assignees || [];
@@ -90,6 +90,8 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
           {project?.priority || 'medium'}
         </span>
       </div>
+
+      {unreadChat && <span className="chat-new-chip">💬 New messages</span>}
 
       {(isProposed || isDenied) && (
         <div style={{

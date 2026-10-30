@@ -15,7 +15,7 @@ import {
   assertFails,
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, getDoc, deleteDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, getDoc, deleteDoc, arrayUnion, arrayRemove, serverTimestamp, addDoc, collection, getDocs, Timestamp } from 'firebase/firestore';
 
 let testEnv;
 
@@ -524,5 +524,65 @@ describe('usage (website analytics counters)', () => {
     await assertFails(getDoc(doc(approved('u1'), 'usage/u1_2026-10-30')));
     await assertSucceeds(getDoc(doc(admin(), 'usage/u1_2026-10-30')));
     await assertFails(deleteDoc(doc(admin(), 'usage/u1_2026-10-30')));
+  });
+});
+
+describe('chat (project / event messages)', () => {
+  const msg = (author, extra = {}) => ({ author, authorName: author.toUpperCase(), text: 'hello', mentions: [], createdAt: serverTimestamp(), ...extra });
+  beforeEach(async () => {
+    for (const id of ['lead', 'member', 'outsider', 'goer']) await seed(`members/${id}`, { id, name: id, status: 'active' });
+    await seed('members/gone', { id: 'gone', name: 'gone', status: 'archived' });
+    await seed('projects/p1', { title: 'P1', status: 'in-progress', createdBy: 'lead', assignedMembers: ['member', 'gone@x.com'] });
+    await seed('events/e1', { title: 'E1', status: 'upcoming', organizer: 'lead', going: ['goer'] });
+    await seed('projects/p1/messages/m1', { author: 'member', authorName: 'M', text: 'hi', mentions: [], createdAt: Timestamp.now() });
+    await seed('events/e1/messages/m1', { author: 'goer', authorName: 'G', text: 'hi', mentions: [], createdAt: Timestamp.now() });
+  });
+
+  it("the project's people can read and post; an outsider can do neither", async () => {
+    await assertSucceeds(getDocs(collection(approved('member'), 'projects/p1/messages')));
+    await assertSucceeds(getDocs(collection(approved('lead'), 'projects/p1/messages')));
+    await assertSucceeds(addDoc(collection(approved('member'), 'projects/p1/messages'), msg('member')));
+    await assertFails(getDocs(collection(approved('outsider'), 'projects/p1/messages')));
+    await assertFails(addDoc(collection(approved('outsider'), 'projects/p1/messages'), msg('outsider')));
+  });
+  it('event chat: organiser and everyone going; an outsider is refused', async () => {
+    await assertSucceeds(getDocs(collection(approved('goer'), 'events/e1/messages')));
+    await assertSucceeds(addDoc(collection(approved('goer'), 'events/e1/messages'), msg('goer')));
+    await assertSucceeds(addDoc(collection(approved('lead'), 'events/e1/messages'), msg('lead')));
+    await assertFails(getDocs(collection(approved('outsider'), 'events/e1/messages')));
+    // "going" doesn't open a PROJECT chat
+    await seed('projects/p2', { title: 'P2', status: 'todo', going: ['goer'] });
+    await assertFails(getDocs(collection(approved('goer'), 'projects/p2/messages')));
+  });
+  it('admins can read and post anywhere; archived and unapproved accounts cannot', async () => {
+    await assertSucceeds(getDocs(collection(admin(), 'projects/p1/messages')));
+    await assertSucceeds(addDoc(collection(admin(), 'events/e1/messages'), msg('admin')));
+    await assertFails(getDocs(collection(approved('gone'), 'projects/p1/messages')));
+    await assertFails(addDoc(collection(approved('gone'), 'projects/p1/messages'), msg('gone')));
+    await assertFails(getDocs(collection(unapproved('member'), 'projects/p1/messages')));
+  });
+  it('a message is your own, server-stamped, non-empty, bounded and has no extra fields', async () => {
+    const col = () => collection(approved('member'), 'projects/p1/messages');
+    await assertFails(addDoc(col(), msg('lead')));                                  // impersonation
+    await assertFails(addDoc(col(), msg('member', { createdAt: Timestamp.fromMillis(0) }))); // backdated
+    await assertFails(addDoc(col(), msg('member', { text: '' })));                  // empty
+    await assertFails(addDoc(col(), msg('member', { text: 'x'.repeat(2001) })));
+    await assertFails(addDoc(col(), msg('member', { pinned: true })));
+    await assertFails(addDoc(col(), msg('member', { text: '', photo: 'https://evil.example/x.png' })));
+    await assertSucceeds(addDoc(col(), msg('member', { text: '', photo: 'data:image/jpeg;base64,AAAA' })));
+  });
+  it('a message is never edited; the author or an admin may delete it', async () => {
+    await assertFails(updateDoc(doc(approved('member'), 'projects/p1/messages/m1'), { text: 'edited' }));
+    await assertFails(deleteDoc(doc(approved('lead'), 'projects/p1/messages/m1')));
+    await assertSucceeds(deleteDoc(doc(approved('member'), 'projects/p1/messages/m1')));
+    await assertSucceeds(deleteDoc(doc(admin(), 'events/e1/messages/m1')));
+  });
+  it('chatMeta is readable by members and written only by the server', async () => {
+    await seed('chatMeta/projects_p1', { lastAt: Timestamp.now(), lastBy: 'member', count: 1 });
+    await assertSucceeds(getDoc(doc(approved('outsider'), 'chatMeta/projects_p1')));
+    await assertFails(setDoc(doc(approved('member'), 'chatMeta/projects_p1'), { lastAt: Timestamp.now() }));
+    await assertFails(getDoc(doc(unapproved('x'), 'chatMeta/projects_p1')));
+    // who was notified when: server-only
+    await assertFails(getDoc(doc(admin(), 'chatNotify/projects_p1')));
   });
 });

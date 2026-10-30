@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
-import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge } from '../firebase/telegram';
+import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage } from '../firebase/telegram';
 import { useNotify } from './NotificationContext';
 import {
   collection,
@@ -23,6 +23,8 @@ import {
   getDocs,
   increment,
   serverTimestamp,
+  addDoc,
+  limitToLast,
 } from 'firebase/firestore';
 import { defaultMeetings } from '../data/meetingsData';
 import { defaultTasksByProject } from '../data/tasksData';
@@ -31,6 +33,7 @@ import { buildTelegramNotice, buildJoinNotice, buildNudgeText } from '../utils/t
 import { findOwnMember } from '../utils/permissions';
 import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateArgs } from '../utils/savePatch';
 import { toUsageWrite } from '../utils/usage';
+import { chatKey, isChatMember, isUnread } from '../utils/chat';
 
 const DataContext = createContext();
 
@@ -857,6 +860,113 @@ export function DataProvider({ children }) {
     }
   }, []);
 
+  /* ---------------- Chat (projects/{id}/messages, events/{id}/messages) ----------------
+     Who can read/post is enforced by canUseChat() in firestore.rules; the UI
+     gates on isChatMember() (utils/chat.js), which mirrors it. Unread badges
+     come from chatMeta/{kind}_{id} (stamped by the onChatMessage function)
+     compared with notificationState/{uid}.chatSeen. Local mode keeps messages
+     in memory only. */
+  const localChat = useRef({ msgs: {}, listeners: {} });
+  const [chatMeta, setChatMeta] = useState({});
+  const [chatSeen, setChatSeen] = useState({});
+
+  const subscribeChat = useCallback((kind, id, callback) => {
+    const key = chatKey(kind, id);
+    if (isFirebaseConfigured && db) {
+      const q = query(collection(db, kind, String(id), 'messages'), orderBy('createdAt', 'asc'), limitToLast(200));
+      return onSnapshot(q, (snap) => {
+        callback(snap.docs.map((d) => {
+          const data = d.data({ serverTimestamps: 'estimate' });
+          return { ...data, id: d.id, createdAt: data.createdAt?.toMillis?.() ?? Date.now(), pending: d.metadata.hasPendingWrites };
+        }));
+      }, (err) => {
+        console.warn(`chat subscription failed for ${key}:`, err.message);
+        callback(null, err);
+      });
+    }
+    const store = localChat.current;
+    (store.listeners[key] ||= new Set()).add(callback);
+    callback(store.msgs[key] || []);
+    return () => store.listeners[key]?.delete(callback);
+  }, []);
+
+  const sendChatMessage = useCallback(async (kind, id, { text = '', photo = '', mentions = [] }) => {
+    if (!currentUser?.id) throw new Error('Sign in to chat.');
+    const message = {
+      author: String(currentUser.id),
+      authorName: String(currentUser.name || currentUser.email || 'Member').slice(0, 100),
+      text: String(text).trim(),
+      photo: photo || '',
+      mentions: Array.isArray(mentions) ? mentions.slice(0, 20) : [],
+    };
+    if (isFirebaseConfigured && db) {
+      const ref = await addDoc(collection(db, kind, String(id), 'messages'), { ...message, createdAt: serverTimestamp() });
+      announceChatMessage(kind, String(id), ref.id);
+      return;
+    }
+    const key = chatKey(kind, id);
+    const store = localChat.current;
+    const now = Date.now();
+    store.msgs[key] = [...(store.msgs[key] || []), { ...message, id: generateId('msg'), createdAt: now }];
+    store.listeners[key]?.forEach((cb) => cb(store.msgs[key]));
+    setChatMeta((m) => ({ ...m, [key]: { lastAt: now, lastBy: message.author, count: store.msgs[key].length } }));
+  }, [currentUser]);
+
+  const deleteChatMessage = useCallback(async (kind, id, msgId) => {
+    if (isFirebaseConfigured && db) {
+      await deleteDoc(doc(db, kind, String(id), 'messages', String(msgId)));
+      return;
+    }
+    const key = chatKey(kind, id);
+    const store = localChat.current;
+    store.msgs[key] = (store.msgs[key] || []).filter((m) => m.id !== msgId);
+    store.listeners[key]?.forEach((cb) => cb(store.msgs[key]));
+  }, []);
+
+  // Unread state: chatMeta (all chats' last-message stamps; no text) and this
+  // member's own seen-times.
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || !authState?.approved || !authState?.uid) return undefined;
+    const unsubMeta = onSnapshot(collection(db, 'chatMeta'), (snap) => {
+      const next = {};
+      snap.docs.forEach((d) => { next[d.id] = d.data(); });
+      setChatMeta(next);
+    }, (err) => console.warn('chatMeta subscription failed:', err.message));
+    const unsubSeen = onSnapshot(doc(db, 'notificationState', String(authState.uid)), (snap) => {
+      setChatSeen((snap.exists() && snap.data().chatSeen) || {});
+    }, (err) => console.warn('chatSeen subscription failed:', err.message));
+    return () => { unsubMeta(); unsubSeen(); };
+  }, [authState?.approved, authState?.uid]);
+
+  const markChatSeen = useCallback((kind, id) => {
+    const uid = currentUser?.id;
+    if (!uid) return;
+    const key = chatKey(kind, id);
+    const now = Date.now();
+    setChatSeen((s) => ({ ...s, [key]: now }));
+    if (isFirebaseConfigured && db) {
+      setDoc(doc(db, 'notificationState', String(uid)), { chatSeen: { [key]: now } }, { merge: true })
+        .catch((err) => console.warn('markChatSeen failed:', err.message));
+    }
+  }, [currentUser?.id]);
+
+  // Chats with something new for this member. Admins can open every chat, but
+  // only chats they're actually part of count here — otherwise every message
+  // anywhere would light up an admin's badges.
+  const unreadChats = useMemo(() => {
+    if (!currentUser?.id) return {};
+    const me = { ...currentUser, isAdmin: false };
+    const out = {};
+    const scan = (kind, list) => (Array.isArray(list) ? list : []).forEach((item) => {
+      if (!item?.id) return;
+      const key = chatKey(kind, item.id);
+      if (chatMeta[key] && isChatMember(kind, item, me) && isUnread(chatMeta[key], chatSeen[key], currentUser.id)) out[key] = true;
+    });
+    scan('projects', projects);
+    scan('events', events);
+    return out;
+  }, [currentUser, projects, events, chatMeta, chatSeen]);
+
   // Task saves are field-level patches too (see saveItem). With opts.base —
   // the task as the caller last saw it (an edit form's copy, or the card being
   // dragged) — only fields that differ from it are written, so a drag or an
@@ -1140,6 +1250,13 @@ export function DataProvider({ children }) {
     subscribeNotificationState,
     saveNotificationState,
     subscribeAuditLog,
+    subscribeChat,
+    sendChatMessage,
+    deleteChatMessage,
+    markChatSeen,
+    chatMeta,
+    chatSeen,
+    unreadChats,
     recordUsage,
     fetchUsage,
     subscribeOrphanAlerts,
@@ -1170,7 +1287,7 @@ export function DataProvider({ children }) {
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
     subscribeTasks, saveTask, deleteTask, subscribeMyTasks, markAnnouncementRead, subscribeAnnouncementReads,
-    subscribeNotificationState, saveNotificationState, subscribeAuditLog, recordUsage, fetchUsage, subscribeOrphanAlerts, subscribeApplicationDecisions,
+    subscribeNotificationState, saveNotificationState, subscribeAuditLog, subscribeChat, sendChatMessage, deleteChatMessage, markChatSeen, chatMeta, chatSeen, unreadChats, recordUsage, fetchUsage, subscribeOrphanAlerts, subscribeApplicationDecisions,
     batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
     checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink,
@@ -1309,6 +1426,11 @@ export function DataProvider({ children }) {
  * @property {(uid: string, cb: (state: ?{readIds:string[],clearedIds:string[]}) => void) => () => void} subscribeNotificationState
  * @property {(uid: string, data: {readIds?:string[],clearedIds?:string[]}) => Promise<void>} saveNotificationState
  * @property {(cb: (entries: Object[]) => void, max?: number) => () => void} subscribeAuditLog  Admin-only audit trail.
+ * @property {(kind: 'projects'|'events', id: string, cb: (msgs: Object[]|null, err?: Error) => void) => () => void} subscribeChat  Live messages of a project/event chat (last 200).
+ * @property {(kind: string, id: string, msg: {text?: string, photo?: string, mentions?: string[]}) => Promise<void>} sendChatMessage
+ * @property {(kind: string, id: string, msgId: string) => Promise<void>} deleteChatMessage  Author or admin (rules).
+ * @property {(kind: string, id: string) => void} markChatSeen
+ * @property {Object<string, true>} unreadChats  chatKey -> true for chats with unseen messages the member is part of.
  * @property {(uid: string, date: string, day: Object) => Promise<void>} recordUsage  Add a day's usage batch to usage/{uid}_{date}.
  * @property {(fromDate: string) => Promise<Object[]>} fetchUsage  Admin-only: usage docs from a date on.
  * @property {(cb: (entries: Object[]) => void) => () => void} subscribeOrphanAlerts  Admin-only: syncDirectory's orphaned-account audit entries.

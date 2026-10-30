@@ -66,5 +66,8 @@ above with `&allowed_updates=["message","callback_query"]` (URL-encoded).
   Tashkent, once) with a "✔️ Done" button; tapping it marks the task done and
   updates the project's progress. Every tap is re-checked on the server (see
   `functions/telegramActions.js`).
+- A new chat message in a project / event notifies the chat's other members
+  with an "💬 Open chat" button — at most once per chat per 10 minutes each, not
+  while they have the chat open, and always for an @mention (`functions/chat.js`).
 - Automatic progress recalculation (task drags) is intentionally silent to avoid
   spam; explicit status changes/edits do notify.

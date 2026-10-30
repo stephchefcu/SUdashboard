@@ -76,3 +76,15 @@ export async function fetchMemberActivity() {
   const { data } = await fn({});
   return data;
 }
+
+/**
+ * Tell the backend a chat message was just sent (chatMessageSent): it stamps
+ * the chat's last-message time for unread badges and sends the Telegram
+ * notifications. Fire-and-forget — the message is already saved; a failure
+ * here only costs the notification.
+ */
+export function announceChatMessage(kind, id, msgId) {
+  if (!isFirebaseConfigured || !functions) return;
+  httpsCallable(functions, 'chatMessageSent')({ kind, id, msgId })
+    .catch((err) => console.warn('chatMessageSent failed:', err?.message || err));
+}

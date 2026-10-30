@@ -30,6 +30,11 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
   archiving, and optional completion reports. Any member can **Join** a running project.
 - **Schedule** — Events, Meetings and a combined Calendar as tabs of one section
   (each keeps its own URL), with attendees, reminders, reports and **"I'm going"** RSVPs.
+- **Chat** — every project and event has its own chat (Tasks | Chat tab on a project;
+  in an event's details). Only its people can read or post — for an event, the
+  organisers and everyone going. @mentions, photos, unread markers on cards and in the
+  sidebar, and a Telegram notification with an "Open chat" button (at most one per chat
+  per 10 minutes each; @mentions always).
 - **Announcements** — with per-member read receipts.
 - **Applications** — admin review queue for new registrations.
 - **Suggestions** — member feedback (members see their own; admins see all).
@@ -133,7 +138,8 @@ npm run test:rules # Firestore security-rules tests via the emulator (needs JDK 
   client-deletable — see [CLAUDE.md](CLAUDE.md).
 - **Telegram:** `telegramLinkCode` (self-service link, 15 min), `adminTelegramLinkCode`
   (admin-only; a single-use 7-day link to hand to a member who never signs in),
-  `telegramWebhook`, `notifyTelegram`, `notifyNewRegistration`
+  `telegramWebhook`, `notifyTelegram`, `notifyNewRegistration`, `chatMessageSent` (stamps a
+  chat's last message for unread badges and sends its Telegram notifications)
 - **Scheduled:** `syncDirectory` (mirror members → public directory, every 5 min),
   `archiveCompletedProjects` (every 15 min), `weeklyDigest` (Mon 08:00 Tashkent),
   `sendReminders` (hourly; 24h-before meeting reminders)

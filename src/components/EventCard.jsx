@@ -11,7 +11,7 @@ const statusMap = {
 
 const MAX_AVATARS = 4;
 
-export default function EventCard({ event, members = [], onEdit, onDelete, onApprove, onDeny, onFinished, onReport, isGoing = false, onToggleGoing, style, onClick }) {
+export default function EventCard({ event, members = [], onEdit, onDelete, onApprove, onDeny, onFinished, onReport, isGoing = false, onToggleGoing, unreadChat = false, style, onClick }) {
   const catColor = categoryColors[event.category] || '#6366f1';
   const status = (event.status || 'upcoming').toLowerCase();
   const st = statusMap[status] || statusMap.upcoming;
@@ -66,6 +66,7 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
       </div>
 
       <h3 className="event-card-title">{event.title || 'Untitled Event'}</h3>
+      {unreadChat && <span className="chat-new-chip">💬 New messages</span>}
 
       {isProposed && proposer && (
         <div style={{ fontSize: '0.75rem', color: '#b45309', fontWeight: 600, marginBottom: '6px' }}>

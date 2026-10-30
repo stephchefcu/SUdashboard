@@ -154,6 +154,37 @@ service cloud.firestore {
         && (addsOnlySelf('going') || removesOnlySelf('going'));
     }
 
+    // Chat inside a project / event (projects/{id}/messages, events/{id}/messages).
+    // Who's in it: the item's parties (isPartyTo) — for an event also everyone
+    // who said "I'm going" — plus admins. Mirrored on the client by
+    // isChatMember() in src/utils/chat.js, which only gates the UI.
+    // The parent is read with get() (one billed read per request, cached);
+    // a missing parent yields null, so the rule fails closed.
+    function isChatMemberOf(parent, withGoing) {
+      return parent != null && (
+        isPartyTo(parent.data)
+        || (withGoing && isApproved() && request.auth.uid in parent.data.get('going', []))
+      );
+    }
+    function canUseChat(kind, id) {
+      return isAdmin() || isChatMemberOf(get(/databases/$(database)/documents/$(kind)/$(id)), kind == 'events');
+    }
+    // A new message is the caller's own, stamped with the server time, has text
+    // and/or a photo (a compressed data URL), and nothing else. Messages are
+    // never edited; the author or an admin may delete one.
+    function isValidNewMessage() {
+      let m = request.resource.data;
+      return m.keys().hasOnly(['author', 'authorName', 'text', 'photo', 'mentions', 'createdAt'])
+        && m.author == request.auth.uid
+        && m.createdAt == request.time
+        && m.get('authorName', '') is string && m.get('authorName', '').size() <= 100
+        && m.get('text', '') is string && m.get('text', '').size() <= 2000
+        && m.get('photo', '') is string && m.get('photo', '').size() <= 400000
+        && (m.get('photo', '') == '' || m.get('photo', '').matches('^data:image/(jpeg|png|webp);base64,.*'))
+        && (m.get('text', '').size() > 0 || m.get('photo', '') != '')
+        && m.get('mentions', []) is list && m.get('mentions', []).size() <= 20;
+    }
+
     // Deny all by default
     match /{document=**} {
       allow read, write: if false;
@@ -258,6 +289,15 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Per-chat "last message" stamp (chatMeta/{projects|events}_{id}: lastAt,
+    // lastBy, count), written only by the onChatMessage Cloud Function, so the
+    // app can show unread badges without reading every chat. Holds no message
+    // text — just times and an author id — so any approved member may read it.
+    match /chatMeta/{docId} {
+      allow read: if isApproved();
+      allow write: if false;
+    }
+
     // Append-only admin audit trail (approvals, rejections, promotions, email
     // changes). Written ONLY by Cloud Functions via the Admin SDK (which bypasses
     // rules); admins may read it, and no client may write or delete an entry.
@@ -301,6 +341,14 @@ service cloud.firestore {
           isPartyTo(get(/databases/$(database)/documents/projects/$(docId)).data)
         );
       }
+
+      // Project chat — the project's people only (see canUseChat).
+      match /messages/{msgId} {
+        allow read: if canUseChat('projects', docId);
+        allow create: if canUseChat('projects', docId) && isValidNewMessage();
+        allow update: if false;
+        allow delete: if isAdmin() || (isApproved() && resource.data.author == request.auth.uid);
+      }
     }
 
     // Collection-group read so the "My Work" dashboard can query every task
@@ -318,6 +366,14 @@ service cloud.firestore {
       allow create: if isAdmin() || isOwnProposalCreate();
       allow update: if isAdmin() || isAllowedPartyUpdate() || isSelfRsvp();
       allow delete: if isAdmin() || (isApproved() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
+
+      // Event chat — the event's people and everyone going (see canUseChat).
+      match /messages/{msgId} {
+        allow read: if canUseChat('events', docId);
+        allow create: if canUseChat('events', docId) && isValidNewMessage();
+        allow update: if false;
+        allow delete: if isAdmin() || (isApproved() && resource.data.author == request.auth.uid);
+      }
     }
     match /announcements/{docId} {
       allow read: if isApproved();

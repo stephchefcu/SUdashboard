@@ -12,6 +12,7 @@ const { isLiveItem } = require("./scheduling");
 const tgActions = require("./telegramActions");
 const { sendTaskReminders } = require("./taskReminders");
 const { summarizeActivity } = require("./activity");
+const chat = require("./chat");
 
 // A member with status 'archived' is a FORMER member: no notifications, no
 // directory listing. (Access itself is revoked via claims in archiveMember.)
@@ -1051,6 +1052,96 @@ exports.memberActivity = onCall(async (request) => {
       daysSinceActive: r.daysSinceActive, neverReturned: r.neverReturned, telegram: r.telegram,
     })),
   };
+});
+
+/**
+ * A member just posted in a project / event chat (the client calls this right
+ * after its write; the message itself was authorised by firestore.rules).
+ * 1. Stamps chatMeta/{kind}_{id} (last message time + author) for unread
+ *    badges — once per message (processedAt), and only for the caller's own,
+ *    fresh message, so a replayed or forged call changes nothing.
+ * 2. Sends a Telegram notification to the chat's other members with a linked
+ *    Telegram: at most one per chat per 10 minutes each (an @mention always
+ *    gets through), and not to someone who has the chat open right now.
+ * A callable rather than a Firestore trigger so it runs in the same region as
+ * every other function, whatever the database's location.
+ */
+exports.chatMessageSent = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const { kind, id, msgId } = request.data || {};
+  const bad = chat.badChatRef({ kind, id, msgId });
+  if (bad) throw new HttpsError("invalid-argument", bad);
+  const db = admin.firestore();
+  const uid = request.auth.uid;
+
+  const callerSnap = await db.collection("members").doc(uid).get();
+  if ((request.auth.token.approved !== true && request.auth.token.admin !== true) || (callerSnap.exists && isArchivedMember(callerSnap.data()))) {
+    throw new HttpsError("permission-denied", "Not an active member.");
+  }
+
+  const msgRef = db.collection(kind).doc(id).collection("messages").doc(msgId);
+  const metaRef = db.collection("chatMeta").doc(`${kind}_${id}`);
+  const now = Date.now();
+  const message = await db.runTransaction(async (tx) => {
+    const [snap, metaSnap] = await Promise.all([tx.get(msgRef), tx.get(metaRef)]);
+    if (!snap.exists) return null;
+    const m = snap.data();
+    const at = m.createdAt && m.createdAt.toMillis ? m.createdAt.toMillis() : 0;
+    if (m.author !== uid || m.processedAt || now - at > chat.FRESH_MS) return null;
+    tx.update(msgRef, { processedAt: FieldValue.serverTimestamp() });
+    const prev = metaSnap.exists ? metaSnap.data() : {};
+    const prevAt = prev.lastAt && prev.lastAt.toMillis ? prev.lastAt.toMillis() : 0;
+    tx.set(metaRef, {
+      ...(at >= prevAt ? { lastAt: m.createdAt, lastBy: uid } : {}),
+      count: FieldValue.increment(1),
+    }, { merge: true });
+    return { ...m, at };
+  });
+  if (!message) return { notified: 0 };
+
+  const itemSnap = await db.collection(kind).doc(id).get();
+  if (!itemSnap.exists) return { notified: 0 };
+  const item = itemSnap.data();
+
+  // Resolve the chat's members (email references -> member ids), then read
+  // just those members and their seen-times — not the whole members collection.
+  const emails = chat.emailRefs(item);
+  const emailToId = new Map();
+  for (let i = 0; i < emails.length; i += 30) {
+    const q = await db.collection("members").where("email", "in", emails.slice(i, i + 30)).get();
+    q.docs.forEach((d) => emailToId.set(String(d.data().email || "").toLowerCase(), d.id));
+  }
+  const ids = chat.chatMemberIds(kind, item, emailToId).filter((x) => x !== uid && /^[A-Za-z0-9_-]{1,128}$/.test(x));
+  if (ids.length === 0) return { notified: 0 };
+  const memberSnaps = await db.getAll(...ids.map((x) => db.collection("members").doc(x)));
+  const seenSnaps = await db.getAll(...ids.map((x) => db.collection("notificationState").doc(x)));
+  const notifyRef = db.collection("chatNotify").doc(`${kind}_${id}`); // server-only (rules deny all)
+  const lastNotified = (await notifyRef.get()).data() || {};
+  const key = `${kind}_${id}`;
+  const mentions = new Set(Array.isArray(message.mentions) ? message.mentions : []);
+
+  const recipients = [];
+  ids.forEach((rid, i) => {
+    const member = memberSnaps[i].exists ? memberSnaps[i].data() : null;
+    const seenAt = seenSnaps[i].exists ? Number(((seenSnaps[i].data() || {}).chatSeen || {})[key]) || 0 : 0;
+    if (chat.shouldNotify({ uid: rid, authorId: uid, member, mentioned: mentions.has(rid), lastNotifiedAt: lastNotified[rid], seenAt, now })) {
+      recipients.push({ rid, member, mentioned: mentions.has(rid) });
+    }
+  });
+  if (recipients.length === 0) return { notified: 0 };
+
+  const button = { inline_keyboard: [[{ text: "💬 Open chat", url: `${SITE_URL}${chat.chatRoute(kind, id)}` }]] };
+  let sent = 0;
+  const stamp = {};
+  await Promise.all(recipients.map(async ({ rid, member, mentioned }) => {
+    const text = chat.chatNotifyText({
+      kind, itemTitle: item.title || item.name, authorName: message.authorName,
+      text: message.text, hasPhoto: !!message.photo, mentioned,
+    });
+    if (await tgSend(member.telegramChatId, text, button)) { sent += 1; stamp[rid] = now; }
+  }));
+  if (sent) await notifyRef.set(stamp, { merge: true });
+  return { notified: sent };
 });
 
 /**

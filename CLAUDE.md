@@ -115,6 +115,27 @@ client pass a `reply_markup` through `notifyTelegram`. The all-members "New even
 announcement is server-built text, gated by `mayAnnounce` and stamped once with
 `announcedAt` in a transaction.
 
+## Chat — who's in it is defined in three places, keep them in step
+
+A project's chat is its parties (`isPartyTo`); an event's is its parties plus
+everyone in `going`; admins can open any. That set is enforced by `canUseChat()`
+in `firestore.rules`, mirrored for the UI by `isChatMember()` (`src/utils/chat.js`
+— uid/email only, **no** legacy name matching, or the UI would show a chat the rules
+refuse) and for notifications by `chatMemberIds()` (`functions/chat.js`). Change one,
+change all three, and the rules tests. Messages are never edited; the author or an
+admin deletes. `chatMessageSent` is a callable (not a Firestore trigger, so it runs
+in us-central1 whatever the database's region); it acts only on the caller's own,
+fresh, not-yet-processed message, so replays and forged calls do nothing.
+
+## Website usage — first-party, counted only while in use
+
+`usage/{uid}_{YYYY-MM-DD}` (Tashkent date) is incremented by `useUsageTracking`:
+time counts only with the tab visible and touched in the last 2 minutes. Members
+can write only their own day (rules pin the id to uid + date and bound the shape);
+only admins read. Don't swap in Google Analytics — it can't tell members or
+departments apart, is blocked by ad blockers, and would put tracking cookies on
+students.
+
 ## Content-Security-Policy — report-only (since 2026-10-07)
 
 `firebase.json` sends `Content-Security-Policy-Report-Only`: browsers **report**

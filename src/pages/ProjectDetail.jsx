@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { clickable, formatDate } from '../utils/helpers';
 import { canAccess } from '../utils/permissions';
 import CompletionReportModal from '../components/CompletionReportModal';
+import ChatPanel from '../components/ChatPanel';
+import { chatKey } from '../utils/chat';
 import {
   LuArrowLeft,
   LuPlus,
@@ -13,6 +15,8 @@ import {
   LuCalendar,
   LuUsers,
   LuCircleAlert,
+  LuMessageCircle,
+  LuKanban,
 } from 'react-icons/lu';
 
 const taskColumns = [
@@ -40,7 +44,11 @@ const priorityStyles = {
 export default function ProjectDetail() {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const { projects = [], members = [], activeMembers = [], currentUser, saveProject, subscribeTasks, saveTask, deleteTask, leaveProject } = useData();
+  const { projects = [], members = [], activeMembers = [], currentUser, saveProject, subscribeTasks, saveTask, deleteTask, leaveProject, unreadChats = {} } = useData();
+  // Tasks | Chat. In the URL (?tab=chat) so Telegram's "Open chat" lands on it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'chat' ? 'chat' : 'tasks';
+  const setTab = (t) => setSearchParams(t === 'chat' ? { tab: 'chat' } : {}, { replace: true });
   const { confirm, notify } = useNotify();
 
   const project = useMemo(() => projects.find((p) => String(p.id) === String(projectId)), [projects, projectId]);
@@ -398,6 +406,23 @@ export default function ProjectDetail() {
         </div>
       </div>
 
+      {/* Tasks | Chat */}
+      <div className="view-toggle" role="tablist" style={{ display: 'inline-flex', marginBottom: '20px' }}>
+        <button role="tab" aria-selected={tab === 'tasks'} className={`view-toggle-btn ${tab === 'tasks' ? 'active' : ''}`} onClick={() => setTab('tasks')}>
+          <LuKanban size={14} /> Tasks
+        </button>
+        <button role="tab" aria-selected={tab === 'chat'} className={`view-toggle-btn ${tab === 'chat' ? 'active' : ''}`} onClick={() => setTab('chat')}>
+          <LuMessageCircle size={14} /> Chat
+          {unreadChats[chatKey('projects', project.id)] && tab !== 'chat' && (
+            <span aria-label="new messages" style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-start)', marginLeft: '2px' }} />
+          )}
+        </button>
+      </div>
+
+      {tab === 'chat' ? (
+        <ChatPanel kind="projects" item={project} height={460} />
+      ) : (
+      <>
       {/* Kanban Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
@@ -524,6 +549,8 @@ export default function ProjectDetail() {
           );
         })}
       </div>
+      </>
+      )}
 
       {/* Task Modal */}
       {showTaskModal && (
