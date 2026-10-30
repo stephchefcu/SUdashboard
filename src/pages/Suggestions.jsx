@@ -17,18 +17,15 @@ export default function Suggestions() {
 
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = ''; // so picking the same file again after an error retries
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setPhotoError('Image must be under 5MB');
-      return;
-    }
     setPhotoError('');
     try {
       const compressed = await compressImage(file, 800, 0.7);
       setSugForm((prev) => ({ ...prev, photo: compressed }));
     } catch (err) {
       console.error('Suggestion photo error:', err);
-      setPhotoError('Failed to process image');
+      setPhotoError(err?.message || 'Could not use this photo. Please try a different one.');
     }
   };
 

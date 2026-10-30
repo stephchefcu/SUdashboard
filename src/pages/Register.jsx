@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
-import { compressImage, snapToOption } from '../utils/helpers';
+import { compressImage, snapToOption, socialLink } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
 export default function Register() {
@@ -152,18 +152,15 @@ export default function Register() {
 
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        setErrors(prev => ({ ...prev, avatar: 'Image size must be under 2MB' }));
-        return;
-      }
-      try {
-        const compressed = await compressImage(file, 400, 0.7);
-        handleChange('avatar', compressed);
-      } catch (err) {
-        console.error('Image compression error:', err);
-        setErrors(prev => ({ ...prev, avatar: 'Failed to process image' }));
-      }
+    e.target.value = ''; // so picking the same file again after an error retries
+    if (!file) return;
+    setErrors(prev => ({ ...prev, avatar: '' }));
+    try {
+      const compressed = await compressImage(file, 400, 0.7);
+      handleChange('avatar', compressed);
+    } catch (err) {
+      console.error('Image compression error:', err);
+      setErrors(prev => ({ ...prev, avatar: err?.message || 'Could not use this photo. Please try a different one.' }));
     }
   };
 
@@ -196,8 +193,8 @@ export default function Register() {
         interests: interestsArray,
         skills: skillsArray,
         socialLinks: {
-          linkedin: form.socialLinkedin.trim(),
-          instagram: form.socialInstagram.trim()
+          linkedin: socialLink('linkedin', form.socialLinkedin),
+          instagram: socialLink('instagram', form.socialInstagram)
         },
         avatar: form.avatar.trim()
       };
@@ -688,10 +685,12 @@ export default function Register() {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
 <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>LinkedIn URL <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>LinkedIn <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
                   <input
-                    type="url"
-                    placeholder="https://linkedin.com/in/..."
+                    type="text"
+                    inputMode="url"
+                    autoCapitalize="none"
+                    placeholder="linkedin.com/in/yourname"
                     value={form.socialLinkedin}
                     onChange={(e) => handleChange('socialLinkedin', e.target.value)}
                     className="form-input"
@@ -699,10 +698,12 @@ export default function Register() {
                   />
                 </div>
 <div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Instagram URL <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Instagram <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
                   <input
-                    type="url"
-                    placeholder="https://instagram.com/..."
+                    type="text"
+                    inputMode="url"
+                    autoCapitalize="none"
+                    placeholder="@yourhandle"
                     value={form.socialInstagram}
                     onChange={(e) => handleChange('socialInstagram', e.target.value)}
                     className="form-input"

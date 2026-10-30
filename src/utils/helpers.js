@@ -200,45 +200,93 @@ export const categoryColors = {
   General: '#6366f1',   // Indigo
 };
 
+// The photo is shrunk to a few hundred pixels before it's stored, so the size
+// of the original barely matters — a cap only guards against a file the phone
+// would struggle to decode. (A 5MB cap here used to reject ordinary phone
+// photos, which are routinely 5–12MB.)
+export const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Why `file` can't be used as a photo, as a message for the member — or ''
+ * when it's fine to try. Pure, so it can be unit-tested.
+ * An empty `type` is allowed: some phone pickers don't report one, and the
+ * decode in compressImage is the real test.
+ */
+export const photoFileProblem = (file) => {
+  if (!file) return 'No file selected.';
+  if (file.type && !file.type.startsWith('image/')) return 'Please choose a photo (JPG or PNG).';
+  if (file.size > MAX_PHOTO_BYTES) return 'That photo is too large (over 25 MB). Please choose a smaller one.';
+  return '';
+};
+
 /**
  * Resizes and compresses an image file to a base64 JPEG data URL.
  * Ensures the image easily fits within Firestore's 1MB document size limit.
+ * Rejects with a message that can be shown to the member as-is.
  */
 export const compressImage = (file, maxDimension = 400, quality = 0.7) => {
   return new Promise((resolve, reject) => {
-    if (!file || !file.type.startsWith('image/')) {
-      return reject(new Error('Invalid image file.'));
-    }
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = (event) => {
-      const img = new Image();
-      img.src = event.target.result;
-      img.onload = () => {
-        let width = img.width;
-        let height = img.height;
-        if (width > height) {
-          if (width > maxDimension) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          }
-        } else {
-          if (height > maxDimension) {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
+    const problem = photoFileProblem(file);
+    if (problem) return reject(new Error(problem));
+    // An object URL rather than a FileReader data URL: no multi-MB base64 copy
+    // of the original held in memory just to decode it.
+    const src = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(src);
+      let width = img.width;
+      let height = img.height;
+      if (width > height) {
+        if (width > maxDimension) {
+          height = Math.round((height * maxDimension) / width);
+          width = maxDimension;
         }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.onerror = (err) => reject(err);
+      } else {
+        if (height > maxDimension) {
+          width = Math.round((width * maxDimension) / height);
+          height = maxDimension;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      // JPEG has no transparency — paint a white background so a transparent
+      // PNG doesn't come out black.
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', quality));
     };
-    reader.onerror = (err) => reject(err);
+    img.onerror = () => {
+      URL.revokeObjectURL(src);
+      // Typically HEIC (iPhone's format) in a browser that can't open it.
+      reject(new Error("This photo's format can't be opened here. Please choose a JPG or PNG — a screenshot of the photo works too."));
+    };
+    img.src = src;
   });
+};
+
+/**
+ * Turn what a member typed into a social-profile box into a link. People type
+ * handles and bare addresses, not full URLs ("@nina", "linkedin.com/in/nina"),
+ * and the boxes used to be type="url", which silently blocked the whole
+ * profile save on anything without "https://". Plain handles become profile
+ * URLs; everything else is returned trimmed (safeUrl adds https:// on display
+ * and drops unsafe schemes).
+ */
+export const socialLink = (kind, value) => {
+  const s = String(value ?? '').trim();
+  if (!s) return '';
+  // A link has a slash or names the site; anything else that looks like a
+  // handle ("@nina", "nina.uz") is one — Instagram handles may contain dots.
+  const isLink = s.includes('/') || /(instagram|linkedin)\.com/i.test(s) || /^[a-z][a-z0-9+.-]*:/i.test(s);
+  const handle = s.replace(/^@/, '');
+  if (!isLink && /^[A-Za-z0-9._-]+$/.test(handle)) {
+    if (kind === 'instagram') return `https://instagram.com/${handle}`;
+    if (kind === 'linkedin') return `https://linkedin.com/in/${handle}`;
+  }
+  return s;
 };
 
 // The optional "about you" fields the short registration skips. Required ones

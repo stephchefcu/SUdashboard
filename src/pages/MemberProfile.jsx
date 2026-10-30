@@ -16,7 +16,7 @@ import {
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 import { findMemberByRef } from '../utils/permissions';
-import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable, safeUrl } from '../utils/helpers';
+import { getInitials, formatDate, compressImage, getMissingFields, isValidEmail, clickable, safeUrl, socialLink } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
 export default function MemberProfile() {
@@ -232,19 +232,15 @@ export default function MemberProfile() {
 
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        setAvatarError('Image size must be under 5MB');
-        return;
-      }
-      setAvatarError('');
-      try {
-        const compressed = await compressImage(file, 400, 0.7);
-        setEditForm(prev => ({ ...prev, avatar: compressed }));
-      } catch (err) {
-        console.error('Image compression error:', err);
-        setAvatarError('Failed to process image');
-      }
+    e.target.value = ''; // so picking the same file again after an error retries
+    if (!file) return;
+    setAvatarError('');
+    try {
+      const compressed = await compressImage(file, 400, 0.7);
+      setEditForm(prev => ({ ...prev, avatar: compressed }));
+    } catch (err) {
+      console.error('Image compression error:', err);
+      setAvatarError(err?.message || 'Could not use this photo. Please try a different one.');
     }
   };
 
@@ -283,10 +279,13 @@ export default function MemberProfile() {
       skills: skillsArray,
       interests: interestsArray,
       socialLinks: {
-        linkedin: editForm.socialLinkedin || '',
-        instagram: editForm.socialInstagram || ''
+        linkedin: socialLink('linkedin', editForm.socialLinkedin),
+        instagram: socialLink('instagram', editForm.socialInstagram)
       }
     };
+    // Form-only keys — the links are stored under socialLinks.
+    delete updatedMember.socialLinkedin;
+    delete updatedMember.socialInstagram;
 
     // reportsTo (who approves this member's proposals) is admin-managed org
     // structure — the rules reject a non-admin write that touches it. Preserve
@@ -561,12 +560,12 @@ export default function MemberProfile() {
                 </a>
               )}
               {(member.socialLinks?.linkedin || member.linkedin) && (
-                <a href={safeUrl(member.socialLinks?.linkedin || member.linkedin)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
+                <a href={safeUrl(socialLink('linkedin', member.socialLinks?.linkedin || member.linkedin))} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
                   <LuLink style={{ color: '#0a66c2', fontSize: '1.1rem' }} /> LinkedIn Profile
                 </a>
               )}
               {(member.socialLinks?.instagram || member.instagram) && (
-                <a href={safeUrl(member.socialLinks?.instagram || member.instagram)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
+                <a href={safeUrl(socialLink('instagram', member.socialLinks?.instagram || member.instagram))} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px', wordBreak: 'break-all' }}>
                   <LuShare2 style={{ color: '#e1306c', fontSize: '1.1rem' }} /> Instagram Profile
                 </a>
               )}
@@ -786,7 +785,11 @@ export default function MemberProfile() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveProfile}>
+            {/* noValidate: handleSaveProfile checks the required fields itself and
+                shows what's missing next to Save. The browser's own bubbles appear
+                on a field that may be scrolled far out of view, so a blocked save
+                looked like a Save button that did nothing. */}
+            <form onSubmit={handleSaveProfile} noValidate>
               
               {/* 4 Sections Exactly Like Registration */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: '24px', marginBottom: '32px' }}>
@@ -1235,9 +1238,12 @@ export default function MemberProfile() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>LinkedIn URL (Optional)</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>LinkedIn (optional)</label>
                       <input
-                        type="url"
+                        type="text"
+                        inputMode="url"
+                        autoCapitalize="none"
+                        placeholder="linkedin.com/in/yourname"
                         value={editForm.socialLinkedin}
                         onChange={(e) => setEditForm({ ...editForm, socialLinkedin: e.target.value })}
                         className="form-input"
@@ -1246,9 +1252,12 @@ export default function MemberProfile() {
                     </div>
 
                     <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Instagram URL (Optional)</label>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Instagram (optional)</label>
                       <input
-                        type="url"
+                        type="text"
+                        inputMode="url"
+                        autoCapitalize="none"
+                        placeholder="@yourhandle"
                         value={editForm.socialInstagram}
                         onChange={(e) => setEditForm({ ...editForm, socialInstagram: e.target.value })}
                         className="form-input"

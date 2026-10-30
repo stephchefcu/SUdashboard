@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay, isValidEmail, getMissingFields, safeUrl, profileCompletion } from './helpers';
+import { getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay, isValidEmail, getMissingFields, safeUrl, profileCompletion, socialLink, photoFileProblem, MAX_PHOTO_BYTES } from './helpers';
 
 describe('safeUrl', () => {
   it('passes through http and https URLs', () => {
@@ -273,5 +273,39 @@ describe('profileCompletion', () => {
   });
   it('tolerates a missing member', () => {
     expect(profileCompletion(undefined).percent).toBe(0);
+  });
+});
+
+describe('socialLink', () => {
+  it('turns a handle into a profile link', () => {
+    expect(socialLink('instagram', '@nina')).toBe('https://instagram.com/nina');
+    expect(socialLink('instagram', 'nina.uz')).toBe('https://instagram.com/nina.uz');
+    expect(socialLink('linkedin', 'nina-tester')).toBe('https://linkedin.com/in/nina-tester');
+  });
+  it('keeps links as typed (safeUrl adds https:// on display)', () => {
+    expect(socialLink('linkedin', ' linkedin.com/in/nina ')).toBe('linkedin.com/in/nina');
+    expect(socialLink('instagram', 'instagram.com/nina')).toBe('instagram.com/nina');
+    expect(socialLink('instagram', 'https://www.instagram.com/nina/')).toBe('https://www.instagram.com/nina/');
+  });
+  it('leaves empty and unsafe values for safeUrl to handle', () => {
+    expect(socialLink('linkedin', '')).toBe('');
+    expect(socialLink('linkedin', undefined)).toBe('');
+    expect(safeUrl(socialLink('instagram', 'javascript:alert(1)'))).toBeUndefined();
+  });
+});
+
+describe('photoFileProblem', () => {
+  const file = (type, size) => ({ type, size });
+  it('accepts ordinary phone photos, which are often over 5MB', () => {
+    expect(photoFileProblem(file('image/jpeg', 12 * 1024 * 1024))).toBe('');
+    expect(photoFileProblem(file('image/heic', 3 * 1024 * 1024))).toBe('');
+  });
+  it('lets the decoder judge a file with no reported type', () => {
+    expect(photoFileProblem(file('', 1024))).toBe('');
+  });
+  it('rejects non-images and huge files with a readable reason', () => {
+    expect(photoFileProblem(file('application/pdf', 1024))).toMatch(/photo/);
+    expect(photoFileProblem(file('image/png', MAX_PHOTO_BYTES + 1))).toMatch(/too large/);
+    expect(photoFileProblem(null)).toBeTruthy();
   });
 });
