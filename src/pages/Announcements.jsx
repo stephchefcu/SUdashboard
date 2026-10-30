@@ -2,19 +2,21 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { LuPin, LuPlus, LuPencil, LuTrash2, LuTriangleAlert, LuEye, LuCheck, LuX } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
-import { generateId } from '../utils/helpers';
+import { generateId, isArchivedMember } from '../utils/helpers';
 import PageHeader from '../components/PageHeader';
 
 // Admin-only "seen by X / Y" badge for an announcement. Subscribes to the
 // announcement's `reads` subcollection.
-function ReadReceipt({ announcementId, total }) {
+// Former (archived) members are left out of both sides of the ratio, so a fully
+// read announcement can actually reach "N / N".
+function ReadReceipt({ announcementId, total, archivedIds }) {
   const { subscribeAnnouncementReads } = useData();
   const [count, setCount] = useState(null);
   useEffect(() => {
     if (!subscribeAnnouncementReads) return undefined;
-    const unsub = subscribeAnnouncementReads(announcementId, (uids) => setCount(uids.length));
+    const unsub = subscribeAnnouncementReads(announcementId, (uids) => setCount(uids.filter((u) => !archivedIds.has(u)).length));
     return () => unsub && unsub();
-  }, [announcementId, subscribeAnnouncementReads]);
+  }, [announcementId, subscribeAnnouncementReads, archivedIds]);
   if (count === null) return null;
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }} title="Members who have opened this announcement">
@@ -27,6 +29,7 @@ export default function Announcements() {
   const {
     announcements,
     members = [],
+    activeMembers = [],
     saveAnnouncement: saveAnnouncementCtx,
     deleteAnnouncement: delAnnouncementCtx,
     markAnnouncementRead,
@@ -47,7 +50,7 @@ export default function Announcements() {
 
   // Authors filtered by the search box (name / role / department).
   const authorOptions = useMemo(() => {
-    const list = Array.isArray(members) ? members : [];
+    const list = activeMembers;
     const q = authorSearch.trim().toLowerCase();
     if (!q) return list;
     return list.filter((m) => m && (
@@ -55,7 +58,12 @@ export default function Announcements() {
       (m.role || '').toLowerCase().includes(q) ||
       (m.department || '').toLowerCase().includes(q)
     ));
-  }, [members, authorSearch]);
+  }, [activeMembers, authorSearch]);
+
+  const archivedIds = useMemo(
+    () => new Set(members.filter((m) => m && isArchivedMember(m)).map((m) => m.id)),
+    [members]
+  );
 
   // ANNOUNCEMENT CRUD HANDLERS
   const openAddAnnouncement = () => {
@@ -209,7 +217,7 @@ export default function Announcements() {
               </div>
               <span className="announcement-date" style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <span>{formatDate(a.date)} · By {getAuthorName(a.author)}</span>
-                {currentUser?.isAdmin && <ReadReceipt announcementId={a.id} total={members.length} />}
+                {currentUser?.isAdmin && <ReadReceipt announcementId={a.id} total={activeMembers.length} archivedIds={archivedIds} />}
               </span>
 
               {(canManage(a) || (isAdmin && a.status === 'proposed')) && (
@@ -311,6 +319,11 @@ export default function Announcements() {
               <select className="form-select" value={announcementForm.author || ''} onChange={(e) => handleAnnouncementFormChange('author', e.target.value)}>
                 <option value="">Select author</option>
                 {authorOptions.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? ` — ${m.role}` : ''}</option>)}
+                {/* Keep an existing author shown when editing, even if they're
+                    filtered out or have since been archived. */}
+                {announcementForm.author && !authorOptions.some((m) => m.id === announcementForm.author) && (
+                  <option value={announcementForm.author}>{members.find((m) => m.id === announcementForm.author)?.name || 'Current author'}</option>
+                )}
               </select>
               {authorSearch && authorOptions.length === 0 && (
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>No members match “{authorSearch}”.</span>

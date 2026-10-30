@@ -12,7 +12,7 @@ import PageHeader from '../components/PageHeader';
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
 
 export default function Projects() {
-  const { members, projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, joinProject, currentUser } = useData();
+  const { members, activeMembers = [], projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, joinProject, currentUser } = useData();
   const { notify } = useNotify();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -56,7 +56,7 @@ export default function Projects() {
 
   // Members filtered by the picker search box (name / role / department).
   const memberOptions = useMemo(() => {
-    const list = Array.isArray(members) ? members : [];
+    const list = activeMembers;
     const q = memberSearch.trim().toLowerCase();
     if (!q) return list;
     return list.filter((m) => m && (
@@ -64,13 +64,13 @@ export default function Projects() {
       (m.role || '').toLowerCase().includes(q) ||
       (m.department || '').toLowerCase().includes(q)
     ));
-  }, [members, memberSearch]);
+  }, [activeMembers, memberSearch]);
 
   // Assign every member of the current user's department in one click.
   const assignMyDepartment = () => {
     const dept = currentUser?.department;
     if (!dept) return;
-    const deptIds = (Array.isArray(members) ? members : [])
+    const deptIds = activeMembers
       .filter((m) => m && m.department === dept)
       .map((m) => m.id);
     const current = Array.isArray(form.assignedMembers) ? form.assignedMembers : [];
@@ -431,8 +431,8 @@ export default function Projects() {
               )}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '10px', background: 'var(--bg-secondary)', borderRadius: '6px', border: '1px solid var(--border-subtle)', maxHeight: '180px', overflowY: 'auto' }}>
-              {(!Array.isArray(members) || members.length === 0) && <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No team members available.</span>}
-              {Array.isArray(members) && members.length > 0 && memberOptions.length === 0 && (
+              {activeMembers.length === 0 && <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No team members available.</span>}
+              {activeMembers.length > 0 && memberOptions.length === 0 && (
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No members match “{memberSearch}”.</span>
               )}
               {memberOptions.map((m) => {

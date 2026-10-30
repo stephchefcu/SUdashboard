@@ -29,6 +29,7 @@ export default function Events() {
   const {
     events,
     members = [],
+    activeMembers = [],
     projects = [],
     settings = {},
     saveEvent: saveEventCtx,
@@ -96,7 +97,7 @@ export default function Events() {
 
   // Members filtered by the assigned-picker search box.
   const memberOptions = useMemo(() => {
-    const list = Array.isArray(members) ? members : [];
+    const list = activeMembers;
     const q = memberSearch.trim().toLowerCase();
     if (!q) return list;
     return list.filter((m) => m && (
@@ -104,7 +105,7 @@ export default function Events() {
       (m.role || '').toLowerCase().includes(q) ||
       (m.department || '').toLowerCase().includes(q)
     ));
-  }, [members, memberSearch]);
+  }, [activeMembers, memberSearch]);
 
   // EVENT CRUD HANDLERS
   const closeEventModal = () => { setEventModalOpen(false); setEventForm({}); setMemberSearch(''); };
@@ -130,7 +131,7 @@ export default function Events() {
   const assignMyDepartment = () => {
     const dept = currentUser?.department;
     if (!dept) return;
-    const deptIds = (Array.isArray(members) ? members : []).filter((m) => m && m.department === dept).map((m) => m.id);
+    const deptIds = activeMembers.filter((m) => m && m.department === dept).map((m) => m.id);
     const current = Array.isArray(eventForm.assignedMembers) ? eventForm.assignedMembers : [];
     handleEventFormChange('assignedMembers', Array.from(new Set([...current, ...deptIds])));
   };
@@ -537,8 +538,8 @@ export default function Events() {
               )}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '10px', background: 'var(--bg-secondary)', borderRadius: '6px', border: '1px solid var(--border-subtle)', maxHeight: '180px', overflowY: 'auto' }}>
-              {(!Array.isArray(members) || members.length === 0) && <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No team members available.</span>}
-              {Array.isArray(members) && members.length > 0 && memberOptions.length === 0 && (
+              {activeMembers.length === 0 && <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No team members available.</span>}
+              {activeMembers.length > 0 && memberOptions.length === 0 && (
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No members match “{memberSearch}”.</span>
               )}
               {memberOptions.map((m) => {

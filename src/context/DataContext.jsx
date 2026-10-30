@@ -23,7 +23,7 @@ import {
 } from 'firebase/firestore';
 import { defaultMeetings } from '../data/meetingsData';
 import { defaultTasksByProject } from '../data/tasksData';
-import { generateId } from '../utils/helpers';
+import { generateId, isArchivedMember } from '../utils/helpers';
 import { buildTelegramNotice, buildJoinNotice, buildNudgeText } from '../utils/telegramMessage';
 import { findOwnMember } from '../utils/permissions';
 import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateArgs } from '../utils/savePatch';
@@ -1053,11 +1053,19 @@ export function DataProvider({ children }) {
     return members.map((m) => ({ id: m.id, name: m.name, role: m.role, department: m.department }));
   }, [directory, members]);
 
+  // Archived (former) members stay in `members` for the Team → Archive view
+  // and history lookups; every picker, list and count uses this instead.
+  const activeMembers = useMemo(
+    () => (Array.isArray(members) ? members : []).filter((m) => m && !isArchivedMember(m)),
+    [members]
+  );
+
   // Memoize the context value so consumers only re-render when actual data
   // changes, not on every provider render. All handlers have stable identity
   // (useCallback), so the value changes only when a state slice changes.
   const value = useMemo(() => ({
     members,
+    activeMembers,
     directory: publicDirectory,
     projects,
     events,
@@ -1127,7 +1135,7 @@ export function DataProvider({ children }) {
     connectTelegram,
     adminTelegramLink,
   }), [
-    members, publicDirectory, projects, events, announcements, departments, eventTypes,
+    members, activeMembers, publicDirectory, projects, events, announcements, departments, eventTypes,
     applications, suggestions, meetings, settings, dataReady, error,
     currentUser, authLoading,
     saveMember, deleteMember, archiveMember, restoreMember, promoteToAdmin, saveProject, deleteProject, joinProject, leaveProject, saveEvent, deleteEvent, setGoing, getMemberActivity, nudgeMember,
@@ -1215,7 +1223,8 @@ export function DataProvider({ children }) {
  * in cloud mode, persist to Firestore — surfacing permission/quota failures as toasts.
  *
  * @typedef {Object} DataContextValue
- * @property {Member[]} members
+ * @property {Member[]} members      Everyone, including archived (former) members.
+ * @property {Member[]} activeMembers  `members` minus archived — use for pickers, lists and counts.
  * @property {{id:string,name:string,role:string,department:string}[]} directory Public, non-PII subset.
  * @property {Project[]} projects
  * @property {EventItem[]} events

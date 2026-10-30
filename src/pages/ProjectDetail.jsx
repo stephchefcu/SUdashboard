@@ -40,7 +40,7 @@ const priorityStyles = {
 export default function ProjectDetail() {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const { projects = [], members = [], currentUser, saveProject, subscribeTasks, saveTask, deleteTask, leaveProject } = useData();
+  const { projects = [], members = [], activeMembers = [], currentUser, saveProject, subscribeTasks, saveTask, deleteTask, leaveProject } = useData();
   const { confirm, notify } = useNotify();
 
   const project = useMemo(() => projects.find((p) => String(p.id) === String(projectId)), [projects, projectId]);
@@ -140,7 +140,7 @@ export default function ProjectDetail() {
     );
   }
 
-  const assignedMembers = members.filter((m) => (project.assignedMembers || []).includes(m.id));
+  const assignedMembers = activeMembers.filter((m) => (project.assignedMembers || []).includes(m.id));
   const canEdit = isAssignedToUser;
 
   const handleOpenNewTask = (defaultStatus = 'todo') => {

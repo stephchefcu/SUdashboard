@@ -16,14 +16,15 @@ import {
 } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 import { findMemberByRef } from '../utils/permissions';
-import { getInitials, formatDate, isArchivedMember, compressImage, getMissingFields, isValidEmail, clickable, safeUrl, socialLink } from '../utils/helpers';
+import { buildTree, descendantsOf } from '../utils/orgChart';
+import { getInitials, formatDate, toList, compressImage, getMissingFields, isValidEmail, clickable, safeUrl, socialLink } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
 export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { members = [], currentUser, saveMember, settings, departments = [], changePassword, checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink } = useData();
+  const { members = [], activeMembers = [], currentUser, saveMember, settings, departments = [], changePassword, checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink } = useData();
   const [tgMsg, setTgMsg] = useState('');
   const [tgBusy, setTgBusy] = useState(false);
   // Admin-generated invite link for a member who hasn't linked Telegram.
@@ -315,11 +316,9 @@ export default function MemberProfile() {
     }
   };
 
-  // Archived (former) members are invisible outside Team → Archive: they
-  // don't appear in anyone's reporting line, and can't be picked as a manager
-  // (an archived member can't approve anything).
-  const activeMembers = useMemo(() => members.filter((m) => m && !isArchivedMember(m)), [members]);
-
+  // Archived (former) members (absent from activeMembers) don't appear in
+  // anyone's reporting line, and can't be picked as a manager — an archived
+  // member can't approve anything.
   const reportsTo = useMemo(() => {
     if (!member || !member.reportsTo) return null;
     return activeMembers.find((m) => m.id === member.reportsTo) || null;
@@ -330,15 +329,25 @@ export default function MemberProfile() {
     return activeMembers.filter((m) => m.reportsTo === member.id);
   }, [activeMembers, member]);
 
+  // Manager candidates: never the member themselves or anyone below them —
+  // either would make a reporting loop that breaks the org chart and routes
+  // their proposals back down to their own reports. Same guard as Team's form.
+  const managerCandidates = useMemo(() => {
+    if (!member) return activeMembers;
+    const excluded = descendantsOf(buildTree(members).childrenOf, member.id);
+    excluded.add(member.id);
+    return activeMembers.filter((m) => !excluded.has(m.id));
+  }, [activeMembers, members, member]);
+
   const filteredManagers = useMemo(() => {
-    if (!managerSearch.trim()) return activeMembers;
+    if (!managerSearch.trim()) return managerCandidates;
     const q = managerSearch.toLowerCase();
-    return activeMembers.filter(m => 
+    return managerCandidates.filter(m => 
       (m.name && m.name.toLowerCase().includes(q)) ||
       (m.role && m.role.toLowerCase().includes(q)) ||
       (m.department && m.department.toLowerCase().includes(q))
     );
-  }, [activeMembers, managerSearch]);
+  }, [managerCandidates, managerSearch]);
 
   const selectedManager = useMemo(() => {
     if (!editForm.reportsTo) return null;
@@ -357,13 +366,9 @@ export default function MemberProfile() {
     );
   }
 
-  const skillsList = Array.isArray(member.skills) && member.skills.length > 0
-    ? member.skills
-    : ['Leadership', 'Teamwork', 'Project Management'];
-
-  const interestsList = Array.isArray(member.interests)
-    ? member.interests
-    : (typeof member.interests === 'string' ? member.interests.split(',').map(s => s.trim()).filter(Boolean) : []);
+  // Only what the member actually entered — never placeholder skills.
+  const skillsList = toList(member.skills);
+  const interestsList = toList(member.interests);
 
   return (
     <div className="profile-page" style={{ paddingBottom: '40px' }}>
@@ -723,6 +728,15 @@ export default function MemberProfile() {
           <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', marginTop: 'auto' }}>
             <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>Skills &amp; Competencies</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {skillsList.length === 0 && (
+                canEdit ? (
+                  <button type="button" onClick={handleOpenEdit} className="btn-secondary" style={{ fontSize: '0.82rem' }}>
+                    <LuPencil /> Add skills
+                  </button>
+                ) : (
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>No skills added yet.</span>
+                )
+              )}
               {skillsList.map((skill) => (
                 <span
                   key={skill}

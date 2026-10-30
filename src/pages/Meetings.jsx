@@ -41,7 +41,7 @@ const fmtMeetingDate = (d) => {
 
 export default function Meetings() {
   const navigate = useNavigate();
-  const { meetings = [], members = [], departments = [], settings = {}, currentUser, saveMeeting, deleteMeeting } = useData();
+  const { meetings = [], members = [], activeMembers = [], departments = [], settings = {}, currentUser, saveMeeting, deleteMeeting } = useData();
   const { confirm } = useNotify();
   const [filterSection, setFilterSection] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
@@ -74,7 +74,7 @@ export default function Meetings() {
 
   // Attendees filtered by the picker search box (name / role / department).
   const attendeeOptions = useMemo(() => {
-    const list = Array.isArray(members) ? members : [];
+    const list = activeMembers;
     const q = attendeeSearch.trim().toLowerCase();
     if (!q) return list;
     return list.filter((m) => m && (
@@ -82,17 +82,17 @@ export default function Meetings() {
       (m.role || '').toLowerCase().includes(q) ||
       (m.department || '').toLowerCase().includes(q)
     ));
-  }, [members, attendeeSearch]);
+  }, [activeMembers, attendeeSearch]);
 
   const addMyDepartmentAttendees = () => {
     const dept = currentUser?.department;
     if (!dept) return;
-    const deptIds = (Array.isArray(members) ? members : []).filter((m) => m && m.department === dept).map((m) => m.id);
+    const deptIds = activeMembers.filter((m) => m && m.department === dept).map((m) => m.id);
     setAttendees((prev) => Array.from(new Set([...prev, ...deptIds])));
   };
 
   const addAllAttendees = () => {
-    setAttendees((Array.isArray(members) ? members : []).map((m) => m.id));
+    setAttendees(activeMembers.map((m) => m.id));
   };
 
   // Open modal for new meeting
