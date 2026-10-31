@@ -27,9 +27,9 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
 - **Team** — member directory with Grid, Org Chart (drag-to-reassign reporting lines),
   and an admin DB-list view; department/branch/city filters.
 - **Projects** — board with per-project task sub-boards (kanban), progress tracking,
-  archiving, and optional completion reports. Any member can **Join** a running project.
+  and archiving. Any member can **Join** a running project.
 - **Schedule** — Events, Meetings and a combined Calendar as tabs of one section
-  (each keeps its own URL), with attendees, reminders, reports and **"I'm going"** RSVPs.
+  (each keeps its own URL), with attendees, reminders and **"I'm going"** RSVPs.
 - **Chat** — every project and event has its own chat (Tasks | Chat tab on a project;
   in an event's details). Only its people can read or post — for an event, the
   organisers and everyone going. @mentions, photos, unread markers on cards and in the

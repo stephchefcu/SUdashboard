@@ -1334,7 +1334,8 @@ export function DataProvider({ children }) {
  * @property {string} [createdBy]    Creator's uid/email.
  * @property {string} [proposedBy]   Proposer's uid (member proposals).
  * @property {string|null} [proposedTo] Manager the proposal is routed to for approval.
- * @property {Object} [report]       Optional completion report (satisfaction/budget/opinion).
+ * @property {Object} [report]       Legacy completion report (satisfaction/budget/opinion). No longer
+ *                                   collected or shown (removed 2026-10-31); old docs may still carry it.
  *
  * @typedef {Object} EventItem
  * @property {string} id

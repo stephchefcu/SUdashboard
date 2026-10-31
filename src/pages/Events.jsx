@@ -4,7 +4,6 @@ import { LuPlus, LuPencil, LuTrash2, LuTriangleAlert } from 'react-icons/lu';
 import Calendar from '../components/Calendar';
 import EventCard from '../components/EventCard';
 import Modal from '../components/Modal';
-import CompletionReportModal from '../components/CompletionReportModal';
 import { useData } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
 import { canApproveProposal } from '../utils/permissions';
@@ -76,7 +75,6 @@ export default function Events() {
       setFocusChat(false);
     }
   }, [detailEvent, focusChat]);
-  const [reportEvent, setReportEvent] = useState(null); // finished event whose (optional) report is being filled
 
   // Event Modal & Form State
   const [eventModalOpen, setEventModalOpen] = useState(false);
@@ -338,19 +336,12 @@ export default function Events() {
     onApprove: (event.status === 'proposed' && canApproveEvent(event)) ? handleApproveEvent : undefined,
     onDeny: (event.status === 'proposed' && canApproveEvent(event)) ? handleDenyEvent : undefined,
     onFinished: canManageEvent(event) ? handleFinishEvent : undefined,
-    // Optional completion report, offered once the event is finished (archived).
-    onReport: canManageEvent(event) ? setReportEvent : undefined,
     // "I'm going": anyone, on an event that's on and not in the past.
     isGoing: Array.isArray(event.going) && event.going.includes(myUid),
     onToggleGoing: canRsvp(event) ? handleToggleGoing : undefined,
     unreadChat: !!unreadChats[chatKey('events', event.id)],
   });
 
-  const handleEventReportSubmit = (report) => {
-    if (!reportEvent) return;
-    saveEventCtx({ ...reportEvent, report }, { base: reportEvent });
-    setReportEvent(null);
-  };
 
   // Names of the members assigned to an event (for the details modal).
   const assignedNames = (event) => (Array.isArray(event?.assignedMembers) ? event.assignedMembers : [])
@@ -753,14 +744,6 @@ export default function Events() {
         )}
       </Modal>
 
-      {/* Optional completion report for a finished event */}
-      <CompletionReportModal
-        open={!!reportEvent}
-        type="event"
-        initial={reportEvent?.report || null}
-        onClose={() => setReportEvent(null)}
-        onSubmit={handleEventReportSubmit}
-      />
     </div>
   );
 }

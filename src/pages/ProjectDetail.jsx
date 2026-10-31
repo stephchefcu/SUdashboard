@@ -4,7 +4,6 @@ import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { clickable, formatDate } from '../utils/helpers';
 import { canAccess } from '../utils/permissions';
-import CompletionReportModal from '../components/CompletionReportModal';
 import ChatPanel from '../components/ChatPanel';
 import { chatKey } from '../utils/chat';
 import {
@@ -71,8 +70,6 @@ export default function ProjectDetail() {
   const [editingProgress, setEditingProgress] = useState(false);
   const [manualProgress, setManualProgress] = useState(0);
 
-  // Completion report
-  const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
     if (!projectId) return;
@@ -244,14 +241,6 @@ export default function ProjectDetail() {
     setEditingProgress(false);
   };
 
-  const handleReportSubmit = (report) => {
-    saveProject({ ...project, report });
-    setReportOpen(false);
-  };
-
-  const projStatus = (project.status || 'todo').toLowerCase();
-  const canReport = canEdit && (projStatus === 'done' || projStatus === 'archived');
-
   const getMemberName = (id) => {
     const found = members.find((m) => m.id === id);
     return found ? found.name : 'Unassigned';
@@ -289,14 +278,6 @@ export default function ProjectDetail() {
               <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '5px 12px', borderRadius: '20px', background: statusStyle.bg, color: statusStyle.color }}>
                 {statusStyle.label}
               </span>
-              {canReport && (
-                <button
-                  onClick={() => setReportOpen(true)}
-                  style={{ fontSize: '0.72rem', fontWeight: 700, padding: '5px 12px', borderRadius: '20px', border: '1px solid var(--accent-start)', background: project.report ? 'var(--accent-start)' : 'rgba(156,27,47,0.06)', color: project.report ? '#fff' : 'var(--accent-start)', cursor: 'pointer' }}
-                >
-                  {project.report ? `Report ✓ (${project.report.satisfaction || 0}/10)` : '+ Completion Report'}
-                </button>
-              )}
               {/* Leave: for a member on the team who didn't create it (e.g. joined by mistake). */}
               {(project.assignedMembers || []).includes(currentUser?.uid || currentUser?.id) && project.createdBy !== (currentUser?.uid || currentUser?.id) && (
                 <button
@@ -653,13 +634,6 @@ export default function ProjectDetail() {
         </div>
       )}
 
-      <CompletionReportModal
-        open={reportOpen}
-        type="project"
-        initial={project.report || null}
-        onClose={() => setReportOpen(false)}
-        onSubmit={handleReportSubmit}
-      />
     </div>
   );
 }

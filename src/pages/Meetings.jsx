@@ -4,7 +4,6 @@ import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { groupMeetingsByDay, clickable } from '../utils/helpers';
 import { canApproveProposal } from '../utils/permissions';
-import CompletionReportModal from '../components/CompletionReportModal';
 import Modal from '../components/Modal';
 import {
   LuPlus,
@@ -12,7 +11,6 @@ import {
   LuClock,
   LuMapPin,
   LuUsers,
-  LuFileText,
   LuCircleCheck,
   LuCircleX,
   LuPencil,
@@ -179,18 +177,8 @@ export default function Meetings() {
     if (ok) deleteMeeting(m);
   };
 
-  // Completion report
-  const [reportMeeting, setReportMeeting] = useState(null);
-
   // Meeting shown in the read-only details modal (opened by clicking a card).
   const [detailMeeting, setDetailMeeting] = useState(null);
-
-  const handleReportSubmit = (report) => {
-    if (!reportMeeting) return;
-    // The meeting is already completed; the report is an optional add-on.
-    saveMeeting({ ...reportMeeting, report }, { base: reportMeeting });
-    setReportMeeting(null);
-  };
 
   const toggleAttendee = (memberId) => {
     setAttendees((prev) =>
@@ -403,19 +391,10 @@ export default function Meetings() {
                     {m.status !== 'completed' && m.status !== 'proposed' && (
                       <button
                         onClick={() => saveMeeting({ ...m, status: 'completed' })}
-                        title="Mark this meeting completed (you can add an optional report after)"
+                        title="Mark this meeting completed"
                         style={{ padding: '6px 12px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                       >
                         <LuCircleCheck /> Complete
-                      </button>
-                    )}
-                    {m.status === 'completed' && (
-                      <button
-                        onClick={() => setReportMeeting(m)}
-                        title={m.report ? 'View / edit report' : 'File completion report'}
-                        style={{ padding: '6px 12px', borderRadius: '6px', background: m.report ? 'rgba(156,27,47,0.08)' : 'var(--bg-secondary)', color: m.report ? 'var(--accent-start)' : 'var(--text-primary)', border: '1px solid var(--border-subtle)', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                      >
-                        <LuFileText /> {m.report ? `Report (${m.report.satisfaction || 0}/10)` : 'Add Report'}
                       </button>
                     )}
                     <button
@@ -700,17 +679,6 @@ export default function Meetings() {
               </div>
             )}
 
-            {detailMeeting.report && (
-              <div style={{ marginBottom: '16px', background: 'rgba(16,185,129,0.06)', border: '1px solid rgba(16,185,129,0.2)', borderRadius: '8px', padding: '12px 14px' }}>
-                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>
-                  Completion Report {typeof detailMeeting.report.satisfaction !== 'undefined' && `· ${detailMeeting.report.satisfaction}/10`}
-                </div>
-                {detailMeeting.report.notes && (
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>{detailMeeting.report.notes}</p>
-                )}
-              </div>
-            )}
-
             <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
               <button className="btn-secondary" onClick={() => setDetailMeeting(null)}>Close</button>
               {(currentUser?.isAdmin || detailMeeting.organizer === currentUser?.id || detailMeeting.proposedBy === currentUser?.id) && (
@@ -727,13 +695,6 @@ export default function Meetings() {
         )}
       </Modal>
 
-      <CompletionReportModal
-        open={!!reportMeeting}
-        type="meeting"
-        initial={reportMeeting?.report || null}
-        onClose={() => setReportMeeting(null)}
-        onSubmit={handleReportSubmit}
-      />
     </div>
   );
 }

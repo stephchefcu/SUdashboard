@@ -1,4 +1,4 @@
-import { LuCalendarDays, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX, LuLock, LuFileText, LuUserPlus } from 'react-icons/lu';
+import { LuCalendarDays, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX, LuLock, LuUserPlus } from 'react-icons/lu';
 import { getInitials, formatDate } from '../utils/helpers';
 
 const priorityColors = {
@@ -10,7 +10,7 @@ const priorityColors = {
 
 const MAX_AVATARS = 3;
 
-export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onStatusChange, onApprove, onDeny, onReport, onJoin, onClick, locked = false, unreadChat = false }) {
+export default function ProjectCard({ project, members = [], onEdit, onDelete, onArchive, onStatusChange, onApprove, onDeny, onJoin, onClick, locked = false, unreadChat = false }) {
   const isProposed = (project?.status || '').toLowerCase() === 'proposed';
   const isDenied = (project?.status || '').toLowerCase() === 'denied';
   const assigneesList = project.assignedMembers || project.assignees || [];
@@ -247,19 +247,6 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
         </div>
       )}
 
-      {/* Finished projects: optional completion report (parent decides who can add
-          one — only passes onReport for done/archived projects the user manages). */}
-      {onReport && (
-        <div style={{ marginTop: '12px' }} onClick={(e) => e.stopPropagation()}>
-          <button
-            onClick={(e) => { e.stopPropagation(); onReport(project); }}
-            title={project.report ? 'View / edit completion report' : 'Add an optional completion report'}
-            style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', background: project.report ? 'rgba(156,27,47,0.08)' : 'var(--bg-secondary)', color: project.report ? 'var(--accent-start)' : 'var(--text-primary)', border: '1px solid var(--border-subtle)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
-          >
-            <LuFileText size={14} /> {project.report ? `Report (${project.report.satisfaction || 0}/10)` : 'Add Report'}
-          </button>
-        </div>
-      )}
 
     </div>
   );

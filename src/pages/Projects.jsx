@@ -4,7 +4,6 @@ import { LuSearch, LuPlus, LuTriangleAlert, LuArchive, LuRotateCcw } from 'react
 import ProjectCard from '../components/ProjectCard';
 import { chatKey } from '../utils/chat';
 import Modal from '../components/Modal';
-import CompletionReportModal from '../components/CompletionReportModal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { canAccess, isMine as isPartyMine, canApproveProposal as canApproveProposalOf } from '../utils/permissions';
@@ -31,7 +30,6 @@ export default function Projects() {
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [form, setForm] = useState({});
   const [memberSearch, setMemberSearch] = useState('');
-  const [reportProject, setReportProject] = useState(null); // finished project whose (optional) report is being filled
 
   const resetForm = () => { setForm({}); setMemberSearch(''); };
 
@@ -139,11 +137,6 @@ export default function Projects() {
   const handleDenyProposal = (p) => saveProjectCtx({ ...p, status: 'denied' });
   const canApproveProposal = (p) => canApproveProposalOf(p, currentUser);
 
-  const handleProjectReportSubmit = (report) => {
-    if (!reportProject) return;
-    saveProjectCtx({ ...reportProject, report }, { base: reportProject });
-    setReportProject(null);
-  };
 
   const handleDelete = () => {
     if (!deleteConfirm) return;
@@ -278,7 +271,6 @@ export default function Projects() {
                   const newProgress = newStatus === 'done' ? 100 : (newStatus === 'in-progress' ? Math.max(50, p.progress || 50) : (newStatus === 'todo' ? 0 : (p.progress || 0)));
                   saveProjectCtx({ ...p, status: newStatus, progress: newProgress });
                 } : undefined}
-                onReport={(currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id)) ? setReportProject : undefined}
                 onClick={isUserAssigned(project) ? () => navigate(`/app/projects/${project.id}`) : undefined}
                 locked={!isUserAssigned(project)}
               />
@@ -308,8 +300,6 @@ export default function Projects() {
             const canManage = currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) || project.proposedBy === currentUser?.id;
             const canApprove = canApproveProposal(project);
             const canOpen = isUserAssigned(project);
-            // Optional completion report, offered once a project is finished (done).
-            const isFinished = (project.status || '').toLowerCase() === 'done';
             // Self-service Join: any running project the user isn't on yet.
             const canJoin = ['todo', 'in-progress'].includes((project.status || '').toLowerCase()) && !isMine(project);
             return (
@@ -326,7 +316,6 @@ export default function Projects() {
               } : undefined}
               onApprove={proposed && canApprove ? handleApproveProposal : undefined}
               onDeny={proposed && canApprove ? handleDenyProposal : undefined}
-              onReport={isFinished && canManage ? setReportProject : undefined}
               onJoin={canJoin ? handleJoin : undefined}
               // New chat messages: open straight on the Chat tab.
               unreadChat={canOpen && !!unreadChats[chatKey('projects', project.id)]}
@@ -500,14 +489,6 @@ export default function Projects() {
         </div>
       </Modal>
 
-      {/* Optional completion report for a finished project */}
-      <CompletionReportModal
-        open={!!reportProject}
-        type="project"
-        initial={reportProject?.report || null}
-        onClose={() => setReportProject(null)}
-        onSubmit={handleProjectReportSubmit}
-      />
     </div>
   );
 }
