@@ -152,7 +152,7 @@ script changes without the policy.
 
 ## Deploy
 
-- **CI deploys everything from `main`** (since 2026-10-31): hosting on every push,
+- **CI deploys everything from `main`** (since 2026-10-31; verified end to end by a manual run — rules + all 18 functions): hosting on every push,
   `firestore.rules` when it changed in the push, Cloud Functions when anything under
   `functions/` changed. A manual run (Actions → CI → Run workflow, tick
   *deploy_backend*) deploys rules + functions regardless. Functions need the
@@ -162,8 +162,11 @@ script changes without the policy.
   roles this needs (rules admin, functions admin, service-account user, Cloud Run admin,
   Cloud Scheduler admin, Secret Manager admin, extensions viewer, service-usage admin,
   Artifact Registry reader). Deploys never pass `--force`: if a function would be
-  deleted, the run fails and a human decides. Manual deploys still work as a fallback —
-  always with `--project su-dashboard-e7250`.
+  deleted, the run fails and a human decides. The `FIREBASE_SERVICE_ACCOUNT` secret isn't
+  byte-clean JSON (raw it fails to parse; the hosting action's `getInput()` trims it), so the
+  credentials step strips BOM/whitespace (and accepts base64) before writing the key file —
+  don't "simplify" it back to `printf "$SA" > file`. Manual deploys still work as a
+  fallback — always with `--project su-dashboard-e7250`.
 - **Don't misread the deploy job.** It has two mutually-exclusive steps: `Deploy to
   Firebase Hosting` and a `Service account not configured` warning that runs *only when
   the secret is missing*. Seeing that name in a log tail does **not** mean the deploy
