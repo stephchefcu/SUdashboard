@@ -212,6 +212,14 @@ They don't all authenticate the same way, so check before you run one:
 | `testAuthFlow` | **client** SDK, reads `.env` | ❌ no — subject to rules, like a browser |
 | `check-theme-colors.mjs` | none — it's the lint guard | ❌ n/a |
 
+**Service-account keys (2026-10-31):** `firebase-adminsdk-fbsvc` has exactly **one** key,
+`460710a735…`, and it is the CI deploy key (the `FIREBASE_SERVICE_ACCOUNT` GitHub secret —
+confirmed via the service account's *Metrics → Authentication traffic per key*). The two
+others (`770d8ba572…`, the old `serviceAccountKey.json`, and `a699372f…`) were deleted and no
+key files are kept on the Mac. So the `serviceAccountKey.json` scripts above have no key: to
+run one, create a fresh key, use it, then delete it. **Never delete `460710a735…`** — hosting
+auto-deploys would stop.
+
 So:
 
 - **Anything destructive must be interlocked.** `cleanDb.js` requires
