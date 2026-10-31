@@ -19,6 +19,7 @@ import {
   LuUser,
 } from 'react-icons/lu';
 import PageHeader from '../components/PageHeader';
+import MeetingMinutes from '../components/MeetingMinutes';
 
 // A label/value row for the meeting details modal; hidden when the value is empty.
 function Detail({ label, value }) {
@@ -677,6 +678,11 @@ export default function Meetings() {
                   ))}
                 </div>
               </div>
+            )}
+
+            {/* Minutes: notes + action items (live copy, so saves reflect at once). */}
+            {(detailMeeting.status || '') !== 'proposed' && (
+              <MeetingMinutes meeting={meetings.find((m) => m.id === detailMeeting.id) || detailMeeting} />
             )}
 
             <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>

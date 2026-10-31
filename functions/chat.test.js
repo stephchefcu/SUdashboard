@@ -50,6 +50,10 @@ describe('text and routes', () => {
     expect(chatNotifyText({ kind: 'events', itemTitle: 'Gala', authorName: 'Ali', text: 'hi', mentioned: true }))
       .toBe('💬 <b>Ali</b> mentioned you in <b>Gala</b>\nhi');
   });
+  it('polls say so', () => {
+    expect(chatNotifyText({ kind: 'events', itemTitle: 'Gala', authorName: 'Ali', text: '', pollQuestion: 'Fri or <Sat>?' }))
+      .toBe('💬 <b>Ali</b> in <b>Gala</b>\n📊 Poll: Fri or &lt;Sat&gt;? — vote in the chat');
+  });
   it('routes', () => {
     expect(chatRoute('projects', 'p1')).toBe('/app/projects/p1?tab=chat');
     expect(chatRoute('events', 'e1')).toBe('/app/events?chat=e1');

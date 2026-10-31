@@ -67,7 +67,7 @@ function shouldNotify({ uid, authorId, member, mentioned, lastNotifiedAt, seenAt
 const chatRoute = (kind, id) => (kind === "projects" ? `/app/projects/${id}?tab=chat` : `/app/events?chat=${id}`);
 
 /** The notification text (Telegram HTML; everything user-written is escaped). */
-function chatNotifyText({ kind, itemTitle, authorName, text, hasPhoto, mentioned }) {
+function chatNotifyText({ kind, itemTitle, authorName, text, hasPhoto, mentioned, pollQuestion }) {
   const where = escapeHtml(clip(itemTitle || (kind === "projects" ? "a project" : "an event"), 60));
   const who = escapeHtml(clip(authorName || "Someone", 40));
   const head = mentioned
@@ -77,6 +77,7 @@ function chatNotifyText({ kind, itemTitle, authorName, text, hasPhoto, mentioned
   const lines = [head];
   if (body) lines.push(escapeHtml(body));
   if (hasPhoto) lines.push("📷 Photo");
+  if (pollQuestion) lines.push(`📊 Poll: ${escapeHtml(clip(pollQuestion, 200))} — vote in the chat`);
   return lines.join("\n");
 }
 

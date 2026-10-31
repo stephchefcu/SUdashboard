@@ -14,9 +14,12 @@ import { useNotify } from '../context/NotificationContext';
 import { isMine as isPartyMine } from '../utils/permissions';
 import TelegramNudge from '../components/TelegramNudge';
 import ProfileNudge from '../components/ProfileNudge';
+import KudosList from '../components/KudosList';
+import { upcomingBirthdays } from '../utils/birthdays';
+import { receivedBy } from '../utils/kudos';
 
 export default function Dashboard() {
-  const { members = [], projects = [], events = [], announcements = [], departments = [], currentUser, applications = [], suggestions = [], meetings: meetingsList = [], subscribeMyTasks, joinProject } = useData();
+  const { members = [], projects = [], events = [], announcements = [], departments = [], currentUser, applications = [], suggestions = [], meetings: meetingsList = [], subscribeMyTasks, joinProject, kudos = [], subscribeMyActions, setActionDone } = useData();
   const { notify } = useNotify();
   const navigate = useNavigate();
 
@@ -50,6 +53,16 @@ export default function Dashboard() {
     const unsub = subscribeMyTasks(uid, setMyTasks);
     return () => unsub && unsub();
   }, [currentUser, subscribeMyTasks]);
+
+  // Meeting action items assigned to me (open ones), shown with my tasks.
+  const [myActions, setMyActions] = useState([]);
+  useEffect(() => {
+    const uid = currentUser?.id;
+    if (!uid || !subscribeMyActions) return undefined;
+    return subscribeMyActions(uid, setMyActions);
+  }, [currentUser?.id, subscribeMyActions]);
+  const myOpenActions = useMemo(() => myActions.filter((a) => !a.done && !a.taskId)
+    .sort((a, b) => String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999'))).slice(0, 6), [myActions]);
 
   // Projects that are archived or completed — their tasks are no longer active
   // work, so they must not surface in "My Tasks". A task can linger in a non-done
@@ -228,8 +241,24 @@ export default function Dashboard() {
           <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '18px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', fontWeight: 650, color: 'var(--text-primary)', marginBottom: '12px' }}>
               <LuListChecks style={{ color: 'var(--accent-start)' }} /> My Tasks
-              <span style={{ marginLeft: 'auto', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', background: 'var(--bg-tertiary)', borderRadius: '999px', padding: '2px 8px' }}>{myOpenTasks.length}</span>
+              <span style={{ marginLeft: 'auto', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', background: 'var(--bg-tertiary)', borderRadius: '999px', padding: '2px 8px' }}>{myOpenTasks.length + myOpenActions.length}</span>
             </div>
+            {/* Action items from meetings — tick them off right here. */}
+            {myOpenActions.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: myOpenTasks.length ? '8px' : 0 }}>
+                {myOpenActions.map((a) => (
+                  <div key={a.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                    <input type="checkbox" aria-label="Mark done" onChange={() => setActionDone(a, true)} style={{ marginTop: '2px' }} />
+                    <div style={{ minWidth: 0, cursor: 'pointer' }} onClick={() => navigate('/app/meetings')}>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.text}</div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                        📝 From “{a.meetingTitle || 'a meeting'}”{a.dueDate ? ` · due ${a.dueDate}` : ''}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             {myOpenTasks.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {myOpenTasks.map((t) => {
@@ -250,7 +279,7 @@ export default function Dashboard() {
                 })}
               </div>
             ) : (
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '8px 0' }}>No open tasks assigned to you.</div>
+              myOpenActions.length === 0 && <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '8px 0' }}>No open tasks assigned to you.</div>
             )}
           </div>
 
@@ -337,6 +366,41 @@ export default function Dashboard() {
           </button>
         </div>
       )}
+
+      {/* ---------- Birthdays + thanks ---------- */}
+      {(() => {
+        const birthdays = upcomingBirthdays(members, Date.now(), 7).slice(0, 6);
+        const myThanks = receivedBy(kudos, currentUser?.id).slice(0, 3);
+        if (birthdays.length === 0 && myThanks.length === 0) return null;
+        return (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 'var(--space-lg)', marginBottom: 'var(--space-lg)' }}>
+            {birthdays.length > 0 && (
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '18px' }}>
+                <div style={{ fontSize: '0.92rem', fontWeight: 650, color: 'var(--text-primary)', marginBottom: '10px' }}>🎂 Birthdays this week</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {birthdays.map(({ member, label, daysAway }) => (
+                    <div key={member.id} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <span onClick={() => navigate(`/app/team/${member.id}`)} style={{ flex: 1, minWidth: 0, cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: daysAway === 0 ? 700 : 500 }}>
+                        {member.id === currentUser?.id && daysAway === 0 ? 'You — happy birthday! 🥳' : member.name}{member.department ? <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}> · {member.department}</span> : null}
+                      </span>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 650, color: daysAway === 0 ? 'var(--accent-start)' : 'var(--text-secondary)' }}>{daysAway === 0 ? '🎉 Today' : label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {myThanks.length > 0 && (
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '18px' }}>
+                <div style={{ fontSize: '0.92rem', fontWeight: 650, color: 'var(--text-primary)', marginBottom: '10px' }}>🙏 Thanks you received</div>
+                <KudosList items={myThanks} members={members} max={3} viewerId={currentUser?.id} />
+                <button onClick={() => navigate('/app/profile')} style={{ marginTop: '10px', background: 'none', border: 'none', color: 'var(--accent-start)', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', padding: 0 }}>
+                  See all on your profile →
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Admin-Only Metrics & Staffing Allocation Row */}
       {currentUser?.isAdmin && (

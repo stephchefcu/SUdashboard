@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LuSearch, LuPlus, LuTriangleAlert, LuArchive, LuRotateCcw } from 'react-icons/lu';
 import ProjectCard from '../components/ProjectCard';
 import { chatKey } from '../utils/chat';
+import { tasksFromTemplate, templateSummary } from '../utils/templates';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
@@ -12,7 +13,7 @@ import PageHeader from '../components/PageHeader';
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
 
 export default function Projects() {
-  const { members, activeMembers = [], projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, joinProject, currentUser, unreadChats = {} } = useData();
+  const { members, activeMembers = [], projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, joinProject, currentUser, unreadChats = {}, templates = [], saveTask } = useData();
   const { notify } = useNotify();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -93,13 +94,16 @@ export default function Projects() {
     if (await joinProject(p)) notify(`You joined “${p.title || 'the project'}” 🎉`, 'success');
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    // templateId is a form-only choice, never stored on the project.
+    const { templateId, ...formFields } = form;
+    const template = !editingItem && templateId ? templates.find((t) => t.id === templateId) : null;
     let assigned = Array.isArray(form.assignedMembers) ? [...form.assignedMembers] : [];
     if (currentUser && !currentUser.isAdmin && currentUser.id && !assigned.includes(currentUser.id)) {
       assigned.push(currentUser.id);
     }
     const base = {
-      ...form,
+      ...formFields,
       id: editingItem ? editingItem.id : generateId('project'),
       priority: form.priority || 'medium',
       progress: parseInt(form.progress) || 0,
@@ -128,9 +132,21 @@ export default function Projects() {
 
     // base = the copy the form opened with: only fields changed in the form are
     // written, so an approval or edit made meanwhile isn't reverted.
-    saveProjectCtx(project, editingItem ? { base: editingItem } : undefined);
     setModalOpen(false);
     resetForm();
+    await saveProjectCtx(project, editingItem ? { base: editingItem } : undefined);
+    // From a template: add its tasks once the project exists (the tasks rule
+    // reads the project to check who may write them).
+    if (template) {
+      const newTasks = tasksFromTemplate(template, project, (i) => `${generateId('task')}-${i}`);
+      try {
+        for (const t of newTasks) await saveTask(project.id, t); // eslint-disable-line no-await-in-loop
+        notify(`Created “${project.title || 'project'}” with ${newTasks.length} task${newTasks.length === 1 ? '' : 's'} from “${template.name}”.`, 'success');
+      } catch (err) {
+        console.error('template tasks failed:', err);
+        notify('The project was created, but some template tasks could not be added.', 'error');
+      }
+    }
   };
 
   const handleApproveProposal = (p) => saveProjectCtx({ ...p, status: 'todo' });
@@ -349,6 +365,18 @@ export default function Projects() {
           {isProposer && !editingItem && (
             <div style={{ background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#92400e', padding: '10px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, marginBottom: '14px' }}>
               This will be sent to your manager{currentUser?.reportsTo ? '' : ' / an admin'} for approval before it becomes an active project.
+            </div>
+          )}
+          {!editingItem && templates.length > 0 && (
+            <div className="form-group">
+              <label>Start from a template <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(optional)</span></label>
+              <select className="form-select" value={form.templateId || ''} onChange={(e) => {
+                const t = templates.find((x) => x.id === e.target.value);
+                setForm((f) => ({ ...f, templateId: e.target.value, ...(t && !f.title ? { title: t.name } : {}), ...(t && !f.description && t.description ? { description: t.description } : {}) }));
+              }}>
+                <option value="">— Blank project —</option>
+                {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({templateSummary(t)})</option>)}
+              </select>
             </div>
           )}
           <div className="form-group">

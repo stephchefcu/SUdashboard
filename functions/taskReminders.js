@@ -48,4 +48,30 @@ async function sendTaskReminders({ db, send, siteUrl, now = new Date() }) {
   return sent;
 }
 
-module.exports = { sendTaskReminders };
+/**
+ * Meeting action items due tomorrow → their assignee, once, from 09:00
+ * Tashkent, with a "✔️ Done" button. Top-level `actions` collection, so the
+ * dueDate equality query uses an automatic index. Stamped like tasks.
+ */
+async function sendActionReminders({ db, send, siteUrl, now = new Date() }) {
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tashkent", hour: "numeric", hourCycle: "h23" }).format(now));
+  if (hour < 9) return 0;
+  const tomorrow = new Date(now.getTime() + 24 * 3600 * 1000).toLocaleDateString("en-CA", { timeZone: "Asia/Tashkent" });
+  let sent = 0;
+  const due = await db.collection("actions").where("dueDate", "==", tomorrow).get();
+  for (const aDoc of due.docs) {
+    const action = { id: aDoc.id, ...aDoc.data() };
+    if (!tgActions.shouldRemindAction(action, tomorrow)) continue;
+    const ms = await db.collection("members").doc(String(action.assignee)).get();
+    const m = ms.exists ? ms.data() : null;
+    if (m && !isArchived(m) && m.telegramChatId) {
+      const ok = await send(m.telegramChatId, tgActions.actionReminderText(action, siteUrl),
+        tgActions.keyboard([tgActions.actionDoneButton(action)]));
+      if (ok) sent += 1;
+    }
+    await aDoc.ref.update({ dueReminderSentAt: now.toISOString() }).catch(() => {});
+  }
+  return sent;
+}
+
+module.exports = { sendTaskReminders, sendActionReminders };

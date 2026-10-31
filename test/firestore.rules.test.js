@@ -586,3 +586,141 @@ describe('chat (project / event messages)', () => {
     await assertFails(getDoc(doc(admin(), 'chatNotify/projects_p1')));
   });
 });
+
+describe('kudos', () => {
+  const k = (from, to, extra = {}) => ({ from, fromName: from, to, kind: 'projects', itemId: 'p1', itemTitle: 'Fair', message: 'thanks!', createdAt: serverTimestamp(), ...extra });
+  beforeEach(async () => {
+    for (const id of ['a', 'b']) await seed(`members/${id}`, { id, name: id, status: 'active' });
+    await seed('members/gone', { id: 'gone', name: 'gone', status: 'archived' });
+  });
+  it('a member thanks a teammate, once per item', async () => {
+    await assertSucceeds(setDoc(doc(approved('a'), 'kudos/a_b_projects_p1'), k('a', 'b')));
+    await assertFails(setDoc(doc(approved('a'), 'kudos/a_b_projects_p1'), k('a', 'b', { message: 'again' }))); // no update
+  });
+  it('not as someone else, not to yourself, not to a non-member, not under a made-up id', async () => {
+    await assertFails(setDoc(doc(approved('a'), 'kudos/b_a_projects_p1'), k('b', 'a')));
+    await assertFails(setDoc(doc(approved('a'), 'kudos/a_a_projects_p1'), k('a', 'a')));
+    await assertFails(setDoc(doc(approved('a'), 'kudos/a_ghost_projects_p1'), k('a', 'ghost')));
+    await assertFails(setDoc(doc(approved('a'), 'kudos/whatever'), k('a', 'b')));
+    await assertFails(setDoc(doc(approved('a'), 'kudos/a_b_projects_p2'), k('a', 'b'))); // id says p2, doc says p1
+  });
+  it('bounded, server-stamped, known kinds only', async () => {
+    await assertFails(setDoc(doc(approved('a'), 'kudos/a_b_projects_p1'), k('a', 'b', { message: 'x'.repeat(281) })));
+    await assertFails(setDoc(doc(approved('a'), 'kudos/a_b_projects_p1'), k('a', 'b', { createdAt: Timestamp.fromMillis(0) })));
+    await assertFails(setDoc(doc(approved('a'), 'kudos/a_b_money_p1'), k('a', 'b', { kind: 'money' })));
+    await assertFails(setDoc(doc(approved('a'), 'kudos/a_b_projects_p1'), k('a', 'b', { amount: 5 })));
+  });
+  it('archived / unapproved senders refused; members read; sender or admin deletes', async () => {
+    await assertFails(setDoc(doc(approved('gone'), 'kudos/gone_b_projects_p1'), k('gone', 'b')));
+    await assertFails(setDoc(doc(unapproved('a'), 'kudos/a_b_projects_p1'), k('a', 'b')));
+    await seed('kudos/a_b_projects_p1', { from: 'a', to: 'b', kind: 'projects', itemId: 'p1', createdAt: Timestamp.now() });
+    await assertSucceeds(getDoc(doc(approved('b'), 'kudos/a_b_projects_p1')));
+    await assertFails(deleteDoc(doc(approved('b'), 'kudos/a_b_projects_p1')));
+    await assertSucceeds(deleteDoc(doc(approved('a'), 'kudos/a_b_projects_p1')));
+  });
+});
+
+describe('chat polls', () => {
+  const poll = { question: 'Which date?', options: ['Fri', 'Sat', 'Sun'] };
+  const pmsg = (author, p = poll) => ({ author, authorName: author, text: '', mentions: [], poll: p, createdAt: serverTimestamp() });
+  beforeEach(async () => {
+    for (const id of ['lead', 'member', 'outsider']) await seed(`members/${id}`, { id, name: id, status: 'active' });
+    await seed('projects/p1', { title: 'P1', status: 'in-progress', createdBy: 'lead', assignedMembers: ['member'] });
+    await seed('projects/p1/messages/poll1', { author: 'lead', text: '', mentions: [], poll, createdAt: Timestamp.now() });
+    await seed('projects/p1/messages/plain', { author: 'lead', text: 'hi', mentions: [], createdAt: Timestamp.now() });
+  });
+  it('a chat member posts a poll; bad polls are refused', async () => {
+    const col = () => collection(approved('member'), 'projects/p1/messages');
+    await assertSucceeds(addDoc(col(), pmsg('member')));
+    await assertFails(addDoc(col(), pmsg('member', { question: 'Q', options: ['only one'] })));
+    await assertFails(addDoc(col(), pmsg('member', { question: 'Q', options: ['1', '2', '3', '4', '5', '6', '7'] })));
+    await assertFails(addDoc(col(), pmsg('member', { question: '', options: ['a', 'b'] })));
+    await assertFails(addDoc(col(), pmsg('member', { question: 'Q', options: ['a', 'x'.repeat(81)] })));
+    await assertFails(addDoc(col(), pmsg('member', { question: 'Q', options: ['a', 5] })));
+    await assertFails(addDoc(col(), pmsg('member', { question: 'Q', options: ['a', 'b'], rigged: true })));
+  });
+  it('vote: your own, a real option, changeable and retractable', async () => {
+    const mine = (uid) => doc(approved(uid), `projects/p1/messages/poll1/votes/${uid}`);
+    await assertSucceeds(setDoc(mine('member'), { option: 1, at: serverTimestamp() }));
+    await assertSucceeds(setDoc(mine('member'), { option: 2, at: serverTimestamp() }));
+    await assertFails(setDoc(mine('member'), { option: 3, at: serverTimestamp() }));     // no 4th option
+    await assertFails(setDoc(mine('member'), { option: -1, at: serverTimestamp() }));
+    await assertFails(setDoc(mine('member'), { option: 0, at: Timestamp.fromMillis(0) }));
+    await assertFails(setDoc(doc(approved('member'), 'projects/p1/messages/poll1/votes/lead'), { option: 0, at: serverTimestamp() })); // someone else's
+    await assertFails(setDoc(doc(approved('member'), 'projects/p1/messages/plain/votes/member'), { option: 0, at: serverTimestamp() })); // not a poll
+    await assertSucceeds(deleteDoc(mine('member')));
+  });
+  it("outsiders can't see or vote", async () => {
+    await assertFails(setDoc(doc(approved('outsider'), 'projects/p1/messages/poll1/votes/outsider'), { option: 0, at: serverTimestamp() }));
+    await assertFails(getDocs(collection(approved('outsider'), 'projects/p1/messages/poll1/votes')));
+    await assertSucceeds(getDocs(collection(approved('member'), 'projects/p1/messages/poll1/votes')));
+  });
+});
+
+describe('project resources (links)', () => {
+  const link = { id: 'res-1', title: 'Drive', url: 'https://drive.google.com/x', addedBy: 'member', addedAt: '2026-10-31' };
+  beforeEach(async () => {
+    for (const id of ['lead', 'member', 'outsider']) await seed(`members/${id}`, { id, name: id, status: 'active' });
+    await seed('projects/p1', { title: 'P1', status: 'in-progress', createdBy: 'lead', assignedMembers: ['member'] });
+  });
+  it("the project's people add and remove links; outsiders can't", async () => {
+    await assertSucceeds(updateDoc(doc(approved('member'), 'projects/p1'), { resources: arrayUnion(link) }));
+    await assertSucceeds(updateDoc(doc(approved('lead'), 'projects/p1'), { resources: arrayRemove(link) }));
+    await assertFails(updateDoc(doc(approved('outsider'), 'projects/p1'), { resources: arrayUnion(link) }));
+  });
+});
+
+describe('project templates', () => {
+  const t = { id: 'tpl1', name: 'Freshers week', description: '', tasks: [{ title: 'Book hall', description: '', daysBeforeDue: 7 }], createdBy: 'admin', createdAt: '2026-10-31' };
+  beforeEach(async () => { await seed('members/m', { id: 'm', name: 'm', status: 'active' }); });
+  it('admins manage templates; members only read them', async () => {
+    await assertSucceeds(setDoc(doc(admin(), 'templates/tpl1'), t));
+    await assertSucceeds(getDoc(doc(approved('m'), 'templates/tpl1')));
+    await assertFails(setDoc(doc(approved('m'), 'templates/tpl2'), { ...t, id: 'tpl2' }));
+    await assertFails(deleteDoc(doc(approved('m'), 'templates/tpl1')));
+    await assertFails(getDoc(doc(unapproved('x'), 'templates/tpl1')));
+  });
+  it('shape is bounded', async () => {
+    await assertFails(setDoc(doc(admin(), 'templates/tpl3'), { ...t, name: '' }));
+    await assertFails(setDoc(doc(admin(), 'templates/tpl3'), { ...t, tasks: Array.from({ length: 101 }, () => ({ title: 'x' })) }));
+    await assertFails(setDoc(doc(admin(), 'templates/tpl3'), { ...t, secret: 1 }));
+  });
+});
+
+describe('meeting notes and action items', () => {
+  const action = (extra = {}) => ({ meetingId: 'm1', meetingTitle: 'Board', text: 'Book the hall', assignee: 'att', dueDate: '2026-11-05', done: false, createdBy: 'org', createdAt: '2026-10-31T10:00:00Z', ...extra });
+  beforeEach(async () => {
+    for (const id of ['org', 'att', 'other']) await seed(`members/${id}`, { id, name: id, status: 'active' });
+    await seed('meetings/m1', { title: 'Board', status: 'upcoming', organizer: 'org', proposedBy: 'org', attendees: ['att'] });
+    await seed('actions/a1', action());
+  });
+  it('an attendee may write the notes, and only the notes', async () => {
+    await assertSucceeds(updateDoc(doc(approved('att'), 'meetings/m1'), { notes: '1. Budget approved' }));
+    await assertFails(updateDoc(doc(approved('att'), 'meetings/m1'), { notes: 'x', title: 'Hijacked' }));
+    await assertFails(updateDoc(doc(approved('other'), 'meetings/m1'), { notes: 'not invited' }));
+    await assertFails(updateDoc(doc(approved('att'), 'meetings/m1'), { notes: 'x'.repeat(20001) }));
+  });
+  it("the meeting's people and attendees manage action items; others can't", async () => {
+    await assertSucceeds(setDoc(doc(approved('org'), 'actions/a2'), action({ createdBy: 'org' })));
+    await assertSucceeds(setDoc(doc(approved('att'), 'actions/a3'), action({ createdBy: 'att' })));
+    await assertFails(setDoc(doc(approved('other'), 'actions/a4'), action({ createdBy: 'other' })));
+    await assertFails(setDoc(doc(approved('org'), 'actions/a5'), action({ createdBy: 'att' })));       // as someone else
+    await assertFails(setDoc(doc(approved('org'), 'actions/a6'), action({ meetingId: 'nope', createdBy: 'org' }))); // no such meeting
+    await assertSucceeds(updateDoc(doc(approved('org'), 'actions/a1'), { text: 'Book the big hall', dueDate: '' }));
+    await assertFails(updateDoc(doc(approved('org'), 'actions/a1'), { meetingId: 'm2' }));
+    await assertSucceeds(deleteDoc(doc(approved('att'), 'actions/a1')));
+  });
+  it('the assignee ticks their own item done, nothing else; outsiders not at all', async () => {
+    await seed('meetings/m2', { title: 'Other', status: 'upcoming', organizer: 'org', attendees: [] });
+    await seed('actions/b1', action({ meetingId: 'm2', assignee: 'other' }));
+    await assertSucceeds(updateDoc(doc(approved('other'), 'actions/b1'), { done: true, doneAt: '2026-11-01' }));
+    await assertFails(updateDoc(doc(approved('other'), 'actions/b1'), { text: 'changed' }));
+    await assertFails(updateDoc(doc(approved('att'), 'actions/b1'), { done: false }));
+  });
+  it('shape is bounded', async () => {
+    await assertFails(setDoc(doc(approved('org'), 'actions/a7'), action({ text: '' })));
+    await assertFails(setDoc(doc(approved('org'), 'actions/a7'), action({ dueDate: 'tomorrow' })));
+    await assertFails(setDoc(doc(approved('org'), 'actions/a7'), action({ bonus: 1 })));
+    await assertSucceeds(getDoc(doc(approved('other'), 'actions/a1')));
+  });
+});

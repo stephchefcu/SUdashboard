@@ -1,13 +1,15 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
-import { LuPlus, LuTrash2, LuSave, LuCheck, LuMapPin, LuBuilding2, LuBriefcase } from 'react-icons/lu';
+import { Link } from 'react-router-dom';
+import { LuPlus, LuTrash2, LuSave, LuCheck, LuMapPin, LuBuilding2, LuBriefcase, LuLayoutTemplate, LuGraduationCap } from 'react-icons/lu';
+import { templateSummary } from '../utils/templates';
 import { generateId } from '../utils/helpers';
 import PageHeader from '../components/PageHeader';
 
 export default function Settings() {
-  const { settings = {}, saveSetting, isCloudConnected, departments = [], saveDepartment, deleteDepartment, members = [] } = useData();
-  const { notify } = useNotify();
+  const { settings = {}, saveSetting, isCloudConnected, departments = [], saveDepartment, deleteDepartment, members = [], templates = [], deleteTemplate } = useData();
+  const { notify, confirm } = useNotify();
 
   const regSettings = useMemo(() => {
     if (settings.registration) return settings.registration;
@@ -293,6 +295,57 @@ export default function Settings() {
               <div style={{ textAlign: 'center', padding: '24px', color: '#94a3b8', fontSize: '0.85rem' }}>No departments added yet.</div>
             )}
           </div>
+        </div>
+
+        {/* 4. Project templates */}
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
+            <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
+              <LuLayoutTemplate size={20} />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: 'var(--text-primary)' }}>Project templates</h3>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>To add one: open a project → “Save as template”</span>
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
+            {templates.map((t) => (
+              <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>{t.name}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{templateSummary(t)}</div>
+                </div>
+                <button type="button" title="Delete template" aria-label={`Delete template ${t.name}`}
+                  onClick={async () => {
+                    if (!(await confirm({ title: 'Delete this template?', message: `“${t.name}” won't be offered for new projects any more. Projects already created from it are not affected.`, confirmText: 'Delete' }))) return;
+                    try { await deleteTemplate(t); notify('Template deleted.', 'success'); } catch { notify('Could not delete the template.', 'error'); }
+                  }}
+                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px', display: 'flex' }}>
+                  <LuTrash2 size={16} />
+                </button>
+              </div>
+            ))}
+            {templates.length === 0 && (
+              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>No templates yet.</div>
+            )}
+          </div>
+        </div>
+
+        {/* 5. Term handover */}
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
+            <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
+              <LuGraduationCap size={20} />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: 'var(--text-primary)' }}>End of term</h3>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Summary, archive finished work, hand over roles</span>
+            </div>
+          </div>
+          <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            A printable summary of the term, one click to archive everything finished, and a guided way to pass each role to the new board.
+          </p>
+          <Link to="/app/handover" className="btn-primary" style={{ alignSelf: 'flex-start', textDecoration: 'none' }}>Open term handover →</Link>
         </div>
 
       </div>

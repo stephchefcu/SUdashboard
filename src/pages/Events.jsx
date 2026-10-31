@@ -9,6 +9,7 @@ import { generateId } from '../utils/helpers';
 import { canApproveProposal } from '../utils/permissions';
 import PageHeader from '../components/PageHeader';
 import ChatPanel from '../components/ChatPanel';
+import ThankButton from '../components/ThankButton';
 import { chatKey } from '../utils/chat';
 
 // A single label/value row in the event details modal. Renders nothing when the
@@ -714,6 +715,20 @@ export default function Events() {
                 </div>
               </div>
             )}
+
+            {/* Finished event: thank the people who ran it. */}
+            {(liveDetail?.status || '').toLowerCase() === 'archived' && (() => {
+              const people = [...new Set([liveDetail.organizer, ...(Array.isArray(liveDetail.assignedMembers) ? liveDetail.assignedMembers : [])])]
+                .map((pid) => members.find((m) => m && m.id === pid)).filter((m) => m && m.id !== currentUser?.id);
+              return people.length > 0 && (
+                <div style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>🙏 Thank the organisers:</span>
+                  {people.map((m) => (
+                    <ThankButton key={m.id} member={m} kind="events" itemId={liveDetail.id} itemTitle={liveDetail.title} compact label={`🙏 ${String(m.name || '').split(/\s+/)[0]}`} />
+                  ))}
+                </div>
+              );
+            })()}
 
             <div ref={chatRef} style={{ marginBottom: '16px', scrollMarginTop: '12px' }}>
               <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>

@@ -21,6 +21,8 @@ const Suggestions = lazy(() => import('./Suggestions'));
 const MemberProfile = lazy(() => import('./MemberProfile'));
 const Meetings = lazy(() => import('./Meetings'));
 const CalendarView = lazy(() => import('./CalendarView'));
+const Department = lazy(() => import('./Department'));
+const TermHandover = lazy(() => import('./TermHandover'));
 const ProjectDetail = lazy(() => import('./ProjectDetail'));
 const Settings = lazy(() => import('./Settings'));
 const Analytics = lazy(() => import('./Analytics'));
@@ -275,7 +277,7 @@ export default function AdminPortal() {
       <main className={`main-content ${collapsed ? 'sidebar-is-collapsed' : ''}`}>
 
         {/* Clean Header Bar */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '16px', marginBottom: '24px', borderBottom: '1px solid var(--border-subtle)' }}>
+        <div className="app-topbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '16px', marginBottom: '24px', borderBottom: '1px solid var(--border-subtle)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <button
               className="mobile-only"
@@ -479,6 +481,7 @@ export default function AdminPortal() {
             <Route path="profile/:memberId" element={<MemberProfile />} />
             <Route path="team" element={<Team />} />
             <Route path="team/:memberId" element={<MemberProfile />} />
+            <Route path="departments/:name" element={<Department />} />
             <Route path="members/*" element={<Navigate to="/app/team" replace />} />
             <Route path="projects" element={<Projects />} />
             <Route path="projects/:projectId" element={<ProjectDetail />} />
@@ -492,6 +495,7 @@ export default function AdminPortal() {
             <Route path="suggestions" element={<Suggestions />} />
             <Route path="analytics" element={currentUser?.isAdmin ? <Analytics /> : <Navigate to="" replace />} />
             <Route path="settings" element={currentUser?.isAdmin ? <Settings /> : <Navigate to="" replace />} />
+            <Route path="handover" element={currentUser?.isAdmin ? <TermHandover /> : <Navigate to="" replace />} />
             <Route path="*" element={<Navigate to="" replace />} />
           </Routes>
         </Suspense>

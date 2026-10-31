@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { LuSearch, LuPlus, LuTriangleAlert, LuPencil, LuTrash2, LuArchive } from 'react-icons/lu';
 import TeamCard from '../components/TeamCard';
 import OrgChart from '../components/OrgChart';
@@ -360,6 +360,13 @@ export default function Team() {
               {dept}
             </button>
           ))}
+          {/* A real department is selected: link to its own page. */}
+          {activeDept !== 'All' && (
+            <Link to={`/app/departments/${encodeURIComponent(activeDept === 'My Department' ? currentUser?.department || '' : activeDept)}`}
+              style={{ alignSelf: 'center', fontSize: '0.82rem', fontWeight: 650, color: 'var(--accent-start)', textDecoration: 'none', whiteSpace: 'nowrap' }}>
+              Department page →
+            </Link>
+          )}
         </div>
 
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', padding: '10px 16px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>

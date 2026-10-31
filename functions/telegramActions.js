@@ -24,6 +24,9 @@ const JOINABLE = ["todo", "in-progress", "review"];
  */
 function parseCallbackData(data) {
   const str = String(data || "");
+  // "a:<actionId>" — Done on a meeting action item.
+  const a = /^a:(.+)$/.exec(str);
+  if (a) return ID_RE.test(a[1]) ? { action: "actionDone", id: a[1] } : null;
   const d = /^d:([^:]+):([^:]+)$/.exec(str);
   if (d) return ID_RE.test(d[1]) && ID_RE.test(d[2]) ? { action: "done", projectId: d[1], taskId: d[2] } : null;
   const m = /^([gj]):(.+)$/.exec(str);
@@ -176,6 +179,48 @@ function decideTaskDone({ task, project, memberId }) {
   return { done: true, reply: `✔️ Marked “${shortTitle(task.title, 40)}” done — nice work!` };
 }
 
+/* ---------- Meeting action items ---------- */
+
+/** "✔️ Done" for a meeting action item, or null. */
+function actionDoneButton(action) {
+  const id = String((action && action.id) || "");
+  if (!ID_RE.test(id)) return null;
+  return [{ text: "✔️ Done", callback_data: `a:${id}` }];
+}
+
+/** Should this action item get its "due tomorrow" reminder now? */
+function shouldRemindAction(action, tomorrowStr) {
+  // Sent to a project? The task there gets its own reminder — don't ping twice.
+  return !!action && !!action.assignee && !action.dueReminderSentAt && !action.done && !action.taskId
+    && String(action.dueDate || "") === String(tomorrowStr || "-");
+}
+
+function actionReminderText(action, siteUrl) {
+  return [
+    `📝 <b>Due tomorrow:</b> ${esc(action.text || "Action item")}`,
+    `🗓 From the meeting: ${esc(action.meetingTitle || "a meeting")}`,
+    "",
+    "Finished it? Tap Done below 👇",
+    "",
+    `🔗 <b>Open in dashboard</b>\n${siteUrl}/app`,
+  ].join("\n");
+}
+
+/**
+ * Decide a "Done" press on an action item: the presser must be its assignee or
+ * one of the meeting's people (organizer, proposer, creator) — the same set the
+ * rules let edit it, minus attendees, who can still tick it in the app.
+ */
+function decideActionDone({ action, meeting, memberId }) {
+  if (!action) return { done: false, reply: "That action item is no longer available." };
+  if (action.done) return { done: false, reply: "Already done ✔️" };
+  const party = meeting && [meeting.organizer, meeting.proposedBy, meeting.createdBy].includes(memberId);
+  if (action.assignee !== memberId && !party) {
+    return { done: false, reply: "Only the person it's assigned to — or the meeting's organiser — can tick this off." };
+  }
+  return { done: true, reply: `✔️ Marked “${shortTitle(action.text, 40)}” done — nice work!` };
+}
+
 /** Project progress from its tasks — the same formula ProjectDetail uses. */
 function progressFromTasks(tasks) {
   const list = Array.isArray(tasks) ? tasks : [];
@@ -201,4 +246,5 @@ module.exports = {
   memberDenialReason, decidePress, REFUSAL_REPLY, JOINABLE,
   eventAnnouncementText, mayAnnounce, ID_RE,
   taskDoneButton, shouldRemindTask, taskReminderText, isProjectParty, decideTaskDone, progressFromTasks,
+  actionDoneButton, shouldRemindAction, actionReminderText, decideActionDone,
 };

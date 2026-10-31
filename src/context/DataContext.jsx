@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
-import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage } from '../firebase/telegram';
+import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos } from '../firebase/telegram';
 import { useNotify } from './NotificationContext';
 import {
   collection,
@@ -34,6 +34,7 @@ import { findOwnMember } from '../utils/permissions';
 import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateArgs } from '../utils/savePatch';
 import { toUsageWrite } from '../utils/usage';
 import { chatKey, isChatMember, isUnread } from '../utils/chat';
+import { kudosId as makeKudosId } from '../utils/kudos';
 
 const DataContext = createContext();
 
@@ -731,13 +732,15 @@ export function DataProvider({ children }) {
     let updatedProject = p;
     if (p.status === 'done' && !p.completedAt) {
       updatedProject = { ...p, completedAt: new Date().toISOString() };
-    } else if (p.status !== 'done' && p.completedAt) {
+    } else if (!['done', 'archived'].includes(p.status) && p.completedAt) {
+      // Re-opened (back to todo / in progress): forget when it was finished.
+      // Archiving keeps the date — the term summary and history need it.
       // Explicit undefined = delete the field (saveItem writes patches, so
       // merely omitting it would leave the stale stamp on the server and the
       // project would auto-archive the moment it was marked done again).
       updatedProject = { ...p, completedAt: undefined };
     }
-    saveItem('projects', updatedProject, setProjects, opts);
+    return saveItem('projects', updatedProject, setProjects, opts);
   }, [saveItem]);
   const deleteProject = useCallback((p) => deleteItem('projects', p, setProjects), [deleteItem]);
 
@@ -785,6 +788,36 @@ export function DataProvider({ children }) {
     return ok;
   }, [setSelfIn, currentUser?.name]);
   const leaveProject = useCallback((p) => setSelfIn('projects', p, 'assignedMembers', false, setProjects), [setSelfIn]);
+
+  // Project resources: links (Drive folders, posters, budgets…) kept on the
+  // project as resources[] = { id, title, url, addedBy, addedAt }. Added and
+  // removed with arrayUnion / arrayRemove so two people adding at once never
+  // overwrite each other. Who may edit is the project's update rule (its people
+  // + admins).
+  const changeResources = useCallback(async (project, add, remove) => {
+    if (!project?.id) return false;
+    const apply = (list) => {
+      const rest = (Array.isArray(list) ? list : []).filter((r) => !remove || r.id !== remove.id);
+      return add ? [...rest, add] : rest;
+    };
+    if (!isFirebaseConfigured || !db) {
+      setProjects((prev) => prev.map((p) => (p.id === project.id ? { ...p, resources: apply(p.resources) } : p)));
+      return true;
+    }
+    try {
+      await updateDoc(doc(db, 'projects', String(project.id)), { resources: add ? arrayUnion(add) : arrayRemove(remove) });
+      return true;
+    } catch (err) {
+      console.warn('resources update failed:', err);
+      notify(err?.code === 'permission-denied' ? "Only the project's people can change its resources." : 'Could not save. Please try again.', 'error');
+      return false;
+    }
+  }, [notify]);
+  const addProjectResource = useCallback((project, { title, url }) => changeResources(project, {
+    id: generateId('res'), title: String(title).trim().slice(0, 120), url: String(url).trim().slice(0, 2000),
+    addedBy: String(currentUser?.id || ''), addedAt: new Date().toISOString(),
+  }), [changeResources, currentUser?.id]);
+  const removeProjectResource = useCallback((project, resource) => changeResources(project, null, resource), [changeResources]);
 
   const saveEvent = useCallback((e, opts) => saveItem('events', e, setEvents, opts), [saveItem]);
   // "I'm going" toggle (event.going). No Telegram notice — an RSVP is a count,
@@ -890,7 +923,7 @@ export function DataProvider({ children }) {
     return () => store.listeners[key]?.delete(callback);
   }, []);
 
-  const sendChatMessage = useCallback(async (kind, id, { text = '', photo = '', mentions = [] }) => {
+  const sendChatMessage = useCallback(async (kind, id, { text = '', photo = '', mentions = [], poll = null }) => {
     if (!currentUser?.id) throw new Error('Sign in to chat.');
     const message = {
       author: String(currentUser.id),
@@ -898,6 +931,8 @@ export function DataProvider({ children }) {
       text: String(text).trim(),
       photo: photo || '',
       mentions: Array.isArray(mentions) ? mentions.slice(0, 20) : [],
+      // Optional poll: { question, options[2..6] } — votes live in .../votes/{uid}.
+      ...(poll ? { poll: { question: String(poll.question).trim(), options: poll.options.map((o) => String(o).trim()) } } : {}),
     };
     if (isFirebaseConfigured && db) {
       const ref = await addDoc(collection(db, kind, String(id), 'messages'), { ...message, createdAt: serverTimestamp() });
@@ -911,6 +946,39 @@ export function DataProvider({ children }) {
     store.listeners[key]?.forEach((cb) => cb(store.msgs[key]));
     setChatMeta((m) => ({ ...m, [key]: { lastAt: now, lastBy: message.author, count: store.msgs[key].length } }));
   }, [currentUser]);
+
+  // Poll votes: projects|events/{id}/messages/{msgId}/votes/{uid} = { option, at }.
+  const localVotes = useRef({ votes: {}, listeners: {} });
+  const subscribeVotes = useCallback((kind, id, msgId, callback) => {
+    if (isFirebaseConfigured && db) {
+      return onSnapshot(collection(db, kind, String(id), 'messages', String(msgId), 'votes'),
+        (snap) => callback(snap.docs.map((d) => ({ uid: d.id, option: d.data().option }))),
+        (err) => { console.warn('votes subscription failed:', err.message); callback([]); });
+    }
+    const key = `${kind}/${id}/${msgId}`;
+    const store = localVotes.current;
+    (store.listeners[key] ||= new Set()).add(callback);
+    callback(Object.entries(store.votes[key] || {}).map(([uid, option]) => ({ uid, option })));
+    return () => store.listeners[key]?.delete(callback);
+  }, []);
+
+  /** Vote for option index, or take your vote back with null. */
+  const castVote = useCallback(async (kind, id, msgId, option) => {
+    const uid = currentUser?.id;
+    if (!uid) return;
+    if (isFirebaseConfigured && db) {
+      const ref = doc(db, kind, String(id), 'messages', String(msgId), 'votes', String(uid));
+      if (option == null) await deleteDoc(ref);
+      else await setDoc(ref, { option, at: serverTimestamp() });
+      return;
+    }
+    const key = `${kind}/${id}/${msgId}`;
+    const store = localVotes.current;
+    const votes = { ...(store.votes[key] || {}) };
+    if (option == null) delete votes[uid]; else votes[uid] = option;
+    store.votes[key] = votes;
+    store.listeners[key]?.forEach((cb) => cb(Object.entries(votes).map(([u, o]) => ({ uid: u, option: o }))));
+  }, [currentUser?.id]);
 
   const deleteChatMessage = useCallback(async (kind, id, msgId) => {
     if (isFirebaseConfigured && db) {
@@ -967,6 +1035,141 @@ export function DataProvider({ children }) {
     return out;
   }, [currentUser, projects, events, chatMeta, chatSeen]);
 
+  /* ---------------- Meeting action items (actions/{id}) ----------------
+     { meetingId, meetingTitle, text, assignee, dueDate, done, doneAt,
+       createdBy, createdAt, projectId?, taskId? } — see firestore.rules. The
+     server stamps dueReminderSentAt when it sends the "due tomorrow" ping; the
+     app clears it when the due date or assignee changes. Local mode: memory. */
+  const localActions = useRef({ list: [], listeners: new Set() });
+  const emitLocalActions = () => localActions.current.listeners.forEach((fn) => fn(localActions.current.list));
+  const subscribeActions = useCallback((field, value, callback) => {
+    if (!value) { callback([]); return () => {}; }
+    if (isFirebaseConfigured && db) {
+      return onSnapshot(query(collection(db, 'actions'), where(field, '==', String(value))),
+        (snap) => callback(snap.docs.map((d) => ({ ...d.data(), id: d.id }))),
+        (err) => { console.warn('actions subscription failed:', err.message); callback([]); });
+    }
+    const fn = (list) => callback(list.filter((a) => a[field] === value));
+    localActions.current.listeners.add(fn);
+    fn(localActions.current.list);
+    return () => localActions.current.listeners.delete(fn);
+  }, []);
+  const subscribeMeetingActions = useCallback((meetingId, cb) => subscribeActions('meetingId', meetingId, cb), [subscribeActions]);
+  const subscribeMyActions = useCallback((uid, cb) => subscribeActions('assignee', uid, cb), [subscribeActions]);
+
+  /** Create (no id) or update an action item. Returns its id. */
+  const saveAction = useCallback(async (action) => {
+    const isNew = !action.id;
+    const id = action.id || generateId('act');
+    const fields = {
+      meetingId: String(action.meetingId), meetingTitle: String(action.meetingTitle || '').slice(0, 200),
+      text: String(action.text || '').trim().slice(0, 500), assignee: String(action.assignee || ''),
+      dueDate: action.dueDate || '', done: !!action.done,
+    };
+    if (isFirebaseConfigured && db) {
+      if (isNew) {
+        await setDoc(doc(db, 'actions', id), { ...fields, createdBy: String(currentUser?.id || ''), createdAt: new Date().toISOString() });
+      } else {
+        const prev = action.prev || {};
+        const reset = prev.dueDate !== fields.dueDate || prev.assignee !== fields.assignee;
+        await updateDoc(doc(db, 'actions', id), { ...fields, ...(reset ? { dueReminderSentAt: deleteField() } : {}) });
+      }
+      return id;
+    }
+    const store = localActions.current;
+    store.list = isNew
+      ? [...store.list, { ...fields, id, createdBy: String(currentUser?.id || ''), createdAt: new Date().toISOString() }]
+      : store.list.map((a) => (a.id === id ? { ...a, ...fields } : a));
+    emitLocalActions();
+    return id;
+  }, [currentUser?.id]);
+
+  /** Tick / untick — the assignee may do this even if they can't edit the item. */
+  const setActionDone = useCallback(async (action, done) => {
+    const patch = { done: !!done, doneAt: done ? new Date().toISOString() : '' };
+    if (isFirebaseConfigured && db) { await updateDoc(doc(db, 'actions', String(action.id)), patch); return; }
+    localActions.current.list = localActions.current.list.map((a) => (a.id === action.id ? { ...a, ...patch } : a));
+    emitLocalActions();
+  }, []);
+
+  const deleteAction = useCallback(async (action) => {
+    if (isFirebaseConfigured && db) { await deleteDoc(doc(db, 'actions', String(action.id))); return; }
+    localActions.current.list = localActions.current.list.filter((a) => a.id !== action.id);
+    emitLocalActions();
+  }, []);
+
+
+  /* ---------------- Project templates (templates/{id}) ---------------- */
+  const [templates, setTemplates] = useState([]);
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || !authState?.approved) return undefined;
+    return onSnapshot(collection(db, 'templates'), (snap) => {
+      setTemplates(snap.docs.map((d) => ({ ...d.data(), id: d.id })).sort((a, b) => String(a.name).localeCompare(String(b.name))));
+    }, (err) => console.warn('templates subscription failed:', err.message));
+  }, [authState?.approved]);
+
+  /** Admin: save a template ({ name, description, tasks }); returns its id. */
+  const saveTemplate = useCallback(async (template) => {
+    const id = template.id || generateId('tpl');
+    const data = {
+      id, name: template.name, description: template.description || '', tasks: template.tasks || [],
+      createdBy: String(currentUser?.id || ''), createdAt: template.createdAt || new Date().toISOString(),
+      ...(template.sourceProjectId ? { sourceProjectId: String(template.sourceProjectId) } : {}),
+    };
+    if (isFirebaseConfigured && db) await setDoc(doc(db, 'templates', id), data);
+    else setTemplates((list) => [...list.filter((t) => t.id !== id), data]);
+    return id;
+  }, [currentUser?.id]);
+
+  const deleteTemplate = useCallback(async (template) => {
+    if (isFirebaseConfigured && db) await deleteDoc(doc(db, 'templates', String(template.id)));
+    else setTemplates((list) => list.filter((t) => t.id !== template.id));
+  }, []);
+
+  /* ---------------- Kudos (kudos/{from_to_kind_item}) ----------------
+     All kudos, newest first, live — they're small and shown on profiles,
+     department pages and the term summary. Local mode keeps them in memory. */
+  const [kudos, setKudos] = useState([]);
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || !authState?.approved) return undefined;
+    const q = query(collection(db, 'kudos'), orderBy('createdAt', 'desc'), limit(1000));
+    return onSnapshot(q, (snap) => {
+      setKudos(snap.docs.map((d) => {
+        const data = d.data({ serverTimestamps: 'estimate' });
+        return { ...data, id: d.id, createdAt: data.createdAt?.toMillis?.() ?? Date.now() };
+      }));
+    }, (err) => console.warn('kudos subscription failed:', err.message));
+  }, [authState?.approved]);
+
+  /** Thank `to` (a member id). kind: projects | tasks | events | general. Throws if already thanked. */
+  const sendKudos = useCallback(async ({ to, kind, itemId, itemTitle = '', message = '' }) => {
+    if (!currentUser?.id) throw new Error('Sign in first.');
+    const from = String(currentUser.id);
+    const id = makeKudosId(from, String(to), kind, String(itemId));
+    const data = {
+      from,
+      fromName: String(currentUser.name || currentUser.email || 'A teammate').slice(0, 100),
+      to: String(to), kind, itemId: String(itemId),
+      itemTitle: String(itemTitle || '').slice(0, 120),
+      message: String(message || '').trim().slice(0, 280),
+    };
+    if (isFirebaseConfigured && db) {
+      // Create-only: the rules refuse an update, so a repeat thanks fails
+      // (permission-denied) instead of silently overwriting the first.
+      await setDoc(doc(db, 'kudos', id), { ...data, createdAt: serverTimestamp() });
+      announceKudos(id);
+      return id;
+    }
+    if (kudos.some((k) => k.id === id)) throw Object.assign(new Error('Already thanked.'), { code: 'permission-denied' });
+    setKudos((list) => [{ ...data, id, createdAt: Date.now() }, ...list]);
+    return id;
+  }, [currentUser, kudos]);
+
+  const deleteKudos = useCallback(async (id) => {
+    if (isFirebaseConfigured && db) { await deleteDoc(doc(db, 'kudos', String(id))); return; }
+    setKudos((list) => list.filter((k) => k.id !== id));
+  }, []);
+
   // Task saves are field-level patches too (see saveItem). With opts.base —
   // the task as the caller last saw it (an edit form's copy, or the card being
   // dragged) — only fields that differ from it are written, so a drag or an
@@ -997,6 +1200,24 @@ export function DataProvider({ children }) {
       setLocal(`su-tasks-${projectId}`, nextTasks);
     }
   }, []);
+
+  /** Turn an action item into a task on a project's board (and remember the link). */
+  const sendActionToProject = useCallback(async (action, project) => {
+    const taskId = generateId('task');
+    await saveTask(project.id, {
+      id: taskId, title: action.text,
+      description: action.meetingTitle ? `From the meeting “${action.meetingTitle}”.` : '',
+      status: 'todo', assignedTo: action.assignee || '', order: Date.now(), createdAt: new Date().toISOString(),
+      ...(action.dueDate ? { dueDate: action.dueDate } : {}),
+    });
+    const link = { projectId: String(project.id), taskId };
+    if (isFirebaseConfigured && db) await updateDoc(doc(db, 'actions', String(action.id)), link);
+    else {
+      localActions.current.list = localActions.current.list.map((a) => (a.id === action.id ? { ...a, ...link } : a));
+      emitLocalActions();
+    }
+    return taskId;
+  }, [saveTask]);
 
   const deleteTask = useCallback(async (projectId, taskId) => {
     if (isFirebaseConfigured && db) {
@@ -1250,7 +1471,23 @@ export function DataProvider({ children }) {
     subscribeNotificationState,
     saveNotificationState,
     subscribeAuditLog,
+    subscribeMeetingActions,
+    subscribeMyActions,
+    saveAction,
+    setActionDone,
+    deleteAction,
+    sendActionToProject,
+    addProjectResource,
+    removeProjectResource,
+    templates,
+    saveTemplate,
+    deleteTemplate,
+    kudos,
+    sendKudos,
+    deleteKudos,
     subscribeChat,
+    subscribeVotes,
+    castVote,
     sendChatMessage,
     deleteChatMessage,
     markChatSeen,
@@ -1287,7 +1524,7 @@ export function DataProvider({ children }) {
     saveEventType, deleteEventType, saveApplication, deleteApplication,
     saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
     subscribeTasks, saveTask, deleteTask, subscribeMyTasks, markAnnouncementRead, subscribeAnnouncementReads,
-    subscribeNotificationState, saveNotificationState, subscribeAuditLog, subscribeChat, sendChatMessage, deleteChatMessage, markChatSeen, chatMeta, chatSeen, unreadChats, recordUsage, fetchUsage, subscribeOrphanAlerts, subscribeApplicationDecisions,
+    subscribeNotificationState, saveNotificationState, subscribeAuditLog, subscribeMeetingActions, subscribeMyActions, saveAction, setActionDone, deleteAction, sendActionToProject, addProjectResource, removeProjectResource, templates, saveTemplate, deleteTemplate, kudos, sendKudos, deleteKudos, subscribeChat, subscribeVotes, castVote, sendChatMessage, deleteChatMessage, markChatSeen, chatMeta, chatSeen, unreadChats, recordUsage, fetchUsage, subscribeOrphanAlerts, subscribeApplicationDecisions,
     batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
     checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink,

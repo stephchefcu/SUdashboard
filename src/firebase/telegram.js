@@ -88,3 +88,10 @@ export function announceChatMessage(kind, id, msgId) {
   httpsCallable(functions, 'chatMessageSent')({ kind, id, msgId })
     .catch((err) => console.warn('chatMessageSent failed:', err?.message || err));
 }
+
+/** Tell the backend a kudos was just sent (kudosSent → Telegram to the recipient). Fire-and-forget. */
+export function announceKudos(id) {
+  if (!isFirebaseConfigured || !functions) return;
+  httpsCallable(functions, 'kudosSent')({ id })
+    .catch((err) => console.warn('kudosSent failed:', err?.message || err));
+}

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { LuSend, LuImage, LuTrash2, LuX, LuMessageCircle } from 'react-icons/lu';
+import { LuSend, LuImage, LuTrash2, LuX, LuMessageCircle, LuChartBar } from 'react-icons/lu';
+import PollCard from './PollCard';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { compressImage, getInitials } from '../utils/helpers';
@@ -34,6 +35,9 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
   const [photo, setPhoto] = useState('');
   const [sending, setSending] = useState(false);
   const [lightbox, setLightbox] = useState('');
+  // Poll composer: null = closed, else { question, options[] }.
+  const [pollDraft, setPollDraft] = useState(null);
+  const [sendingPoll, setSendingPoll] = useState(false);
   const [mentionQuery, setMentionQuery] = useState(null);
   const listRef = useRef(null);
   const inputRef = useRef(null);
@@ -125,6 +129,23 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
     }
   }, [text, photo, sending, sendChatMessage, kind, id, people, currentUser?.id, notify]);
 
+  const pollOptions = (pollDraft?.options || []).map((o) => o.trim()).filter(Boolean);
+  const pollReady = !!pollDraft && pollDraft.question.trim() !== '' && pollOptions.length >= 2;
+  const sendPoll = async () => {
+    if (!pollReady || sendingPoll) return;
+    setSendingPoll(true);
+    try {
+      nearBottom.current = true;
+      await sendChatMessage(kind, id, { poll: { question: pollDraft.question.trim().slice(0, 200), options: pollOptions.slice(0, 6).map((o) => o.slice(0, 80)) } });
+      setPollDraft(null);
+    } catch (err) {
+      console.error('send poll failed:', err);
+      notify('Poll not sent. Check your connection and try again.', 'error');
+    } finally {
+      setSendingPoll(false);
+    }
+  };
+
   const onKeyDown = (e) => {
     if (mentionOptions.length && (e.key === 'Enter' || e.key === 'Tab')) {
       e.preventDefault();
@@ -203,12 +224,13 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
                     {formatMessageTime(m.createdAt)}
                   </div>
                 )}
-                <div style={{ position: 'relative', background: mine ? 'var(--accent-start)' : 'var(--bg-card)', color: mine ? '#fff' : 'var(--text-primary)', border: mine ? 'none' : '1px solid var(--border-subtle)', borderRadius: '14px', padding: m.text ? '8px 12px' : '4px', fontSize: '0.88rem', lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', opacity: m.pending ? 0.7 : 1 }}>
+                <div style={{ position: 'relative', background: mine ? 'var(--accent-start)' : 'var(--bg-card)', color: mine ? '#fff' : 'var(--text-primary)', border: mine ? 'none' : '1px solid var(--border-subtle)', borderRadius: '14px', padding: (m.text || m.poll) ? '8px 12px' : '4px', fontSize: '0.88rem', lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', opacity: m.pending ? 0.7 : 1 }}>
                   {m.photo && (
                     <button type="button" onClick={() => setLightbox(m.photo)} style={{ display: 'block', padding: 0, border: 'none', background: 'none', cursor: 'zoom-in', marginBottom: m.text ? '6px' : 0 }}>
                       <img src={m.photo} alt="Shared photo" style={{ display: 'block', maxWidth: '240px', maxHeight: '240px', borderRadius: '10px', objectFit: 'cover' }} />
                     </button>
                   )}
+                  {m.poll && <PollCard kind={kind} chatId={id} message={m} mine={mine} />}
                   {m.text && <MessageText text={m.text} mentionNames={mentionNamesFor(m)} />}
                 </div>
               </div>
@@ -234,6 +256,33 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
             ))}
           </div>
         )}
+        {pollDraft && (
+          <div style={{ border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '10px', marginBottom: '8px', background: 'var(--bg-secondary)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <input className="form-input" autoFocus maxLength={200} placeholder="Ask a question — e.g. Which day works for the meeting?"
+              value={pollDraft.question} onChange={(e) => setPollDraft((d) => ({ ...d, question: e.target.value }))} style={{ margin: 0 }} />
+            {pollDraft.options.map((o, i) => (
+              <div key={i} style={{ display: 'flex', gap: '6px' }}>
+                <input className="form-input" maxLength={80} placeholder={`Option ${i + 1}`} value={o}
+                  onChange={(e) => setPollDraft((d) => ({ ...d, options: d.options.map((x, j) => (j === i ? e.target.value : x)) }))} style={{ margin: 0, flex: 1 }} />
+                {pollDraft.options.length > 2 && (
+                  <button type="button" aria-label={`Remove option ${i + 1}`} onClick={() => setPollDraft((d) => ({ ...d, options: d.options.filter((_, j) => j !== i) }))}
+                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><LuX size={14} /></button>
+                )}
+              </div>
+            ))}
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+              {pollDraft.options.length < 6 && (
+                <button type="button" className="btn-manage-depts" style={{ padding: '5px 10px', fontSize: '0.78rem' }}
+                  onClick={() => setPollDraft((d) => ({ ...d, options: [...d.options, ''] }))}>+ Add option</button>
+              )}
+              <span style={{ flex: 1 }} />
+              <button type="button" className="btn-secondary" style={{ padding: '6px 12px' }} onClick={() => setPollDraft(null)}>Cancel</button>
+              <button type="button" className="btn-primary" style={{ padding: '6px 14px' }} disabled={!pollReady || sendingPoll} onClick={sendPoll}>
+                {sendingPoll ? 'Sending…' : 'Send poll'}
+              </button>
+            </div>
+          </div>
+        )}
         {photo && (
           <div style={{ display: 'inline-flex', position: 'relative', marginBottom: '8px' }}>
             <img src={photo} alt="Photo to send" style={{ height: '64px', borderRadius: '8px' }} />
@@ -244,6 +293,10 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
           </div>
         )}
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
+          <button type="button" title="Create a poll" aria-label="Create a poll" onClick={() => setPollDraft((d) => (d ? null : { question: '', options: ['', ''] }))}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: pollDraft ? 'var(--accent-start)' : 'var(--text-secondary)', padding: '8px', display: 'flex', borderRadius: '8px' }}>
+            <LuChartBar size={18} />
+          </button>
           <label title="Add a photo" style={{ cursor: 'pointer', color: 'var(--text-secondary)', padding: '8px', display: 'flex', borderRadius: '8px' }}>
             <LuImage size={18} />
             <input type="file" accept="image/*" onChange={handlePhoto} style={{ display: 'none' }} />

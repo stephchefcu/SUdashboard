@@ -177,3 +177,36 @@ describe('progressFromTasks (same formula as ProjectDetail)', () => {
     expect(progressFromTasks([])).toBeNull();
   });
 });
+
+describe('meeting action items', () => {
+  const { actionDoneButton, shouldRemindAction, actionReminderText, decideActionDone } = require('./telegramActions.js');
+  it('callback data round-trips and rejects junk', () => {
+    expect(actionDoneButton({ id: 'act-123_x' })).toEqual([{ text: '✔️ Done', callback_data: 'a:act-123_x' }]);
+    expect(parseCallbackData('a:act-123_x')).toEqual({ action: 'actionDone', id: 'act-123_x' });
+    expect(parseCallbackData('a:../x')).toBeNull();
+    expect(actionDoneButton({ id: 'bad id' })).toBeNull();
+  });
+  it('reminds once, only open, assigned items due tomorrow', () => {
+    const a = { assignee: 'u', dueDate: '2026-11-02', done: false };
+    expect(shouldRemindAction(a, '2026-11-02')).toBe(true);
+    expect(shouldRemindAction({ ...a, done: true }, '2026-11-02')).toBe(false);
+    expect(shouldRemindAction({ ...a, dueReminderSentAt: 'x' }, '2026-11-02')).toBe(false);
+    expect(shouldRemindAction({ ...a, assignee: '' }, '2026-11-02')).toBe(false);
+    expect(shouldRemindAction(a, '2026-11-03')).toBe(false);
+    expect(shouldRemindAction({ ...a, taskId: 't1' }, '2026-11-02')).toBe(false); // the task reminds instead
+  });
+  it('text is escaped', () => {
+    const t = actionReminderText({ text: 'Book <b>hall</b>', meetingTitle: 'Board & co' }, 'https://x');
+    expect(t).toContain('Book &lt;b&gt;hall&lt;/b&gt;');
+    expect(t).toContain('Board &amp; co');
+    expect(t.split('\n').length).toBeGreaterThan(3);
+  });
+  it('only the assignee or the meeting organiser may tick it', () => {
+    const meeting = { organizer: 'org' };
+    expect(decideActionDone({ action: { assignee: 'u', text: 'x' }, meeting, memberId: 'u' }).done).toBe(true);
+    expect(decideActionDone({ action: { assignee: 'u', text: 'x' }, meeting, memberId: 'org' }).done).toBe(true);
+    expect(decideActionDone({ action: { assignee: 'u', text: 'x' }, meeting, memberId: 'z' }).done).toBe(false);
+    expect(decideActionDone({ action: { assignee: 'u', done: true }, meeting, memberId: 'u' }).reply).toMatch(/Already/);
+    expect(decideActionDone({ action: null, meeting, memberId: 'u' }).done).toBe(false);
+  });
+});

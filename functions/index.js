@@ -10,9 +10,11 @@ const crypto = require("crypto");
 const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration } = require("./guards");
 const { isLiveItem } = require("./scheduling");
 const tgActions = require("./telegramActions");
-const { sendTaskReminders } = require("./taskReminders");
+const { sendTaskReminders, sendActionReminders } = require("./taskReminders");
 const { summarizeActivity } = require("./activity");
 const chat = require("./chat");
+const social = require("./social");
+const { sendBirthdayGreetings } = require("./birthdayGreetings");
 
 // A member with status 'archived' is a FORMER member: no notifications, no
 // directory listing. (Access itself is revoked via claims in archiveMember.)
@@ -960,6 +962,7 @@ async function handleTelegramPress(db, cq) {
   if (refusal) return answer(tgActions.REFUSAL_REPLY[refusal]);
 
   if (parsed.action === "done") return handleTaskDonePress(db, cq, parsed, member, answer);
+  if (parsed.action === "actionDone") return handleActionDonePress(db, cq, parsed, member, answer);
 
   const ref = db.collection(parsed.action === "rsvp" ? "events" : "projects").doc(parsed.id);
   // Decide and write in one transaction, so a toggle reads the current list.
@@ -1025,6 +1028,23 @@ async function handleTaskDonePress(db, cq, parsed, member, answer) {
  * hence a callable. Read-only; returns names, departments, dates and a linked
  * flag — no emails or phone numbers. Same summary as scripts/activityReport.js.
  */
+/** "✔️ Done" on a meeting action item reminder (callback "a:<actionId>"). */
+async function handleActionDonePress(db, cq, parsed, member, answer) {
+  const ref = db.collection("actions").doc(parsed.id);
+  const result = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const action = snap.exists ? snap.data() : null;
+    const mSnap = action && action.meetingId ? await tx.get(db.collection("meetings").doc(String(action.meetingId))) : null;
+    const decision = tgActions.decideActionDone({ action, meeting: mSnap && mSnap.exists ? mSnap.data() : null, memberId: member.id });
+    if (decision.done) tx.update(ref, { done: true, doneAt: new Date().toISOString() });
+    return decision;
+  });
+  await answer(result.reply);
+  if (result.done && cq.message && cq.message.chat) {
+    await tgCall("editMessageReplyMarkup", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
+  }
+}
+
 exports.memberActivity = onCall(async (request) => {
   await requireAdmin(request, "Only administrators can view member activity.");
   const users = [];
@@ -1137,11 +1157,45 @@ exports.chatMessageSent = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reque
     const text = chat.chatNotifyText({
       kind, itemTitle: item.title || item.name, authorName: message.authorName,
       text: message.text, hasPhoto: !!message.photo, mentioned,
+      pollQuestion: message.poll && message.poll.question,
     });
     if (await tgSend(member.telegramChatId, text, button)) { sent += 1; stamp[rid] = now; }
   }));
   if (sent) await notifyRef.set(stamp, { merge: true });
   return { notified: sent };
+});
+
+/**
+ * A member just thanked someone (kudos/{id}, written by the client and
+ * authorised by firestore.rules). Notifies the recipient on Telegram — once
+ * per kudos (processedAt), only for the caller's own, fresh kudos, so replays
+ * or forged calls do nothing.
+ */
+exports.kudosSent = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const id = String((request.data || {}).id || "");
+  if (!social.KUDOS_ID_RE.test(id)) throw new HttpsError("invalid-argument", "bad id");
+  const db = admin.firestore();
+  const uid = request.auth.uid;
+  const ref = db.collection("kudos").doc(id);
+  const now = Date.now();
+  const kudos = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return null;
+    const k = snap.data();
+    const at = k.createdAt && k.createdAt.toMillis ? k.createdAt.toMillis() : 0;
+    if (k.from !== uid || k.processedAt || now - at > social.KUDOS_FRESH_MS) return null;
+    tx.update(ref, { processedAt: FieldValue.serverTimestamp() });
+    return k;
+  });
+  if (!kudos) return { notified: false };
+  const toSnap = await db.collection("members").doc(String(kudos.to)).get();
+  const to = toSnap.exists ? toSnap.data() : null;
+  if (!to || isArchivedMember(to) || !to.telegramChatId) return { notified: false };
+  const ok = await tgSend(to.telegramChatId, social.kudosText(kudos), {
+    inline_keyboard: [[{ text: "Open your profile", url: `${SITE_URL}/app/profile` }]],
+  });
+  return { notified: !!ok };
 });
 
 /**
@@ -1559,6 +1613,16 @@ exports.sendReminders = onSchedule(
     }
     // Tasks due tomorrow → the assignee, once, with a "✔️ Done" button.
     sent += await sendTaskReminders({ db, send: tgSend, siteUrl: SITE_URL });
+    // Meeting action items due tomorrow, with a Done button.
+    sent += await sendActionReminders({ db, send: tgSend, siteUrl: SITE_URL }).catch((err) => {
+      console.warn("action reminders failed:", err);
+      return 0;
+    });
+    // Birthdays: once a day from 09:00 Tashkent — the person and their department.
+    sent += await sendBirthdayGreetings({ db, send: tgSend }).catch((err) => {
+      console.warn("birthday greetings failed:", err);
+      return 0;
+    });
     console.log(`sendReminders: sent ${sent} reminder DM(s).`);
   },
 );

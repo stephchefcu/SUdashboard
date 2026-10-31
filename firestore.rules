@@ -172,17 +172,69 @@ service cloud.firestore {
     // A new message is the caller's own, stamped with the server time, has text
     // and/or a photo (a compressed data URL), and nothing else. Messages are
     // never edited; the author or an admin may delete one.
+    // A poll (optional): a question and 2–6 short options, as sent by ChatPanel.
+    function isValidPoll(p) {
+      let o = p.get('options', []);
+      return p is map && p.keys().hasOnly(['question', 'options'])
+        && p.get('question', '') is string && p.get('question', '').size() > 0 && p.get('question', '').size() <= 200
+        && o is list && o.size() >= 2 && o.size() <= 6
+        && o[0] is string && o[0].size() > 0 && o[0].size() <= 80
+        && o[1] is string && o[1].size() > 0 && o[1].size() <= 80
+        && (o.size() <= 2 || (o[2] is string && o[2].size() > 0 && o[2].size() <= 80))
+        && (o.size() <= 3 || (o[3] is string && o[3].size() > 0 && o[3].size() <= 80))
+        && (o.size() <= 4 || (o[4] is string && o[4].size() > 0 && o[4].size() <= 80))
+        && (o.size() <= 5 || (o[5] is string && o[5].size() > 0 && o[5].size() <= 80));
+    }
     function isValidNewMessage() {
       let m = request.resource.data;
-      return m.keys().hasOnly(['author', 'authorName', 'text', 'photo', 'mentions', 'createdAt'])
+      return m.keys().hasOnly(['author', 'authorName', 'text', 'photo', 'mentions', 'poll', 'createdAt'])
         && m.author == request.auth.uid
         && m.createdAt == request.time
         && m.get('authorName', '') is string && m.get('authorName', '').size() <= 100
         && m.get('text', '') is string && m.get('text', '').size() <= 2000
         && m.get('photo', '') is string && m.get('photo', '').size() <= 400000
         && (m.get('photo', '') == '' || m.get('photo', '').matches('^data:image/(jpeg|png|webp);base64,.*'))
-        && (m.get('text', '').size() > 0 || m.get('photo', '') != '')
+        && (!('poll' in m) || isValidPoll(m.poll))
+        && (m.get('text', '').size() > 0 || m.get('photo', '') != '' || 'poll' in m)
         && m.get('mentions', []) is list && m.get('mentions', []).size() <= 20;
+    }
+    // A vote on a poll message: your own (doc id = your uid), one option index
+    // that exists in that poll, server-stamped. Changing it is an overwrite;
+    // deleting it takes the vote back.
+    function isValidVote(kind, id, msgId, voterId) {
+      let msg = get(/databases/$(database)/documents/$(kind)/$(id)/messages/$(msgId));
+      let v = request.resource.data;
+      return voterId == request.auth.uid
+        && msg != null && msg.data.get('poll', null) != null
+        && v.keys().hasOnly(['option', 'at'])
+        && v.option is int && v.option >= 0 && v.option < msg.data.poll.options.size()
+        && v.at == request.time;
+    }
+
+    // Meeting minutes: an attendee who isn't one of the meeting's "parties"
+    // (organizer, proposer…) may still write the notes — and nothing else.
+    function isAttendeeNotesUpdate() {
+      return isApproved()
+        && request.auth.uid in resource.data.get('attendees', [])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes'])
+        && request.resource.data.get('notes', '') is string
+        && request.resource.data.get('notes', '').size() <= 20000;
+    }
+    // Who manages a meeting's action items: admins, the meeting's parties, its attendees.
+    function canManageMeetingActions(meetingId) {
+      let m = get(/databases/$(database)/documents/meetings/$(meetingId));
+      return isAdmin() || (m != null && (
+        isPartyTo(m.data) || (isApproved() && request.auth.uid in m.data.get('attendees', []))
+      ));
+    }
+    function isValidAction(a) {
+      return a.keys().hasOnly(['meetingId', 'meetingTitle', 'text', 'assignee', 'dueDate', 'done', 'doneAt', 'createdBy', 'createdAt', 'projectId', 'taskId', 'dueReminderSentAt'])
+        && a.meetingId is string
+        && a.text is string && a.text.size() > 0 && a.text.size() <= 500
+        && a.get('meetingTitle', '') is string && a.get('meetingTitle', '').size() <= 200
+        && a.get('assignee', '') is string && a.get('assignee', '').size() <= 128
+        && a.get('dueDate', '') is string && (a.get('dueDate', '') == '' || a.get('dueDate', '').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && a.get('done', false) is bool;
     }
 
     // Deny all by default
@@ -289,6 +341,44 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Project templates (src/utils/templates.js): reusable task lists. Every
+    // member can use them when creating a project; only admins create, edit or
+    // delete them. Bounded so a template can't be used as storage.
+    match /templates/{templateId} {
+      allow read: if isApproved();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['id', 'name', 'description', 'tasks', 'createdBy', 'createdAt', 'sourceProjectId'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.get('description', '') is string && request.resource.data.get('description', '').size() <= 2000
+        && request.resource.data.tasks is list && request.resource.data.tasks.size() <= 100;
+      allow delete: if isAdmin();
+    }
+
+    // Kudos — "🙏 Thank" from one member to another (src/utils/kudos.js). The id
+    // is pinned to from_to_kind_item, so the same thanks exists at most once
+    // (general thanks: item = the day, so once a day per person). Your own
+    // name as sender only, never to yourself, only to a real member, stamped
+    // with the server time; bounded text. Never edited; the sender or an
+    // admin may delete. Readable by members (it's shown on profiles).
+    match /kudos/{kudosId} {
+      allow read: if isApproved();
+      allow create: if isApproved()
+        && request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'kind', 'itemId', 'itemTitle', 'message', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && exists(/databases/$(database)/documents/members/$(request.resource.data.to))
+        && request.resource.data.kind in ['projects', 'tasks', 'events', 'general']
+        && request.resource.data.itemId is string && request.resource.data.itemId.size() <= 160
+        && kudosId == request.auth.uid + '_' + request.resource.data.to + '_' + request.resource.data.kind + '_' + request.resource.data.itemId
+        && request.resource.data.get('fromName', '') is string && request.resource.data.get('fromName', '').size() <= 100
+        && request.resource.data.get('itemTitle', '') is string && request.resource.data.get('itemTitle', '').size() <= 120
+        && request.resource.data.get('message', '') is string && request.resource.data.get('message', '').size() <= 280
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() || (isApproved() && resource.data.from == request.auth.uid);
+    }
+
     // Per-chat "last message" stamp (chatMeta/{projects|events}_{id}: lastAt,
     // lastBy, count), written only by the onChatMessage Cloud Function, so the
     // app can show unread badges without reading every chat. Holds no message
@@ -348,6 +438,12 @@ service cloud.firestore {
         allow create: if canUseChat('projects', docId) && isValidNewMessage();
         allow update: if false;
         allow delete: if isAdmin() || (isApproved() && resource.data.author == request.auth.uid);
+
+        match /votes/{voterId} {
+          allow read: if canUseChat('projects', docId);
+          allow create, update: if canUseChat('projects', docId) && isValidVote('projects', docId, msgId, voterId);
+          allow delete: if canUseChat('projects', docId) && voterId == request.auth.uid;
+        }
       }
     }
 
@@ -373,6 +469,12 @@ service cloud.firestore {
         allow create: if canUseChat('events', docId) && isValidNewMessage();
         allow update: if false;
         allow delete: if isAdmin() || (isApproved() && resource.data.author == request.auth.uid);
+
+        match /votes/{voterId} {
+          allow read: if canUseChat('events', docId);
+          allow create, update: if canUseChat('events', docId) && isValidVote('events', docId, msgId, voterId);
+          allow delete: if canUseChat('events', docId) && voterId == request.auth.uid;
+        }
       }
     }
     match /announcements/{docId} {
@@ -431,8 +533,27 @@ service cloud.firestore {
       // their own name); a party may edit; only an admin or the routed manager
       // (proposedTo) may approve it (move it out of 'proposed').
       allow create: if isAdmin() || isOwnProposalCreate();
-      allow update: if isAdmin() || isAllowedPartyUpdate();
+      allow update: if isAdmin() || isAllowedPartyUpdate() || isAttendeeNotesUpdate();
       allow delete: if isAdmin() || (isApproved() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
+    }
+
+    // Meeting action items (src/utils/meetingActions.js): top-level so "my
+    // action items" and the due-date reminders work with automatic indexes.
+    // The meeting's people and its attendees add / edit / delete them; the
+    // assignee may tick their own item done (and only that). Bounded shape.
+    match /actions/{actionId} {
+      allow read: if isApproved();
+      allow create: if canManageMeetingActions(request.resource.data.get('meetingId', ''))
+        && isValidAction(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if (canManageMeetingActions(resource.data.meetingId)
+            && request.resource.data.meetingId == resource.data.meetingId
+            && request.resource.data.createdBy == resource.data.createdBy
+            && isValidAction(request.resource.data))
+        || (isApproved() && resource.data.get('assignee', '') == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'doneAt'])
+            && request.resource.data.done is bool);
+      allow delete: if canManageMeetingActions(resource.data.meetingId);
     }
     match /settings/{docId} {
       allow read: if true;

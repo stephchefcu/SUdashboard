@@ -5,6 +5,10 @@ import { useNotify } from '../context/NotificationContext';
 import { clickable, formatDate } from '../utils/helpers';
 import { canAccess } from '../utils/permissions';
 import ChatPanel from '../components/ChatPanel';
+import ProjectResources from '../components/ProjectResources';
+import ThankButton from '../components/ThankButton';
+import { taskItemId } from '../utils/kudos';
+import { templateFromProject } from '../utils/templates';
 import { chatKey } from '../utils/chat';
 import {
   LuArrowLeft,
@@ -16,6 +20,7 @@ import {
   LuCircleAlert,
   LuMessageCircle,
   LuKanban,
+  LuLink,
 } from 'react-icons/lu';
 
 const taskColumns = [
@@ -43,11 +48,11 @@ const priorityStyles = {
 export default function ProjectDetail() {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const { projects = [], members = [], activeMembers = [], currentUser, saveProject, subscribeTasks, saveTask, deleteTask, leaveProject, unreadChats = {} } = useData();
+  const { projects = [], members = [], activeMembers = [], currentUser, saveProject, subscribeTasks, saveTask, deleteTask, leaveProject, unreadChats = {}, saveTemplate } = useData();
   // Tasks | Chat. In the URL (?tab=chat) so Telegram's "Open chat" lands on it.
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = searchParams.get('tab') === 'chat' ? 'chat' : 'tasks';
-  const setTab = (t) => setSearchParams(t === 'chat' ? { tab: 'chat' } : {}, { replace: true });
+  const tab = ['chat', 'resources'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'tasks';
+  const setTab = (t) => setSearchParams(t === 'tasks' ? {} : { tab: t }, { replace: true });
   const { confirm, notify } = useNotify();
 
   const project = useMemo(() => projects.find((p) => String(p.id) === String(projectId)), [projects, projectId]);
@@ -290,6 +295,26 @@ export default function ProjectDetail() {
                   Leave project
                 </button>
               )}
+              {/* Admins: reuse this project's task list next time ("Freshers week"…). */}
+              {currentUser?.isAdmin && saveTemplate && (
+                <button
+                  onClick={async () => {
+                    const t = templateFromProject(project, tasks);
+                    const ok = await confirm({
+                      title: 'Save as a template?',
+                      message: `“${t.name}” with its ${t.tasks.length} task${t.tasks.length === 1 ? '' : 's'} (titles, descriptions, and due dates relative to the project's) becomes a template anyone can start a new project from. Assignees aren't copied.`,
+                      confirmText: 'Save template',
+                    });
+                    if (!ok) return;
+                    try { await saveTemplate({ ...t, sourceProjectId: project.id }); notify(`Saved “${t.name}” as a template.`, 'success'); }
+                    catch (err) { console.error(err); notify('Could not save the template.', 'error'); }
+                  }}
+                  title="Save this project's tasks as a reusable template"
+                  style={{ fontSize: '0.72rem', fontWeight: 700, padding: '5px 12px', borderRadius: '20px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-secondary)', cursor: 'pointer' }}
+                >
+                  Save as template
+                </button>
+              )}
             </div>
             <h1 style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 8px' }}>{project.title}</h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', maxWidth: '800px', margin: 0, lineHeight: 1.5 }}>
@@ -379,6 +404,16 @@ export default function ProjectDetail() {
             </div>
           </div>
 
+          {/* Finished: thank the people who did it. */}
+          {['done', 'archived'].includes((project.status || '').toLowerCase()) && assignedMembers.some((m) => m.id !== currentUser?.id) && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>🙏 Thank the team:</span>
+              {assignedMembers.filter((m) => m.id !== currentUser?.id).map((m) => (
+                <ThankButton key={m.id} member={m} kind="projects" itemId={project.id} itemTitle={project.title} compact label={`🙏 ${String(m.name || '').split(/\s+/)[0]}`} />
+              ))}
+            </div>
+          )}
+
           {project.dueDate && (
             <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
               <LuCalendar style={{ color: 'var(--accent-start)' }} /> Due Date: <span style={{ color: 'var(--text-primary)' }}>{project.dueDate}</span>
@@ -398,10 +433,15 @@ export default function ProjectDetail() {
             <span aria-label="new messages" style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-start)', marginLeft: '2px' }} />
           )}
         </button>
+        <button role="tab" aria-selected={tab === 'resources'} className={`view-toggle-btn ${tab === 'resources' ? 'active' : ''}`} onClick={() => setTab('resources')}>
+          <LuLink size={14} /> Resources{Array.isArray(project.resources) && project.resources.length > 0 ? ` (${project.resources.length})` : ''}
+        </button>
       </div>
 
       {tab === 'chat' ? (
         <ChatPanel kind="projects" item={project} height={460} />
+      ) : tab === 'resources' ? (
+        <ProjectResources project={project} canEdit={canEdit} />
       ) : (
       <>
       {/* Kanban Header */}
@@ -512,8 +552,14 @@ export default function ProjectDetail() {
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                           {t.dueDate ? `Due ${formatDate(t.dueDate)}` : 'Assignee:'}
                         </span>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 600, padding: '2px 8px', borderRadius: '6px', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
-                          {getMemberName(t.assignedTo)}
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          {/* Done: thank whoever did it. */}
+                          {col.key === 'done' && t.assignedTo && (
+                            <ThankButton member={members.find((m) => m.id === t.assignedTo)} kind="tasks" itemId={taskItemId(project.id, t.id)} itemTitle={t.title} compact />
+                          )}
+                          <span style={{ fontSize: '0.78rem', fontWeight: 600, padding: '2px 8px', borderRadius: '6px', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
+                            {getMemberName(t.assignedTo)}
+                          </span>
                         </span>
                       </div>
                     </div>

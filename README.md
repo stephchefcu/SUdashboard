@@ -35,6 +35,19 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
   organisers and everyone going. @mentions, photos, unread markers on cards and in the
   sidebar, and a Telegram notification with an "Open chat" button (at most one per chat
   per 10 minutes each; @mentions always).
+- **Chat polls** — "📊" in any chat: a question with 2–6 options, live counts, change or take back your vote.
+- **Project resources** — a Resources tab on each project for the links the team needs (Drive, posters, budgets).
+- **Project templates** — admins save a project as a template ("Save as template"); anyone can start a new project
+  from it, with its tasks and due dates relative to the new project's due date. Managed in Settings.
+- **Meeting minutes** — notes and action items (who / what / by when) on each meeting; items show in the assignee's
+  My Tasks, can become a task on a project board, and get a Telegram reminder with a ✔️ Done button the day before.
+- **Kudos** — "🙏 Thank" teammates for a done task, a finished project or event, or in general; shown on profiles,
+  the dashboard and department pages, with a Telegram message to the person thanked.
+- **Birthdays** — this week's birthdays on the dashboard (day and month only); on the day, a Telegram greeting to the
+  person and a heads-up to their department.
+- **Department pages** — `/app/departments/<name>`: people, running projects, upcoming events, recent thanks.
+- **End of term** (admins, Settings → End of term) — printable term summary, archive finished work in one go, and pass
+  a role (title, org-chart place, direct reports) to the new board.
 - **Announcements** — with per-member read receipts.
 - **Applications** — admin review queue for new registrations.
 - **Suggestions** — member feedback (members see their own; admins see all).
@@ -139,10 +152,11 @@ npm run test:rules # Firestore security-rules tests via the emulator (needs JDK 
 - **Telegram:** `telegramLinkCode` (self-service link, 15 min), `adminTelegramLinkCode`
   (admin-only; a single-use 7-day link to hand to a member who never signs in),
   `telegramWebhook`, `notifyTelegram`, `notifyNewRegistration`, `chatMessageSent` (stamps a
-  chat's last message for unread badges and sends its Telegram notifications)
+  chat's last message for unread badges and sends its Telegram notifications), `kudosSent` (Telegram to the person thanked)
 - **Scheduled:** `syncDirectory` (mirror members → public directory, every 5 min),
   `archiveCompletedProjects` (every 15 min), `weeklyDigest` (Mon 08:00 Tashkent),
-  `sendReminders` (hourly; 24h-before meeting reminders)
+  `sendReminders` (hourly; 24h-before meeting reminders, task and meeting-action "due tomorrow"
+  reminders, birthday greetings once a day)
 
 Email is reserved for approvals; everything else goes through the Telegram bot.
 

@@ -19,12 +19,15 @@ import { findMemberByRef } from '../utils/permissions';
 import { buildTree, descendantsOf } from '../utils/orgChart';
 import { getInitials, formatDate, toList, compressImage, getMissingFields, isValidEmail, clickable, safeUrl, socialLink } from '../utils/helpers';
 import TagInput from '../components/TagInput';
+import ThankButton from '../components/ThankButton';
+import KudosList from '../components/KudosList';
+import { receivedBy, tashkentDayKey } from '../utils/kudos';
 
 export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { members = [], activeMembers = [], currentUser, saveMember, settings, departments = [], changePassword, checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink } = useData();
+  const { members = [], activeMembers = [], kudos = [], currentUser, saveMember, settings, departments = [], changePassword, checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink } = useData();
   const [tgMsg, setTgMsg] = useState('');
   const [tgBusy, setTgBusy] = useState(false);
   // Admin-generated invite link for a member who hasn't linked Telegram.
@@ -438,7 +441,8 @@ export default function MemberProfile() {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginTop: '12px', fontSize: '0.88rem', color: 'rgba(255, 255, 255, 0.85)' }}>
                 {member.department && (
                   <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <LuBriefcase style={{ color: '#fca5a5' }} /> {member.department} Department
+                    <LuBriefcase style={{ color: '#fca5a5' }} />
+                    <Link to={`/app/departments/${encodeURIComponent(member.department)}`} style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '3px' }}>{member.department} Department</Link>
                   </span>
                 )}
                 {member.branch && (
@@ -465,6 +469,9 @@ export default function MemberProfile() {
               >
                 <LuPencil /> Edit Profile
               </button>
+            )}
+            {!isMyProfile && (
+              <ThankButton member={member} kind="general" itemId={tashkentDayKey()} label="🙏 Say thanks" />
             )}
             {isMyProfile && (
               <button
@@ -758,6 +765,20 @@ export default function MemberProfile() {
         </div>
 
       </div>
+
+      {/* Thanks received (kudos) */}
+      {(() => {
+        const received = receivedBy(kudos, member.id);
+        return (
+          <div style={{ marginTop: '24px', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px' }}>
+            <h3 style={{ margin: '0 0 14px', fontSize: '1.05rem', fontWeight: 750, color: 'var(--text-primary)' }}>
+              🙏 Thanks received {received.length > 0 && <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>({received.length})</span>}
+            </h3>
+            <KudosList items={received} members={members} max={30} viewerId={currentUser?.id}
+              empty={isMyProfile ? 'No thanks yet — they appear here when teammates thank you for your work.' : 'No thanks yet. Be the first — use “Say thanks” above.'} />
+          </div>
+        );
+      })()}
 
       {/* Edit Profile Modal (Exactly as in Registration Form) */}
       {isEditing && (

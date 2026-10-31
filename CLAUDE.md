@@ -127,6 +127,22 @@ admin deletes. `chatMessageSent` is a callable (not a Firestore trigger, so it r
 in us-central1 whatever the database's region); it acts only on the caller's own,
 fresh, not-yet-processed message, so replays and forged calls do nothing.
 
+## Kudos, action items, templates, polls — rules worth knowing
+
+- **Kudos ids are the dedupe.** `kudos/{from}_{to}_{kind}_{item}` is pinned by the rules and
+  create-only, so the same thanks exists once (general thanks: item = Tashkent day). Don't switch
+  to auto-ids. `kudosSent` notifies only for the caller's own fresh, unprocessed kudos.
+- **Meeting action items are top-level `actions/{id}`**, not a subcollection, so "my action items"
+  and the reminder query use automatic single-field indexes — CI can't deploy composite /
+  collection-group indexes (its key has no index-admin role). Keep new queries on single fields.
+  An action sent to a project (`taskId`) is not reminded or listed in My Tasks: the task is.
+- **Attendees may edit a meeting's `notes` and nothing else** (`isAttendeeNotesUpdate`); parties
+  edit everything as before.
+- **Templates are admin-only to write**; `templateId` is a form-only field, never stored on a project.
+- **Poll votes** live in `.../messages/{id}/votes/{uid}`: own doc only, option index checked against
+  the poll in the rules.
+- **Archiving keeps `completedAt`** (`saveProject`): only re-opening a project clears it.
+
 ## Website usage — first-party, counted only while in use
 
 `usage/{uid}_{YYYY-MM-DD}` (Tashkent date) is incremented by `useUsageTracking`:
