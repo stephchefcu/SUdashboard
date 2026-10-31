@@ -141,19 +141,33 @@ jobs:
         if: steps.changes.outputs.rules == 'true' || steps.changes.outputs.functions == 'true'
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        # The secret may hold the key as plain JSON or base64-encoded JSON (the
-        # hosting action accepts both), so accept both here too.
+        # Same handling as the hosting action, which reads this secret through
+        # getInput() — that trims surrounding whitespace, including an invisible
+        # byte-order mark a copied key file can carry — plus base64 for good
+        # measure. On failure, log only harmless facts (length, first character
+        # code), never any part of the key.
         run: |
           umask 077
-          if printf '%s' "$SA" | head -c 200 | grep -q '{'; then
-            printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
-          else
-            printf '%s' "$SA" | base64 -d > "$RUNNER_TEMP/sa.json"
-          fi
-          # Fail early with a clear message (and show which key — never the secret part).
-          node -e 'let k; try { k = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { k = null; }
-            if (!k || k.type !== "service_account" || !k.private_key) { console.error("::error::FIREBASE_SERVICE_ACCOUNT is not a service-account JSON key (plain or base64)."); process.exit(1); }
-            console.log("Using key", String(k.private_key_id).slice(0, 10), "for", k.client_email);' "$RUNNER_TEMP/sa.json"
+          node -e '
+            const fs = require("fs");
+            const raw = String(process.env.SA || "");
+            const clean = (s) => s.replace(/^\uFEFF/, "").trim();
+            let text = clean(raw);
+            if (!text.startsWith("{")) {
+              try { text = clean(Buffer.from(text, "base64").toString("utf8")); } catch {}
+            }
+            let k = null;
+            try { k = JSON.parse(text); } catch {}
+            if (!k || k.type !== "service_account" || !k.private_key) {
+              const first = raw.trim().codePointAt(0);
+              console.error("::error::FIREBASE_SERVICE_ACCOUNT is not a usable service-account JSON key.");
+              console.error("length " + raw.length + ", first char code " + (first === undefined ? "none" : "0x" + first.toString(16)) +
+                ", parsed: " + (k === null ? "no" : "yes, type=" + (k && k.type)));
+              process.exit(1);
+            }
+            fs.writeFileSync(process.argv[1], JSON.stringify(k), { mode: 0o600 });
+            console.log("Using key", String(k.private_key_id).slice(0, 10), "for", k.client_email);
+          ' "$RUNNER_TEMP/sa.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
 
       - name: Deploy Firestore rules
