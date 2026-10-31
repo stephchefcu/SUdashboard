@@ -141,9 +141,19 @@ jobs:
         if: steps.changes.outputs.rules == 'true' || steps.changes.outputs.functions == 'true'
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        # The secret may hold the key as plain JSON or base64-encoded JSON (the
+        # hosting action accepts both), so accept both here too.
         run: |
           umask 077
-          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          if printf '%s' "$SA" | head -c 200 | grep -q '{'; then
+            printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          else
+            printf '%s' "$SA" | base64 -d > "$RUNNER_TEMP/sa.json"
+          fi
+          # Fail early with a clear message (and show which key — never the secret part).
+          node -e 'let k; try { k = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { k = null; }
+            if (!k || k.type !== "service_account" || !k.private_key) { console.error("::error::FIREBASE_SERVICE_ACCOUNT is not a service-account JSON key (plain or base64)."); process.exit(1); }
+            console.log("Using key", String(k.private_key_id).slice(0, 10), "for", k.client_email);' "$RUNNER_TEMP/sa.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
 
       - name: Deploy Firestore rules
