@@ -56,7 +56,7 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
       }
       setMessages(list || []);
     });
-    return () => { clearTimeout(retry); unsub && unsub(); };
+    return () => { clearTimeout(retry); if (unsub) unsub(); };
   }, [kind, id, canChat, subscribeChat, attempt]);
 
   // Seen = the newest message has been on screen. Re-marked as messages arrive.
