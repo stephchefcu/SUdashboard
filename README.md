@@ -148,15 +148,16 @@ Email is reserved for approvals; everything else goes through the Telegram bot.
 
 ## Deployment
 
-Hosting auto-deploys from CI on push to `main` (`.github/workflows/ci.yml`). A direct
-deploy is also used to avoid waiting on / relying on CI:
+CI deploys from `main` after lint, tests, build and the rules tests pass
+(`.github/workflows/ci.yml`): **hosting** on every push, **Firestore rules** when
+`firestore.rules` changed, **Cloud Functions** when `functions/` changed. To deploy rules +
+functions anyway: Actions → CI → *Run workflow* → tick *deploy_backend*. Functions read
+`MAIL_USER` / `MAIL_FROM` from the `FUNCTIONS_ENV` repository secret (the contents of
+`functions/.env`).
+
+Manual fallback (from a checkout with `functions/.env` and `functions/node_modules`):
 
 ```bash
-npm run build
-npx firebase-tools deploy --only hosting     # frontend
-npx firebase-tools deploy --only firestore:rules   # rules (manual)
-npx firebase-tools deploy --only functions         # Cloud Functions (manual)
+npx firebase-tools deploy --only firestore:rules --project su-dashboard-e7250
+npx firebase-tools deploy --only functions --project su-dashboard-e7250
 ```
-
-**Rules and Functions are deployed manually** — CI ships hosting only. After a hosting
-deploy, verify the live bundle hash matches the local build.

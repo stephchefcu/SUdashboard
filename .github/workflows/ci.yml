@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      deploy_backend:
+        description: "Also deploy Firestore rules and Cloud Functions (even if unchanged)"
+        type: boolean
+        default: false
 
 # Public client config — these VITE_ values are Firebase web identifiers and are
 # already shipped in the browser bundle, so they are safe to keep in the repo.
@@ -61,21 +66,35 @@ jobs:
       - name: Firestore rules tests
         run: npm run test:rules
 
-  # Deploys the built site to Firebase Hosting (live channel) only on a direct
-  # push to main, and only after the build (lint + test + build) and rules jobs pass.
+  # Deploys to production only from main (a push, or a manual run), and only
+  # after the build (lint + test + build) and rules jobs pass:
+  #  - Hosting: every time.
+  #  - Firestore rules: when firestore.rules changed in this push.
+  #  - Cloud Functions: when anything under functions/ changed in this push.
+  # A manual run with "deploy_backend" ticked deploys rules + functions anyway.
+  # All three use the FIREBASE_SERVICE_ACCOUNT key; functions also need the
+  # FUNCTIONS_ENV secret (the contents of functions/.env: MAIL_USER / MAIL_FROM),
+  # and refuse to deploy without it — a deploy without those would break the
+  # approval emails. One deploy at a time, never cancelled half-way.
   deploy:
     needs: [build, rules]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
     # Exposed so the deploy step can skip cleanly when the secret isn't set yet
     # (secrets can't be referenced directly in a step/job `if`).
     env:
       HAS_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+      FIREBASE_TOOLS: firebase-tools@15.34.2
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # to diff against the previous push
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24 # the Functions runtime (functions/package.json engines)
           cache: npm
       - name: Install dependencies
         run: npm ci
@@ -95,3 +114,57 @@ jobs:
       - name: Service account not configured
         if: env.HAS_SERVICE_ACCOUNT != 'true'
         run: echo "::warning::FIREBASE_SERVICE_ACCOUNT secret is not set — skipping deploy. Add it in repo Settings › Secrets to enable auto-deploy."
+
+      - name: What else changed (rules / functions)
+        id: changes
+        if: env.HAS_SERVICE_ACCOUNT == 'true'
+        env:
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_backend }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$FORCE" = "true" ]; then
+            echo "rules=true" >> "$GITHUB_OUTPUT"; echo "functions=true" >> "$GITHUB_OUTPUT"
+            echo "Manual run with deploy_backend: deploying rules and functions."; exit 0
+          fi
+          if [ "${{ github.event_name }}" != "push" ]; then echo "Not a push: hosting only."; exit 0; fi
+          # Unknown previous commit (first push, force-push): deploy both to be safe.
+          if [ -z "$BEFORE" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            echo "rules=true" >> "$GITHUB_OUTPUT"; echo "functions=true" >> "$GITHUB_OUTPUT"
+            echo "Can't tell what changed: deploying rules and functions."; exit 0
+          fi
+          changed="$(git diff --name-only "$BEFORE" "$GITHUB_SHA")"
+          echo "$changed"
+          if echo "$changed" | grep -qx 'firestore.rules'; then echo "rules=true" >> "$GITHUB_OUTPUT"; fi
+          if echo "$changed" | grep -q '^functions/'; then echo "functions=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Google credentials for the CLI
+        if: steps.changes.outputs.rules == 'true' || steps.changes.outputs.functions == 'true'
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          umask 077
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+
+      - name: Deploy Firestore rules
+        if: steps.changes.outputs.rules == 'true'
+        run: npx --yes "$FIREBASE_TOOLS" deploy --only firestore:rules --project su-dashboard-e7250 --non-interactive
+
+      - name: Deploy Cloud Functions
+        if: steps.changes.outputs.functions == 'true'
+        env:
+          FUNCTIONS_ENV: ${{ secrets.FUNCTIONS_ENV }}
+        run: |
+          if ! printf '%s\n' "$FUNCTIONS_ENV" | grep -q '^MAIL_USER=.'; then
+            echo "::error::The FUNCTIONS_ENV secret is missing or has no MAIL_USER line. Not deploying functions: without it the approval emails would break."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$FUNCTIONS_ENV" > functions/.env
+          (cd functions && npm ci)
+          # No --force: if a function would be DELETED, fail and let a human decide.
+          npx --yes "$FIREBASE_TOOLS" deploy --only functions --project su-dashboard-e7250 --non-interactive
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json" functions/.env

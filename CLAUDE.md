@@ -152,8 +152,18 @@ script changes without the policy.
 
 ## Deploy
 
-- **CI *does* auto-deploy hosting** on push to `main` (verified). **Rules and Functions
-  are manual.**
+- **CI deploys everything from `main`** (since 2026-10-31): hosting on every push,
+  `firestore.rules` when it changed in the push, Cloud Functions when anything under
+  `functions/` changed. A manual run (Actions → CI → Run workflow, tick
+  *deploy_backend*) deploys rules + functions regardless. Functions need the
+  `FUNCTIONS_ENV` secret (the contents of `functions/.env`: `MAIL_USER`, `MAIL_FROM`);
+  the step **refuses** to deploy without it, because functions deployed without those
+  break approval emails. The CI key (`firebase-adminsdk-fbsvc`) was granted the extra
+  roles this needs (rules admin, functions admin, service-account user, Cloud Run admin,
+  Cloud Scheduler admin, Secret Manager admin, extensions viewer, service-usage admin,
+  Artifact Registry reader). Deploys never pass `--force`: if a function would be
+  deleted, the run fails and a human decides. Manual deploys still work as a fallback —
+  always with `--project su-dashboard-e7250`.
 - **Don't misread the deploy job.** It has two mutually-exclusive steps: `Deploy to
   Firebase Hosting` and a `Service account not configured` warning that runs *only when
   the secret is missing*. Seeing that name in a log tail does **not** mean the deploy
@@ -162,8 +172,8 @@ script changes without the policy.
   gh api repos/stephchefcu/SUdashboard/actions/runs/<id>/jobs \
     --jq '.jobs[]|select(.name=="deploy")|[.steps[]|{name,conclusion}]'
   ```
-- **Deploy rules only after CI's rules tests pass** — they can't run locally without
-  JDK 21+, and CI is the only validation. Compile-check first:
+- **Deploy rules only after CI's rules tests pass** — the deploy job `needs` the rules
+  job, so CI already enforces this; for a manual deploy, compile-check first:
   `npx firebase-tools deploy --only firestore:rules --dry-run`
 - **Split full-stack deploys** — a combined `hosting,firestore:rules,functions` once
   aborted on a transient Secret Manager error. Do `--only "hosting,firestore:rules"`
