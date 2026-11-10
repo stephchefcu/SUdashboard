@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { kudosId, taskItemId, canThank, kudosFor, receivedBy, tashkentDayKey } from './kudos';
-import { parseBirthDate, birthdayOn, upcomingBirthdays, birthdayLabel } from './birthdays';
+import { parseBirthDate, birthdayOn, upcomingBirthdays, birthdayLabel, birthdaysInMonth, missingBirthdays } from './birthdays';
 
 describe('kudos helpers', () => {
   it('ids are deterministic, so the same thanks exists once', () => {
@@ -58,5 +58,25 @@ describe('birthdays', () => {
   it('labels show day and month only', () => {
     expect(birthdayLabel('2004-11-07')).toBe('7 November');
     expect(birthdayLabel('x')).toBe('');
+  });
+});
+
+describe('birthdaysInMonth', () => {
+  const members = [
+    { id: 'z', name: 'Zara', birthDate: '2005-11-21' },
+    { id: 'a', name: 'Ali', birthDate: '2004-11-03' },
+    { id: 'b', name: 'Bek', birthDate: '2006-11-03' },
+    { id: 'o', name: 'Oct', birthDate: '2004-10-31' },
+    { id: 'g', name: 'Gone', birthDate: '2004-11-05', status: 'archived' },
+    { id: 'n', name: 'None' },
+    { id: 'x', name: 'Junk', birthDate: 'soon' },
+  ];
+  it('lists active members born in the month, by day then name', () => {
+    expect(birthdaysInMonth(members, 11).map(({ member, day }) => [member.id, day])).toEqual([['a', 3], ['b', 3], ['z', 21]]);
+    expect(birthdaysInMonth(members, '10').map(({ member }) => member.id)).toEqual(['o']);
+    expect(birthdaysInMonth(members, 2)).toEqual([]);
+  });
+  it('counts active members with no birth date', () => {
+    expect(missingBirthdays(members)).toBe(2);
   });
 });

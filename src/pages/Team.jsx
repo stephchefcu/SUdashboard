@@ -11,6 +11,7 @@ import { useNotify } from '../context/NotificationContext';
 import { generateId, getMissingFields, isValidEmail } from '../utils/helpers';
 import { canReassign } from '../utils/orgChart';
 import PageHeader from '../components/PageHeader';
+import BirthdaysByMonth from '../components/BirthdaysByMonth';
 
 export default function Team() {
   const {
@@ -462,6 +463,13 @@ export default function Team() {
                 </button>
               )}
               <button
+                className={`view-toggle-btn ${view === 'birthdays' ? 'active' : ''}`}
+                onClick={() => setView('birthdays')}
+                title="Birthdays by month"
+              >
+                🎂 Birthdays
+              </button>
+              <button
                 className={`view-toggle-btn ${view === 'archive' ? 'active' : ''}`}
                 onClick={() => setView('archive')}
                 title="Former members"
@@ -486,7 +494,9 @@ export default function Team() {
         </div>
       </div>
 
-      {view === 'org' ? (
+      {view === 'birthdays' ? (
+        <BirthdaysByMonth members={sortedFiltered} />
+      ) : view === 'org' ? (
         <OrgChart
           members={activeMembers}
           currentUser={currentUser}

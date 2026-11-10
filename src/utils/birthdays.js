@@ -61,3 +61,20 @@ export function birthdayLabel(value) {
   if (!b) return '';
   return new Date(Date.UTC(2000, b.month - 1, b.day)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
+
+/**
+ * Active members born in `month` (1–12), by day then name: [{ member, day }].
+ * Someone born on 29 February is listed under February (their real date).
+ */
+export function birthdaysInMonth(members = [], month) {
+  return members
+    .filter((m) => m && (m.status || '') !== 'archived')
+    .map((member) => ({ member, b: parseBirthDate(member.birthDate) }))
+    .filter(({ b }) => b && b.month === Number(month))
+    .map(({ member, b }) => ({ member, day: b.day }))
+    .sort((a, b) => a.day - b.day || String(a.member.name || '').localeCompare(String(b.member.name || '')));
+}
+
+/** How many active members have no (valid) birth date saved. */
+export const missingBirthdays = (members = []) =>
+  members.filter((m) => m && (m.status || '') !== 'archived' && !parseBirthDate(m.birthDate)).length;
