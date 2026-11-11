@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration } = require('./guards.js');
+const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial } = require('./guards.js');
 
 describe('adminDenialReason', () => {
   const token = { admin: true };
@@ -92,5 +92,18 @@ describe('shouldAnnounceRegistration', () => {
     expect(shouldAnnounceRegistration(null)).toBe(false);
     expect(shouldAnnounceRegistration({ status: 'approved' })).toBe(false);
     expect(shouldAnnounceRegistration({ status: 'rejected' })).toBe(false);
+  });
+});
+
+describe('telegramLinkDenial', () => {
+  it('lets an active approved member (or admin) link', () => {
+    expect(telegramLinkDenial({ approved: true }, { status: 'active' })).toBeNull();
+    expect(telegramLinkDenial({ admin: true }, { name: 'A' })).toBeNull();
+  });
+  it('refuses a registered-but-unapproved account, a missing doc, an archived member', () => {
+    expect(telegramLinkDenial({}, { status: 'active' })).toMatch(/approved/);
+    expect(telegramLinkDenial(null, null)).toMatch(/approved/);
+    expect(telegramLinkDenial({ approved: true }, null)).toMatch(/no member/);
+    expect(telegramLinkDenial({ approved: true }, { status: 'archived' })).toMatch(/archived/);
   });
 });

@@ -7,7 +7,7 @@ const admin = require("firebase-admin");
 const { FieldValue } = require("firebase-admin/firestore");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
-const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration } = require("./guards");
+const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial } = require("./guards");
 const { isLiveItem } = require("./scheduling");
 const tgActions = require("./telegramActions");
 const { sendTaskReminders, sendActionReminders } = require("./taskReminders");
@@ -20,6 +20,10 @@ const { sendMonthlyHighlights } = require("./monthlyHighlights");
 // A member with status 'archived' is a FORMER member: no notifications, no
 // directory listing. (Access itself is revoked via claims in archiveMember.)
 const isArchivedMember = (m) => ((m && m.status) || "") === "archived";
+// A members/{uid} doc with no name isn't a real member — e.g. a stub the
+// Telegram webhook used to create for an unapproved account that linked a
+// chat. Broadcasts to everyone skip these (see telegramLinkDenial).
+const isStubMember = (m) => !m || !String(m.name || "").trim();
 
 admin.initializeApp();
 
@@ -897,6 +901,11 @@ exports.telegramLinkCode = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (requ
     throw new HttpsError("unauthenticated", "You must be signed in to link Telegram.");
   }
   const db = admin.firestore();
+  // Active members only — see telegramLinkDenial (functions/guards.js).
+  const own = await db.collection("members").doc(request.auth.uid).get();
+  if (telegramLinkDenial(request.auth.token, own.exists ? own.data() : null)) {
+    throw new HttpsError("permission-denied", "Only active members can link Telegram.");
+  }
   const { code } = await createTelegramLink(db, request.auth.uid, TELEGRAM_LINK_TTL_SELF_MS);
   return { code };
 });
@@ -1251,10 +1260,16 @@ exports.telegramWebhook = onRequest(
             const memberSnap = await memberRef.get();
             // Escaped: the name is member-editable, and a stray & or < makes
             // Telegram reject the whole (parse_mode HTML) confirmation.
-            const name = escapeHtml(memberSnap.exists ? (memberSnap.data().name || "there") : "there");
-            await memberRef.set({ telegramChatId: String(chatId), telegramLinkedAt: new Date().toISOString() }, { merge: true });
             await linkRef.delete().catch(() => {});
-            await tgSend(chatId, `✅ Connected, <b>${name}</b>! You'll now receive Student Union notifications here. Send /stop to unsubscribe.`);
+            if (!memberSnap.exists || isArchivedMember(memberSnap.data())) {
+              // Never create a member doc from here: a stub doc with a chat id
+              // would receive every members-only broadcast.
+              await tgSend(chatId, "This link isn't for an active Student Union member, so nothing was connected.");
+            } else {
+              const name = escapeHtml(memberSnap.data().name || "there");
+              await memberRef.update({ telegramChatId: String(chatId), telegramLinkedAt: new Date().toISOString() });
+              await tgSend(chatId, `✅ Connected, <b>${name}</b>! You'll now receive Student Union notifications here. Send /stop to unsubscribe.`);
+            }
           } else {
             await tgSend(chatId, "This link has expired. Open the Student Union dashboard → your profile → <b>Connect Telegram</b> to get a fresh link.");
           }
@@ -1356,7 +1371,7 @@ async function announceEventOnce(db, eventId, callerUid, isAdmin) {
   let sent = 0;
   await Promise.all(members.docs.map(async (d) => {
     const m = d.data() || {};
-    if (d.id === callerUid || isArchivedMember(m) || !m.telegramChatId) return;
+    if (d.id === callerUid || isArchivedMember(m) || isStubMember(m) || !m.telegramChatId) return;
     if (await tgSend(m.telegramChatId, text, markup)) sent += 1;
   }));
   console.log(`announceEventOnce: "${event.title}" sent to ${sent} member(s).`);
@@ -1428,7 +1443,7 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
     const snap = await db.collection("members").get();
     snap.forEach((d) => {
       const m = d.data() || {};
-      if (isArchivedMember(m)) return; // former members get no notices
+      if (isArchivedMember(m) || isStubMember(m)) return; // former members get no notices
       if (effectiveAudience === "all" || m.isAdmin === true || m.role === "Admin") uids.add(d.id);
     });
   }
@@ -1508,7 +1523,7 @@ exports.weeklyDigest = onSchedule(
 
     let sent = 0;
     await Promise.allSettled(members.map(async (m) => {
-      if (!m.telegramChatId || isArchivedMember(m)) return;
+      if (!m.telegramChatId || isArchivedMember(m) || isStubMember(m)) return;
       const ids = [m.id, m.uid].filter(Boolean);
       const myMeetings = meetings.filter((mt) => ids.includes(mt.organizer) ||
         (Array.isArray(mt.attendees) && mt.attendees.some((a) => ids.includes(a))));

@@ -30,6 +30,7 @@ const data = {
     { id: 'b', name: 'Bek', joinDate: '2025-01-01', telegramChatId: 2 },
     { id: 'c', name: 'Cia', joinDate: '2025-01-01' },
     { id: 'g', name: 'Gone', joinDate: '2025-01-01', status: 'archived', telegramChatId: 3 },
+    { id: 'stub', telegramChatId: 4 }, // nameless stub doc: not a member
   ],
 };
 

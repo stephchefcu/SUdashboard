@@ -71,4 +71,19 @@ function shouldAnnounceRegistration(application) {
   return !!application && application.status === "pending" && !application.notifiedAt;
 }
 
-module.exports = { adminDenialReason, permittedRecipients, shouldAnnounceRegistration };
+/**
+ * May this signed-in account link a Telegram chat? Only an active member: an
+ * approved (or admin) claim AND a member doc that isn't archived. Linking
+ * writes the chat id onto members/{uid}, and every broadcast (new events,
+ * monthly highlights) goes to member docs with a chat id — so letting a
+ * registered-but-unapproved account link would hand a stranger the members'
+ * news (and leave a nameless stub "member" doc). Returns a reason, or null.
+ */
+function telegramLinkDenial(tokenClaims, memberData) {
+  if (!tokenClaims || (tokenClaims.approved !== true && tokenClaims.admin !== true)) return "not an approved member";
+  if (!memberData) return "no member record";
+  if (((memberData.status) || "") === "archived") return "member archived";
+  return null;
+}
+
+module.exports = { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial };

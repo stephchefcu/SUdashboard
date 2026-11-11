@@ -23,7 +23,9 @@ async function sendMonthlyHighlights({ db, send, now = Date.now(), siteUrl = "" 
   const h = monthlyHighlights({ members, projects, events, kudos }, now, month);
   if (h.empty) return 0;
   const text = highlightsText(h, siteUrl);
-  const recipients = members.filter((m) => String(m.status || "").toLowerCase() !== "archived" && m.telegramChatId);
+  // Active, named members only (a nameless doc is a stub, not a member).
+  const recipients = members.filter((m) => String(m.status || "").toLowerCase() !== "archived"
+    && String(m.name || "").trim() && m.telegramChatId);
   const results = await Promise.all(recipients.map((m) => send(m.telegramChatId, text)));
   return results.filter(Boolean).length;
 }

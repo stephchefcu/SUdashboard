@@ -107,6 +107,17 @@ Telegram's servers, not a browser; it's protected by its secret header (fail-clo
 
 ---
 
+## Telegram linking — active members only
+
+Every members-only broadcast (new events, weekly digest, monthly highlights, admin
+"all" notices) goes to member docs that hold a `telegramChatId`. So linking is gated:
+`telegramLinkCode` refuses anyone `telegramLinkDenial()` rejects (`functions/guards.js`:
+needs an approved/admin claim **and** a non-archived member doc), and the webhook's
+`/start` only `update()`s an existing, non-archived member doc — it never creates one.
+Until 2026-11-11 it did (`set({merge:true})`), so a registered-but-unapproved account
+could link and receive members' news as a nameless stub doc; broadcasts also skip
+nameless docs (`isStubMember`) as a backstop.
+
 ## Telegram buttons — a press carries no authority
 
 The bot's inline buttons ("✅ I'm going", "🙋 Join", "✔️ Done" on task reminders) reach `telegramWebhook` as
@@ -284,6 +295,13 @@ in v3/v5/v6 when `buf` is passed). It arrives transitively via
 `uuid@9.0.1`. **Not reachable** — nothing here imports uuid, and Google's libs use `v4`.
 `functions/` is on `firebase-admin@13.10`, and even `@14` (the root devDependency) still
 pulls `uuid@9`. Leave it; re-check when Google bumps uuid.
+
+2026-11-11: in-range `npm audit fix` (npm 11) in both folders, then `npx npm@11 update
+gaxios` in `functions/` because the fix again tried 6.7.1 → 6.3.0. The root still reports
+`@grpc/grpc-js` <1.13.6 under `firebase` → `@firebase/firestore` (pinned there, the only
+fix offered is a downgrade to firebase 9): that's the SDK's Node-only gRPC transport —
+the browser bundle uses WebChannel — so it isn't reachable from the app. Re-check when
+Firebase bumps it.
 
 Everything else was cleared on 2026-10-07: `nodemailer` 9 → 10.0.13 (10's only breaking
 change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `index.js`
