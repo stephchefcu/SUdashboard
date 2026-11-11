@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { LuPin, LuPlus, LuPencil, LuTrash2, LuTriangleAlert, LuEye, LuCheck, LuX } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
+import { needsApproval } from '../utils/permissions';
 import { generateId, isArchivedMember } from '../utils/helpers';
 import PageHeader from '../components/PageHeader';
 
@@ -34,9 +35,12 @@ export default function Announcements() {
     deleteAnnouncement: delAnnouncementCtx,
     markAnnouncementRead,
     currentUser,
+    settings = {},
   } = useData();
 
   const isAdmin = !!currentUser?.isAdmin;
+  // Members propose announcements unless approval is switched off (Settings → Approvals).
+  const mustPropose = !isAdmin && needsApproval(settings, 'announcements');
   // Who may edit/delete a card: admins anything; a member only their own
   // proposal while it hasn't been published.
   const canManage = (a) => isAdmin || (!!a?.proposedBy && a.proposedBy === currentUser?.id && a?.status !== 'published');
@@ -104,11 +108,13 @@ export default function Announcements() {
           proposedBy: editing ? (editing.proposedBy || null) : null,
         }
       : {
-          // Member proposal — always 'proposed', authored by and attributed to self.
+          // Member post — a proposal, or published at once when announcement
+          // approval is switched off. Always authored by and attributed to
+          // self, never pinned (pinning stays an admin decision).
           ...base,
           author: currentUser?.id || null,
           pinned: false,
-          status: 'proposed',
+          status: editing ? (editing.status || 'proposed') : (mustPropose ? 'proposed' : 'published'),
           proposedBy: currentUser?.id || null,
         };
     // base = the copy the form opened with (see SaveOptions in DataContext).
@@ -175,7 +181,7 @@ export default function Announcements() {
         title="Announcements"
         subtitle="Important updates and official notices from the Student Union Team."
         actions={currentUser && (
-          <button onClick={openAddAnnouncement} className="btn-primary"><LuPlus /> {isAdmin ? 'Add Announcement' : 'Propose Announcement'}</button>
+          <button onClick={openAddAnnouncement} className="btn-primary"><LuPlus /> {mustPropose ? 'Propose Announcement' : 'Add Announcement'}</button>
         )}
       />
 
@@ -277,7 +283,7 @@ export default function Announcements() {
       <Modal
         isOpen={announcementModalOpen}
         onClose={() => setAnnouncementModalOpen(false)}
-        title={`${editingAnnouncement ? 'Edit' : (isAdmin ? 'Add' : 'Propose')} Announcement`}
+        title={`${editingAnnouncement ? 'Edit' : (mustPropose ? 'Propose' : 'Add')} Announcement`}
       >
         <div className="modal-body">
           <div className="form-group">
@@ -330,7 +336,7 @@ export default function Announcements() {
               )}
             </div>
           )}
-          {!isAdmin && (
+          {mustPropose && !editingAnnouncement && (
             <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '4px 0 0' }}>
               Your announcement will be sent to an admin for approval before it's published to the team.
             </p>

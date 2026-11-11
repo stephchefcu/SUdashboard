@@ -119,6 +119,31 @@ service cloud.firestore {
       );
     }
 
+    // Approval switches (Settings → Approvals): settings/approvals holds
+    // { projects, events, meetings, announcements } — false means members
+    // publish that type directly instead of proposing it. A missing doc or
+    // field means approval is required (the original behaviour). One extra
+    // read, on creates only.
+    function needsApproval(type) {
+      let s = get(/databases/$(database)/documents/settings/approvals);
+      return s == null || s.data.get(type, true) != false;
+    }
+    // A member's direct (no-approval) create, allowed only while that type's
+    // approval is switched off: a live status, attributed to themselves, and
+    // routed to nobody — so nobody else is made a "party" to it behind their
+    // back, and nothing about the proposal workflow (invariant 5) is bypassed
+    // while approval is on.
+    function isOwnLiveCreate(type, liveStatuses) {
+      let d = request.resource.data;
+      return isApproved() && !needsApproval(type)
+        && d.get('status', '') in liveStatuses
+        && d.get('proposedBy', '') == request.auth.uid
+        && d.get('proposedTo', null) == null
+        && d.get('createdBy', request.auth.uid) == request.auth.uid
+        && d.get('organizer', request.auth.uid) == request.auth.uid
+        && d.get('author', request.auth.uid) == request.auth.uid;
+    }
+
     // Self-service participation (Join a project / "I'm going" to an event):
     // an approved member may add or remove ONLY THEMSELVES in one list field
     // of a live item, and touch nothing else. Without this, a member who isn't
@@ -411,7 +436,7 @@ service cloud.firestore {
       // name); admins create active projects directly. Editing is limited to a
       // party, and only an admin or the routed manager (proposedTo) may approve
       // it (move it out of 'proposed') — a proposer can't self-approve.
-      allow create: if isAdmin() || isOwnProposalCreate();
+      allow create: if isAdmin() || isOwnProposalCreate() || isOwnLiveCreate('projects', ['todo', 'in-progress']);
       allow update: if isAdmin() || isAllowedPartyUpdate() || isSelfJoin();
       // Deletion is limited to an admin, the creator, or an assigned member
       // (matching the UI) — so a member can't delete a project they have no
@@ -459,7 +484,7 @@ service cloud.firestore {
       // approved by their manager/admin before going live; admins create live
       // events directly. Editing is limited to a party, and only an admin or the
       // routed manager (proposedTo) may move it out of 'proposed'.
-      allow create: if isAdmin() || isOwnProposalCreate();
+      allow create: if isAdmin() || isOwnProposalCreate() || isOwnLiveCreate('events', ['upcoming']);
       allow update: if isAdmin() || isAllowedPartyUpdate() || isSelfRsvp();
       allow delete: if isAdmin() || (isApproved() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
 
@@ -495,6 +520,11 @@ service cloud.firestore {
         isApproved() &&
         request.resource.data.status == 'proposed' &&
         request.resource.data.proposedBy == request.auth.uid
+      ) || (
+        // Approval switched off for announcements: publish directly, as
+        // yourself, unpinned (pinning stays an admin decision).
+        isOwnLiveCreate('announcements', ['published'])
+        && request.resource.data.get('pinned', false) == false
       );
       allow update: if isAdmin() || (
         isApproved() &&
@@ -532,7 +562,7 @@ service cloud.firestore {
       // Same model as events: a non-admin may only propose (status 'proposed' in
       // their own name); a party may edit; only an admin or the routed manager
       // (proposedTo) may approve it (move it out of 'proposed').
-      allow create: if isAdmin() || isOwnProposalCreate();
+      allow create: if isAdmin() || isOwnProposalCreate() || isOwnLiveCreate('meetings', ['upcoming']);
       allow update: if isAdmin() || isAllowedPartyUpdate() || isAttendeeNotesUpdate();
       allow delete: if isAdmin() || (isApproved() && (resource.data.organizer == request.auth.uid || resource.data.proposedBy == request.auth.uid));
     }

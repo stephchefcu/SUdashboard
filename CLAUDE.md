@@ -44,6 +44,13 @@ enforced in `firestore.rules` + `functions/index.js` and covered by
    member routes their own proposal to themselves and approves it instantly, bypassing
    the whole approval workflow. `reportsTo` is admin-managed for the same reason —
    members must not pick their own approver.
+   **Approval switches** (`settings/approvals`, Settings → Approvals, admin-only to write)
+   can turn approval off per type (projects / events / meetings / announcements). A
+   missing doc or field means *on*, so the default is the old workflow. When a type is
+   off, `isOwnLiveCreate` lets a member create it live — but only in their own name
+   (`proposedBy`/`createdBy`/`organizer`/`author` = caller, `proposedTo` null, a live
+   status only; announcements can't be pinned). While a type is on, this invariant
+   holds unchanged. The UI mirror is `needsApproval()` in `src/utils/permissions.js`.
 
 6. **Never hardcode a password minimum.**
    The rule lives in the Firebase console (Authentication → Password policy). The
@@ -126,6 +133,15 @@ change all three, and the rules tests. Messages are never edited; the author or 
 admin deletes. `chatMessageSent` is a callable (not a Firestore trigger, so it runs
 in us-central1 whatever the database's region); it acts only on the caller's own,
 fresh, not-yet-processed message, so replays and forged calls do nothing.
+
+## Monthly highlights — one module, two readers
+
+`functions/highlights.mjs` (pure ESM) computes last month's highlights for both the
+dashboard card and the Telegram post on the 1st (`functions/monthlyHighlights.js`,
+10:00 Tashkent, once per month via a `botState/highlights-YYYY-MM` `create()` marker,
+nothing sent for an empty month). It's `.mjs` so Vite can import it; the CommonJS
+side loads it with a dynamic `import()` (not `require(esm)`, so a manual deploy from
+an older local Node still works). Keep it free of Node/browser-only APIs.
 
 ## Kudos, action items, templates, polls — rules worth knowing
 

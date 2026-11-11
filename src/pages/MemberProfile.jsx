@@ -22,12 +22,14 @@ import TagInput from '../components/TagInput';
 import ThankButton from '../components/ThankButton';
 import KudosList from '../components/KudosList';
 import { receivedBy, tashkentDayKey } from '../utils/kudos';
+import { memberStats } from '../utils/memberStats';
+import { yearsLabel } from '../utils/anniversaries';
 
 export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { members = [], activeMembers = [], kudos = [], currentUser, saveMember, settings, departments = [], changePassword, checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink } = useData();
+  const { members = [], activeMembers = [], kudos = [], events = [], projects = [], meetings = [], subscribeMyTasks, currentUser, saveMember, settings, departments = [], changePassword, checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink } = useData();
   const [tgMsg, setTgMsg] = useState('');
   const [tgBusy, setTgBusy] = useState(false);
   // Admin-generated invite link for a member who hasn't linked Telegram.
@@ -112,6 +114,18 @@ export default function MemberProfile() {
     // fabricated placeholder profile.
     return findMemberByRef(members, memberId) || null;
   }, [members, memberId, isMyProfile, currentUser]);
+
+  // Their tasks (collection group, assignedTo == uid) for "By the numbers".
+  const [memberTasks, setMemberTasks] = useState([]);
+  const memberDocId = member?.id;
+  useEffect(() => {
+    if (!memberDocId || !subscribeMyTasks) return undefined;
+    return subscribeMyTasks(memberDocId, setMemberTasks);
+  }, [memberDocId, subscribeMyTasks]);
+  const stats = useMemo(
+    () => (member ? memberStats(member, { events, projects, meetings, kudos, tasks: memberTasks }) : null),
+    [member, events, projects, meetings, kudos, memberTasks],
+  );
 
   const canEdit = isMyProfile || currentUser?.isAdmin;
 
@@ -765,6 +779,28 @@ export default function MemberProfile() {
         </div>
 
       </div>
+
+      {/* By the numbers */}
+      {stats && (
+        <div style={{ marginTop: '24px', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px' }}>
+          <h3 style={{ margin: '0 0 14px', fontSize: '1.05rem', fontWeight: 750, color: 'var(--text-primary)' }}>📊 By the numbers</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px' }}>
+            {[
+              ['Events attended', stats.eventsAttended],
+              ['Projects', stats.projects, stats.projectsFinished ? `${stats.projectsFinished} finished` : ''],
+              ['Tasks done', stats.tasksDone],
+              ['Meetings', stats.meetings],
+              ['Thanks received', stats.thanks],
+              ['In the SU', stats.yearsInSu == null ? '—' : stats.yearsInSu < 1 ? '< 1 year' : yearsLabel(stats.yearsInSu)],
+            ].map(([label, value, hint]) => (
+              <div key={label} style={{ background: 'var(--bg-tertiary)', borderRadius: '12px', padding: '12px 14px' }}>
+                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.2 }}>{value}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>{label}{hint ? ` · ${hint}` : ''}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Thanks received (kudos) */}
       {(() => {

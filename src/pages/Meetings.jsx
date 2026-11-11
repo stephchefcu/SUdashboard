@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { groupMeetingsByDay, clickable } from '../utils/helpers';
-import { canApproveProposal } from '../utils/permissions';
+import { canApproveProposal, needsApproval } from '../utils/permissions';
 import Modal from '../components/Modal';
 import {
   LuPlus,
@@ -41,6 +41,8 @@ const fmtMeetingDate = (d) => {
 export default function Meetings() {
   const navigate = useNavigate();
   const { meetings = [], members = [], activeMembers = [], departments = [], settings = {}, currentUser, saveMeeting, deleteMeeting } = useData();
+  // A member's new meeting needs approval unless switched off (Settings → Approvals).
+  const mustPropose = !currentUser?.isAdmin && needsApproval(settings, 'meetings');
   const { confirm } = useNotify();
   const [filterSection, setFilterSection] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
@@ -108,7 +110,7 @@ export default function Meetings() {
     setLocation('');
     setAttendees(currentUser?.id ? [currentUser.id] : []);
     setAttendeeSearch('');
-    setStatus(currentUser?.isAdmin ? 'upcoming' : 'proposed');
+    setStatus(currentUser?.isAdmin || !mustPropose ? 'upcoming' : 'proposed');
     setShowModal(true);
   };
 
@@ -151,7 +153,9 @@ export default function Meetings() {
       attendees,
       organizer: editingMeeting ? editingMeeting.organizer : (currentUser?.id || 'admin'),
       proposedBy: editingMeeting ? (editingMeeting.proposedBy || currentUser?.id) : (currentUser?.id || null),
-      proposedTo: editingMeeting ? (editingMeeting.proposedTo || currentUser?.reportsTo || null) : (currentUser?.reportsTo || null),
+      // Only a proposal is routed to a manager; a meeting created live (admin,
+      // or approval switched off) is routed to nobody, as the rules require.
+      proposedTo: editingMeeting ? (editingMeeting.proposedTo || currentUser?.reportsTo || null) : (status === 'proposed' ? (currentUser?.reportsTo || null) : null),
       status,
     };
 
@@ -232,7 +236,7 @@ export default function Meetings() {
       <PageHeader
         title="Meetings"
         subtitle="Schedule department syncs, set rooms, and manage attendees."
-        actions={<button onClick={handleOpenNew} className="btn-primary"><LuPlus /> {currentUser?.isAdmin ? 'Schedule Meeting' : 'Propose Meeting'}</button>}
+        actions={<button onClick={handleOpenNew} className="btn-primary"><LuPlus /> {mustPropose ? 'Propose Meeting' : 'Schedule Meeting'}</button>}
       />
 
       {/* Filter Bar */}
@@ -428,7 +432,7 @@ export default function Meetings() {
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
           <div className="glass-panel" style={{ width: '100%', maxWidth: '600px', maxHeight: '90vh', overflowY: 'auto', padding: '28px', borderRadius: '16px', background: 'var(--bg-primary)' }}>
             <h2 style={{ margin: '0 0 20px', fontSize: '1.4rem', color: 'var(--text-primary)' }}>
-              {editingMeeting ? 'Edit Meeting' : currentUser?.isAdmin ? 'Schedule New Meeting' : 'Propose New Meeting'}
+              {editingMeeting ? 'Edit Meeting' : mustPropose ? 'Propose New Meeting' : 'Schedule New Meeting'}
             </h2>
 
             <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

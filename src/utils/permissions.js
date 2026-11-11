@@ -107,3 +107,16 @@ export function findMemberByRef(members, ref) {
     || members.find((m) => m && m.uid === ref)
     || members.find((m) => m && m.username === ref);
 }
+
+/**
+ * Approval switches (Settings → Approvals, settings/approvals). Does a
+ * non-admin's new item of this type need approval? true unless an admin
+ * switched it off — mirrors needsApproval() in firestore.rules.
+ * type: 'projects' | 'events' | 'meetings' | 'announcements'.
+ */
+export function needsApproval(settings, type) {
+  return settings?.approvals?.[type] !== false;
+}
+
+/** The live status a type starts in when it's published without approval. */
+export const LIVE_STATUS = { projects: 'todo', events: 'upcoming', meetings: 'upcoming', announcements: 'published' };

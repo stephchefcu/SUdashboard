@@ -2,14 +2,51 @@ import { useState, useEffect, useMemo } from 'react';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { Link } from 'react-router-dom';
-import { LuPlus, LuTrash2, LuSave, LuCheck, LuMapPin, LuBuilding2, LuBriefcase, LuLayoutTemplate, LuGraduationCap } from 'react-icons/lu';
+import { LuPlus, LuTrash2, LuSave, LuCheck, LuMapPin, LuBuilding2, LuBriefcase, LuLayoutTemplate, LuGraduationCap, LuShieldCheck } from 'react-icons/lu';
 import { templateSummary } from '../utils/templates';
+import { needsApproval, LIVE_STATUS } from '../utils/permissions';
 import { generateId } from '../utils/helpers';
 import PageHeader from '../components/PageHeader';
 
 export default function Settings() {
-  const { settings = {}, saveSetting, isCloudConnected, departments = [], saveDepartment, deleteDepartment, members = [], templates = [], deleteTemplate } = useData();
+  const {
+    settings = {}, saveSetting, isCloudConnected, departments = [], saveDepartment, deleteDepartment, members = [], templates = [], deleteTemplate,
+    projects = [], events = [], meetings = [], announcements = [], saveProject, saveEvent, saveMeeting, saveAnnouncement,
+  } = useData();
   const { notify, confirm } = useNotify();
+
+  // ----- Approvals (settings/approvals) -----
+  const APPROVAL_TYPES = [
+    { key: 'projects', label: 'Projects', hint: 'Internal work — only the people who join see it.', list: projects, save: saveProject },
+    { key: 'events', label: 'Events', hint: 'Announced to every member on Telegram.', list: events, save: saveEvent },
+    { key: 'meetings', label: 'Meetings', hint: 'Only the invited attendees see it.', list: meetings, save: saveMeeting },
+    { key: 'announcements', label: 'Announcements', hint: 'Shown to everyone, in the union’s name.', list: announcements, save: saveAnnouncement },
+  ];
+  const [approvalBusy, setApprovalBusy] = useState('');
+  const setApproval = async (t, required) => {
+    setApprovalBusy(t.key);
+    try {
+      await saveSetting('approvals', { [t.key]: required });
+      notify(`${t.label}: ${required ? 'members propose, a manager or admin approves' : 'members publish directly'}.`, 'success');
+      if (!required) {
+        const waiting = (t.list || []).filter((x) => x && x.status === 'proposed');
+        if (waiting.length > 0 && await confirm({
+          title: `Approve the ${waiting.length} waiting ${t.label.toLowerCase()} proposal${waiting.length === 1 ? '' : 's'} too?`,
+          message: 'Approval is off now, so new ones go live directly. The ones already waiting can go live as well — or stay to be approved one by one.',
+          confirmText: 'Approve them',
+          cancelText: 'Leave them',
+        })) {
+          for (const item of waiting) await t.save({ ...item, status: LIVE_STATUS[t.key] }); // eslint-disable-line no-await-in-loop
+          notify(`Approved ${waiting.length} waiting ${t.label.toLowerCase()}.`, 'success');
+        }
+      }
+    } catch (err) {
+      console.error(err);
+      notify('Could not save the setting.', 'error');
+    } finally {
+      setApprovalBusy('');
+    }
+  };
 
   const regSettings = useMemo(() => {
     if (settings.registration) return settings.registration;
@@ -295,6 +332,39 @@ export default function Settings() {
               <div style={{ textAlign: 'center', padding: '24px', color: '#94a3b8', fontSize: '0.85rem' }}>No departments added yet.</div>
             )}
           </div>
+        </div>
+
+        {/* Approvals */}
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
+            <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
+              <LuShieldCheck size={20} />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: 'var(--text-primary)' }}>Approvals</h3>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>What members must propose before it goes live</span>
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {APPROVAL_TYPES.map((t) => {
+              const required = needsApproval(settings, t.key);
+              return (
+                <label key={t.key} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={required} disabled={approvalBusy === t.key} onChange={(e) => setApproval(t, e.target.checked)}
+                    aria-label={`${t.label} need approval`} style={{ width: '18px', height: '18px', accentColor: 'var(--accent-start)' }} />
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: '0.9rem', fontWeight: 650, color: 'var(--text-primary)' }}>
+                      {t.label} {required ? 'need approval' : '— members publish directly'}
+                    </span>
+                    <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t.hint}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <p style={{ margin: '12px 0 0', fontSize: '0.76rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+            Admins never need approval. When approval is off, a member&apos;s new item goes live at once in their own name. Saved as soon as you tick or untick.
+          </p>
         </div>
 
         {/* 4. Project templates */}

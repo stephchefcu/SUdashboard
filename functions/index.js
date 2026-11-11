@@ -15,6 +15,7 @@ const { summarizeActivity } = require("./activity");
 const chat = require("./chat");
 const social = require("./social");
 const { sendBirthdayGreetings } = require("./birthdayGreetings");
+const { sendMonthlyHighlights } = require("./monthlyHighlights");
 
 // A member with status 'archived' is a FORMER member: no notifications, no
 // directory listing. (Access itself is revoked via claims in archiveMember.)
@@ -1621,6 +1622,11 @@ exports.sendReminders = onSchedule(
     // Birthdays: once a day from 09:00 Tashkent — the person and their department.
     sent += await sendBirthdayGreetings({ db, send: tgSend }).catch((err) => {
       console.warn("birthday greetings failed:", err);
+      return 0;
+    });
+    // Monthly highlights: the 1st from 10:00 Tashkent, once — every linked member.
+    sent += await sendMonthlyHighlights({ db, send: tgSend, siteUrl: SITE_URL }).catch((err) => {
+      console.warn("monthly highlights failed:", err);
       return 0;
     });
     console.log(`sendReminders: sent ${sent} reminder DM(s).`);

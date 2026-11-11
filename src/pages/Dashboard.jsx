@@ -16,6 +16,8 @@ import TelegramNudge from '../components/TelegramNudge';
 import ProfileNudge from '../components/ProfileNudge';
 import KudosList from '../components/KudosList';
 import { upcomingBirthdays } from '../utils/birthdays';
+import { upcomingAnniversaries, yearsLabel } from '../utils/anniversaries';
+import { monthlyHighlights } from '../../functions/highlights.mjs';
 import { receivedBy } from '../utils/kudos';
 
 export default function Dashboard() {
@@ -367,11 +369,40 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* ---------- Last month's highlights (same as the Telegram post on the 1st) ---------- */}
+      {(() => {
+        const h = monthlyHighlights({ members, projects, events, kudos });
+        if (h.empty) return null;
+        const who = (list, max) => list.slice(0, max).map((m) => m.name).join(', ') + (list.length > max ? ` +${list.length - max}` : '');
+        const tiles = [
+          ['👋', 'New members', h.newMembers.length, who(h.newMembers, 3)],
+          ['✅', 'Projects finished', h.projectsFinished.length, who(h.projectsFinished.map((p) => ({ name: p.title })), 2)],
+          ['📅', 'Events held', h.eventsHeld.length, who(h.eventsHeld.map((e) => ({ name: e.title })), 2)],
+          ['🙏', 'Most thanked', h.mostThanked.count ? who(h.mostThanked.members, 2) : '—', h.mostThanked.count ? `${h.mostThanked.count} thanks` : ''],
+          ['🏆', 'Busiest department', h.busiestDepartment?.name || '—', ''],
+        ];
+        return (
+          <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '18px', marginBottom: '24px' }}>
+            <div style={{ fontSize: '0.92rem', fontWeight: 650, color: 'var(--text-primary)', marginBottom: '12px' }}>✨ {h.month.label} highlights</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px' }}>
+              {tiles.map(([icon, label, value, hint]) => (
+                <div key={label} style={{ background: 'var(--bg-tertiary)', borderRadius: '10px', padding: '10px 12px', minWidth: 0 }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{icon} {label}</div>
+                  <div style={{ fontSize: typeof value === 'number' ? '1.3rem' : '0.95rem', fontWeight: 750, color: 'var(--text-primary)', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</div>
+                  {hint && <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={hint}>{hint}</div>}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* ---------- Birthdays + thanks ---------- */}
       {(() => {
         const birthdays = upcomingBirthdays(members, Date.now(), 7).slice(0, 6);
+        const anniversaries = upcomingAnniversaries(members, Date.now(), 7).slice(0, 6);
         const myThanks = receivedBy(kudos, currentUser?.id).slice(0, 3);
-        if (birthdays.length === 0 && myThanks.length === 0) return null;
+        if (birthdays.length === 0 && anniversaries.length === 0 && myThanks.length === 0) return null;
         return (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 'var(--space-lg)', marginBottom: 'var(--space-lg)' }}>
             {birthdays.length > 0 && (
@@ -382,6 +413,22 @@ export default function Dashboard() {
                     <div key={member.id} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <span onClick={() => navigate(`/app/team/${member.id}`)} style={{ flex: 1, minWidth: 0, cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: daysAway === 0 ? 700 : 500 }}>
                         {member.id === currentUser?.id && daysAway === 0 ? 'You — happy birthday! 🥳' : member.name}{member.department ? <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}> · {member.department}</span> : null}
+                      </span>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 650, color: daysAway === 0 ? 'var(--accent-start)' : 'var(--text-secondary)' }}>{daysAway === 0 ? '🎉 Today' : label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {anniversaries.length > 0 && (
+              <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '18px' }}>
+                <div style={{ fontSize: '0.92rem', fontWeight: 650, color: 'var(--text-primary)', marginBottom: '10px' }}>🎉 SU anniversaries this week</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {anniversaries.map(({ member, years, label, daysAway }) => (
+                    <div key={member.id} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <span onClick={() => navigate(`/app/team/${member.id}`)} style={{ flex: 1, minWidth: 0, cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: daysAway === 0 ? 700 : 500 }}>
+                        {member.id === currentUser?.id ? 'You' : member.name}
+                        <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}> · {yearsLabel(years)} in the SU</span>
                       </span>
                       <span style={{ fontSize: '0.75rem', fontWeight: 650, color: daysAway === 0 ? 'var(--accent-start)' : 'var(--text-secondary)' }}>{daysAway === 0 ? '🎉 Today' : label}</span>
                     </div>

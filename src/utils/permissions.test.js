@@ -161,3 +161,14 @@ describe('findMemberByRef', () => {
     expect(findMemberByRef([real], '')).toBeUndefined();
   });
 });
+
+describe('needsApproval', () => {
+  it('defaults to required; only an explicit false switches it off', async () => {
+    const { needsApproval } = await import('./permissions');
+    expect(needsApproval({}, 'projects')).toBe(true);
+    expect(needsApproval(undefined, 'events')).toBe(true);
+    expect(needsApproval({ approvals: { projects: false } }, 'projects')).toBe(false);
+    expect(needsApproval({ approvals: { projects: false } }, 'events')).toBe(true);
+    expect(needsApproval({ approvals: { events: true } }, 'events')).toBe(true);
+  });
+});

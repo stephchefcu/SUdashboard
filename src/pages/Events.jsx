@@ -6,7 +6,7 @@ import EventCard from '../components/EventCard';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
-import { canApproveProposal } from '../utils/permissions';
+import { canApproveProposal, needsApproval } from '../utils/permissions';
 import PageHeader from '../components/PageHeader';
 import ChatPanel from '../components/ChatPanel';
 import ThankButton from '../components/ThankButton';
@@ -188,9 +188,15 @@ export default function Events() {
     if (editingEvent) {
       return { ...base, status: eventForm.status || editingEvent.status || 'upcoming', organizer: editingEvent.organizer || currentUser?.id || 'admin' };
     }
-    if (!currentUser?.isAdmin) {
+    if (!currentUser?.isAdmin && needsApproval(settings, 'events')) {
       // A member's new event is a proposal routed to their manager (reportsTo).
       return { ...base, status: 'proposed', organizer: currentUser?.id, proposedBy: currentUser?.id, proposedTo: currentUser?.reportsTo || null };
+    }
+    if (!currentUser?.isAdmin) {
+      // Event approval switched off (Settings → Approvals): live at once, as
+      // their own, routed to nobody.
+      const { proposedTo: _pt, ...rest } = base;
+      return { ...rest, status: 'upcoming', organizer: currentUser?.id, proposedBy: currentUser?.id };
     }
     return { ...base, status: eventForm.status || 'upcoming', organizer: currentUser?.id || 'admin', proposedBy: currentUser?.id || null };
   };
@@ -367,7 +373,7 @@ export default function Events() {
             {currentUser.isAdmin && (
               <button onClick={() => setEventTypeModalOpen(true)} className="btn-manage-depts">Manage Event Types</button>
             )}
-            <button onClick={openAddEvent} className="btn-primary"><LuPlus /> {currentUser.isAdmin ? 'Add Event' : 'Propose Event'}</button>
+            <button onClick={openAddEvent} className="btn-primary"><LuPlus /> {currentUser.isAdmin || !needsApproval(settings, 'events') ? 'Add Event' : 'Propose Event'}</button>
           </>
         )}
       />
@@ -461,7 +467,7 @@ export default function Events() {
         title={`${editingEvent ? 'Edit' : (currentUser?.isAdmin ? 'Add' : 'Propose')} Event`}
       >
         <div className="modal-body">
-          {!currentUser?.isAdmin && !editingEvent && (
+          {!currentUser?.isAdmin && !editingEvent && needsApproval(settings, 'events') && (
             <div style={{ background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#92400e', padding: '10px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, marginBottom: '14px' }}>
               This event will be sent to your manager{currentUser?.reportsTo ? '' : ' / an admin'} for approval before it goes live.
             </div>

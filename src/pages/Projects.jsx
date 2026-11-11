@@ -7,13 +7,13 @@ import { tasksFromTemplate, templateSummary } from '../utils/templates';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
-import { canAccess, isMine as isPartyMine, canApproveProposal as canApproveProposalOf } from '../utils/permissions';
+import { canAccess, isMine as isPartyMine, canApproveProposal as canApproveProposalOf, needsApproval } from '../utils/permissions';
 import PageHeader from '../components/PageHeader';
 
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
 
 export default function Projects() {
-  const { members, activeMembers = [], projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, joinProject, currentUser, unreadChats = {}, templates = [], saveTask } = useData();
+  const { members, activeMembers = [], projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, joinProject, currentUser, unreadChats = {}, templates = [], saveTask, settings = {} } = useData();
   const { notify } = useNotify();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -88,7 +88,9 @@ export default function Projects() {
   // Projects" tab shows only their own.
   const isMine = useCallback((p) => isPartyMine(p, currentUser), [currentUser]);
 
-  const isProposer = currentUser && !currentUser.isAdmin;
+  // A member's new project is a proposal — unless an admin switched project
+  // approval off (Settings → Approvals); then it goes live straight away.
+  const isProposer = !!currentUser && !currentUser.isAdmin && needsApproval(settings, 'projects');
 
   const handleJoin = async (p) => {
     if (await joinProject(p)) notify(`You joined “${p.title || 'the project'}” 🎉`, 'success');
@@ -125,6 +127,11 @@ export default function Projects() {
         proposedBy: currentUser.id,
         proposedTo: currentUser.reportsTo || null,
       };
+    } else if (!currentUser?.isAdmin) {
+      // Approval switched off: a member's project starts running at once, in
+      // their own name and routed to nobody (what the rules allow).
+      const { proposedTo: _pt, ...rest } = base;
+      project = { ...rest, status: 'todo', proposedBy: currentUser.id, createdBy: currentUser.id };
     } else {
       // Admins create active projects directly.
       project = { ...base, status: form.status || 'todo' };
@@ -194,7 +201,7 @@ export default function Projects() {
         title="Projects"
         subtitle="Track and manage all Student Union Team projects and initiatives. Click any card to view its task board."
         actions={viewMode === 'active' && currentUser && (
-          <button onClick={openAdd} className="btn-primary"><LuPlus /> {currentUser.isAdmin ? 'Add Project' : 'Propose Project'}</button>
+          <button onClick={openAdd} className="btn-primary"><LuPlus /> {isProposer ? 'Propose Project' : 'Add Project'}</button>
         )}
       />
 

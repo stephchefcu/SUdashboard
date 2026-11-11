@@ -724,3 +724,51 @@ describe('meeting notes and action items', () => {
     await assertSucceeds(getDoc(doc(approved('other'), 'actions/a1')));
   });
 });
+
+describe('approval switches (settings/approvals)', () => {
+  const LIVE = {
+    projects: { title: 'P', status: 'todo', createdBy: 'm', proposedBy: 'm', assignedMembers: ['m'] },
+    events: { title: 'E', status: 'upcoming', organizer: 'm', proposedBy: 'm' },
+    meetings: { title: 'M', status: 'upcoming', organizer: 'm', proposedBy: 'm', attendees: [] },
+    announcements: { title: 'A', content: 'x', status: 'published', author: 'm', proposedBy: 'm', pinned: false },
+  };
+  const live = (col, extra = {}) => ({ ...LIVE[col], ...extra });
+  beforeEach(async () => {
+    await seed('members/m', { id: 'm', name: 'm', status: 'active', reportsTo: 'boss' });
+    await seed('members/gone', { id: 'gone', name: 'gone', status: 'archived' });
+  });
+  it('with no setting, approval is required for every type (original behaviour)', async () => {
+    for (const col of ['projects', 'events', 'meetings', 'announcements']) {
+      await assertFails(setDoc(doc(approved('m'), `${col}/x1`), live(col)));
+    }
+    // proposals still work
+    await assertSucceeds(setDoc(doc(approved('m'), 'projects/x2'), { title: 'P', status: 'proposed', proposedBy: 'm', proposedTo: 'boss' }));
+  });
+  it('switched off: members publish that type directly; other types still need approval', async () => {
+    await seed('settings/approvals', { projects: false, meetings: false });
+    await assertSucceeds(setDoc(doc(approved('m'), 'projects/x1'), live('projects')));
+    await assertSucceeds(setDoc(doc(approved('m'), 'meetings/x1'), live('meetings')));
+    await assertFails(setDoc(doc(approved('m'), 'events/x1'), live('events')));
+    await assertFails(setDoc(doc(approved('m'), 'announcements/x1'), live('announcements')));
+    await seed('settings/approvals', { events: false, announcements: false });
+    await assertSucceeds(setDoc(doc(approved('m'), 'events/x2'), live('events')));
+    await assertSucceeds(setDoc(doc(approved('m'), 'announcements/x2'), live('announcements')));
+  });
+  it('a direct create is your own, routed to nobody, unpinned, live status only', async () => {
+    await seed('settings/approvals', { projects: false, events: false, announcements: false });
+    await assertFails(setDoc(doc(approved('m'), 'projects/y1'), live('projects', { createdBy: 'boss' })));
+    await assertFails(setDoc(doc(approved('m'), 'projects/y2'), live('projects', { proposedBy: 'boss' })));
+    await assertFails(setDoc(doc(approved('m'), 'projects/y3'), live('projects', { proposedTo: 'crony' })));
+    await assertFails(setDoc(doc(approved('m'), 'projects/y4'), live('projects', { status: 'done' })));
+    await assertFails(setDoc(doc(approved('m'), 'events/y5'), live('events', { organizer: 'boss' })));
+    await assertFails(setDoc(doc(approved('m'), 'announcements/y6'), live('announcements', { pinned: true })));
+    await assertFails(setDoc(doc(approved('m'), 'announcements/y7'), live('announcements', { author: 'boss' })));
+  });
+  it('archived / unapproved accounts still cannot create; only admins write the setting', async () => {
+    await seed('settings/approvals', { projects: false });
+    await assertFails(setDoc(doc(approved('gone'), 'projects/z1'), live('projects', { createdBy: 'gone', proposedBy: 'gone' })));
+    await assertFails(setDoc(doc(unapproved('m'), 'projects/z2'), live('projects')));
+    await assertFails(setDoc(doc(approved('m'), 'settings/approvals'), { events: false }));
+    await assertSucceeds(setDoc(doc(admin(), 'settings/approvals'), { events: false }, { merge: true }));
+  });
+});
