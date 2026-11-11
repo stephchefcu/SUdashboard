@@ -7,6 +7,7 @@ import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
+import MoreDetails from '../components/MoreDetails';
 import PageHeader from '../components/PageHeader';
 import ChatPanel from '../components/ChatPanel';
 import ThankButton from '../components/ThankButton';
@@ -59,17 +60,20 @@ export default function Events() {
   const liveDetail = detailEvent ? ((events || []).find((e) => e && e.id === detailEvent.id) || detailEvent) : null;
   // /app/events?chat=<id> (Telegram's "Open chat") opens that event at its chat.
   const [searchParams, setSearchParams] = useSearchParams();
+  // ?open=<id> (the bot's "Open in dashboard") opens that event's details.
   const chatParam = searchParams.get('chat');
+  const openParam = searchParams.get('open');
   const [focusChat, setFocusChat] = useState(false);
   const chatRef = useRef(null);
   useEffect(() => {
-    if (!chatParam) return;
-    const ev = (events || []).find((e) => e && String(e.id) === chatParam);
+    const wanted = chatParam || openParam;
+    if (!wanted) return;
+    const ev = (events || []).find((e) => e && String(e.id) === wanted);
     if (!ev) return;
     setDetailEvent(ev);
-    setFocusChat(true);
+    if (chatParam) setFocusChat(true);
     setSearchParams({}, { replace: true });
-  }, [chatParam, events, setSearchParams]);
+  }, [chatParam, openParam, events, setSearchParams]);
   useEffect(() => {
     if (detailEvent && focusChat && chatRef.current) {
       chatRef.current.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -488,15 +492,17 @@ export default function Events() {
             <input className="form-input" value={eventForm.title || ''} onChange={(e) => handleEventFormChange('title', e.target.value)} placeholder="Event title" />
           </div>
           <div className="form-group">
+            <label>Date</label>
+            <input className="form-input" type="date" value={eventForm.date || ''} onChange={(e) => handleEventFormChange('date', e.target.value)} />
+          </div>
+
+          <MoreDetails open={!!editingEvent}>
+          <div className="form-group">
             <label>Description</label>
             <textarea className="form-textarea" value={eventForm.description || ''} onChange={(e) => handleEventFormChange('description', e.target.value)} placeholder="Event description..." />
           </div>
 
           <div className="form-row">
-            <div className="form-group">
-              <label>Date</label>
-              <input className="form-input" type="date" value={eventForm.date || ''} onChange={(e) => handleEventFormChange('date', e.target.value)} />
-            </div>
             <div className="form-group">
               <label>Category</label>
               <select className="form-select" value={eventForm.category || ''} onChange={(e) => handleEventFormChange('category', e.target.value)}>
@@ -586,10 +592,12 @@ export default function Events() {
             </div>
           </div>
 
+          </MoreDetails>
+
           <div className="form-actions">
             <button className="btn-secondary" onClick={closeEventModal}>Cancel</button>
-            <button className="btn-primary" onClick={handleSaveEvent}>
-              {editingEvent ? 'Save Changes' : (currentUser?.isAdmin ? 'Add Event' : 'Submit Proposal')}
+            <button className="btn-primary" onClick={handleSaveEvent} disabled={!(eventForm.title || '').trim()}>
+              {editingEvent ? 'Save Changes' : (currentUser?.isAdmin || !needsApproval(settings, 'events') ? 'Add Event' : 'Submit Proposal')}
             </button>
           </div>
         </div>

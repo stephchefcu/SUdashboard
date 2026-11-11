@@ -8,6 +8,7 @@ import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { canAccess, isMine as isPartyMine, canApproveProposal as canApproveProposalOf, needsApproval } from '../utils/permissions';
+import MoreDetails from '../components/MoreDetails';
 import PageHeader from '../components/PageHeader';
 
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
@@ -97,6 +98,7 @@ export default function Projects() {
   };
 
   const handleSave = async () => {
+    if (!(form.title || '').trim()) return; // the button is disabled too
     // templateId is a form-only choice, never stored on the project.
     const { templateId, ...formFields } = form;
     const template = !editingItem && templateId ? templates.find((t) => t.id === templateId) : null;
@@ -390,6 +392,7 @@ export default function Projects() {
             <label>Title</label>
             <input className="form-input" value={form.title || ''} onChange={(e) => handleChange('title', e.target.value)} placeholder="Project title" />
           </div>
+          <MoreDetails open={!!editingItem}>
           <div className="form-group">
             <label>Description</label>
             <textarea className="form-textarea" value={form.description || ''} onChange={(e) => handleChange('description', e.target.value)} placeholder="Brief description..." />
@@ -495,9 +498,10 @@ export default function Projects() {
               })}
             </div>
           </div>
+          </MoreDetails>
           <div className="form-actions">
             <button className="btn-secondary" onClick={() => { setModalOpen(false); resetForm(); }}>Cancel</button>
-            <button className="btn-primary" onClick={handleSave}>
+            <button className="btn-primary" onClick={handleSave} disabled={!(form.title || '').trim()}>
               {editingItem ? 'Save Changes' : (isProposer ? 'Submit Proposal' : 'Add Project')}
             </button>
           </div>

@@ -12,9 +12,9 @@ import {
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { isMine as isPartyMine } from '../utils/permissions';
-import TelegramNudge from '../components/TelegramNudge';
-import ProfileNudge from '../components/ProfileNudge';
+import GettingStarted from '../components/GettingStarted';
 import KudosList from '../components/KudosList';
+import NeedsYou from '../components/NeedsYou';
 import { upcomingBirthdays } from '../utils/birthdays';
 import { upcomingAnniversaries, yearsLabel } from '../utils/anniversaries';
 import { monthlyHighlights } from '../../functions/highlights.mjs';
@@ -216,7 +216,7 @@ export default function Dashboard() {
     <div>
       <div className="welcome-hero">
         <h1>
-          {getGreeting()}{currentUser?.name ? `, ${currentUser.name}` : ''}!
+          {getGreeting()}{currentUser?.name ? `, ${String(currentUser.name).trim().split(/\s+/)[0]}` : ''}!
         </h1>
         <p>
           {new Date().toLocaleDateString('en-GB', {
@@ -229,8 +229,9 @@ export default function Dashboard() {
         </p>
       </div>
 
-      <TelegramNudge />
-      <ProfileNudge />
+      <NeedsYou tasks={myTasks} actions={myActions} />
+
+      <GettingStarted />
 
       {/* ---------- My Work: this member's own tasks, meetings & projects ---------- */}
       <div style={{ marginBottom: 'var(--space-lg)' }}>

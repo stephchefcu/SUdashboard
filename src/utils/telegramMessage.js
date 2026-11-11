@@ -38,9 +38,20 @@ const preview = (s, n = 160) => {
   return escTg(str.length > n ? `${str.slice(0, n).trimEnd()}…` : str);
 };
 
+/**
+ * The exact page for one item: a project's own page, or the section with
+ * ?open=<id> (Events / Meetings / Announcements open or scroll to it).
+ * Without an id (or for something deleted), the section itself.
+ */
+export function itemRoute(colName, id) {
+  const base = DASH_ROUTE[colName] || '/app';
+  if (!id || !DASH_ROUTE[colName] || colName === 'suggestions') return base;
+  return colName === 'projects' ? `${base}/${encodeURIComponent(id)}` : `${base}?open=${encodeURIComponent(id)}`;
+}
+
 /** The bold call-to-action + deep link that ends every notice. */
-export const dashboardFooter = (colName) =>
-  `\n\n🔗 <b>Open in dashboard</b>\n${SU_SITE_URL}${DASH_ROUTE[colName] || '/app'}`;
+export const dashboardFooter = (colName, id = null) =>
+  `\n\n🔗 <b>Open in dashboard</b>\n${SU_SITE_URL}${itemRoute(colName, id)}`;
 
 /**
  * Build a targeted Telegram notice for a CRUD action, or null for collections
@@ -60,6 +71,7 @@ export const dashboardFooter = (colName) =>
  */
 export function buildTelegramNotice(colName, item = {}, action = 'updated') {
   const t = escTg(item.title || item.name || item.topic || 'item');
+  const linkId = action === 'deleted' ? null : item.id;
   const ids = (arr) => arr.filter(Boolean);
   const status = (item.status || '').toLowerCase();
 
@@ -80,7 +92,7 @@ export function buildTelegramNotice(colName, item = {}, action = 'updated') {
         assigned ? `👥 ${assigned} member${assigned > 1 ? 's' : ''} assigned` : '',
       ];
       return {
-        text: lines.filter(Boolean).join('\n') + dashboardFooter('projects'),
+        text: lines.filter(Boolean).join('\n') + dashboardFooter('projects', linkId),
         recipientIds: ids([...(item.assignedMembers || []), item.proposedBy, item.proposedTo]),
         audience: 'admins',
       };
@@ -104,7 +116,7 @@ export function buildTelegramNotice(colName, item = {}, action = 'updated') {
         where ? `📍 ${where}` : '',
       ];
       return {
-        text: lines.filter(Boolean).join('\n') + dashboardFooter('events'),
+        text: lines.filter(Boolean).join('\n') + dashboardFooter('events', linkId),
         recipientIds: ids([...(item.assignedMembers || []), item.organizer, item.proposedBy, item.proposedTo]),
         audience: 'admins',
       };
@@ -125,7 +137,7 @@ export function buildTelegramNotice(colName, item = {}, action = 'updated') {
         attendees ? `👥 ${attendees} attending` : '',
       ];
       return {
-        text: lines.filter(Boolean).join('\n') + dashboardFooter('meetings'),
+        text: lines.filter(Boolean).join('\n') + dashboardFooter('meetings', linkId),
         recipientIds: ids([...(item.attendees || []), item.organizer, item.proposedBy, item.proposedTo]),
         audience: 'admins',
       };
@@ -135,13 +147,13 @@ export function buildTelegramNotice(colName, item = {}, action = 'updated') {
       const body = preview(item.content || item.message);
       if (status === 'proposed') {
         const lines = [`📣 <b>Announcement proposal:</b> ${t}`, '⏳ Awaiting approval', body ? `“${body}”` : ''];
-        return { text: lines.filter(Boolean).join('\n') + dashboardFooter('announcements'), recipientIds: ids([item.proposedBy]), audience: 'admins' };
+        return { text: lines.filter(Boolean).join('\n') + dashboardFooter('announcements', linkId), recipientIds: ids([item.proposedBy]), audience: 'admins' };
       }
       if (status === 'denied') {
-        return { text: `📣 <b>Announcement not approved:</b> ${t}` + dashboardFooter('announcements'), recipientIds: ids([item.proposedBy]), audience: 'admins' };
+        return { text: `📣 <b>Announcement not approved:</b> ${t}` + dashboardFooter('announcements', linkId), recipientIds: ids([item.proposedBy]), audience: 'admins' };
       }
       const lines = [`📣 <b>New announcement:</b> ${t}`, body ? `“${body}”` : ''];
-      return { text: lines.filter(Boolean).join('\n') + dashboardFooter('announcements'), recipientIds: [], audience: 'all' };
+      return { text: lines.filter(Boolean).join('\n') + dashboardFooter('announcements', linkId), recipientIds: [], audience: 'all' };
     }
 
     // members / departments / eventTypes are routine config or profile edits —
@@ -166,7 +178,7 @@ export function buildTelegramNotice(colName, item = {}, action = 'updated') {
 export function buildJoinNotice(project = {}, memberName = 'Someone') {
   const ids = [...(project.assignedMembers || []), project.createdBy, project.proposedBy].filter(Boolean);
   return {
-    text: `🙋 <b>${escTg(memberName)}</b> joined project <b>${escTg(project.title || 'a project')}</b>` + dashboardFooter('projects'),
+    text: `🙋 <b>${escTg(memberName)}</b> joined project <b>${escTg(project.title || 'a project')}</b>` + dashboardFooter('projects', project.id),
     recipientIds: Array.from(new Set(ids)),
   };
 }

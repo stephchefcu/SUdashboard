@@ -296,26 +296,3 @@ export const socialLink = (kind, value) => {
   return s;
 };
 
-// The optional "about you" fields the short registration skips. Required ones
-// (name, email, department, Telegram) are always present, so they don't count.
-const PROFILE_FIELDS = [
-  { key: 'avatar', label: 'a photo' },
-  { key: 'currentSchool', label: 'your school' },
-  { key: 'major', label: 'your major' },
-  { key: 'interests', label: 'your interests' },
-  { key: 'skills', label: 'your skills' },
-  { key: 'phone', label: 'a phone number' },
-  { key: 'birthDate', label: 'your birthday' },
-  { key: 'dreamUniversity', label: 'your dream university' },
-];
-
-/**
- * How complete a member's optional profile is, for the Overview nudge.
- * @returns {{ percent: number, missing: string[] }} missing = labels, most useful first
- */
-export const profileCompletion = (member = {}) => {
-  const filled = (v) => (Array.isArray(v) ? v.length > 0 : String(v ?? '').trim() !== '');
-  const missing = PROFILE_FIELDS.filter((f) => !filled(member?.[f.key])).map((f) => f.label);
-  const percent = Math.round(((PROFILE_FIELDS.length - missing.length) / PROFILE_FIELDS.length) * 100);
-  return { percent, missing };
-};

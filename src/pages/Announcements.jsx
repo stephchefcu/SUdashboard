@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { LuPin, LuPlus, LuPencil, LuTrash2, LuTriangleAlert, LuEye, LuCheck, LuX } from 'react-icons/lu';
+import { useSearchParams } from 'react-router-dom';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { needsApproval } from '../utils/permissions';
@@ -37,6 +38,20 @@ export default function Announcements() {
     currentUser,
     settings = {},
   } = useData();
+
+  // ?open=<id> (the bot's "Open in dashboard") scrolls to that announcement and
+  // highlights it for a moment.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openParam = searchParams.get('open');
+  const [highlightId, setHighlightId] = useState(null);
+  useEffect(() => {
+    if (!openParam || !(announcements || []).some((a) => a && String(a.id) === openParam)) return undefined;
+    setHighlightId(openParam);
+    setSearchParams({}, { replace: true });
+    const raf = requestAnimationFrame(() => document.getElementById(`announcement-${openParam}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    const t = setTimeout(() => setHighlightId(null), 3000);
+    return () => { cancelAnimationFrame(raf); clearTimeout(t); };
+  }, [openParam, announcements, setSearchParams]);
 
   const isAdmin = !!currentUser?.isAdmin;
   // Members propose announcements unless approval is switched off (Settings → Approvals).
@@ -189,8 +204,9 @@ export default function Announcements() {
         {sortedAnnouncements.map((a) => (
           <div
             key={a.id}
+            id={`announcement-${a.id}`}
             className={`announcement-card ${a.pinned ? 'pinned' : ''} ${a.priority === 'urgent' ? 'urgent' : ''}`}
-            style={{ position: 'relative' }}
+            style={{ position: 'relative', ...(highlightId === String(a.id) ? { boxShadow: '0 0 0 3px var(--accent-start)', transition: 'box-shadow 0.3s' } : {}) }}
           >
             <div className="announcement-header" style={{ paddingRight: '60px' }}>
               <div className="announcement-title">
@@ -344,7 +360,7 @@ export default function Announcements() {
           <div className="form-actions">
             <button className="btn-secondary" onClick={() => setAnnouncementModalOpen(false)}>Cancel</button>
             <button className="btn-primary" onClick={handleSaveAnnouncement}>
-              {editingAnnouncement ? 'Save Changes' : (isAdmin ? 'Add Announcement' : 'Submit Proposal')}
+              {editingAnnouncement ? 'Save Changes' : (!mustPropose ? (isAdmin ? 'Add Announcement' : 'Publish') : 'Submit Proposal')}
             </button>
           </div>
         </div>

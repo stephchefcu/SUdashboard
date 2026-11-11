@@ -8,6 +8,10 @@ import {
   EmailAuthProvider,
   sendPasswordResetEmail,
   validatePassword,
+  GoogleAuthProvider,
+  signInWithPopup,
+  getAdditionalUserInfo,
+  linkWithCredential,
 } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
@@ -151,7 +155,7 @@ export async function registerAccount(data) {
  * Log in with email + password. Blocks sign-in until the account has been
  * approved (approved or admin custom claim).
  */
-export async function loginAccount(email, password) {
+export async function loginAccount(email, password, pendingGoogle = null) {
   if (!isFirebaseConfigured || !auth) {
     throw new Error('Firebase is not configured. Please add credentials in .env file.');
   }
@@ -174,7 +178,66 @@ export async function loginAccount(email, password) {
     throw new Error('Your account is pending review by the Student Union Executive Board. You will be able to log in once your application is approved.');
   }
 
+  // A Google sign-in for this email was refused because the account has a
+  // password: now that the password proved who this is, attach Google so next
+  // time is one tap. Best-effort — the sign-in itself already succeeded.
+  if (pendingGoogle) await linkWithCredential(cred.user, pendingGoogle).catch((err) => console.warn('Could not link Google:', err?.code));
+
   return { user: { uid: cred.user.uid, email: cred.user.email } };
+}
+
+/** An error whose message is meant for the person, plus extra fields for the form. */
+function signInError(message, extra = {}) {
+  return Object.assign(new Error(message), extra);
+}
+
+/**
+ * Sign in with Google — for existing members only. The Google account must use
+ * the email the member registered with; the Auth uid (and so the member doc and
+ * claims) is the same account, never a new one.
+ * - Email already has a password (non-Gmail addresses): throws with
+ *   `needsPassword` + `pendingGoogle`; signing in with the password once links
+ *   Google (loginAccount's third argument).
+ * - No account for that email: the just-created Auth user is deleted again, so
+ *   Google can't be used to skip registration.
+ * - Pending/unapproved: signed out, same message as the password path.
+ * Throws an error with `quiet: true` when the person simply closed the popup.
+ */
+export async function loginWithGoogle() {
+  if (!isFirebaseConfigured || !auth) throw new Error('Firebase is not configured.');
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  let cred;
+  try {
+    cred = await signInWithPopup(auth, provider);
+  } catch (err) {
+    const code = err?.code || '';
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') throw signInError('', { quiet: true });
+    if (code === 'auth/account-exists-with-different-credential') {
+      const email = err?.customData?.email || '';
+      throw signInError(`${email || 'This email'} already has a password. Sign in with it once below — Google will then be linked, so next time it's one tap.`, {
+        needsPassword: true, email, pendingGoogle: GoogleAuthProvider.credentialFromError(err),
+      });
+    }
+    if (code === 'auth/user-disabled') throw signInError('This account is no longer active. If you think this is a mistake, please contact the Student Union Executive Board.');
+    if (code === 'auth/popup-blocked') throw signInError('Your browser blocked the Google window. Allow pop-ups for this site and try again.');
+    if (code === 'auth/operation-not-allowed') throw signInError("Google sign-in isn't switched on yet. Use your email and password for now.");
+    throw signInError('Google sign-in failed. Please try again, or use your email and password.');
+  }
+
+  const tokenResult = await cred.user.getIdTokenResult();
+  if (tokenResult.claims.approved === true || tokenResult.claims.admin === true) {
+    return { user: { uid: cred.user.uid, email: cred.user.email } };
+  }
+  const email = cred.user.email || 'this Google account';
+  if (getAdditionalUserInfo(cred)?.isNewUser) {
+    // Not a member: undo the account Google just created (fresh sign-in, so
+    // delete() is allowed), rather than leave an orphan Auth user behind.
+    await cred.user.delete().catch(() => signOut(auth).catch(() => {}));
+    throw signInError(`No member account uses ${email}. Sign in with the email you registered with, or register first.`);
+  }
+  await signOut(auth).catch(() => {});
+  throw signInError('Your account is pending review by the Student Union Executive Board. You will be able to log in once your application is approved.');
 }
 
 export async function logoutAccount() {

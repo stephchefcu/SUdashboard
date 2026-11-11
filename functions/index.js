@@ -1018,7 +1018,7 @@ async function handleTelegramPress(db, cq) {
     const ids = new Set([...(item.assignedMembers || []), item.createdBy, item.proposedBy].filter(Boolean));
     ids.delete(member.id);
     const text = `🙋 <b>${escapeHtml(member.name || "A member")}</b> joined project <b>${escapeHtml(item.title || "a project")}</b>`
-      + tgDashboardFooter("/app/projects");
+      + tgDashboardFooter(`/app/projects/${encodeURIComponent(parsed.id)}`);
     await Promise.all([...ids].map(async (id) => {
       const ms = await db.collection("members").doc(String(id)).get();
       if (ms.exists && !isArchivedMember(ms.data()) && ms.data().telegramChatId) await tgSend(ms.data().telegramChatId, text);
@@ -1638,7 +1638,7 @@ exports.sendReminders = onSchedule(
       const text = `⏰ <b>Reminder — meeting tomorrow</b>\n🕒 ${escapeHtml(m.title)}`
         + `\n🗓 ${escapeHtml(m.date)}${m.startTime ? " at " + escapeHtml(m.startTime) : ""}`
         + `${m.location ? "\n📍 " + escapeHtml(m.location) : ""}`
-        + tgDashboardFooter("/app/meetings");
+        + tgDashboardFooter(`/app/meetings?open=${encodeURIComponent(docSnap.id)}`);
 
       await Promise.all([...recipientIds].map(async (id) => {
         const ms = await db.collection("members").doc(String(id)).get();

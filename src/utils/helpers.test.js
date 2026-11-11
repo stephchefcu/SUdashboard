@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isArchivedMember, getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay, isValidEmail, getMissingFields, safeUrl, profileCompletion, socialLink, photoFileProblem, MAX_PHOTO_BYTES } from './helpers';
+import { isArchivedMember, getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay, isValidEmail, getMissingFields, safeUrl, socialLink, photoFileProblem, MAX_PHOTO_BYTES } from './helpers';
 
 describe('safeUrl', () => {
   it('passes through http and https URLs', () => {
@@ -252,27 +252,6 @@ describe('groupMeetingsByDay', () => {
     const [g] = groupMeetingsByDay([{ id: 'x' }], now);
     expect(g.key).toBe('undated');
     expect(g.label).toBe('No date set');
-  });
-});
-
-describe('profileCompletion', () => {
-  it('is 0% for a short-form registration, listing the most useful gaps first', () => {
-    const r = profileCompletion({ name: 'Mia', email: 'm@x.co', department: 'Events', telegram: '@mia' });
-    expect(r.percent).toBe(0);
-    expect(r.missing.slice(0, 3)).toEqual(['a photo', 'your school', 'your major']);
-  });
-  it('counts non-empty arrays and strings, ignores blanks', () => {
-    const r = profileCompletion({ avatar: 'data:x', interests: ['Football'], skills: [], phone: '  ', major: 'CS' });
-    expect(r.percent).toBe(38); // 3 of 8
-    expect(r.missing).toContain('your skills');
-    expect(r.missing).toContain('a phone number');
-  });
-  it('is 100% with everything filled', () => {
-    const full = { avatar: 'a', currentSchool: 'b', major: 'c', interests: ['d'], skills: ['e'], phone: 'f', birthDate: 'g', dreamUniversity: 'h' };
-    expect(profileCompletion(full)).toEqual({ percent: 100, missing: [] });
-  });
-  it('tolerates a missing member', () => {
-    expect(profileCompletion(undefined).percent).toBe(0);
   });
 });
 

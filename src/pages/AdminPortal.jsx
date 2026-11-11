@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-
 import { LuBell, LuMenu } from 'react-icons/lu';
 import { getInitials, clickable } from '../utils/helpers';
 import Sidebar from '../components/Sidebar';
+import MobileTabBar from '../components/MobileTabBar';
 import useUsageTracking from '../hooks/useUsageTracking';
 import GlobalSearch from '../components/GlobalSearch';
 import WelcomeOverlay, { takeWelcomeSlot } from '../components/WelcomeOverlay';
@@ -270,6 +271,7 @@ export default function AdminPortal() {
         mobileOpen={mobileNavOpen}
         onMobileClose={() => setMobileNavOpen(false)}
       />
+      <MobileTabBar onMore={() => setMobileNavOpen(true)} />
       {/* Backdrop behind the mobile slide-in drawer */}
       {mobileNavOpen && (
         <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />
@@ -287,7 +289,7 @@ export default function AdminPortal() {
             >
               <LuMenu size={24} />
             </button>
-            <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+            <div className="desktop-only" style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
               {currentUser?.name ? `${currentUser.name}'s Workspace` : 'Student Union Workspace'}
             </div>
           </div>
@@ -464,7 +466,7 @@ export default function AdminPortal() {
                   getInitials(currentUser?.name || 'SU')
                 )}
               </div>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+              <span className="desktop-only" style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                 {currentUser?.name || 'Profile'}
               </span>
             </div>

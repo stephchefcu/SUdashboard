@@ -164,3 +164,20 @@ describe('buildNudgeText', () => {
     expect(buildNudgeText('')).toMatch(/^👋 Hi! /);
   });
 });
+
+describe('deep links to the exact item', () => {
+  it('itemRoute', async () => {
+    const { itemRoute } = await import('./telegramMessage');
+    expect(itemRoute('projects', 'p 1')).toBe('/app/projects/p%201');
+    expect(itemRoute('events', 'e1')).toBe('/app/events?open=e1');
+    expect(itemRoute('meetings', 'm1')).toBe('/app/meetings?open=m1');
+    expect(itemRoute('announcements', 'a1')).toBe('/app/announcements?open=a1');
+    expect(itemRoute('suggestions', 's1')).toBe('/app/suggestions');
+    expect(itemRoute('events')).toBe('/app/events');
+  });
+  it('notices link to the item, deletions to the section', async () => {
+    const { buildTelegramNotice, SU_SITE_URL: url } = await import('./telegramMessage');
+    expect(buildTelegramNotice('events', { id: 'e1', title: 'Gala' }, 'created').text).toContain(`${url}/app/events?open=e1`);
+    expect(buildTelegramNotice('events', { id: 'e1', title: 'Gala' }, 'deleted').text).not.toContain('?open=');
+  });
+});

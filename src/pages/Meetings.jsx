@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { groupMeetingsByDay, clickable } from '../utils/helpers';
@@ -184,6 +184,16 @@ export default function Meetings() {
 
   // Meeting shown in the read-only details modal (opened by clicking a card).
   const [detailMeeting, setDetailMeeting] = useState(null);
+  // ?open=<id> (the bot's "Open in dashboard") opens that meeting's details.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openParam = searchParams.get('open');
+  useEffect(() => {
+    if (!openParam) return;
+    const m = (meetings || []).find((x) => x && String(x.id) === openParam);
+    if (!m) return;
+    setDetailMeeting(m);
+    setSearchParams({}, { replace: true });
+  }, [openParam, meetings, setSearchParams]);
 
   const toggleAttendee = (memberId) => {
     setAttendees((prev) =>
@@ -629,7 +639,7 @@ export default function Meetings() {
                   className="btn-primary"
                   style={{ padding: '10px 22px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600 }}
                 >
-                  {editingMeeting ? 'Save Changes' : currentUser?.isAdmin ? 'Schedule Meeting' : 'Submit Proposal'}
+                  {editingMeeting ? 'Save Changes' : !mustPropose ? 'Schedule Meeting' : 'Submit Proposal'}
                 </button>
               </div>
             </form>

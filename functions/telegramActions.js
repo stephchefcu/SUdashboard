@@ -133,7 +133,7 @@ function eventAnnouncementText(event, siteUrl) {
     "",
     "Coming? Tap the button below so the organisers know 👇",
     "",
-    `🔗 <b>Open in dashboard</b>\n${siteUrl}/app/events`,
+    `🔗 <b>Open in dashboard</b>\n${siteUrl}/app/events${event.id ? `?open=${encodeURIComponent(event.id)}` : ""}`,
   ].filter((l, i, a) => l !== "" || (a[i - 1] !== "" && i > 0)).join("\n");
 }
 

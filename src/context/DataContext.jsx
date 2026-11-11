@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
-import { registerAccount, loginAccount, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
+import { registerAccount, loginAccount, loginWithGoogle as loginWithGoogleFn, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
 import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos } from '../firebase/telegram';
 import { useNotify } from './NotificationContext';
 import {
@@ -186,10 +186,11 @@ export function DataProvider({ children }) {
     };
   }, [authState, members]);
 
-  const login = useCallback(async (email, password) => {
-    const res = await loginAccount(email, password);
+  const login = useCallback(async (email, password, pendingGoogle = null) => {
+    const res = await loginAccount(email, password, pendingGoogle);
     return res.user;
   }, []);
+  const loginWithGoogle = useCallback(async () => (await loginWithGoogleFn()).user, []);
 
   const approveMember = useCallback((uid, memberData) => approveMemberAccount(uid, memberData), []);
   const rejectApplication = useCallback((uid, reason) => rejectApplicationAccount(uid, reason), []);
@@ -1514,6 +1515,7 @@ export function DataProvider({ children }) {
     getMinPasswordLength,
     changeMemberEmail,
     connectTelegram,
+    loginWithGoogle,
     adminTelegramLink,
   }), [
     members, activeMembers, publicDirectory, projects, events, announcements, departments, eventTypes,
@@ -1527,7 +1529,7 @@ export function DataProvider({ children }) {
     subscribeNotificationState, saveNotificationState, subscribeAuditLog, subscribeMeetingActions, subscribeMyActions, saveAction, setActionDone, deleteAction, sendActionToProject, addProjectResource, removeProjectResource, templates, saveTemplate, deleteTemplate, kudos, sendKudos, deleteKudos, subscribeChat, subscribeVotes, castVote, sendChatMessage, deleteChatMessage, markChatSeen, chatMeta, chatSeen, unreadChats, recordUsage, fetchUsage, subscribeOrphanAlerts, subscribeApplicationDecisions,
     batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
-    checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, adminTelegramLink,
+    checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, loginWithGoogle, adminTelegramLink,
   ]);
 
   return (

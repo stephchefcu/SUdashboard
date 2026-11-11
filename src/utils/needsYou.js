@@ -1,0 +1,120 @@
+// "Needs you" — the short list at the top of the dashboard: what this member
+// should act on now, each with a one-tap action. Pure; the dashboard supplies
+// the data and performs the actions. Dates are Tashkent days.
+
+import { canApproveProposal } from './permissions';
+
+const DAY = 864e5;
+const tkDay = (ms) => new Date(ms + 5 * 3600e3).toISOString().slice(0, 10);
+const lc = (s) => String(s || '').toLowerCase();
+const LIVE_EVENT = (e) => !['proposed', 'denied', 'cancelled', 'archived', 'completed'].includes(lc(e.status || 'upcoming'));
+
+/** "Overdue" / "Due today" / "Due tomorrow" / "Due Fri 13 Nov" for a YYYY-MM-DD within reach. */
+export function dueLabel(date, today) {
+  if (!date) return '';
+  if (date < today) return 'Overdue';
+  if (date === today) return 'Due today';
+  const t = Date.parse(`${today}T00:00:00Z`);
+  if (date === new Date(t + DAY).toISOString().slice(0, 10)) return 'Due tomorrow';
+  return `Due ${new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}`;
+}
+
+const dayLabel = (date, today) => {
+  if (date === today) return 'Today';
+  const t = Date.parse(`${today}T00:00:00Z`);
+  if (date === new Date(t + DAY).toISOString().slice(0, 10)) return 'Tomorrow';
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+};
+
+/**
+ * Items, most urgent first: { key, kind, icon, title, detail, rank, action, item, to }
+ * kind/action: task → 'done' · actionItem → 'done' · approval → 'approve' ·
+ * chat → 'open' · event → 'going' · applications → 'open'.
+ * - tasks / action items: open, mine, due within `dueDays` days or overdue
+ *   (tasks in finished projects and action items sent to a project are skipped);
+ * - approvals: proposals routed to me (admins: all); announcements admins only;
+ * - chats: unread project / event chats;
+ * - events: live events in the next 7 days I haven't said I'm going to (max 3);
+ * - applications (admins): one row with the count.
+ */
+export function needsYou({
+  user, tasks = [], actions = [], projects = [], events = [], meetings = [], announcements = [],
+  applications = [], unreadChats = {}, now = Date.now(), dueDays = 3,
+} = {}) {
+  if (!user?.id) return [];
+  const today = tkDay(now);
+  const horizon = tkDay(now + dueDays * DAY);
+  const week = tkDay(now + 7 * DAY);
+  const out = [];
+  const closed = new Set(projects.filter((p) => ['done', 'archived'].includes(lc(p.status))).map((p) => String(p.id)));
+  const byId = (list, id) => list.find((x) => x && String(x.id) === String(id));
+  const rankDue = (d) => (d < today ? 0 : d === today ? 1 : 3);
+
+  tasks.forEach((t) => {
+    if (!t || lc(t.status) === 'done' || !t.dueDate || t.dueDate > horizon || closed.has(String(t.projectId))) return;
+    const project = byId(projects, t.projectId);
+    out.push({
+      key: `task-${t.projectId}-${t.id}`, kind: 'task', icon: '✅', rank: rankDue(t.dueDate), sort: t.dueDate,
+      title: t.title || 'Task', detail: [dueLabel(t.dueDate, today), project?.title].filter(Boolean).join(' · '),
+      action: 'done', item: t, to: `/app/projects/${t.projectId}`,
+    });
+  });
+  actions.forEach((a) => {
+    if (!a || a.done || a.taskId || !a.dueDate || a.dueDate > horizon) return;
+    out.push({
+      key: `action-${a.id}`, kind: 'actionItem', icon: '📝', rank: rankDue(a.dueDate), sort: a.dueDate,
+      title: a.text || 'Action item', detail: [dueLabel(a.dueDate, today), a.meetingTitle && `from “${a.meetingTitle}”`].filter(Boolean).join(' · '),
+      action: 'done', item: a, to: a.meetingId ? `/app/meetings?open=${a.meetingId}` : '/app/meetings',
+    });
+  });
+
+  const approvals = [
+    ['projects', projects, '📋', (p) => `/app/projects/${p.id}`],
+    ['events', events, '📅', (e) => `/app/events?open=${e.id}`],
+    ['meetings', meetings, '🗓', (m) => `/app/meetings?open=${m.id}`],
+    ['announcements', announcements, '📣', (a) => `/app/announcements?open=${a.id}`],
+  ];
+  approvals.forEach(([col, list, icon, to]) => list.forEach((x) => {
+    if (!x || lc(x.status) !== 'proposed') return;
+    const may = col === 'announcements' ? user.isAdmin === true : canApproveProposal(x, user);
+    if (!may || x.proposedBy === user.id) return;
+    out.push({
+      key: `approve-${col}-${x.id}`, kind: 'approval', icon, rank: 2, sort: String(x.createdAt || ''),
+      title: x.title || 'Proposal', detail: `Waiting for your approval · ${col.slice(0, -1)}`,
+      action: 'approve', col, item: x, to: to(x),
+    });
+  }));
+
+  Object.keys(unreadChats || {}).forEach((key) => {
+    const [kind, ...rest] = key.split('_');
+    const id = rest.join('_');
+    const item = byId(kind === 'projects' ? projects : events, id);
+    if (!item) return;
+    out.push({
+      key: `chat-${key}`, kind: 'chat', icon: '💬', rank: 2, sort: '',
+      title: item.title || 'Chat', detail: 'New messages',
+      action: 'open', item, to: kind === 'projects' ? `/app/projects/${id}?tab=chat` : `/app/events?chat=${id}`,
+    });
+  });
+
+  events.filter((e) => e && LIVE_EVENT(e) && e.date && e.date >= today && e.date <= week
+    && !(Array.isArray(e.going) && e.going.includes(user.id)) && e.organizer !== user.id)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    .slice(0, 3)
+    .forEach((e) => out.push({
+      key: `event-${e.id}`, kind: 'event', icon: '🎟', rank: 4, sort: e.date,
+      title: e.title || 'Event', detail: [dayLabel(e.date, today), e.time, e.location].filter(Boolean).join(' · '),
+      action: 'going', item: e, to: `/app/events?open=${e.id}`,
+    }));
+
+  const pending = user.isAdmin ? applications.filter((a) => a && lc(a.status || 'pending') === 'pending').length : 0;
+  if (pending) {
+    out.push({
+      key: 'applications', kind: 'applications', icon: '🙋', rank: 2, sort: '',
+      title: `${pending} new application${pending === 1 ? '' : 's'}`, detail: 'People waiting to join the SU',
+      action: 'open', to: '/app/applications',
+    });
+  }
+
+  return out.sort((a, b) => a.rank - b.rank || String(a.sort).localeCompare(String(b.sort)));
+}

@@ -2086,7 +2086,60 @@ input, select, textarea {
   }
 }
 
+/* Phone tab bar (MobileTabBar) — hidden on wider screens. */
+.mobile-tabbar { display: none; }
+
 @media (max-width: 768px) {
+  .mobile-tabbar {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 120;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border-subtle);
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  }
+  .mobile-tab {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-height: 48px;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mobile-tab.active { color: var(--accent-start); }
+  /* A compact greeting on phones, so "Needs you" is on the first screen. */
+  .welcome-hero { padding: 16px 18px; margin-bottom: 16px; }
+  .welcome-hero h1 { font-size: 1.25rem; }
+  .welcome-hero p { font-size: 0.82rem; }
+  .mobile-tab-icon { position: relative; font-size: 1.3rem; display: flex; }
+  .mobile-tab-dot {
+    position: absolute;
+    top: -2px;
+    right: -5px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-start);
+    border: 2px solid var(--bg-card);
+  }
+  /* Room under the content so the tab bar never covers the last row. */
+  .main-content,
+  .main-content.sidebar-is-collapsed {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom)) !important;
+  }
+
   /* Drop the global 80% shrink on phones so type stays legible at true size.
      Overriding the two scale variables cascades to the body zoom and every
      full-height surface (app-layout, sidebar) automatically. */
@@ -2605,64 +2658,6 @@ input, select, textarea {
    A CSS-connector tree built from members' reportsTo links. Themed via the
    existing CSS variables so it follows light/dark automatically.
    ========================================================================== */
-/* Telegram-link nudge (Dashboard) */
-.tg-nudge {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  margin-bottom: var(--space-lg);
-  border: 1px solid rgba(34, 158, 217, 0.35);
-  border-radius: var(--radius-lg);
-  background: rgba(34, 158, 217, 0.08);
-}
-.tg-nudge-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: #229ED9;
-  color: #fff;
-  font-size: 1.1rem;
-}
-.tg-nudge-body { flex: 1; min-width: 0; }
-.tg-nudge-title { font-weight: 700; font-size: 0.92rem; color: var(--text-primary); margin-bottom: 2px; }
-.tg-nudge-text { font-size: 0.82rem; color: var(--text-secondary); }
-.tg-nudge-cta {
-  flex-shrink: 0;
-  padding: 9px 16px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: #229ED9;
-  color: #fff;
-  font-weight: 700;
-  font-size: 0.82rem;
-  cursor: pointer;
-  transition: opacity 0.15s ease;
-}
-.tg-nudge-cta:hover:not(:disabled) { opacity: 0.9; }
-.tg-nudge-cta:disabled { opacity: 0.6; cursor: default; }
-.tg-nudge-dismiss {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.tg-nudge-dismiss:hover { background: rgba(148, 163, 184, 0.15); color: var(--text-primary); }
-@media (max-width: 640px) {
-  .tg-nudge { flex-wrap: wrap; }
-  .tg-nudge-cta { flex-basis: 100%; }
-}
 
 .org-board {
   border: 1px solid var(--border-subtle);

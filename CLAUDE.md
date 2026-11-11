@@ -107,6 +107,20 @@ Telegram's servers, not a browser; it's protected by its secret header (fail-clo
 
 ---
 
+## Google sign-in — existing members only
+
+"Continue with Google" (`loginWithGoogle` in `src/firebase/auth.js`) signs in to the
+*same* Auth account (same uid → same claims and member doc). It needs the Google
+provider switched on in the Firebase console (Authentication → Sign-in method). A Google
+account with no member account is deleted again on the spot (registration stays the
+only way in); an email that already has a password gets `auth/account-exists-with-different-credential`,
+and the next password sign-in links Google (`loginAccount`'s third argument). The
+popup can't run in cloud sessions (`apis.google.com` is blocked), so the branching is
+unit-tested with Firebase mocked (`src/firebase/auth.google.test.js`).
+
+Bot messages link to the exact item: `itemRoute()` (`src/utils/telegramMessage.js`) —
+a project's page, or `?open=<id>` on Events / Meetings / Announcements.
+
 ## Telegram linking — active members only
 
 Every members-only broadcast (new events, weekly digest, monthly highlights, admin
