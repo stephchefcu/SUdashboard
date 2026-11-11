@@ -113,7 +113,9 @@ Every members-only broadcast (new events, weekly digest, monthly highlights, adm
 "all" notices) goes to member docs that hold a `telegramChatId`. So linking is gated:
 `telegramLinkCode` refuses anyone `telegramLinkDenial()` rejects (`functions/guards.js`:
 needs an approved/admin claim **and** a non-archived member doc), and the webhook's
-`/start` only `update()`s an existing, non-archived member doc — it never creates one.
+`/start` only `update()`s an existing, non-archived, named member doc — it never creates one.
+The caller's doc is resolved like the app's `findOwnMember` (`findOwnMemberDoc`: id, then a
+`uid` field, then legacy email), skipping nameless stubs, and the link stores that `memberId`.
 Until 2026-11-11 it did (`set({merge:true})`), so a registered-but-unapproved account
 could link and receive members' news as a nameless stub doc; broadcasts also skip
 nameless docs (`isStubMember`) as a backstop.

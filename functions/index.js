@@ -164,11 +164,37 @@ async function getBotUsername() {
  * the bot username can't be resolved). Codes are single-use (the webhook deletes
  * them) and expire at `expiresAt`.
  */
-async function createTelegramLink(db, uid, ttlMs) {
+/**
+ * The caller's own member doc, resolved like the app's findOwnMember: by doc id,
+ * then by a `uid` field, then (legacy docs with no uid) by email. A nameless
+ * stub (see isStubMember) never counts, so an old stub at members/{uid} can't
+ * shadow the member's real doc. Returns a DocumentSnapshot or null.
+ */
+async function findOwnMemberDoc(db, uid, email) {
+  const col = db.collection("members");
+  const byId = await col.doc(String(uid)).get();
+  if (byId.exists && !isStubMember(byId.data())) return byId;
+  const byUid = await col.where("uid", "==", String(uid)).limit(5).get();
+  const named = byUid.docs.find((d) => !isStubMember(d.data()));
+  if (named) return named;
+  const e = String(email || "").trim();
+  if (!e) return null;
+  for (const value of [...new Set([e, e.toLowerCase()])]) {
+    // eslint-disable-next-line no-await-in-loop
+    const byEmail = await col.where("email", "==", value).limit(5).get();
+    const legacy = byEmail.docs.find((d) => !d.data().uid && !isStubMember(d.data()));
+    if (legacy) return legacy;
+  }
+  return null;
+}
+
+/** `memberId` is the member doc the webhook writes the chat id to (defaults to uid). */
+async function createTelegramLink(db, uid, ttlMs, memberId = uid) {
   const code = `su${crypto.randomBytes(12).toString("base64url")}`;
   await db.collection("telegramLinks").doc(code).set({
     uid: String(uid),
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    memberId: String(memberId),
+    createdAt: FieldValue.serverTimestamp(),
     expiresAt: new Date(Date.now() + ttlMs).toISOString(),
   });
   const username = await getBotUsername();
@@ -902,11 +928,11 @@ exports.telegramLinkCode = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (requ
   }
   const db = admin.firestore();
   // Active members only — see telegramLinkDenial (functions/guards.js).
-  const own = await db.collection("members").doc(request.auth.uid).get();
-  if (telegramLinkDenial(request.auth.token, own.exists ? own.data() : null)) {
+  const own = await findOwnMemberDoc(db, request.auth.uid, request.auth.token.email);
+  if (telegramLinkDenial(request.auth.token, own ? own.data() : null)) {
     throw new HttpsError("permission-denied", "Only active members can link Telegram.");
   }
-  const { code } = await createTelegramLink(db, request.auth.uid, TELEGRAM_LINK_TTL_SELF_MS);
+  const { code } = await createTelegramLink(db, request.auth.uid, TELEGRAM_LINK_TTL_SELF_MS, own.id);
   return { code };
 });
 
@@ -1255,13 +1281,13 @@ exports.telegramWebhook = onRequest(
             await linkRef.delete().catch(() => {});
             await tgSend(chatId, "This link has expired. Open the Student Union dashboard → your profile → <b>Connect Telegram</b> to get a fresh link.");
           } else if (linkSnap.exists) {
-            const { uid } = linkSnap.data();
-            const memberRef = db.collection("members").doc(uid);
+            const { uid, memberId } = linkSnap.data();
+            const memberRef = db.collection("members").doc(String(memberId || uid));
             const memberSnap = await memberRef.get();
             // Escaped: the name is member-editable, and a stray & or < makes
             // Telegram reject the whole (parse_mode HTML) confirmation.
             await linkRef.delete().catch(() => {});
-            if (!memberSnap.exists || isArchivedMember(memberSnap.data())) {
+            if (!memberSnap.exists || isArchivedMember(memberSnap.data()) || isStubMember(memberSnap.data())) {
               // Never create a member doc from here: a stub doc with a chat id
               // would receive every members-only broadcast.
               await tgSend(chatId, "This link isn't for an active Student Union member, so nothing was connected.");
