@@ -6,6 +6,7 @@ import { LuPlus, LuTrash2, LuSave, LuCheck, LuMapPin, LuBuilding2, LuBriefcase, 
 import { templateSummary } from '../utils/templates';
 import { needsApproval, LIVE_STATUS } from '../utils/permissions';
 import { generateId } from '../utils/helpers';
+import { CardHeader } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import EventTypesSettings from '../components/EventTypesSettings';
 
@@ -178,15 +179,7 @@ export default function Settings() {
         
         {/* 1. Cities Collection */}
         <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-            <div style={{ background: 'var(--accent-soft)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
-              <LuMapPin size={20} />
-            </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Allowed Cities</h3>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Registration City Dropdown</span>
-            </div>
-          </div>
+          <CardHeader icon={LuMapPin} subtitle={<>Registration City Dropdown</>}>Allowed Cities</CardHeader>
 
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
             <input
@@ -201,7 +194,7 @@ export default function Settings() {
             <button
               type="button"
               onClick={() => addItem('city')}
-              style={{ background: 'var(--accent-start)', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '0 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              className="btn-primary ui-icon-btn" aria-label="Add"
             >
               <LuPlus size={18} />
             </button>
@@ -209,7 +202,7 @@ export default function Settings() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
             {cities.map((c) => (
-              <div key={c} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+              <div key={c} className="ui-list-item">
                 <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{c}</span>
                 <button
                   type="button"
@@ -231,15 +224,7 @@ export default function Settings() {
 
         {/* 2. Branches / Campuses Collection */}
         <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-            <div style={{ background: 'var(--accent-soft)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
-              <LuBuilding2 size={20} />
-            </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Branches &amp; Campuses</h3>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Registration Branch Dropdown</span>
-            </div>
-          </div>
+          <CardHeader icon={LuBuilding2} subtitle={<>Registration Branch Dropdown</>}>Branches &amp; Campuses</CardHeader>
 
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
             <input
@@ -254,7 +239,7 @@ export default function Settings() {
             <button
               type="button"
               onClick={() => addItem('branch')}
-              style={{ background: 'var(--accent-start)', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '0 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              className="btn-primary ui-icon-btn" aria-label="Add"
             >
               <LuPlus size={18} />
             </button>
@@ -262,7 +247,7 @@ export default function Settings() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
             {branches.map((b) => (
-              <div key={b} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+              <div key={b} className="ui-list-item">
                 <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{b}</span>
                 <button
                   type="button"
@@ -284,15 +269,7 @@ export default function Settings() {
 
         {/* 3. Departments Option List */}
         <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-            <div style={{ background: 'var(--accent-soft)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
-              <LuBriefcase size={20} />
-            </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Departments Option List</h3>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Registration Department Dropdown</span>
-            </div>
-          </div>
+          <CardHeader icon={LuBriefcase} subtitle={<>Registration Department Dropdown</>}>Departments Option List</CardHeader>
 
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
             <input
@@ -307,7 +284,7 @@ export default function Settings() {
             <button
               type="button"
               onClick={() => addItem('dept')}
-              style={{ background: 'var(--accent-start)', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '0 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              className="btn-primary ui-icon-btn" aria-label="Add"
             >
               <LuPlus size={18} />
             </button>
@@ -315,7 +292,7 @@ export default function Settings() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
             {departments.map((d) => (
-              <div key={d.id || d.name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+              <div key={d.id || d.name} className="ui-list-item">
                 <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{d.name}</span>
                 <button
                   type="button"
@@ -340,15 +317,7 @@ export default function Settings() {
 
         {/* Approvals */}
         <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-            <div style={{ background: 'var(--accent-soft)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
-              <LuShieldCheck size={20} />
-            </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Approvals</h3>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>What members must propose before it goes live</span>
-            </div>
-          </div>
+          <CardHeader icon={LuShieldCheck} subtitle={<>What members must propose before it goes live</>}>Approvals</CardHeader>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {APPROVAL_TYPES.map((t) => {
               const required = needsApproval(settings, t.key);
@@ -373,15 +342,7 @@ export default function Settings() {
 
         {/* 4. Project templates */}
         <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-            <div style={{ background: 'var(--accent-soft)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
-              <LuLayoutTemplate size={20} />
-            </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Project templates</h3>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>To add one: open a project → “Save as template”</span>
-            </div>
-          </div>
+          <CardHeader icon={LuLayoutTemplate} subtitle={<>To add one: open a project → “Save as template”</>}>Project templates</CardHeader>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
             {templates.map((t) => (
               <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
@@ -406,17 +367,9 @@ export default function Settings() {
         </div>
 
         {/* 5. Term handover */}
-        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-            <div style={{ background: 'var(--accent-soft)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
-              <LuGraduationCap size={20} />
-            </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>End of term</h3>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Summary, archive finished work, hand over roles</span>
-            </div>
-          </div>
-          <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
+          <CardHeader icon={LuGraduationCap} subtitle="Summary, archive finished work, hand over roles">End of term</CardHeader>
+          <p style={{ margin: '0 0 12px', fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
             A printable summary of the term, one click to archive everything finished, and a guided way to pass each role to the new board.
           </p>
           <Link to="/app/handover" className="btn-primary" style={{ alignSelf: 'flex-start', textDecoration: 'none' }}>Open term handover →</Link>

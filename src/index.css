@@ -61,15 +61,17 @@
   --gradient-subtle: #f8fafc;
   --gradient-card: #ffffff;
 
-  /* Status / Priority colors */
-  --color-urgent: #9c1b2f;
-  --color-high: #b81d33;
-  --color-medium: #ef4444;
-  --color-low: #f87171;
-  --color-done: #9c1b2f;
-  --color-review: #b81d33;
-  --color-in-progress: #ef4444;
-  --color-todo: #94a3b8;
+  /* Status / priority colours — legacy names, now aliases of the semantic
+     tones below so "done" is green and "urgent" is red everywhere. Prefer
+     the tones (var(--success) …) in new code. */
+  --color-urgent: var(--danger);
+  --color-high: var(--warning);
+  --color-medium: var(--info);
+  --color-low: var(--neutral);
+  --color-done: var(--success);
+  --color-review: var(--warning);
+  --color-in-progress: var(--info);
+  --color-todo: var(--neutral);
 
   /* Category colors */
   --cat-social: #9c1b2f;
@@ -1892,7 +1894,7 @@ input, select, textarea {
 .btn-danger {
   padding: 8px 24px;
   border-radius: var(--radius-md);
-  background: var(--color-urgent);
+  background: var(--danger-solid);
   color: white;
   font-size: 0.85rem;
   font-weight: 600;
@@ -2099,6 +2101,23 @@ input, select, textarea {
 button.ui-row-main { background: none; border: none; padding: 0; text-align: left; cursor: pointer; font: inherit; }
 
 .ui-empty { font-size: 0.84rem; color: var(--text-muted); padding: 4px 0; }
+
+.ui-card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.ui-card-subtitle { font-size: 0.78rem; color: var(--text-secondary); margin-top: 1px; }
+/* A bordered row in an editable list (Settings options, templates). */
+.ui-list-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+.ui-icon-btn { padding: 0 14px; min-width: 42px; justify-content: center; }
+/* Form labels outside .form-group (older forms) — same look as inside it. */
+.form-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
 
 .ui-collapse-head {
   display: flex;

@@ -334,7 +334,9 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   `Avatar`, `Badge`, `Collapsible`) with their styles in `index.css` under "UI BUILDING
   BLOCKS" (`.ui-card`, `.ui-row`, `.ui-stat`, …). New screens use these instead of
   hand-rolled inline cards; the older card classes (`.widget`, `.glass-panel`, `.project-card`,
-  …) share the same `--radius-card`. Not every older page has been moved over yet.
+  …) share the same `--radius-card`. Also `CardHeader` (icon chip + title + subtitle,
+  Settings), `.ui-list-item` (editable list rows) and `.form-label` (labels outside
+  `.form-group`). The old `--color-urgent` / `--color-done` … names are aliases of the tones.
 - **One "primary" card per page** (`<Card variant="primary">` — the dashboard's *Needs you*);
   supporting content is `variant="quiet"`, and background reading goes in a `Collapsible`
   (open/closed is remembered in `localStorage` — a UI preference, not PII).

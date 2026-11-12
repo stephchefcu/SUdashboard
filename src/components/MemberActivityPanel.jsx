@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { LuActivity, LuRefreshCw, LuSend, LuLink } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
+import { StatTile } from './ui';
 import { useNotify } from '../context/NotificationContext';
 
 // Analytics → Member activity (admins only). Who actually uses the dashboard,
@@ -16,16 +17,6 @@ import { useNotify } from '../context/NotificationContext';
 const INACTIVE_DAYS = 14;
 
 const ago = (days) => (days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
-
-function Stat({ label, value, sub, tone }) {
-  return (
-    <div style={{ flex: '1 1 140px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '12px 14px' }}>
-      <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{label}</div>
-      <div style={{ fontSize: '1.4rem', fontWeight: 800, color: tone || 'var(--text-primary)', marginTop: '2px' }}>{value}</div>
-      {sub && <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{sub}</div>}
-    </div>
-  );
-}
 
 export default function MemberActivityPanel() {
   const { getMemberActivity, nudgeMember, adminTelegramLink } = useData();
@@ -114,12 +105,12 @@ export default function MemberActivityPanel() {
         <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', padding: '8px 0' }}>Loading member activity…</div>
       ) : (
         <>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '16px' }}>
-            <Stat label="Members" value={t.members} />
-            <Stat label="Active this week" value={t.active7} sub={t.members ? `${Math.round((t.active7 / t.members) * 100)}%` : ''} />
-            <Stat label="Active this month" value={t.active30} sub={t.members ? `${Math.round((t.active30 / t.members) * 100)}%` : ''} />
-            <Stat label="Never came back" value={t.neverReturned} sub="after signing up" tone={t.neverReturned ? 'var(--warning)' : undefined} />
-            <Stat label="Telegram linked" value={`${t.telegramLinked}/${t.members}`} sub="reachable by the bot" />
+          <div className="ui-stat-grid" style={{ marginBottom: '16px' }}>
+            <StatTile label="Members" value={t.members} />
+            <StatTile label="Active this week" value={t.active7} hint={t.members ? `${Math.round((t.active7 / t.members) * 100)}%` : ''} />
+            <StatTile label="Active this month" value={t.active30} hint={t.members ? `${Math.round((t.active30 / t.members) * 100)}%` : ''} />
+            <StatTile label="Never came back" value={t.neverReturned} hint="after signing up" tone={t.neverReturned ? 'warning' : undefined} />
+            <StatTile label="Telegram linked" value={`${t.telegramLinked}/${t.members}`} hint="reachable by the bot" />
           </div>
 
           <div className="view-toggle" style={{ display: 'inline-flex', marginBottom: '10px' }}>

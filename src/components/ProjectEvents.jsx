@@ -4,6 +4,7 @@ import { LuPlus, LuCalendarDays } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 import { canAccess, needsApproval } from '../utils/permissions';
 import { clickable } from '../utils/helpers';
+import { Badge } from './ui';
 
 const HIDDEN_UNLESS_PARTY = ['proposed', 'denied'];
 
@@ -50,7 +51,7 @@ export default function ProjectEvents({ project }) {
           </div>
         </div>
         {HIDDEN_UNLESS_PARTY.includes(status) ? (
-          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'capitalize' }}>{status === 'proposed' ? 'Waiting for approval' : 'Denied'}</span>
+          <Badge status={status}>{status === 'proposed' ? 'Waiting for approval' : 'Denied'}</Badge>
         ) : going > 0 && (
           <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{going} going</span>
         )}

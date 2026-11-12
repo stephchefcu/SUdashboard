@@ -87,7 +87,7 @@ export default function OrphanAlert() {
               onClick={() => revoke(a)}
               disabled={busyUid === a.uid || a.uid === currentUser?.id}
               title={a.uid === currentUser?.id ? 'You cannot revoke your own account' : 'Revoke access and delete the account'}
-              style={{ background: 'var(--color-urgent)', color: '#fff', border: 'none', borderRadius: '6px', padding: '6px 12px', fontWeight: 600, fontSize: '0.78rem', cursor: busyUid === a.uid ? 'not-allowed' : 'pointer', opacity: busyUid === a.uid ? 0.6 : 1 }}
+              style={{ background: 'var(--danger-solid)', color: '#fff', border: 'none', borderRadius: '6px', padding: '6px 12px', fontWeight: 600, fontSize: '0.78rem', cursor: busyUid === a.uid ? 'not-allowed' : 'pointer', opacity: busyUid === a.uid ? 0.6 : 1 }}
             >
               {busyUid === a.uid ? 'Revoking…' : 'Revoke access'}
             </button>

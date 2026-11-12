@@ -29,14 +29,32 @@ export function SectionTitle({ icon: Icon, count, action, children, as: Tag = 'h
   );
 }
 
-/** A number (or short text) with a label, for stat rows. */
-export function StatTile({ icon: Icon, label, value, hint }) {
-  const isText = typeof value !== 'number';
+/** A card's header: icon chip, title, optional one-line subtitle, optional action. */
+export function CardHeader({ icon: Icon, subtitle, action, children }) {
+  return (
+    <div className="ui-card-header">
+      {Icon && <span className="ui-row-icon" data-tone="accent" aria-hidden="true"><Icon /></span>}
+      <div className="ui-row-main">
+        <h3 className="ui-section-title" style={{ margin: 0 }}>{children}</h3>
+        {subtitle && <div className="ui-card-subtitle">{subtitle}</div>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/**
+ * A figure with a label, for stat rows. Numbers and number-like strings
+ * ("1h 32m", "2/2", "< 1 year") are set large; names and other text smaller.
+ * `tone` ('warning' | 'danger' | 'success' | 'info') colours the figure.
+ */
+export function StatTile({ icon: Icon, label, value, hint, tone }) {
+  const isText = typeof value !== 'number' && !/^[\d<]/.test(String(value ?? ''));
   return (
     <div className="ui-stat">
       <div className="ui-stat-label">{Icon && <Icon aria-hidden="true" />}{label}</div>
-      <div className={cx('ui-stat-value', isText && 'is-text')} title={isText ? String(value) : undefined}>{value}</div>
-      {hint ? <div className="ui-stat-hint" title={hint}>{hint}</div> : null}
+      <div className={cx('ui-stat-value', isText && 'is-text')} style={tone ? { color: `var(--${tone})` } : undefined} title={isText ? String(value) : undefined}>{value}</div>
+      {hint ? <div className="ui-stat-hint" title={typeof hint === 'string' ? hint : undefined}>{hint}</div> : null}
     </div>
   );
 }

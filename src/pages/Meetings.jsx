@@ -432,7 +432,7 @@ export default function Meetings() {
 
             <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Meeting Title *</label>
+                <label className="form-label">Meeting Title *</label>
                 <input
                   type="text"
                   required
@@ -445,7 +445,7 @@ export default function Meetings() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Description</label>
+                <label className="form-label">Description</label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -458,7 +458,7 @@ export default function Meetings() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Section / Dept *</label>
+                  <label className="form-label">Section / Dept *</label>
                   <select
                     value={section}
                     onChange={(e) => setSection(e.target.value)}
@@ -476,7 +476,7 @@ export default function Meetings() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Status</label>
+                  <label className="form-label">Status</label>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
@@ -494,7 +494,7 @@ export default function Meetings() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Date *</label>
+                  <label className="form-label">Date *</label>
                   <input
                     type="date"
                     required
@@ -505,7 +505,7 @@ export default function Meetings() {
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Start Time</label>
+                  <label className="form-label">Start Time</label>
                   <input
                     type="time"
                     value={startTime}
@@ -515,7 +515,7 @@ export default function Meetings() {
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>End Time</label>
+                  <label className="form-label">End Time</label>
                   <input
                     type="time"
                     value={endTime}
@@ -528,14 +528,14 @@ export default function Meetings() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>City</label>
+                  <label className="form-label">City</label>
                   <select value={city} onChange={(e) => setCity(e.target.value)} className="form-input" style={{ width: '100%' }}>
                     <option value="">Select city</option>
                     {cityOptions.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Branch</label>
+                  <label className="form-label">Branch</label>
                   <select value={branch} onChange={(e) => setBranch(e.target.value)} className="form-input" style={{ width: '100%' }}>
                     <option value="">Select branch</option>
                     {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
@@ -544,7 +544,7 @@ export default function Meetings() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Room</label>
+                <label className="form-label">Room</label>
                 <input
                   type="text"
                   value={location}
@@ -555,7 +555,7 @@ export default function Meetings() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Attendees ({attendees.length} selected)</label>
+                <label className="form-label">Attendees ({attendees.length} selected)</label>
                 <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                   <input
                     type="text"

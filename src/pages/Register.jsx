@@ -409,7 +409,7 @@ export default function Register() {
                   <div style={{ position: 'relative' }}>
                     <input
                       type="text"
-                      placeholder="🔍 Search people by name, role, or department... (Leave blank if None / Executive Board)"
+                      placeholder="Search people by name, role, or department... (Leave blank if None / Executive Board)"
                       value={managerSearch}
                       onChange={(e) => { setManagerSearch(e.target.value); setShowManagerDropdown(true); }}
                       onFocus={() => setShowManagerDropdown(true)}

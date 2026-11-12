@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { LuMonitorSmartphone, LuRefreshCw } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
+import { StatTile } from './ui';
 import { tashkentDate } from '../utils/usage';
 import { summarizeUsage, dateRange, formatDuration } from '../utils/usageStats';
 
@@ -14,16 +15,6 @@ const ACCENT = 'var(--accent-start)';
 const SECOND = 'var(--chart-2)';
 
 const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-
-function Tile({ label, value, sub }) {
-  return (
-    <div style={{ flex: '1 1 150px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '12px 14px' }}>
-      <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{label}</div>
-      <div style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '2px' }}>{value}</div>
-      {sub && <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{sub}</div>}
-    </div>
-  );
-}
 
 function Section({ title, sub, children }) {
   return (
@@ -152,13 +143,13 @@ export default function WebsiteUsagePanel() {
         <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', padding: '8px 0' }}>Loading website usage…</div>
       ) : (
         <>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '16px' }}>
-            <Tile label="Active today" value={t.activeToday} sub={`of ${t.members} members`} />
-            <Tile label="Active this week" value={t.active7} sub={t.members ? `${Math.round((t.active7 / t.members) * 100)}% of members` : ''} />
-            <Tile label={`Active in ${days} days`} value={t.activeRange} sub={t.members ? `${Math.round((t.activeRange / t.members) * 100)}% of members` : ''} />
-            <Tile label="Total time" value={formatDuration(t.seconds)} sub={`${t.sessions} visit${t.sessions === 1 ? '' : 's'}`} />
-            <Tile label="Time per day of use" value={formatDuration(t.avgSecondsPerActiveDay)} sub="average, per member" />
-            <Tile label="Average visit" value={formatDuration(t.avgSessionSeconds)} />
+          <div className="ui-stat-grid" style={{ marginBottom: '16px' }}>
+            <StatTile label="Active today" value={t.activeToday} hint={`of ${t.members} members`} />
+            <StatTile label="Active this week" value={t.active7} hint={t.members ? `${Math.round((t.active7 / t.members) * 100)}% of members` : ''} />
+            <StatTile label={`Active in ${days} days`} value={t.activeRange} hint={t.members ? `${Math.round((t.activeRange / t.members) * 100)}% of members` : ''} />
+            <StatTile label="Total time" value={formatDuration(t.seconds)} hint={`${t.sessions} visit${t.sessions === 1 ? '' : 's'}`} />
+            <StatTile label="Time per day of use" value={formatDuration(t.avgSecondsPerActiveDay)} hint="average, per member" />
+            <StatTile label="Average visit" value={formatDuration(t.avgSessionSeconds)} />
           </div>
 
           {t.seconds === 0 && t.views === 0 ? (

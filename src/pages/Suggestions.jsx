@@ -120,19 +120,8 @@ export default function Suggestions() {
           <div
             key={sug.id}
             onClick={() => setSelectedSuggestion(sug)}
-            style={{
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: '10px',
-              padding: '18px 24px',
-              cursor: 'pointer',
-              transition: 'border-color 0.2s',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
-              position: 'relative'
-            }}
-            className="hover-card-border"
+            style={{ cursor: 'pointer', transition: 'border-color 0.2s', display: 'flex', flexDirection: 'column', gap: '10px', position: 'relative' }}
+            className="ui-card hover-card-border"
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

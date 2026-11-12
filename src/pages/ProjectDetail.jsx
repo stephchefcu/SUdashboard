@@ -594,7 +594,7 @@ export default function ProjectDetail() {
 
             <form onSubmit={handleSaveTask} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Task Title *</label>
+                <label className="form-label">Task Title *</label>
                 <input
                   type="text"
                   required
@@ -607,7 +607,7 @@ export default function ProjectDetail() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Description</label>
+                <label className="form-label">Description</label>
                 <textarea
                   value={taskDesc}
                   onChange={(e) => setTaskDesc(e.target.value)}
@@ -620,7 +620,7 @@ export default function ProjectDetail() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Status</label>
+                  <label className="form-label">Status</label>
                   <select
                     value={taskStatus}
                     onChange={(e) => setTaskStatus(e.target.value)}
@@ -634,7 +634,7 @@ export default function ProjectDetail() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Assignee</label>
+                  <label className="form-label">Assignee</label>
                   <select
                     value={taskAssignee}
                     onChange={(e) => setTaskAssignee(e.target.value)}
@@ -657,7 +657,7 @@ export default function ProjectDetail() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                <label className="form-label">
                   Due date <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional — the assignee gets a Telegram reminder the day before)</span>
                 </label>
                 <input type="date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} className="form-input" style={{ width: '100%' }} />

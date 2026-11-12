@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import PageHeader from '../components/PageHeader';
+import { StatTile } from '../components/ui';
 import { termSummary, archivePlan, rolePassPlan } from '../utils/handover';
 
 // Settings → End of term (admins). Three steps, each showing exactly what it
@@ -15,19 +16,10 @@ import { termSummary, archivePlan, rolePassPlan } from '../utils/handover';
 //     separate custom claims: granted with "Make admin", and there is
 //     deliberately no in-app demote (see CLAUDE.md, offboarding).
 
-const card = { background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '14px', padding: '20px', marginBottom: '20px' };
-const h = { margin: '0 0 4px', fontSize: '1.05rem', fontWeight: 750, color: 'var(--text-primary)' };
+const card = { marginBottom: '20px' };
+const h = { margin: '0 0 4px' };
 const sub = { margin: '0 0 14px', fontSize: '0.84rem', color: 'var(--text-secondary)' };
 const ymd = (d) => d.toISOString().slice(0, 10);
-
-function Stat({ label, value }) {
-  return (
-    <div style={{ flex: '1 1 120px', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '10px 12px', background: 'var(--bg-secondary)' }}>
-      <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 600 }}>{label}</div>
-      <div style={{ fontSize: '1.35rem', fontWeight: 750, color: 'var(--text-primary)' }}>{value}</div>
-    </div>
-  );
-}
 
 export default function TermHandover() {
   const {
@@ -106,10 +98,10 @@ export default function TermHandover() {
         actions={<Link to="/app/settings" className="btn-secondary no-print" style={{ textDecoration: 'none' }}>← Settings</Link>} />
 
       {/* 1. Summary */}
-      <div style={card}>
+      <div style={card} className="ui-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
           <div>
-            <h3 style={h}>1. Term summary</h3>
+            <h3 style={h} className="ui-section-title">1. Term summary</h3>
             <p style={sub}>What the union did between these dates. Print it or save it as a PDF for the handover.</p>
           </div>
           <div className="no-print" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -119,13 +111,13 @@ export default function TermHandover() {
             <button type="button" className="btn-primary" onClick={() => window.print()}>Print / Save PDF</button>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '16px' }}>
-          <Stat label="Members" value={s.totals.members} />
-          <Stat label="Joined this term" value={s.totals.joined} />
-          <Stat label="Projects completed" value={s.totals.projects} />
-          <Stat label="Events held" value={s.totals.events} />
-          <Stat label="Meetings held" value={s.totals.meetings} />
-          <Stat label="Thanks given" value={s.totals.thanks} />
+        <div className="ui-stat-grid" style={{ marginBottom: '16px' }}>
+          <StatTile label="Members" value={s.totals.members} />
+          <StatTile label="Joined this term" value={s.totals.joined} />
+          <StatTile label="Projects completed" value={s.totals.projects} />
+          <StatTile label="Events held" value={s.totals.events} />
+          <StatTile label="Meetings held" value={s.totals.meetings} />
+          <StatTile label="Thanks given" value={s.totals.thanks} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '16px', fontSize: '0.85rem', color: 'var(--text-primary)' }}>
           <div>
@@ -144,8 +136,8 @@ export default function TermHandover() {
       </div>
 
       {/* 2. Archive */}
-      <div style={card} className="no-print">
-        <h3 style={h}>2. Archive finished work</h3>
+      <div style={card} className="ui-card no-print">
+        <h3 style={h} className="ui-section-title">2. Archive finished work</h3>
         <p style={sub}>Moves done projects and past events to the archive, and marks past meetings completed, so the new board starts with a clean board. Nothing is deleted.</p>
         {plan.length === 0 ? <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Nothing to archive — everything finished is already archived.</div> : (
           <>
@@ -162,8 +154,8 @@ export default function TermHandover() {
       </div>
 
       {/* 3. Pass on a role */}
-      <div style={card} className="no-print">
-        <h3 style={h}>3. Pass on a role</h3>
+      <div style={card} className="ui-card no-print">
+        <h3 style={h} className="ui-section-title">3. Pass on a role</h3>
         <p style={sub}>The new person takes the role title (and place in the org chart); the people who reported to the old one now report to them. Repeat for each role.</p>
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '10px' }}>
           <select className="form-select" value={outId} onChange={(e) => setOutId(e.target.value)} style={{ margin: 0, flex: '1 1 220px' }} aria-label="Outgoing">

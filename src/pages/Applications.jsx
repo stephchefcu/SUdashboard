@@ -5,6 +5,7 @@ import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { generateId, getInitials, toList, buildApprovedMemberData, safeUrl } from '../utils/helpers';
+import { Badge } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import { findPossibleDuplicates, isNameOnly, decisionsByApplication, managerOptionGroups } from '../utils/applicationReview';
 
@@ -349,7 +350,7 @@ export default function Applications() {
               type="button"
               onClick={handleBulkReject}
               disabled={bulkRejecting}
-              style={{ background: 'var(--color-urgent)', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 14px', fontWeight: 600, fontSize: '0.82rem', cursor: bulkRejecting ? 'not-allowed' : 'pointer', opacity: bulkRejecting ? 0.6 : 1, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              style={{ background: 'var(--danger-solid)', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 14px', fontWeight: 600, fontSize: '0.82rem', cursor: bulkRejecting ? 'not-allowed' : 'pointer', opacity: bulkRejecting ? 0.6 : 1, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
               <LuX size={14} /> {bulkRejecting ? 'Rejecting…' : `Reject ${checkedCount}`}
             </button>
@@ -500,14 +501,7 @@ export default function Applications() {
                       </>
                     )}
                     {app.status !== 'pending' && (
-                      <span title={app.status === 'rejected' && app.rejectionReason ? `Reason: ${app.rejectionReason}` : undefined} style={{
-                        fontSize: '0.75rem',
-                        fontWeight: 600,
-                        color: app.status === 'approved' ? 'var(--color-done)' : 'var(--color-urgent)',
-                        paddingRight: '12px'
-                      }}>
-                        {app.status}
-                      </span>
+                      <Badge status={app.status} title={app.status === 'rejected' && app.rejectionReason ? `Reason: ${app.rejectionReason}` : undefined} style={{ marginRight: '12px' }} />
                     )}
                   </div>
                 </td>
