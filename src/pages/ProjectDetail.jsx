@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { toneOf, priorityTone, toneStyle } from '../utils/tones';
+import { toneOf, priorityTone, toneStyle, statusLabel } from '../utils/tones';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { clickable, formatDate } from '../utils/helpers';
 import { canAccess } from '../utils/permissions';
 import ChatPanel from '../components/ChatPanel';
+import Modal from '../components/Modal';
+import { Field, FieldRow, Badge, Avatar } from '../components/ui';
 import ProjectResources from '../components/ProjectResources';
 import ProjectEvents from '../components/ProjectEvents';
 import ThankButton from '../components/ThankButton';
@@ -38,10 +40,6 @@ const statusStyleOf = (status) => {
   const key = STATUS_LABEL[status] ? status : 'todo';
   const t = toneStyle(toneOf(key));
   return { bg: t.bg, color: t.color, label: STATUS_LABEL[key] };
-};
-const priorityStyleOf = (priority) => {
-  const t = toneStyle(priorityTone(priority));
-  return { bg: t.bg, color: t.color };
 };
 
 export default function ProjectDetail() {
@@ -258,7 +256,6 @@ export default function ProjectDetail() {
   };
 
   const statusStyle = statusStyleOf((project.status || 'todo').toLowerCase());
-  const priorityStyle = priorityStyleOf((project.priority || 'medium').toLowerCase());
 
   return (
     <div className="admin-page animate-fade-in">
@@ -273,16 +270,12 @@ export default function ProjectDetail() {
       {/* Project Banner Card */}
       <div className="glass-panel" style={{ padding: '28px', borderRadius: '16px', marginBottom: '28px', position: 'relative', overflow: 'hidden' }}>
         {/* Gradient accent strip */}
-        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '5px', background: 'linear-gradient(90deg, var(--accent-start), #ef4444)' }} />
+        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '5px', background: 'var(--accent-start)' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '16px', marginTop: '6px' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '5px 12px', borderRadius: '20px', background: priorityStyle.bg, color: priorityStyle.color, textTransform: 'capitalize', letterSpacing: '0.3px' }}>
-                {project.priority || 'medium'} priority
-              </span>
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '5px 12px', borderRadius: '20px', background: statusStyle.bg, color: statusStyle.color }}>
-                {statusStyle.label}
-              </span>
+              <Badge tone={priorityTone(project.priority || 'medium')}>{statusLabel(project.priority || 'medium')} priority</Badge>
+              <Badge tone={toneOf(project.status || 'todo')}>{statusStyle.label}</Badge>
               {/* Leave: for a member on the team who didn't create it (e.g. joined by mistake). */}
               {(project.assignedMembers || []).includes(currentUser?.uid || currentUser?.id) && project.createdBy !== (currentUser?.uid || currentUser?.id) && (
                 <button
@@ -290,7 +283,7 @@ export default function ProjectDetail() {
                     const ok = await confirm({ title: 'Leave this project?', message: `You'll be removed from “${project.title}”. You can join again any time while it's running.`, confirmText: 'Leave' });
                     if (ok && await leaveProject(project)) { notify('You left the project.', 'success'); navigate('/app/projects'); }
                   }}
-                  style={{ fontSize: '0.72rem', fontWeight: 700, padding: '5px 12px', borderRadius: '20px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-secondary)', cursor: 'pointer' }}
+                  className="btn-secondary ui-btn-sm"
                 >
                   Leave project
                 </button>
@@ -310,13 +303,13 @@ export default function ProjectDetail() {
                     catch (err) { console.error(err); notify('Could not save the template.', 'error'); }
                   }}
                   title="Save this project's tasks as a reusable template"
-                  style={{ fontSize: '0.72rem', fontWeight: 700, padding: '5px 12px', borderRadius: '20px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-secondary)', cursor: 'pointer' }}
+                  className="btn-secondary ui-btn-sm"
                 >
                   Save as template
                 </button>
               )}
             </div>
-            <h1 style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 8px' }}>{project.title}</h1>
+            <h1 className="page-title" style={{ margin: '0 0 6px' }}>{project.title}</h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', maxWidth: '800px', margin: 0, lineHeight: 1.5 }}>
               {project.description}
             </p>
@@ -394,11 +387,10 @@ export default function ProjectDetail() {
                 <span
                   key={m.id}
                   {...clickable(() => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Projects', path: '/app/projects' } } }))}
-                  className="hover-card-bg"
-                  style={{ fontSize: '0.78rem', padding: '4px 10px', borderRadius: '8px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontWeight: 500, cursor: 'pointer', border: '1px solid var(--border-subtle)' }}
-                  title={`View ${m.name}'s Profile`}
+                  className="ui-chip"
+                  title={`View ${m.name}'s profile`}
                 >
-                  {m.name}
+                  <Avatar member={m} size={22} /> {m.name}
                 </span>
               ))}
             </div>
@@ -452,9 +444,9 @@ export default function ProjectDetail() {
       {/* Kanban Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Project Task Board</h2>
+          <h2 className="ui-section-title" style={{ fontSize: '1.15rem', margin: 0 }}>Tasks</h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '4px 0 0' }}>
-            Drag and drop tasks between columns to update project progress in real time.
+            Drag a task between columns to change its status; progress updates itself.
           </p>
         </div>
         {canEdit && (
@@ -497,9 +489,7 @@ export default function ProjectDetail() {
                   <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: col.color, display: 'inline-block' }} />
                   {col.label}
                 </div>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '2px 8px', borderRadius: '10px', background: 'var(--bg-primary)', color: 'var(--text-secondary)' }}>
-                  {colTasks.length}
-                </span>
+                <span className="ui-count">{colTasks.length}</span>
               </div>
 
               {/* Task Cards */}
@@ -555,15 +545,16 @@ export default function ProjectDetail() {
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)' }}>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          {t.dueDate ? `Due ${formatDate(t.dueDate)}` : 'Assignee:'}
+                          {t.dueDate ? `Due ${formatDate(t.dueDate)}` : ''}
                         </span>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                           {/* Done: thank whoever did it. */}
                           {col.key === 'done' && t.assignedTo && (
                             <ThankButton member={members.find((m) => m.id === t.assignedTo)} kind="tasks" itemId={taskItemId(project.id, t.id)} itemTitle={t.title} compact />
                           )}
-                          <span style={{ fontSize: '0.78rem', fontWeight: 600, padding: '2px 8px', borderRadius: '6px', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
-                            {getMemberName(t.assignedTo)}
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                            {t.assignedTo && <Avatar member={members.find((m) => m.id === t.assignedTo) || { name: getMemberName(t.assignedTo) }} size={22} />}
+                            {t.assignedTo ? getMemberName(t.assignedTo) : 'Unassigned'}
                           </span>
                         </span>
                       </div>
@@ -584,106 +575,49 @@ export default function ProjectDetail() {
       </>
       )}
 
-      {/* Task Modal */}
-      {showTaskModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
-          <div className="glass-panel" style={{ width: '100%', maxWidth: '500px', padding: '28px', borderRadius: '16px', background: 'var(--bg-primary)' }}>
-            <h2 style={{ margin: '0 0 20px', fontSize: '1.3rem', color: 'var(--text-primary)' }}>
-              {editingTask ? 'Edit Task' : 'Add New Task'}
-            </h2>
-
-            <form onSubmit={handleSaveTask} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div>
-                <label className="form-label">Task Title *</label>
-                <input
-                  type="text"
-                  required
-                  value={taskTitle}
-                  onChange={(e) => setTaskTitle(e.target.value)}
-                  placeholder="e.g. Confirm DJ Booking"
-                  className="form-input"
-                  style={{ width: '100%' }}
-                />
-              </div>
-
-              <div>
-                <label className="form-label">Description</label>
-                <textarea
-                  value={taskDesc}
-                  onChange={(e) => setTaskDesc(e.target.value)}
-                  placeholder="Details, contact info, or steps required..."
-                  rows={3}
-                  className="form-input"
-                  style={{ width: '100%', resize: 'vertical' }}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div>
-                  <label className="form-label">Status</label>
-                  <select
-                    value={taskStatus}
-                    onChange={(e) => setTaskStatus(e.target.value)}
-                    className="form-input"
-                    style={{ width: '100%' }}
-                  >
-                    <option value="todo">To Do</option>
-                    <option value="in-progress">In Progress</option>
-                    <option value="done">Done</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="form-label">Assignee</label>
-                  <select
-                    value={taskAssignee}
-                    onChange={(e) => setTaskAssignee(e.target.value)}
-                    className="form-input"
-                    style={{ width: '100%' }}
-                  >
-                    <option value="">Unassigned</option>
-                    {/* Only people on this project — a task can't be assigned to
-                        someone who isn't a member of the project it belongs to. */}
-                    {assignedMembers.map((m) => (
-                      <option key={m.id} value={m.id}>{m.name}</option>
-                    ))}
-                    {/* Keep an already-set assignee selectable even if they were
-                        later removed from the project (so editing doesn't lose it). */}
-                    {taskAssignee && !assignedMembers.some((m) => m.id === taskAssignee) && (
-                      <option value={taskAssignee}>{getMemberName(taskAssignee)}</option>
-                    )}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="form-label">
-                  Due date <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional — the assignee gets a Telegram reminder the day before)</span>
-                </label>
-                <input type="date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} className="form-input" style={{ width: '100%' }} />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '12px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowTaskModal(false)}
-                  style={{ padding: '10px 18px', borderRadius: '8px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', cursor: 'pointer', fontWeight: 600 }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  disabled={savingTask}
-                  style={{ padding: '10px 22px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', cursor: savingTask ? 'not-allowed' : 'pointer', fontWeight: 600, opacity: savingTask ? 0.7 : 1 }}
-                >
-                  {savingTask ? 'Saving…' : (editingTask ? 'Save Task' : 'Add Task')}
-                </button>
-              </div>
-            </form>
+      {/* Add / edit task */}
+      <Modal isOpen={showTaskModal} onClose={() => !savingTask && setShowTaskModal(false)}
+        title={editingTask ? 'Edit task' : 'Add a task'} subtitle={project.title}>
+        <form onSubmit={handleSaveTask} noValidate className="ui-form">
+          <Field label="Title" required>
+            <input type="text" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder="e.g. Confirm the DJ booking" className="form-input" autoFocus={!editingTask} />
+          </Field>
+          <FieldRow min={160}>
+            <Field label="Assignee" hint="Only people on this project.">
+              <select value={taskAssignee} onChange={(e) => setTaskAssignee(e.target.value)} className="form-select">
+                <option value="">Unassigned</option>
+                {/* Only people on this project — a task can't be assigned to
+                    someone who isn't a member of the project it belongs to. */}
+                {assignedMembers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                {/* Keep an already-set assignee selectable even if they were
+                    later removed from the project (so editing doesn't lose it). */}
+                {taskAssignee && !assignedMembers.some((m) => m.id === taskAssignee) && (
+                  <option value={taskAssignee}>{getMemberName(taskAssignee)}</option>
+                )}
+              </select>
+            </Field>
+            <Field label="Due date" optional hint="The assignee gets a Telegram reminder the day before.">
+              <input type="date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} className="form-input" />
+            </Field>
+            <Field label="Status">
+              <select value={taskStatus} onChange={(e) => setTaskStatus(e.target.value)} className="form-select">
+                <option value="todo">To do</option>
+                <option value="in-progress">In progress</option>
+                <option value="done">Done</option>
+              </select>
+            </Field>
+          </FieldRow>
+          <Field label="Details" optional>
+            <textarea value={taskDesc} onChange={(e) => setTaskDesc(e.target.value)} placeholder="Contact info, links, steps…" rows={3} className="form-textarea" />
+          </Field>
+          <div className="ui-form-actions">
+            <button type="button" className="btn-secondary" onClick={() => setShowTaskModal(false)} disabled={savingTask}>Cancel</button>
+            <button type="submit" className="btn-primary" disabled={savingTask || !taskTitle.trim()}>
+              {savingTask ? 'Saving…' : (editingTask ? 'Save task' : 'Add task')}
+            </button>
           </div>
-        </div>
-      )}
+        </form>
+      </Modal>
 
     </div>
   );

@@ -4,8 +4,8 @@ import { LuCheck, LuX, LuSearch, LuUserCheck, LuMapPin, LuCalendarDays, LuTriang
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
-import { generateId, getInitials, toList, buildApprovedMemberData, safeUrl } from '../utils/helpers';
-import { Badge } from '../components/ui';
+import { generateId, toList, buildApprovedMemberData, safeUrl } from '../utils/helpers';
+import { Badge, FormSection, Field, FieldRow, Avatar } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import { findPossibleDuplicates, isNameOnly, decisionsByApplication, managerOptionGroups } from '../utils/applicationReview';
 
@@ -522,23 +522,12 @@ export default function Applications() {
       <Modal
         isOpen={!!selectedApp && !approvalModalOpen}
         onClose={() => setSelectedApp(null)}
-        title="Application Review"
+        title="Application"
       >
         {selectedApp && (
           <div className="modal-body" style={{ minWidth: '320px', maxWidth: '520px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
-              {selectedApp.avatar ? (
-                <img src={selectedApp.avatar} alt={selectedApp.name} style={{ width: '48px', height: '48px', borderRadius: '12px', objectFit: 'cover', flexShrink: 0 }} />
-              ) : (
-                <div style={{
-                  width: '48px', height: '48px', borderRadius: '12px',
-                  background: 'var(--accent-soft)', color: 'var(--accent-start)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontWeight: 700, fontSize: '1.2rem', flexShrink: 0
-                }}>
-                  {getInitials(selectedApp.name)}
-                </div>
-              )}
+              <Avatar member={selectedApp} size={48} />
               <div>
                 <h3 style={{ fontSize: '1.1rem', margin: 0, fontWeight: 650 }}>{selectedApp.name || '—'}</h3>
                 <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
@@ -661,88 +650,58 @@ export default function Applications() {
       <Modal
         isOpen={approvalModalOpen}
         onClose={closeApprovalModal}
-        title="Approve Member Credentials"
+        title={`Approve ${approvalForm.name || 'this application'}`}
+        subtitle="Check the details: this becomes their member profile, and they can sign in once you approve."
+        size="lg"
       >
-        <div className="modal-body" style={{ maxWidth: '500px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', background: 'var(--success-bg)', padding: '10px 14px', borderRadius: '6px', border: '1px solid var(--success-border)' }}>
-            <LuUserCheck style={{ color: 'var(--color-done)' }} />
-            <span style={{ fontSize: '0.8rem', color: 'var(--success)', fontWeight: 500 }}>
-              Convert registration request into a Student Union Team staff member profile.
-            </span>
-          </div>
-
+        <div className="ui-form">
           {approvingApp && <DuplicateWarning dupes={dupesById.get(approvingApp.id)} />}
 
-          <div className="form-row">
-            <div className="form-group">
-              <label>Name</label>
-              <input className="form-input" value={approvalForm.name || ''} onChange={(e) => handleApprovalChange('name', e.target.value)} />
-            </div>
-            <div className="form-group">
-              <label>Role</label>
-              <input className="form-input" value={approvalForm.role || ''} onChange={(e) => handleApprovalChange('role', e.target.value)} placeholder="e.g. Welfare Officer" />
-            </div>
-          </div>
+          <FormSection title="Who">
+            <FieldRow>
+              <Field label="Full name"><input className="form-input" value={approvalForm.name || ''} onChange={(e) => handleApprovalChange('name', e.target.value)} /></Field>
+              <Field label="Title / role"><input className="form-input" value={approvalForm.role || ''} onChange={(e) => handleApprovalChange('role', e.target.value)} placeholder="e.g. Welfare officer" /></Field>
+            </FieldRow>
+            {String(approvalForm.role || '').trim().toLowerCase() === 'admin' && (
+              <div className="ui-notice" role="alert" style={{ color: 'var(--danger)', background: 'var(--danger-bg)', borderColor: 'var(--danger-border)', display: 'flex', gap: '8px', alignItems: 'center', fontWeight: 600 }}>
+                <LuTriangleAlert style={{ flexShrink: 0 }} /> The role “Admin” grants full administrator access. Only set this for trusted executives.
+              </div>
+            )}
+            <FieldRow>
+              <Field label="Department">
+                <select className="form-select" value={approvalForm.department || ''} onChange={(e) => handleApprovalChange('department', e.target.value)}>
+                  <option value="">Choose a department</option>
+                  {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
+                </select>
+              </Field>
+              <Field label="Reports to" hint="Their manager approves their proposals.">
+                <select className="form-select" value={approvalForm.reportsTo || ''} onChange={(e) => handleApprovalChange('reportsTo', e.target.value)}>
+                  <option value="">Nobody — reports to the board</option>
+                  {managerGroups.map((g) => (
+                    <optgroup key={g.label} label={g.label}>
+                      {g.members.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? ` (${m.role})` : ''}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+              </Field>
+            </FieldRow>
+          </FormSection>
 
-          {String(approvalForm.role || '').trim().toLowerCase() === 'admin' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', background: 'var(--danger-bg)', padding: '10px 14px', borderRadius: '6px', border: '1px solid var(--danger-border)' }}>
-              <LuTriangleAlert style={{ color: 'var(--danger)', flexShrink: 0 }} />
-              <span style={{ fontSize: '0.8rem', color: 'var(--danger)', fontWeight: 600 }}>
-                Role “Admin” grants full administrator access. Only set this for trusted executives.
-              </span>
-            </div>
-          )}
+          <FormSection title="Contact">
+            <FieldRow>
+              <Field label="Email"><input className="form-input" type="email" value={approvalForm.email || ''} onChange={(e) => handleApprovalChange('email', e.target.value)} /></Field>
+              <Field label="Phone" optional><input className="form-input" type="tel" value={approvalForm.phone || ''} onChange={(e) => handleApprovalChange('phone', e.target.value)} /></Field>
+            </FieldRow>
+            <FieldRow>
+              <Field label="Username" optional><input className="form-input" value={approvalForm.username || ''} onChange={(e) => handleApprovalChange('username', e.target.value)} autoCapitalize="none" /></Field>
+              <Field label="Faculty" optional><input className="form-input" value={approvalForm.faculty || ''} onChange={(e) => handleApprovalChange('faculty', e.target.value)} placeholder="e.g. Engineering" /></Field>
+            </FieldRow>
+          </FormSection>
 
-          <div className="form-group" style={{ marginBottom: '16px' }}>
-            <label>Department</label>
-            <select className="form-select" value={approvalForm.department || ''} onChange={(e) => handleApprovalChange('department', e.target.value)}>
-              <option value="">Select department</option>
-              {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
-            </select>
-          </div>
-
-          <div className="form-row">
-            <div className="form-group">
-              <label>University Email</label>
-              <input className="form-input" type="email" value={approvalForm.email || ''} onChange={(e) => handleApprovalChange('email', e.target.value)} />
-            </div>
-            <div className="form-group">
-              <label>Phone Number</label>
-              <input className="form-input" value={approvalForm.phone || ''} onChange={(e) => handleApprovalChange('phone', e.target.value)} placeholder="+44 7700 ..." />
-            </div>
-          </div>
-
-          <div className="form-group" style={{ marginBottom: '16px' }}>
-            <label>Staff Username</label>
-            <input className="form-input" value={approvalForm.username || ''} onChange={(e) => handleApprovalChange('username', e.target.value)} />
-          </div>
-
-          <div className="form-group" style={{ marginBottom: '16px' }}>
-            <label>Faculty</label>
-            <input className="form-input" value={approvalForm.faculty || ''} onChange={(e) => handleApprovalChange('faculty', e.target.value)} placeholder="e.g. Engineering" />
-          </div>
-
-          <div className="form-group">
-            <label>Reports To</label>
-            <select className="form-select" value={approvalForm.reportsTo || ''} onChange={(e) => handleApprovalChange('reportsTo', e.target.value)}>
-              <option value="">None (Top level)</option>
-              {managerGroups.map((g) => (
-                <optgroup key={g.label} label={g.label}>
-                  {g.members.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? ` (${m.role})` : ''}</option>)}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', marginTop: '16px' }}>
-            <button className="btn-secondary" onClick={closeApprovalModal} disabled={approving}>Cancel</button>
-            <button
-              className="btn-primary"
-              onClick={handleConfirmApproval}
-              disabled={approving}
-              style={{ background: 'var(--accent-start)', border: 'none', color: 'white', opacity: approving ? 0.7 : 1, cursor: approving ? 'not-allowed' : 'pointer' }}
-            >
-              {approving ? 'Approving…' : 'Complete Approval'}
+          <div className="ui-form-actions">
+            <button type="button" className="btn-secondary" onClick={closeApprovalModal} disabled={approving}>Cancel</button>
+            <button type="button" className="btn-primary" onClick={handleConfirmApproval} disabled={approving} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <LuUserCheck aria-hidden="true" /> {approving ? 'Approving…' : 'Approve'}
             </button>
           </div>
         </div>

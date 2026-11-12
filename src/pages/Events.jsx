@@ -7,7 +7,7 @@ import { useData } from '../context/DataContext';
 import { generateId, settingsOptions } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
 import MoreDetails from '../components/MoreDetails';
-import { FormSection, Field, FieldRow, MemberPicker } from '../components/ui';
+import { FormSection, Field, FieldRow, MemberPicker, Badge, Avatar } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import ChatPanel from '../components/ChatPanel';
 import ThankButton from '../components/ThankButton';
@@ -511,12 +511,8 @@ export default function Events() {
               {detailEvent.title || 'Untitled Event'}
             </h3>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }}>
-                {eventStatusLabels[(detailEvent.status || 'upcoming').toLowerCase()] || 'Upcoming'}
-              </span>
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', background: 'var(--accent-start)', color: '#ffffff' }}>
-                {detailEvent.category || 'General'}
-              </span>
+              <Badge status={(detailEvent.status || 'upcoming').toLowerCase()}>{eventStatusLabels[(detailEvent.status || 'upcoming').toLowerCase()] || 'Upcoming'}</Badge>
+              <Badge tone="accent">{detailEvent.category || 'General'}</Badge>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
@@ -546,7 +542,9 @@ export default function Events() {
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {assignedNames(detailEvent).map((n, i) => (
-                    <span key={i} style={{ fontSize: '0.78rem', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', padding: '3px 10px', borderRadius: '999px', fontWeight: 500 }}>{n}</span>
+                    <span key={i} className="ui-chip" style={{ cursor: 'default' }}>
+                      <Avatar member={members.find((x) => x && x.name === n) || { name: n }} size={22} /> {n}
+                    </span>
                   ))}
                 </div>
               </div>

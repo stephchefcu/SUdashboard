@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
-import { LuTrash2, LuSearch, LuCalendarDays, LuMessageSquare, LuImage } from 'react-icons/lu';
+import { LuTrash2, LuSearch, LuCalendarDays, LuMessageSquare, LuImage, LuPlus } from 'react-icons/lu';
+import { Field } from '../components/ui';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { compressImage } from '../utils/helpers';
@@ -97,7 +98,7 @@ export default function Suggestions() {
       <PageHeader
         title="Suggestions"
         subtitle={currentUser?.isAdmin ? 'Review suggestions and feedback sent in by team members.' : 'Submit and track your feedback and suggestions for the Student Union.'}
-        actions={<button onClick={() => setSubmitModalOpen(true)} className="btn-primary">+ Submit Suggestion</button>}
+        actions={<button onClick={() => setSubmitModalOpen(true)} className="btn-primary"><LuPlus /> Make a suggestion</button>}
       />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
@@ -289,13 +290,12 @@ export default function Suggestions() {
           <div className="form-actions" style={{ justifyContent: 'center', gap: '12px' }}>
             <button className="btn-secondary" onClick={() => setDeleteConfirm(null)}>Cancel</button>
             <button
-              className="btn-primary"
+              className="btn-danger"
               onClick={() => {
                 deleteSuggestion(deleteConfirm);
                 setDeleteConfirm(null);
                 setSelectedSuggestion(null);
               }}
-              style={{ background: 'var(--accent-start)', color: 'white', border: 'none' }}
             >
               Delete
             </button>
@@ -307,47 +307,33 @@ export default function Suggestions() {
       <Modal
         isOpen={submitModalOpen}
         onClose={() => { setSubmitModalOpen(false); resetSugForm(); }}
-        title="Submit Suggestion"
+        title="Make a suggestion"
+        subtitle="Ideas and feedback go to the admins."
       >
-        <div className="modal-body">
-          <div className="form-group">
-            <label>Title *</label>
-            <input
-              className="form-input"
-              value={sugForm.title}
-              onChange={(e) => setSugForm({ ...sugForm, title: e.target.value })}
-              placeholder="A short headline for your feedback"
-            />
-          </div>
-          <div className="form-group">
-            <label>Description *</label>
-            <textarea
-              className="form-textarea"
-              value={sugForm.message}
-              onChange={(e) => setSugForm({ ...sugForm, message: e.target.value })}
-              placeholder="Describe your idea or feedback..."
-              style={{ minHeight: '120px' }}
-            />
-          </div>
-          <div className="form-group">
-            <label>Photo (optional)</label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', padding: '8px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
-                <LuImage size={16} /> {sugForm.photo ? 'Change photo' : 'Attach photo'}
+        <div className="ui-form">
+          <Field label="Title" required>
+            <input className="form-input" value={sugForm.title} onChange={(e) => setSugForm({ ...sugForm, title: e.target.value })} placeholder="A short headline" autoFocus />
+          </Field>
+          <Field label="Details" required>
+            <textarea className="form-textarea" rows={5} value={sugForm.message} onChange={(e) => setSugForm({ ...sugForm, message: e.target.value })} placeholder="Describe your idea or feedback" />
+          </Field>
+          <Field label="Photo" optional error={photoError || undefined}>
+            <div className="ui-photo-row" style={{ flexWrap: 'wrap' }}>
+              <label className="btn-secondary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <LuImage aria-hidden="true" /> {sugForm.photo ? 'Change photo' : 'Attach a photo'}
                 <input type="file" accept="image/*" onChange={handlePhotoUpload} style={{ display: 'none' }} />
               </label>
               {sugForm.photo && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <>
                   <img src={sugForm.photo} alt="Preview" style={{ width: '52px', height: '52px', borderRadius: '8px', objectFit: 'cover', border: '1px solid var(--border-subtle)' }} />
-                  <button type="button" onClick={() => setSugForm((prev) => ({ ...prev, photo: '' }))} style={{ background: 'none', border: 'none', color: 'var(--color-urgent, #ef4444)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>Remove</button>
-                </div>
+                  <button type="button" className="ui-link" style={{ color: 'var(--danger)' }} onClick={() => setSugForm((prev) => ({ ...prev, photo: '' }))}>Remove</button>
+                </>
               )}
             </div>
-            {photoError && <span style={{ fontSize: '0.78rem', color: 'var(--color-urgent, #ef4444)', marginTop: '6px', display: 'block', fontWeight: 600 }}>{photoError}</span>}
-          </div>
-          <div className="form-actions" style={{ justifyContent: 'flex-end', gap: '12px', marginTop: '16px' }}>
-            <button className="btn-secondary" onClick={() => { setSubmitModalOpen(false); resetSugForm(); }}>Cancel</button>
-            <button className="btn-primary" onClick={handleCreateSuggestion} style={{ background: 'var(--accent-start)', color: 'white', border: 'none' }}>Submit</button>
+          </Field>
+          <div className="ui-form-actions">
+            <button type="button" className="btn-secondary" onClick={() => { setSubmitModalOpen(false); resetSugForm(); }}>Cancel</button>
+            <button type="button" className="btn-primary" onClick={handleCreateSuggestion} disabled={!sugForm.title.trim() || !sugForm.message.trim()}>Send suggestion</button>
           </div>
         </div>
       </Modal>

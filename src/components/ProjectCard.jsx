@@ -1,6 +1,7 @@
 import { LuCalendarDays, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX, LuLock, LuUserPlus, LuMessageCircle } from 'react-icons/lu';
-import { getInitials, formatDate } from '../utils/helpers';
-import { priorityTone, toneStyle } from '../utils/tones';
+import { formatDate } from '../utils/helpers';
+import { priorityTone, statusLabel } from '../utils/tones';
+import { Avatar, Badge } from './ui';
 
 const MAX_AVATARS = 3;
 
@@ -14,7 +15,6 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
   const visibleMembers = assignedMembers.slice(0, MAX_AVATARS);
   const overflow = assignedMembers.length - MAX_AVATARS;
 
-  const priority = toneStyle(priorityTone(project.priority || 'medium'));
 
 
 
@@ -76,25 +76,14 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
 
       <div className="project-card-header" style={{ paddingRight: (onEdit || onDelete) ? '55px' : '0px' }}>
         <h3>{project?.title || 'Untitled'}</h3>
-        <span
-          className="project-card-priority"
-          style={{ background: priority.bg, color: priority.color }}
-        >
-          {project?.priority || 'medium'}
-        </span>
+        <Badge tone={priorityTone(project.priority || 'medium')}>{statusLabel(project.priority || 'medium')}</Badge>
       </div>
 
       {unreadChat && <span className="chat-new-chip"><LuMessageCircle aria-hidden="true" /> New messages</span>}
 
       {(isProposed || isDenied) && (
-        <div style={{
-          display: 'inline-flex', alignItems: 'center', gap: '6px',
-          fontSize: '0.72rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px',
-          margin: '4px 0 8px',
-          background: isProposed ? 'var(--warning-bg)' : 'var(--danger-bg)',
-          color: isProposed ? 'var(--warning)' : 'var(--danger)',
-        }}>
-          {isProposed ? 'Proposed — awaiting approval' : 'Proposal denied'}
+        <div style={{ margin: '4px 0 8px' }}>
+          <Badge status={isProposed ? 'proposed' : 'denied'}>{isProposed ? 'Proposed — awaiting approval' : 'Proposal denied'}</Badge>
         </div>
       )}
 
@@ -187,34 +176,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
 
       <div className="project-card-footer">
         <div className="project-card-avatars">
-          {visibleMembers.map((m) => (
-            m.avatar ? (
-              <img key={m.id} src={m.avatar} alt={m.name} title={m.name} />
-            ) : (
-              <div
-                key={m.id}
-                title={m.name}
-                style={{
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #f1f5f9 0%, #cbd5e1 100%)',
-                  color: '#334155', /* theme-allow: dark initials on a fixed light-gradient avatar chip */
-                  fontSize: '0.68rem',
-                  fontWeight: '700',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  border: '2px solid var(--bg-card)',
-                  boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
-                  marginRight: '-8px',
-                  verticalAlign: 'middle'
-                }}
-              >
-                {getInitials(m.name)}
-              </div>
-            )
-          ))}
+          {visibleMembers.map((m) => <span key={m.id} title={m.name}><Avatar member={m} size={28} /></span>)}
           {overflow > 0 && <span className="project-card-overflow">+{overflow}</span>}
         </div>
 

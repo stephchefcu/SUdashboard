@@ -1,5 +1,6 @@
 import Modal from './Modal';
 import TagInput from './TagInput';
+import { FormSection, Field, FieldRow, Avatar } from './ui';
 
 /**
  * Add / edit member form modal. Controlled: the parent owns `form` state and the
@@ -23,131 +24,94 @@ export default function MemberFormModal({
   isOpen, onClose, editingItem, form, onChange, onSave, formError,
   departments = [], cities = [], branches = [], members = [], reportsToDescendants = new Set(),
 }) {
+  const val = (k) => ({ value: form[k] || '', onChange: (e) => onChange(k, e.target.value) });
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`${editingItem ? 'Edit' : 'Add'} Member`}>
-      <div className="modal-body">
-        <div className="form-row">
-          <div className="form-group">
-            <label>Name *</label>
-            <input className="form-input" value={form.name || ''} onChange={(e) => onChange('name', e.target.value)} placeholder="Full name" />
-          </div>
-          <div className="form-group">
-            <label>Role *</label>
-            <input className="form-input" value={form.role || ''} onChange={(e) => onChange('role', e.target.value)} placeholder="e.g. Events Officer" />
-          </div>
-        </div>
-        <div className="form-group" style={{ marginBottom: '16px' }}>
-          <label>Department *</label>
-          <select className="form-select" value={form.department || ''} onChange={(e) => onChange('department', e.target.value)}>
-            <option value="">Select department</option>
-            {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
-          </select>
-        </div>
-        <div className="form-row">
-          <div className="form-group">
-            <label>Email *</label>
-            <input className="form-input" type="email" value={form.email || ''} onChange={(e) => onChange('email', e.target.value)} placeholder="email@university.ac.uk" />
-          </div>
-          <div className="form-group">
-            <label>Phone</label>
-            <input className="form-input" value={form.phone || ''} onChange={(e) => onChange('phone', e.target.value)} placeholder="+44 7700 ..." />
-          </div>
-        </div>
-        <div className="form-group" style={{ marginBottom: '16px' }}>
-          <label>Login Username</label>
-          <input className="form-input" value={form.username || ''} onChange={(e) => onChange('username', e.target.value)} placeholder="Login username" />
-        </div>
-        {/* Section: General Info */}
-        <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>General Information</h4>
-        <div className="form-row">
-          <div className="form-group">
-            <label>Birth Date</label>
-            <input className="form-input" type="date" value={form.birthDate || ''} onChange={(e) => onChange('birthDate', e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label>Telegram Username</label>
-            <input className="form-input" value={form.telegram || ''} onChange={(e) => onChange('telegram', e.target.value)} placeholder="@username" />
-          </div>
-        </div>
-        <div className="form-row">
-          <div className="form-group">
-            <label>LinkedIn URL</label>
-            <input className="form-input" value={form.linkedin || ''} onChange={(e) => onChange('linkedin', e.target.value)} placeholder="https://linkedin.com/in/..." />
-          </div>
-          <div className="form-group">
-            <label>Instagram URL</label>
-            <input className="form-input" value={form.instagram || ''} onChange={(e) => onChange('instagram', e.target.value)} placeholder="https://instagram.com/..." />
-          </div>
-        </div>
-        <div className="form-group" style={{ marginBottom: '12px' }}>
-          <label>Profile Picture URL</label>
-          <input className="form-input" value={form.avatar || ''} onChange={(e) => onChange('avatar', e.target.value)} placeholder="https://example.com/photo.jpg or data:image/..." />
-        </div>
+    <Modal isOpen={isOpen} onClose={onClose} size="lg"
+      title={editingItem ? `Edit ${form.name || 'member'}` : 'Add a member'}
+      subtitle="Fields marked * are required. Sign-in access is given by approving an application, not here.">
+      <div className="ui-form">
+        <FormSection title="Who">
+          <FieldRow>
+            <Field label="Full name" required><input className="form-input" {...val('name')} placeholder="Full name" /></Field>
+            <Field label="Title / role" required><input className="form-input" {...val('role')} placeholder="e.g. Events officer" /></Field>
+          </FieldRow>
+          <FieldRow>
+            <Field label="Department" required>
+              <select className="form-select" {...val('department')}>
+                <option value="">Choose a department</option>
+                {departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Reports to" hint="Their manager approves their proposals.">
+              <select className="form-select" {...val('reportsTo')}>
+                <option value="">Nobody — reports to the board</option>
+                {members.filter((m) => m.id !== form.id && !reportsToDescendants.has(m.id)).map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? ` (${m.role})` : ''}</option>)}
+              </select>
+            </Field>
+          </FieldRow>
+        </FormSection>
 
-        {/* Section: Job Info */}
-        <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Job & Assignment Details</h4>
-        <div className="form-row">
-          <div className="form-group">
-            <label>City *</label>
-            <select className="form-select" value={form.city || ''} onChange={(e) => onChange('city', e.target.value)}>
-              <option value="">Select City</option>
-              {cities.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Branch *</label>
-            <select className="form-select" value={form.branch || ''} onChange={(e) => onChange('branch', e.target.value)}>
-              <option value="">Select Branch</option>
-              {branches.map((b) => <option key={b} value={b}>{b}</option>)}
-            </select>
-          </div>
-        </div>
+        <FormSection title="Contact">
+          <FieldRow>
+            <Field label="Email" required><input className="form-input" type="email" {...val('email')} placeholder="name@university.edu" /></Field>
+            <Field label="Username" optional><input className="form-input" {...val('username')} placeholder="Login username" autoCapitalize="none" /></Field>
+          </FieldRow>
+          <FieldRow>
+            <Field label="Telegram" optional><input className="form-input" {...val('telegram')} placeholder="@username" autoCapitalize="none" /></Field>
+            <Field label="Phone" optional><input className="form-input" type="tel" {...val('phone')} /></Field>
+            <Field label="Birthday" optional><input className="form-input" type="date" {...val('birthDate')} /></Field>
+          </FieldRow>
+        </FormSection>
 
-        {/* Section: Personal Info */}
-        <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', margin: '16px 0 12px', fontWeight: 700, letterSpacing: '0.5px' }}>Academic & Personal Background</h4>
-        <div className="form-row">
-          <div className="form-group">
-            <label>Current School</label>
-            <input className="form-input" value={form.currentSchool || ''} onChange={(e) => onChange('currentSchool', e.target.value)} placeholder="High school or college" />
+        <FormSection title="Where">
+          <FieldRow>
+            <Field label="City" required>
+              <select className="form-select" {...val('city')}>
+                <option value="">Choose a city</option>
+                {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </Field>
+            <Field label="Branch / campus" required>
+              <select className="form-select" {...val('branch')}>
+                <option value="">Choose a branch</option>
+                {branches.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </Field>
+          </FieldRow>
+        </FormSection>
+
+        <FormSection title="Studies and interests">
+          <FieldRow>
+            <Field label="School / college" optional><input className="form-input" {...val('currentSchool')} /></Field>
+            <Field label="Dream university" optional><input className="form-input" {...val('dreamUniversity')} /></Field>
+          </FieldRow>
+          <FieldRow>
+            <Field label="Major" optional><input className="form-input" {...val('major')} placeholder="e.g. Economics" /></Field>
+            <Field label="Faculty" optional><input className="form-input" {...val('faculty')} placeholder="e.g. Business School" /></Field>
+          </FieldRow>
+          <FieldRow>
+            <Field label="Interests" optional><TagInput value={form.interests || []} onChange={(next) => onChange('interests', next)} placeholder="e.g. Coding, Football" /></Field>
+            <Field label="Skills" optional><TagInput value={form.skills || []} onChange={(next) => onChange('skills', next)} placeholder="e.g. Design, Leadership" /></Field>
+          </FieldRow>
+        </FormSection>
+
+        <FormSection title="Photo and links">
+          <div className="ui-photo-row">
+            <Avatar member={{ name: form.name, avatar: form.avatar }} size={48} />
+            <Field label="Photo URL" optional style={{ flex: 1 }}>
+              <input className="form-input" {...val('avatar')} placeholder="https://… (members can upload their own photo from their profile)" />
+            </Field>
           </div>
-          <div className="form-group">
-            <label>Dream University</label>
-            <input className="form-input" value={form.dreamUniversity || ''} onChange={(e) => onChange('dreamUniversity', e.target.value)} placeholder="Target higher education" />
-          </div>
-        </div>
-        <div className="form-row">
-          <div className="form-group">
-            <label>Major / Field of Study</label>
-            <input className="form-input" value={form.major || ''} onChange={(e) => onChange('major', e.target.value)} placeholder="e.g. Economics" />
-          </div>
-          <div className="form-group">
-            <label>Interests</label>
-            <TagInput value={form.interests || []} onChange={(next) => onChange('interests', next)} placeholder="e.g. Coding, Football" />
-          </div>
-        </div>
-        <div className="form-group">
-          <label>Skills</label>
-          <TagInput value={form.skills || []} onChange={(next) => onChange('skills', next)} placeholder="Leadership, Design, ..." />
-        </div>
-        <div className="form-group" style={{ marginBottom: '16px' }}>
-          <label>Faculty</label>
-          <input className="form-input" value={form.faculty || ''} onChange={(e) => onChange('faculty', e.target.value)} placeholder="e.g. Computer Science" />
-        </div>
-        <div className="form-group">
-          <label>Reports To (Member ID)</label>
-          <select className="form-select" value={form.reportsTo || ''} onChange={(e) => onChange('reportsTo', e.target.value)}>
-            <option value="">None (Top level)</option>
-            {members.filter((m) => m.id !== form.id && !reportsToDescendants.has(m.id)).map((m) => <option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
-          </select>
-        </div>
-        {formError && (
-          <p style={{ color: 'var(--danger)', fontSize: '0.82rem', fontWeight: 600, margin: '0 0 10px', textAlign: 'right' }}>{formError}</p>
-        )}
-        <div className="form-actions">
-          <button className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button className="btn-primary" onClick={onSave}>
-            {editingItem ? 'Save Changes' : 'Add Member'}
-          </button>
+          <FieldRow>
+            <Field label="LinkedIn" optional><input className="form-input" {...val('linkedin')} placeholder="linkedin.com/in/…" autoCapitalize="none" /></Field>
+            <Field label="Instagram" optional><input className="form-input" {...val('instagram')} placeholder="@handle" autoCapitalize="none" /></Field>
+          </FieldRow>
+        </FormSection>
+
+        <div className="ui-form-actions">
+          {formError && <span className="ui-field-error" role="alert" style={{ marginRight: 'auto', alignSelf: 'center', marginTop: 0 }}>{formError}</span>}
+          <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn-primary" onClick={onSave}>{editingItem ? 'Save changes' : 'Add member'}</button>
         </div>
       </div>
     </Modal>

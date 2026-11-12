@@ -6,7 +6,7 @@ import { useData } from '../context/DataContext';
 import { needsApproval } from '../utils/permissions';
 import { generateId, isArchivedMember } from '../utils/helpers';
 import PageHeader from '../components/PageHeader';
-import { Badge } from '../components/ui';
+import { Badge, Field, FieldRow } from '../components/ui';
 
 // Admin-only "seen by X / Y" badge for an announcement. Subscribes to the
 // announcement's `reads` subcollection.
@@ -279,68 +279,52 @@ export default function Announcements() {
       <Modal
         isOpen={announcementModalOpen}
         onClose={() => setAnnouncementModalOpen(false)}
-        title={`${editingAnnouncement ? 'Edit' : (mustPropose ? 'Propose' : 'Add')} Announcement`}
+        title={editingAnnouncement ? 'Edit announcement' : mustPropose ? 'Propose an announcement' : 'Add an announcement'}
+        subtitle={mustPropose && !editingAnnouncement ? 'Sent to an admin for approval before it is published to the team.' : undefined}
       >
-        <div className="modal-body">
-          <div className="form-group">
-            <label>Title</label>
-            <input className="form-input" value={announcementForm.title || ''} onChange={(e) => handleAnnouncementFormChange('title', e.target.value)} placeholder="Announcement title" />
-          </div>
-          <div className="form-group">
-            <label>Content</label>
-            <textarea className="form-textarea" value={announcementForm.content || ''} onChange={(e) => handleAnnouncementFormChange('content', e.target.value)} placeholder="Announcement content..." style={{ minHeight: '120px' }} />
-          </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Priority</label>
+        <div className="ui-form">
+          <Field label="Title" required>
+            <input className="form-input" value={announcementForm.title || ''} onChange={(e) => handleAnnouncementFormChange('title', e.target.value)} placeholder="e.g. Office hours changed" autoFocus={!editingAnnouncement} />
+          </Field>
+          <Field label="Message">
+            <textarea className="form-textarea" rows={5} value={announcementForm.content || ''} onChange={(e) => handleAnnouncementFormChange('content', e.target.value)} placeholder="What everyone needs to know" />
+          </Field>
+          <FieldRow min={160}>
+            <Field label="Priority" hint="Urgent ones stand out in red.">
               <select className="form-select" value={announcementForm.priority || 'normal'} onChange={(e) => handleAnnouncementFormChange('priority', e.target.value)}>
                 <option value="normal">Normal</option>
                 <option value="urgent">Urgent</option>
               </select>
-            </div>
+            </Field>
             {isAdmin && (
-              <div className="form-group">
-                <label>Pinned</label>
+              <Field label="Pin to the top">
                 <select className="form-select" value={announcementForm.pinned ? 'true' : 'false'} onChange={(e) => handleAnnouncementFormChange('pinned', e.target.value === 'true')}>
                   <option value="false">No</option>
-                  <option value="true">Yes</option>
+                  <option value="true">Yes, pin it</option>
+                </select>
+              </Field>
+            )}
+          </FieldRow>
+          {isAdmin && (
+            <Field label="Posted as" hint={authorSearch && authorOptions.length === 0 ? `No members match “${authorSearch}”.` : 'Search to narrow the list.'}>
+              <div className="ui-picker-tools">
+                <input className="form-input" value={authorSearch} onChange={(e) => setAuthorSearch(e.target.value)} placeholder="Search by name, role or department" aria-label="Search authors" />
+                <select className="form-select" style={{ flex: '1 1 200px', margin: 0 }} value={announcementForm.author || ''} onChange={(e) => handleAnnouncementFormChange('author', e.target.value)}>
+                  <option value="">Choose who it's from</option>
+                  {authorOptions.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? ` — ${m.role}` : ''}</option>)}
+                  {/* Keep an existing author shown when editing, even if they're
+                      filtered out or have since been archived. */}
+                  {announcementForm.author && !authorOptions.some((m) => m.id === announcementForm.author) && (
+                    <option value={announcementForm.author}>{members.find((m) => m.id === announcementForm.author)?.name || 'Current author'}</option>
+                  )}
                 </select>
               </div>
-            )}
-          </div>
-          {isAdmin && (
-            <div className="form-group">
-              <label>Author</label>
-              <input
-                className="form-input"
-                value={authorSearch}
-                onChange={(e) => setAuthorSearch(e.target.value)}
-                placeholder="Search author by name, role, or department..."
-                style={{ marginBottom: '8px' }}
-              />
-              <select className="form-select" value={announcementForm.author || ''} onChange={(e) => handleAnnouncementFormChange('author', e.target.value)}>
-                <option value="">Select author</option>
-                {authorOptions.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? ` — ${m.role}` : ''}</option>)}
-                {/* Keep an existing author shown when editing, even if they're
-                    filtered out or have since been archived. */}
-                {announcementForm.author && !authorOptions.some((m) => m.id === announcementForm.author) && (
-                  <option value={announcementForm.author}>{members.find((m) => m.id === announcementForm.author)?.name || 'Current author'}</option>
-                )}
-              </select>
-              {authorSearch && authorOptions.length === 0 && (
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>No members match “{authorSearch}”.</span>
-              )}
-            </div>
+            </Field>
           )}
-          {mustPropose && !editingAnnouncement && (
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '4px 0 0' }}>
-              Your announcement will be sent to an admin for approval before it's published to the team.
-            </p>
-          )}
-          <div className="form-actions">
-            <button className="btn-secondary" onClick={() => setAnnouncementModalOpen(false)}>Cancel</button>
-            <button className="btn-primary" onClick={handleSaveAnnouncement}>
-              {editingAnnouncement ? 'Save Changes' : (!mustPropose ? (isAdmin ? 'Add Announcement' : 'Publish') : 'Submit Proposal')}
+          <div className="ui-form-actions">
+            <button type="button" className="btn-secondary" onClick={() => setAnnouncementModalOpen(false)}>Cancel</button>
+            <button type="button" className="btn-primary" onClick={handleSaveAnnouncement} disabled={!(announcementForm.title || '').trim()}>
+              {editingAnnouncement ? 'Save changes' : (!mustPropose ? (isAdmin ? 'Add announcement' : 'Publish') : 'Submit proposal')}
             </button>
           </div>
         </div>

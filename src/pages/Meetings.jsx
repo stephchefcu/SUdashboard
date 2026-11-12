@@ -485,14 +485,8 @@ export default function Meetings() {
               {detailMeeting.title || 'Untitled Meeting'}
             </h3>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', textTransform: 'capitalize', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }}>
-                {detailMeeting.status || 'upcoming'}
-              </span>
-              {detailMeeting.section && (
-                <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', background: 'var(--accent-start)', color: '#ffffff' }}>
-                  {detailMeeting.section}
-                </span>
-              )}
+              <Badge status={detailMeeting.status || 'upcoming'} />
+              {detailMeeting.section && <Badge tone="accent">{detailMeeting.section}</Badge>}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
@@ -518,7 +512,9 @@ export default function Meetings() {
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {detailMeeting.attendees.map((id) => (
-                    <span key={id} style={{ fontSize: '0.78rem', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', padding: '3px 10px', borderRadius: '999px', fontWeight: 500 }}>{getMemberName(id)}</span>
+                    <span key={id} className="ui-chip" style={{ cursor: 'default' }}>
+                      <Avatar member={members.find((x) => x && x.id === id) || { name: getMemberName(id) }} size={22} /> {getMemberName(id)}
+                    </span>
                   ))}
                 </div>
               </div>

@@ -1,5 +1,6 @@
 import { LuPencil, LuTrash2, LuArchive, LuArchiveRestore } from 'react-icons/lu';
 import { getInitials, clickable } from '../utils/helpers';
+import { Badge } from './ui';
 
 export default function TeamCard({ member, onClick, onEdit, onArchive, onRestore, onDelete, onDropMember }) {
   const isArchived = (member.status || '').toLowerCase() === 'archived';
@@ -117,9 +118,7 @@ export default function TeamCard({ member, onClick, onEdit, onArchive, onRestore
       <span className="team-card-department">{member.department}</span>
       {isArchived && (
         <div style={{ marginTop: '8px' }}>
-          <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--neutral)', background: 'var(--neutral-bg)', padding: '3px 10px', borderRadius: '20px' }}>
-            Former member
-          </span>
+          <Badge>Former member</Badge>
         </div>
       )}
       {member.telegram && (

@@ -1,5 +1,6 @@
 import { LuMapPin, LuPencil, LuTrash2, LuUsers, LuCircleCheck, LuCircleX, LuArchive, LuMessageCircle } from 'react-icons/lu';
-import { categoryColors, getInitials } from '../utils/helpers';
+import { categoryColors } from '../utils/helpers';
+import { Avatar, Badge } from './ui';
 
 const statusMap = {
   proposed: { bg: 'var(--warning-bg)', color: 'var(--warning)', label: 'Proposed' },
@@ -56,9 +57,7 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
           {event.endTime && ` – ${event.endTime}`}
         </div>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '3px 9px', borderRadius: '12px', background: st.bg, color: st.color }}>
-            {st.label}
-          </span>
+          <Badge status={status}>{st.label}</Badge>
           <span className="event-card-category" style={{ background: catColor }}>
             {event.category || 'General'}
           </span>
@@ -95,17 +94,7 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
           <LuUsers size={14} /> {assignedPeople.length} assigned
         </span>
         <div style={{ display: 'flex' }}>
-          {assignedPeople.slice(0, MAX_AVATARS).map((m) => (
-            m.avatar ? (
-              <img key={m.id} src={m.avatar} alt={m.name} title={m.name}
-                style={{ width: '26px', height: '26px', borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--bg-card)', marginLeft: '-8px' }} />
-            ) : (
-              <div key={m.id} title={m.name}
-                style={{ /* theme-allow: dark initials on a fixed light-gradient avatar chip, readable in both themes */ width: '26px', height: '26px', borderRadius: '50%', background: 'linear-gradient(135deg,#f1f5f9,#cbd5e1)', color: '#334155', fontSize: '0.62rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '2px solid var(--bg-card)', marginLeft: '-8px' }}>
-                {getInitials(m.name)}
-              </div>
-            )
-          ))}
+          {assignedPeople.slice(0, MAX_AVATARS).map((m) => <span key={m.id} title={m.name} className="ui-avatar-stack"><Avatar member={m} size={26} /></span>)}
           {assignedPeople.length > MAX_AVATARS && (
             <span style={{ marginLeft: '-8px', width: '26px', height: '26px', borderRadius: '50%', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontSize: '0.62rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '2px solid var(--bg-card)' }}>
               +{assignedPeople.length - MAX_AVATARS}

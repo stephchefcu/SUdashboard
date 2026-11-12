@@ -1,5 +1,6 @@
 import { LuPencil, LuTrash2, LuArchive, LuShieldCheck } from 'react-icons/lu';
 import { getInitials } from '../utils/helpers';
+import { Avatar, Badge } from './ui';
 
 /**
  * Admin DB-list view of members — a fixed-layout table with per-row edit/delete.
@@ -17,7 +18,7 @@ import { getInitials } from '../utils/helpers';
  */
 export default function MemberTable({ members, currentUser, onRowClick, onEdit, onArchive, onPromote, onDelete }) {
   return (
-    <div className="glass-panel" style={{ padding: '0', overflowX: 'auto', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+    <div className="ui-card ui-card-flush" style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '1080px', tableLayout: 'fixed' }}>
         <thead>
           <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-secondary)', fontSize: '0.78rem', letterSpacing: '0.5px' }}>
@@ -53,13 +54,16 @@ export default function MemberTable({ members, currentUser, onRowClick, onEdit, 
                   )}
                 </td>
                 <td style={{ padding: '12px 16px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.9rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>{member.name}</div>
-                  {member.role && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{member.role}</div>}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                    <Avatar member={member} size={30} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.9rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>{member.name}</div>
+                      {member.role && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{member.role}</div>}
+                    </div>
+                  </div>
                 </td>
                 <td style={{ padding: '12px 16px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 500, background: 'var(--bg-tertiary)', color: 'var(--text-primary)', padding: '4px 10px', borderRadius: '20px' }}>
-                    {member.department || 'General'}
-                  </span>
+                  <Badge>{member.department || 'General'}</Badge>
                 </td>
                 <td style={{ padding: '12px 16px', fontSize: '0.85rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {member.branch || '-'}
