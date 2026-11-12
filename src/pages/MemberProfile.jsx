@@ -77,7 +77,7 @@ export default function MemberProfile() {
 
       <ProfileHero member={member} isMyProfile={isMyProfile} canEdit={canEdit} onEdit={openEdit} onChangePassword={() => setShowPwModal(true)} />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px', alignItems: 'stretch' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '24px', alignItems: 'stretch' }}>
         <IdentityCard member={member} />
         <AssignmentCard member={member} />
         <BackgroundCard member={member} canEdit={canEdit} onEdit={openEdit} />
@@ -88,7 +88,7 @@ export default function MemberProfile() {
       {isEditing && <ProfileEditModal member={member} onClose={() => setIsEditing(false)} onSaved={handleSaved} />}
 
       {profileSaved && (
-        <div style={{ position: 'fixed', top: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 2000, background: '#10b981', color: '#ffffff', padding: '13px 26px', borderRadius: '12px', boxShadow: '0 10px 30px rgba(16,185,129,0.35)', display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 700, fontSize: '0.92rem', animation: 'fadeIn 0.3s ease' }}>
+        <div style={{ position: 'fixed', top: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 2000, background: 'var(--success-solid)', color: '#ffffff', padding: '13px 26px', borderRadius: '12px', boxShadow: 'var(--shadow-lg)', display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 700, fontSize: '0.92rem', animation: 'fadeIn 0.3s ease' }}>
           <LuCheck size={18} /> Profile changes saved successfully!
         </div>
       )}

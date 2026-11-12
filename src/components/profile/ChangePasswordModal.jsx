@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useData } from '../../context/DataContext';
+import Modal from '../Modal';
+import { Field } from '../ui';
 
-/** "Change Password" dialog on your own profile. */
+/** "Change password" dialog on your own profile. */
 export default function ChangePasswordModal({ onClose }) {
   const { changePassword, checkPasswordPolicy, getMinPasswordLength } = useData();
   // Live minimum from the server policy, for the field hint. Null => omit it
@@ -41,21 +43,23 @@ export default function ChangePasswordModal({ onClose }) {
   const field = (key) => ({ value: form[key], onChange: (e) => setForm((p) => ({ ...p, [key]: e.target.value })) });
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }} onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '420px', background: 'var(--bg-primary, #fff)', borderRadius: '16px', padding: '28px' }}>
-        <h2 style={{ margin: '0 0 16px', fontSize: '1.3rem', color: 'var(--text-primary)' }}>Change Password</h2>
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <input type="password" required placeholder="Current password" {...field('current')} className="form-input" style={{ width: '100%' }} />
-          <input type="password" required placeholder={minPwLength ? `New password (min ${minPwLength} characters)` : 'New password'} {...field('next')} className="form-input" style={{ width: '100%' }} />
-          <input type="password" required placeholder="Confirm new password" {...field('confirm')} className="form-input" style={{ width: '100%' }} />
-          {error && <p style={{ color: 'var(--color-urgent, #ef4444)', fontSize: '0.82rem', margin: 0, fontWeight: 500 }}>{error}</p>}
-          {done && <p style={{ color: 'var(--color-done, #10b981)', fontSize: '0.82rem', margin: 0, fontWeight: 600 }}>Password updated!</p>}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
-            <button type="button" onClick={onClose} style={{ padding: '10px 18px', borderRadius: '8px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', cursor: 'pointer', fontWeight: 600 }}>Cancel</button>
-            <button type="submit" disabled={saving} className="btn-primary" style={{ padding: '10px 22px', borderRadius: '8px', background: '#9c1b2f', color: '#fff', border: 'none', cursor: saving ? 'not-allowed' : 'pointer', fontWeight: 700 }}>{saving ? 'Saving…' : 'Update Password'}</button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <Modal isOpen onClose={onClose} title="Change password">
+      <form onSubmit={handleSubmit} className="ui-form">
+        <Field label="Current password" required>
+          <input type="password" required autoComplete="current-password" {...field('current')} className="form-input" />
+        </Field>
+        <Field label="New password" required hint={minPwLength ? `At least ${minPwLength} characters.` : undefined}>
+          <input type="password" required autoComplete="new-password" {...field('next')} className="form-input" />
+        </Field>
+        <Field label="Confirm new password" required error={error || undefined}>
+          <input type="password" required autoComplete="new-password" {...field('confirm')} className="form-input" />
+        </Field>
+        {done && <div className="ui-notice" style={{ color: 'var(--success)', background: 'var(--success-bg)', borderColor: 'var(--success-border)' }}>Password updated!</div>}
+        <div className="ui-form-actions">
+          <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Update password'}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }

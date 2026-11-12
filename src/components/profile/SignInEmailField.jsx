@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useData } from '../../context/DataContext';
 import { isValidEmail } from '../../utils/helpers';
-import { FormField } from './profileUi';
+import { Field } from '../ui';
 
 /**
  * The sign-in email in the profile edit form: read-only for members; an admin
@@ -36,38 +36,23 @@ export default function SignInEmailField({ memberId, email, onChanged }) {
   };
 
   return (
-    <FormField label="Email Address">
-      {isAdmin && editing ? (
-        <>
-          <input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="new.email@example.com" className="form-input" style={{ margin: 0 }} autoFocus />
-          <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-            <button type="button" onClick={save} disabled={busy}
-              style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#9c1b2f', color: '#fff', fontWeight: 700, fontSize: '0.8rem', cursor: busy ? 'not-allowed' : 'pointer' }}>
-              {busy ? 'Saving…' : 'Save email'}
-            </button>
-            <button type="button" onClick={() => { setEditing(false); setMsg(''); }} disabled={busy}
-              style={{ padding: '7px 14px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}>
-              Cancel
-            </button>
-          </div>
-        </>
-      ) : (
-        <input type="email" value={email} readOnly title="Sign-in email" className="form-input"
-          style={{ margin: 0, background: 'var(--bg-tertiary)', color: 'var(--text-muted)', cursor: 'not-allowed' }} />
-      )}
-      {msg && (
-        <span style={{ fontSize: '0.72rem', color: msg.includes('updated') ? '#16a34a' : '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{msg}</span>
-      )}
-      {isAdmin && !editing ? (
-        <button type="button" onClick={() => { setNewEmail(email || ''); setMsg(''); setEditing(true); }}
-          style={{ background: 'none', border: 'none', padding: 0, marginTop: '4px', color: '#9c1b2f', fontWeight: 600, fontSize: '0.72rem', cursor: 'pointer' }}>
-          Change sign-in email
-        </button>
-      ) : (!isAdmin && (
-        <span style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '4px', display: 'block' }}>
-          Sign-in email — contact an admin to change it.
-        </span>
-      ))}
-    </FormField>
+    <Field label="Sign-in email"
+      hint={msg ? <span style={{ color: msg.includes('updated') ? 'var(--success)' : 'var(--danger)', fontWeight: 600 }}>{msg}</span>
+        : isAdmin ? undefined : 'Contact an admin to change it.'}>
+      <div className="ui-picker-tools">
+        {isAdmin && editing ? (
+          <>
+            <input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="new.email@example.com" className="form-input" autoFocus />
+            <button type="button" className="btn-primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save email'}</button>
+            <button type="button" className="btn-secondary" onClick={() => { setEditing(false); setMsg(''); }} disabled={busy}>Cancel</button>
+          </>
+        ) : (
+          <>
+            <input type="email" value={email} readOnly disabled title="Sign-in email" className="form-input" />
+            {isAdmin && <button type="button" className="btn-secondary" onClick={() => { setNewEmail(email || ''); setMsg(''); setEditing(true); }}>Change</button>}
+          </>
+        )}
+      </div>
+    </Field>
   );
 }

@@ -72,7 +72,7 @@ export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onCh
             borderRadius: '50%',
             border: '4px solid rgba(255, 255, 255, 0.2)',
             boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
-            background: '#9c1b2f',
+            background: 'var(--accent-start)',
             color: '#ffffff',
             display: 'flex',
             alignItems: 'center',
@@ -121,7 +121,7 @@ export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onCh
         </div>
 
         {/* Actions */}
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
           {canEdit && (
             <button
               onClick={onEdit}
@@ -147,7 +147,7 @@ export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onCh
               onClick={handleConnectTelegram}
               disabled={tgBusy}
               title="Receive Student Union notifications on Telegram"
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: member.telegramChatId ? '#229ED9' : 'rgba(34,158,217,0.14)', color: '#ffffff', border: '1.5px solid #229ED9', fontWeight: 700, cursor: tgBusy ? 'not-allowed' : 'pointer' }}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: member.telegramChatId ? 'var(--telegram)' : 'rgba(34,158,217,0.14)', color: '#ffffff', border: '1.5px solid var(--telegram)', fontWeight: 700, cursor: tgBusy ? 'not-allowed' : 'pointer' }}
             >
               {member.telegramChatId ? '✓ Telegram Connected' : (tgBusy ? 'Connecting…' : 'Connect Telegram')}
             </button>
@@ -159,13 +159,13 @@ export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onCh
               onClick={handleGenerateInvite}
               disabled={inviteBusy}
               title="Generate a Telegram link to send this member directly"
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: 'rgba(34,158,217,0.14)', color: '#ffffff', border: '1.5px solid #229ED9', fontWeight: 700, cursor: inviteBusy ? 'not-allowed' : 'pointer' }}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: 'rgba(34,158,217,0.14)', color: '#ffffff', border: '1.5px solid var(--telegram)', fontWeight: 700, cursor: inviteBusy ? 'not-allowed' : 'pointer' }}
             >
               {inviteBusy ? 'Generating…' : 'Get Telegram invite link'}
             </button>
           )}
           {!isMyProfile && currentUser?.isAdmin && member.telegramChatId && (
-            <span style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: 'rgba(34,158,217,0.9)', color: '#ffffff', border: '1.5px solid #229ED9', fontWeight: 700 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: 'rgba(34,158,217,0.9)', color: '#ffffff', border: '1.5px solid var(--telegram)', fontWeight: 700 }}>
               ✓ Telegram Connected
             </span>
           )}

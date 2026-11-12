@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { LuUser, LuBuilding, LuGraduationCap, LuMessageSquare, LuLink, LuShare2, LuPencil } from 'react-icons/lu';
 import { useData } from '../../context/DataContext';
-import { getInitials, formatDate, toList, clickable, safeUrl, socialLink } from '../../utils/helpers';
+import { formatDate, toList, clickable, safeUrl, socialLink } from '../../utils/helpers';
+import { Avatar } from '../ui';
 import { InfoCard, FieldRow, Field } from './profileUi';
 
 const handleOf = (telegram) => String(telegram).replace('@', '');
@@ -13,7 +14,7 @@ export function IdentityCard({ member }) {
   const linkedin = member.socialLinks?.linkedin || member.linkedin;
   const instagram = member.socialLinks?.instagram || member.instagram;
   return (
-    <InfoCard icon={LuUser} title={<>1. Identity &amp; Contact</>}>
+    <InfoCard icon={LuUser} title="About">
       <FieldRow>
         <Field label="Full Name" value={member.name} />
         <Field label="Telegram" value={member.telegram && `@${handleOf(member.telegram)}`} />
@@ -31,7 +32,7 @@ export function IdentityCard({ member }) {
           <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Social &amp; Contact Links</div>
           {member.telegram && (
             <a href={`https://t.me/${handleOf(member.telegram)}`} target="_blank" rel="noopener noreferrer" style={linkStyle}>
-              <LuMessageSquare style={{ color: '#0088cc', fontSize: '1.1rem' }} /> @{handleOf(member.telegram)}
+              <LuMessageSquare style={{ color: 'var(--telegram)', fontSize: '1.1rem' }} /> @{handleOf(member.telegram)}
             </a>
           )}
           {linkedin && (
@@ -53,7 +54,6 @@ export function IdentityCard({ member }) {
 /** A clickable person chip in the reporting line (manager or direct report). */
 function PersonChip({ person, from, large = false }) {
   const navigate = useNavigate();
-  const size = large ? '32px' : '28px';
   return (
     <div
       {...clickable(() => navigate(`/app/profile/${person.id}`, { state: { from } }))}
@@ -61,9 +61,7 @@ function PersonChip({ person, from, large = false }) {
       className="hover-card-bg"
       style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: large ? '10px 12px' : '8px 12px', borderRadius: large ? '12px' : '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-subtle)', cursor: 'pointer', transition: 'all 0.2s ease' }}
     >
-      <div style={{ width: size, height: size, borderRadius: '50%', background: large ? '#9c1b2f' : '#1e293b', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: large ? 700 : 600, fontSize: large ? '0.8rem' : '0.7rem', flexShrink: 0 }}>
-        {person.avatar ? <img src={person.avatar} alt="" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} /> : getInitials(person.name)}
-      </div>
+      <Avatar member={person} size={large ? 32 : 28} />
       <div style={{ overflow: 'hidden', flex: 1 }}>
         <div style={{ fontSize: '0.85rem', fontWeight: large ? 700 : 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{person.name}</div>
         <div style={{ fontSize: large ? '0.72rem' : '0.7rem', color: large ? 'var(--text-secondary)' : 'var(--text-muted)' }}>{person.role}</div>
@@ -72,7 +70,7 @@ function PersonChip({ person, from, large = false }) {
   );
 }
 
-const sectionLabel = { fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' };
+const sectionLabel = { fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' };
 
 /**
  * Card 2: department, role, city, branch and the reporting line. Archived
@@ -90,7 +88,7 @@ export function AssignmentCard({ member }) {
   const from = { label: member.name, path: location.pathname };
 
   return (
-    <InfoCard icon={LuBuilding} title={<>2. Union Assignment &amp; Location</>}>
+    <InfoCard icon={LuBuilding} title="Role in the SU">
       <FieldRow>
         <Field label="Department" value={member.department || 'General'} />
         <Field label="Union Title / Role" value={member.role} />
@@ -101,16 +99,16 @@ export function AssignmentCard({ member }) {
       </FieldRow>
 
       {(reportsTo || directReports.length > 0) && (
-        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginTop: 'auto' }}>
+        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '16px', marginTop: 'auto' }}>
           {reportsTo && (
             <div>
-              <div style={sectionLabel}>Reports To (Manager / Lead)</div>
+              <div style={sectionLabel}>Reports to</div>
               <PersonChip person={reportsTo} from={from} large />
             </div>
           )}
           {directReports.length > 0 && (
             <div>
-              <div style={sectionLabel}>Direct Reports ({directReports.length})</div>
+              <div style={sectionLabel}>Direct reports ({directReports.length})</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {directReports.map((dr) => <PersonChip key={dr.id} person={dr} from={from} />)}
               </div>
@@ -128,7 +126,7 @@ export function BackgroundCard({ member, canEdit, onEdit }) {
   const skillsList = toList(member.skills);
   const interestsList = toList(member.interests);
   return (
-    <InfoCard icon={LuGraduationCap} title={<>3. Academic &amp; Personal Background</>}>
+    <InfoCard icon={LuGraduationCap} title="Studies and interests">
       <FieldRow>
         <Field label="Current School / College" value={member.currentSchool} />
         <Field label="Dream University / Ambition" value={member.dreamUniversity} />
@@ -163,7 +161,7 @@ export function BackgroundCard({ member, canEdit, onEdit }) {
             )
           )}
           {skillsList.map((skill) => (
-            <span key={skill} style={{ padding: '6px 14px', borderRadius: '8px', background: 'rgba(156, 27, 47, 0.1)', color: 'var(--accent-start)', border: '1px solid rgba(156, 27, 47, 0.2)', fontSize: '0.82rem', fontWeight: 700 }}>
+            <span key={skill} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent-start)', border: '1px solid var(--accent-soft-border)', fontSize: '0.82rem', fontWeight: 700 }}>
               {skill}
             </span>
           ))}

@@ -342,6 +342,8 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   is a bottom sheet with the form's `.ui-form-actions` pinned). Sections run in the order
   people fill them in; `Field required` marks only what the save really requires.
   `MemberPicker` is the one people picker (projects, events, meetings) — don't fork it.
+  The profile page is split into `src/components/profile/`; its edit form uses these same
+  pieces (`profileUi.jsx` keeps only the read-only info-card blocks).
 - **One "primary" card per page** (`<Card variant="primary">` — the dashboard's *Needs you*);
   supporting content is `variant="quiet"`, and background reading goes in a `Collapsible`
   (open/closed is remembered in `localStorage` — a UI preference, not PII).

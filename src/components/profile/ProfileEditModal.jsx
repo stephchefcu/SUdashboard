@@ -1,11 +1,12 @@
 import { useState, useMemo } from 'react';
-import { LuX, LuCheck } from 'react-icons/lu';
+import { LuCheck, LuCamera } from 'react-icons/lu';
 import { useData } from '../../context/DataContext';
 import { toList, settingsOptions, compressImage, getMissingFields, socialLink } from '../../utils/helpers';
 import TagInput from '../TagInput';
 import ManagerPicker from './ManagerPicker';
 import SignInEmailField from './SignInEmailField';
-import { EditSection, FormPair, FormField, Hint } from './profileUi';
+import Modal from '../Modal';
+import { FormSection, Field, FieldRow, Avatar } from '../ui';
 
 // The form's fields, filled from the member doc as it is right now.
 const formFrom = (m) => ({
@@ -35,7 +36,7 @@ const formFrom = (m) => ({
 /** A select of Settings-driven options that always includes the current value. */
 function OptionSelect({ value, options, onChange, emptyLabel, emptyDisabled = false, required = false }) {
   return (
-    <select required={required} value={value} onChange={(e) => onChange(e.target.value)} className="form-select" style={{ margin: 0, width: '100%' }}>
+    <select required={required} value={value} onChange={(e) => onChange(e.target.value)} className="form-select">
       <option value="" disabled={emptyDisabled}>{emptyLabel}</option>
       {Array.from(new Set([value, ...options].filter(Boolean))).map((o) => (
         <option key={o} value={o}>{o}</option>
@@ -45,8 +46,8 @@ function OptionSelect({ value, options, onChange, emptyLabel, emptyDisabled = fa
 }
 
 /**
- * "Edit Member Profile" — the same four sections as registration. Opened by the
- * member themselves or an admin; mounted fresh each time it opens.
+ * Edit profile — the same essentials as registration are required. Opened by
+ * the member themselves or an admin; mounted fresh each time it opens.
  *
  * @param {{ member: Object, onClose: () => void, onSaved: () => void }} props
  */
@@ -147,136 +148,94 @@ export default function ProfileEditModal({ member, onClose, onSaved }) {
     }
   };
 
+  const isMine = member.id === currentUser?.id;
   return (
-    <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
-      <div className="glass-panel" style={{ width: '100%', maxWidth: '1080px', maxHeight: '92vh', overflowY: 'auto', background: 'var(--bg-card)', borderRadius: '24px', padding: '36px', border: '1px solid var(--border-subtle)', boxShadow: '0 25px 60px rgba(0,0,0,0.3)', color: 'var(--text-primary)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '18px' }}>
-          <div>
-            <h2 style={{ fontSize: '1.8rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)', fontFamily: 'var(--font-heading)' }}>
-              Edit Member Profile
-            </h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', margin: '4px 0 0 0' }}>
-              Update official Student Union database information
-            </p>
+    <Modal isOpen onClose={() => !saving && onClose()} size="lg"
+      title={isMine ? 'Edit your profile' : `Edit ${member.name || 'profile'}`}
+      subtitle="Fields marked * are required; everything else is optional.">
+      {/* noValidate: handleSave checks the required fields itself and shows
+          what's missing next to Save. The browser's own bubbles appear on a
+          field that may be scrolled far out of view, so a blocked save looked
+          like a Save button that did nothing. */}
+      <form onSubmit={handleSave} noValidate className="ui-form">
+        <FormSection title="About you">
+          <div className="ui-photo-row">
+            <Avatar member={{ name: form.name, avatar: form.avatar }} size={64} />
+            <div style={{ minWidth: 0 }}>
+              <label className="btn-secondary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <LuCamera aria-hidden="true" /> {form.avatar ? 'Change photo' : 'Add a photo'}
+                <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
+              </label>
+              <div className="ui-field-hint">{avatarError ? <span style={{ color: 'var(--danger)', fontWeight: 600 }}>{avatarError}</span> : 'Helps teammates recognise you. Any phone photo works.'}</div>
+            </div>
           </div>
-          <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: '1.6rem', color: 'var(--text-muted)', cursor: 'pointer' }}>
-            <LuX />
+          <FieldRow>
+            <Field label="Full name" required><input required type="text" autoComplete="name" {...input('name')} className="form-input" /></Field>
+            <Field label="Username" required><input required type="text" autoCapitalize="none" {...input('username')} className="form-input" /></Field>
+          </FieldRow>
+          <FieldRow>
+            <Field label="Telegram" required><input type="text" placeholder="@username" autoCapitalize="none" {...input('telegram')} className="form-input" /></Field>
+            <Field label="Phone" optional><input type="tel" autoComplete="tel" {...input('phone')} className="form-input" /></Field>
+            <Field label="Birthday" optional hint="Only the day and month are ever shown."><input type="date" {...input('birthDate')} className="form-input" /></Field>
+          </FieldRow>
+        </FormSection>
+
+        <FormSection title="Your role in the SU">
+          <FieldRow>
+            <Field label="Department" required>
+              <OptionSelect required value={form.department} options={departmentOptions} onChange={(v) => set('department', v)} emptyLabel="Choose a department" emptyDisabled />
+            </Field>
+            <Field label="Title / role" hint={isAdmin ? undefined : 'Set by an administrator.'}>
+              <input type="text" {...input('role')} className="form-input" disabled={!isAdmin} title={isAdmin ? undefined : 'Only an admin can change your role'} />
+            </Field>
+          </FieldRow>
+          <ManagerPicker member={member} value={form.reportsTo} onChange={(id) => set('reportsTo', id)} />
+          <FieldRow>
+            <Field label="City" optional>
+              <OptionSelect value={form.city} options={cityOptions} onChange={(v) => set('city', v)} emptyLabel="Not set" />
+            </Field>
+            <Field label="Branch / campus" optional>
+              <OptionSelect value={form.branch} options={branchOptions} onChange={(v) => set('branch', v)} emptyLabel="Not set" />
+            </Field>
+          </FieldRow>
+        </FormSection>
+
+        <FormSection title="Studies and interests">
+          <FieldRow>
+            <Field label="School / college" optional><input type="text" {...input('currentSchool')} className="form-input" /></Field>
+            <Field label="Major / faculty" optional><input type="text" {...input('major')} className="form-input" /></Field>
+          </FieldRow>
+          <Field label="Dream university / ambition" optional><input type="text" {...input('dreamUniversity')} className="form-input" /></Field>
+          <FieldRow>
+            <Field label="Interests" optional>
+              <TagInput value={form.interests} onChange={(next) => set('interests', next)} placeholder="e.g. Coding, Football" />
+            </Field>
+            <Field label="Skills" optional>
+              <TagInput value={form.skills} onChange={(next) => set('skills', next)} placeholder="e.g. Design, Event planning" />
+            </Field>
+          </FieldRow>
+        </FormSection>
+
+        <FormSection title="Sign-in and links">
+          <SignInEmailField memberId={member.id} email={form.email} onChanged={(email) => set('email', email)} />
+          <FieldRow>
+            <Field label="LinkedIn" optional>
+              <input type="text" inputMode="url" autoCapitalize="none" placeholder="linkedin.com/in/yourname" {...input('socialLinkedin')} className="form-input" />
+            </Field>
+            <Field label="Instagram" optional>
+              <input type="text" inputMode="url" autoCapitalize="none" placeholder="@yourhandle" {...input('socialInstagram')} className="form-input" />
+            </Field>
+          </FieldRow>
+        </FormSection>
+
+        <div className="ui-form-actions">
+          {saveError && <span className="ui-field-error" role="alert" style={{ marginRight: 'auto', alignSelf: 'center', marginTop: 0 }}>{saveError}</span>}
+          <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
+          <button type="submit" className="btn-primary" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <LuCheck aria-hidden="true" /> {saving ? 'Saving…' : 'Save changes'}
           </button>
         </div>
-
-        {/* noValidate: handleSave checks the required fields itself and shows
-            what's missing next to Save. The browser's own bubbles appear on a
-            field that may be scrolled far out of view, so a blocked save looked
-            like a Save button that did nothing. */}
-        <form onSubmit={handleSave} noValidate>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: '24px', marginBottom: '32px' }}>
-
-            <EditSection title={<>1. Identity &amp; Contact</>}>
-              <FormPair>
-                <FormField label="Full Name *"><input required type="text" {...input('name')} className="form-input" style={{ margin: 0 }} /></FormField>
-                <FormField label="Username *"><input required type="text" {...input('username')} className="form-input" style={{ margin: 0 }} /></FormField>
-              </FormPair>
-              <FormPair>
-                <SignInEmailField memberId={member.id} email={form.email} onChanged={(email) => set('email', email)} />
-                <FormField label="Telegram *"><input type="text" placeholder="@username" {...input('telegram')} className="form-input" style={{ margin: 0 }} /></FormField>
-              </FormPair>
-              <FormPair>
-                <FormField label="Phone Number" optional><input type="text" {...input('phone')} className="form-input" style={{ margin: 0 }} /></FormField>
-                <FormField label="Birth Date" optional><input type="date" {...input('birthDate')} className="form-input" style={{ margin: 0 }} /></FormField>
-              </FormPair>
-            </EditSection>
-
-            <EditSection title={<>2. Union Assignment &amp; Location</>}>
-              <FormPair>
-                <FormField label="Department *">
-                  <OptionSelect required value={form.department} options={departmentOptions} onChange={(v) => set('department', v)} emptyLabel="Choose a department" emptyDisabled />
-                </FormField>
-                <FormField label="Union Title / Role" optional>
-                  <input
-                    type="text"
-                    {...input('role')}
-                    className="form-input"
-                    style={{ margin: 0, ...(isAdmin ? {} : { background: 'var(--bg-secondary)', cursor: 'not-allowed' }) }}
-                    disabled={!isAdmin}
-                    title={isAdmin ? undefined : 'Only an admin can change your role'}
-                  />
-                  {!isAdmin && <Hint>Set by an administrator.</Hint>}
-                </FormField>
-              </FormPair>
-              <ManagerPicker member={member} value={form.reportsTo} onChange={(id) => set('reportsTo', id)} />
-              <FormPair>
-                <FormField label="City" optional>
-                  <OptionSelect value={form.city} options={cityOptions} onChange={(v) => set('city', v)} emptyLabel="Not set" />
-                </FormField>
-                <FormField label="Branch / Campus" optional>
-                  <OptionSelect value={form.branch} options={branchOptions} onChange={(v) => set('branch', v)} emptyLabel="Not set" />
-                </FormField>
-              </FormPair>
-            </EditSection>
-
-            <EditSection title={<>3. Academic &amp; Personal Background</>}>
-              <FormPair>
-                <FormField label="Current School / College" optional><input type="text" {...input('currentSchool')} className="form-input" style={{ margin: 0 }} /></FormField>
-                <FormField label="Dream University / Ambition" optional><input type="text" {...input('dreamUniversity')} className="form-input" style={{ margin: 0 }} /></FormField>
-              </FormPair>
-              <FormField label="Major / Faculty" optional><input type="text" {...input('major')} className="form-input" style={{ margin: 0 }} /></FormField>
-              <FormPair>
-                <FormField label="Interests" optional>
-                  <TagInput value={form.interests} onChange={(next) => set('interests', next)} placeholder="e.g. Coding, Football, Music" />
-                </FormField>
-                <FormField label={<>Skills &amp; Competencies</>} optional>
-                  <TagInput value={form.skills} onChange={(next) => set('skills', next)} placeholder="e.g. Leadership, Event Planning" />
-                </FormField>
-              </FormPair>
-            </EditSection>
-
-            <EditSection title={<>4. Profile Picture &amp; Social Links</>}>
-              <div style={{ padding: '20px', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', borderRadius: '12px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '14px' }}>
-                  Profile Picture *
-                </label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
-                  <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: 'var(--bg-tertiary)', border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0, fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                    {form.avatar ? <img src={form.avatar} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : 'No Photo'}
-                  </div>
-                  <div style={{ flex: 1, minWidth: '220px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div>
-                      <label style={{ background: '#9c1b2f', color: '#ffffff', padding: '10px 20px', borderRadius: '8px', fontSize: '0.88rem', fontWeight: 700, cursor: 'pointer', display: 'inline-block', transition: 'all 0.2s', boxShadow: '0 2px 8px rgba(156, 27, 47, 0.25)' }}>
-                        Upload Photo From Device
-                        <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
-                      </label>
-                    </div>
-                    {avatarError && <span style={{ fontSize: '0.78rem', color: '#9c1b2f', fontWeight: 600 }}>{avatarError}</span>}
-                  </div>
-                </div>
-              </div>
-              <FormPair>
-                <FormField label="LinkedIn (optional)">
-                  <input type="text" inputMode="url" autoCapitalize="none" placeholder="linkedin.com/in/yourname" {...input('socialLinkedin')} className="form-input" style={{ margin: 0 }} />
-                </FormField>
-                <FormField label="Instagram (optional)">
-                  <input type="text" inputMode="url" autoCapitalize="none" placeholder="@yourhandle" {...input('socialInstagram')} className="form-input" style={{ margin: 0 }} />
-                </FormField>
-              </FormPair>
-            </EditSection>
-
-          </div>
-
-          {saveError && (
-            <p style={{ color: '#ef4444', fontSize: '0.85rem', fontWeight: 600, textAlign: 'right', margin: '0 0 12px' }}>{saveError}</p>
-          )}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '14px', borderTop: '1px solid var(--border-subtle)', paddingTop: '24px' }}>
-            <button type="button" onClick={onClose} disabled={saving}
-              style={{ padding: '12px 24px', borderRadius: '12px', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer', fontSize: '0.95rem' }}>
-              Cancel
-            </button>
-            <button type="submit" disabled={saving}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 32px', borderRadius: '12px', background: '#9c1b2f', color: '#ffffff', border: 'none', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer', fontSize: '0.95rem', opacity: saving ? 0.75 : 1, boxShadow: '0 4px 16px rgba(156, 27, 47, 0.3)' }}>
-              <LuCheck size={18} /> {saving ? 'Saving…' : 'Save Profile Changes'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }
