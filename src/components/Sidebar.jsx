@@ -5,7 +5,7 @@ import {
   LuLayoutDashboard,
   LuUsers,
   LuKanban,
-  LuCalendarDays,
+  LuClock,
   LuMegaphone,
   LuChevronsLeft,
   LuUserCheck,
@@ -21,9 +21,9 @@ import { useData } from '../context/DataContext';
 const navItems = [
   { label: 'Overview', icon: <LuLayoutDashboard />, route: '/app' },
   { label: 'Team', icon: <LuUsers />, route: '/app/team' },
-  { label: 'Projects', icon: <LuKanban />, route: '/app/projects' },
-  // Events + Meetings + Calendar as one item (tabs inside — see ScheduleTabs).
-  { label: 'Schedule', icon: <LuCalendarDays />, route: '/app/events', also: ['/app/meetings', '/app/calendar'] },
+  // Projects + Events as one item (tabs inside — see ProjectsTabs).
+  { label: 'Projects', icon: <LuKanban />, route: '/app/projects', also: ['/app/events'] },
+  { label: 'Meetings', icon: <LuClock />, route: '/app/meetings' },
   { label: 'Announcements', icon: <LuMegaphone />, route: '/app/announcements' },
   { label: 'Applications', icon: <LuUserCheck />, route: '/app/applications', adminOnly: true },
   { label: 'Suggestions', icon: <LuMessageSquare />, route: '/app/suggestions' },
@@ -50,9 +50,9 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
   const unreadIn = (kind) => Object.keys(unreadChats).filter((k) => k.startsWith(`${kind}_`)).length;
 
   const badgeCounts = {
-    '/app/projects': awaitingApproval(projects) + unreadIn('projects'),
-    // Schedule: event + meeting proposals together.
-    '/app/events': awaitingApproval(events) + awaitingApproval(meetings) + unreadIn('events'),
+    // Projects: project + event proposals and chats together.
+    '/app/projects': awaitingApproval(projects) + awaitingApproval(events) + unreadIn('projects') + unreadIn('events'),
+    '/app/meetings': awaitingApproval(meetings),
     '/app/applications': applications.filter((app) => app.status === 'pending').length,
   };
 

@@ -1,13 +1,13 @@
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LuLayoutDashboard, LuKanban, LuCalendarDays, LuUsers, LuMenu } from 'react-icons/lu';
+import { LuLayoutDashboard, LuKanban, LuClock, LuUsers, LuMenu } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 
 // Phones only (CSS shows it under 768px): the four places members actually go,
 // one thumb-tap away, plus "More" for everything else (opens the drawer).
 const TABS = [
   { label: 'Home', icon: LuLayoutDashboard, to: '/app', exact: true },
-  { label: 'Projects', icon: LuKanban, to: '/app/projects', chat: 'projects' },
-  { label: 'Schedule', icon: LuCalendarDays, to: '/app/events', also: ['/app/meetings', '/app/calendar'], chat: 'events' },
+  { label: 'Projects', icon: LuKanban, to: '/app/projects', also: ['/app/events'], chat: ['projects', 'events'] },
+  { label: 'Meetings', icon: LuClock, to: '/app/meetings' },
   { label: 'Team', icon: LuUsers, to: '/app/team', also: ['/app/profile', '/app/departments'] },
 ];
 
@@ -17,7 +17,7 @@ export default function MobileTabBar({ onMore }) {
   const { unreadChats = {} } = useData();
   const isActive = (t) => (t.exact ? pathname === t.to || pathname === `${t.to}/`
     : [t.to, ...(t.also || [])].some((p) => pathname === p || pathname.startsWith(`${p}/`)));
-  const unread = (kind) => Object.keys(unreadChats).some((k) => k.startsWith(`${kind}_`));
+  const unread = (kinds) => Object.keys(unreadChats).some((k) => kinds.some((kind) => k.startsWith(`${kind}_`)));
 
   return (
     <nav className="mobile-tabbar" aria-label="Main">

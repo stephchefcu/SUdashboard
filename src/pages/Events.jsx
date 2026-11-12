@@ -47,7 +47,7 @@ export default function Events() {
     unreadChats = {},
   } = useData();
 
-  const [view, setView] = useState('calendar'); // 'calendar' | 'list'
+  const [view, setView] = useState('list'); // 'list' | 'calendar'
   // 'all' | 'mine' | 'archived'. Defaults to ALL: events are for everyone to
   // attend, and "mine" (events you organize / are assigned to) left a regular
   // member looking at an empty page with nothing to say "I'm going" to.
@@ -177,6 +177,20 @@ export default function Events() {
       linkedProjectTitle: p.title || '',
     }));
   };
+
+  // ?new=1&project=<id> (a project's "Add event") opens the new-event form
+  // already linked to that project. Waits until the project has loaded.
+  const newParam = searchParams.get('new');
+  const projectParam = searchParams.get('project');
+  useEffect(() => {
+    if (!newParam || !currentUser) return;
+    if (projectParam && !(projects || []).some((p) => p && p.id === projectParam)) return;
+    openAddEvent();
+    if (projectParam) handlePickProject(projectParam);
+    setSearchParams({}, { replace: true });
+    // openAddEvent / handlePickProject only set form state; run once per link.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newParam, projectParam, projects, currentUser]);
 
   // Build the final event object from the form + routing rules.
   const buildEvent = () => {
@@ -413,8 +427,8 @@ export default function Events() {
           </div>
 
           <div className="view-toggle" style={{ margin: 0 }}>
-            <button className={`view-toggle-btn ${view === 'calendar' ? 'active' : ''}`} onClick={() => setView('calendar')}>Calendar</button>
             <button className={`view-toggle-btn ${view === 'list' ? 'active' : ''}`} onClick={() => setView('list')}>List</button>
+            <button className={`view-toggle-btn ${view === 'calendar' ? 'active' : ''}`} onClick={() => setView('calendar')}>Calendar</button>
           </div>
         </div>
       </div>

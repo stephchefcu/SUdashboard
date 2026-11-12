@@ -21,7 +21,7 @@ import { monthlyHighlights } from '../../functions/highlights.mjs';
 import { receivedBy } from '../utils/kudos';
 
 export default function Dashboard() {
-  const { members = [], projects = [], events = [], announcements = [], departments = [], currentUser, applications = [], suggestions = [], meetings: meetingsList = [], subscribeMyTasks, joinProject, kudos = [], subscribeMyActions, setActionDone } = useData();
+  const { members = [], activeMembers = [], projects = [], events = [], announcements = [], departments = [], currentUser, applications = [], suggestions = [], meetings: meetingsList = [], subscribeMyTasks, joinProject, kudos = [], subscribeMyActions, setActionDone } = useData();
   const { notify } = useNotify();
   const navigate = useNavigate();
 
@@ -152,10 +152,13 @@ export default function Dashboard() {
   // 3. Dynamic Activity Log
   const recentActivities = useMemo(() => {
     const list = [];
-    const safeMembers = Array.isArray(members) ? members : [];
-    const safeProjects = Array.isArray(projects) ? projects : [];
-    const safeAnnouncements = Array.isArray(announcements) ? announcements : [];
-    const safeEvents = Array.isArray(events) ? events : [];
+    // Everyone sees this feed, so only what everyone may see: no former
+    // (archived) members, and no proposals still waiting for approval or denied.
+    const isLive = (x) => !['proposed', 'denied'].includes((x?.status || '').toLowerCase());
+    const safeMembers = activeMembers;
+    const safeProjects = (Array.isArray(projects) ? projects : []).filter(isLive);
+    const safeAnnouncements = (Array.isArray(announcements) ? announcements : []).filter(isLive);
+    const safeEvents = (Array.isArray(events) ? events : []).filter(isLive);
     
     // Member additions
     safeMembers.forEach((m) => {
@@ -210,7 +213,7 @@ export default function Dashboard() {
       .filter((item) => item.date && !isNaN(new Date(item.date).getTime()))
       .sort((a, b) => new Date(b.date) - new Date(a.date))
       .slice(0, 5);
-  }, [members, projects, announcements, events]);
+  }, [activeMembers, projects, announcements, events]);
 
   return (
     <div>

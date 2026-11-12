@@ -6,6 +6,7 @@ import { clickable, formatDate } from '../utils/helpers';
 import { canAccess } from '../utils/permissions';
 import ChatPanel from '../components/ChatPanel';
 import ProjectResources from '../components/ProjectResources';
+import ProjectEvents from '../components/ProjectEvents';
 import ThankButton from '../components/ThankButton';
 import { taskItemId } from '../utils/kudos';
 import { templateFromProject } from '../utils/templates';
@@ -21,6 +22,7 @@ import {
   LuMessageCircle,
   LuKanban,
   LuLink,
+  LuCalendarDays,
 } from 'react-icons/lu';
 
 const taskColumns = [
@@ -49,9 +51,10 @@ export default function ProjectDetail() {
   const { projectId } = useParams();
   const navigate = useNavigate();
   const { projects = [], members = [], activeMembers = [], currentUser, saveProject, subscribeTasks, saveTask, deleteTask, leaveProject, unreadChats = {}, saveTemplate } = useData();
-  // Tasks | Chat. In the URL (?tab=chat) so Telegram's "Open chat" lands on it.
+  // Tasks | Events | Chat | Resources. In the URL (?tab=chat) so Telegram's
+  // "Open chat" lands on it.
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = ['chat', 'resources'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'tasks';
+  const tab = ['events', 'chat', 'resources'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'tasks';
   const setTab = (t) => setSearchParams(t === 'tasks' ? {} : { tab: t }, { replace: true });
   const { confirm, notify } = useNotify();
 
@@ -422,10 +425,13 @@ export default function ProjectDetail() {
         </div>
       </div>
 
-      {/* Tasks | Chat */}
+      {/* Tasks | Events | Chat | Resources */}
       <div className="view-toggle" role="tablist" style={{ display: 'inline-flex', marginBottom: '20px' }}>
         <button role="tab" aria-selected={tab === 'tasks'} className={`view-toggle-btn ${tab === 'tasks' ? 'active' : ''}`} onClick={() => setTab('tasks')}>
           <LuKanban size={14} /> Tasks
+        </button>
+        <button role="tab" aria-selected={tab === 'events'} className={`view-toggle-btn ${tab === 'events' ? 'active' : ''}`} onClick={() => setTab('events')}>
+          <LuCalendarDays size={14} /> Events
         </button>
         <button role="tab" aria-selected={tab === 'chat'} className={`view-toggle-btn ${tab === 'chat' ? 'active' : ''}`} onClick={() => setTab('chat')}>
           <LuMessageCircle size={14} /> Chat
@@ -438,7 +444,9 @@ export default function ProjectDetail() {
         </button>
       </div>
 
-      {tab === 'chat' ? (
+      {tab === 'events' ? (
+        <ProjectEvents project={project} />
+      ) : tab === 'chat' ? (
         <ChatPanel kind="projects" item={project} height={460} />
       ) : tab === 'resources' ? (
         <ProjectResources project={project} canEdit={canEdit} />

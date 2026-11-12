@@ -8,7 +8,7 @@ import useUsageTracking from '../hooks/useUsageTracking';
 import GlobalSearch from '../components/GlobalSearch';
 import WelcomeOverlay, { takeWelcomeSlot } from '../components/WelcomeOverlay';
 import { useData } from '../context/DataContext';
-import ScheduleTabs from '../components/ScheduleTabs';
+import ProjectsTabs from '../components/ProjectsTabs';
 import OrphanAlert from '../components/OrphanAlert';
 
 // Lazy-load route pages so they are code-split out of the initial bundle.
@@ -21,7 +21,6 @@ const Applications = lazy(() => import('./Applications'));
 const Suggestions = lazy(() => import('./Suggestions'));
 const MemberProfile = lazy(() => import('./MemberProfile'));
 const Meetings = lazy(() => import('./Meetings'));
-const CalendarView = lazy(() => import('./CalendarView'));
 const Department = lazy(() => import('./Department'));
 const TermHandover = lazy(() => import('./TermHandover'));
 const ProjectDetail = lazy(() => import('./ProjectDetail'));
@@ -485,13 +484,14 @@ export default function AdminPortal() {
             <Route path="team/:memberId" element={<MemberProfile />} />
             <Route path="departments/:name" element={<Department />} />
             <Route path="members/*" element={<Navigate to="/app/team" replace />} />
-            <Route path="projects" element={<Projects />} />
+            {/* Projects and Events: one menu item with tabs; each keeps its own URL. */}
+            <Route path="projects" element={<ProjectsTabs><Projects /></ProjectsTabs>} />
             <Route path="projects/:projectId" element={<ProjectDetail />} />
-            {/* One "Schedule" section with tabs; each keeps its own URL. */}
+            <Route path="events" element={<ProjectsTabs><Events /></ProjectsTabs>} />
+            <Route path="meetings" element={<Meetings />} />
+            {/* Old Schedule / shared Calendar links (bookmarks, old bot messages). */}
             <Route path="schedule" element={<Navigate to="/app/events" replace />} />
-            <Route path="events" element={<ScheduleTabs><Events /></ScheduleTabs>} />
-            <Route path="meetings" element={<ScheduleTabs><Meetings /></ScheduleTabs>} />
-            <Route path="calendar" element={<ScheduleTabs><CalendarView /></ScheduleTabs>} />
+            <Route path="calendar" element={<Navigate to="/app/meetings" replace />} />
             <Route path="announcements" element={<Announcements />} />
             <Route path="applications" element={currentUser?.isAdmin ? <Applications /> : <Navigate to="" replace />} />
             <Route path="suggestions" element={<Suggestions />} />
