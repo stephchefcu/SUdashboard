@@ -130,13 +130,10 @@ export default function MemberProfile() {
   const canEdit = isMyProfile || currentUser?.isAdmin;
 
   // Dynamically extract unique departments, cities, and branches from existing info in DB (members, departments, settings)
-  const availableDepartments = useMemo(() => {
-    const fromSettings = settings?.registration?.departments || settings?.departments || [];
-    const fromDepts = departments.map(d => d && (d.name || d.title)).filter(Boolean);
-    const fromMembers = members.map(m => m && m.department).filter(Boolean);
-    const combined = Array.from(new Set([...fromSettings, ...fromDepts, ...fromMembers])).filter(Boolean);
-    return combined.length > 0 ? combined : ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General'];
-  }, [settings, departments, members]);
+  const availableDepartments = useMemo(() => settingsOptions(settings, 'departments', [
+    ...departments.map((d) => d && (d.name || d.title)),
+    ...members.map((m) => m && m.department),
+  ]), [settings, departments, members]);
 
   const availableCities = useMemo(() => settingsOptions(settings, 'cities', members.map((m) => m && m.city)), [settings, members]);
   const availableBranches = useMemo(() => settingsOptions(settings, 'branches', members.map((m) => m && m.branch)), [settings, members]);
@@ -212,7 +209,8 @@ export default function MemberProfile() {
       telegram: dbMember.telegram || '',
       phone: dbMember.phone || '',
       birthDate: dbMember.birthDate || '',
-      department: dbMember.department || availableDepartments[0] || 'General',
+      // Required: a member without one is asked to choose, not given the first in the list.
+      department: dbMember.department || '',
       role: dbMember.role || '',
       reportsTo: dbMember.reportsTo || null,
       // Optional fields: an unset one stays unset ("Not set"), never a guess.
@@ -1007,6 +1005,7 @@ export default function MemberProfile() {
                         className="form-select"
                         style={{ margin: 0, width: '100%' }}
                       >
+                        <option value="" disabled>Choose a department</option>
                         {Array.from(new Set([editForm.department, ...availableDepartments].filter(Boolean))).map((d) => (
                           <option key={d} value={d}>{d}</option>
                         ))}

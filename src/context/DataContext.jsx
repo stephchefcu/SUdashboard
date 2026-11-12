@@ -234,7 +234,7 @@ export function DataProvider({ children }) {
       username: generatedUsername,
       role: data.role || 'Member',
       reportsTo: data.reportsTo || null,
-      department: data.department || 'General',
+      department: data.department || '',
       // Optional: left empty when not chosen, never a made-up default.
       branch: data.branch || '',
       city: data.city || '',

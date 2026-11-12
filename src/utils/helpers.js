@@ -89,7 +89,8 @@ export const getMissingFields = (values = {}, fields = []) => {
 };
 
 /**
- * Choices for a Settings-driven dropdown (`kind` = 'cities' | 'branches'): the
+ * Choices for a Settings-driven dropdown (`kind` = 'cities' | 'branches' |
+ * 'departments'): the
  * admin's list (Settings → settings/registration, or a legacy top-level list)
  * plus any `extra` values already in use, de-duplicated. Never a built-in list —
  * an empty Settings list means no choices, not made-up ones.

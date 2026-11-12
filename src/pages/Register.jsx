@@ -26,12 +26,10 @@ export default function Register() {
 
   // Dropdown options come from the public settings/departments collections
   // (the members collection is not readable while logged out).
-  const availableDepartments = useMemo(() => {
-    const fromSettings = settings.registration?.departments || settings.departments || [];
-    const fromDepts = departments.map(d => d && (d.name || d.title)).filter(Boolean);
-    const combined = Array.from(new Set([...fromSettings, ...fromDepts])).filter(Boolean);
-    return combined.length > 0 ? combined : ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General'];
-  }, [settings, departments]);
+  const availableDepartments = useMemo(
+    () => settingsOptions(settings, 'departments', departments.map((d) => d && (d.name || d.title))),
+    [settings, departments]
+  );
 
   const availableCities = useMemo(() => settingsOptions(settings, 'cities'), [settings]);
   const availableBranches = useMemo(() => settingsOptions(settings, 'branches'), [settings]);
@@ -171,7 +169,7 @@ export default function Register() {
         username: form.username.trim(),
         name: form.name.trim(),
         telegram: form.telegram.trim(),
-        department: form.department || availableDepartments[0] || 'General',
+        department: form.department, // required — validate() refuses an empty one
         role: form.role.trim() || 'Member',
         reportsTo: form.reportsTo || null,
         phone: form.phone.trim(),
