@@ -4,6 +4,8 @@ import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { groupMeetingsByDay, clickable, settingsOptions } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
+import { toneOf, toneStyle } from '../utils/tones';
+import { Avatar, Badge } from '../components/ui';
 import Modal from '../components/Modal';
 import {
   LuPlus,
@@ -309,23 +311,11 @@ export default function Meetings() {
             const isOrganizer = m.organizer === currentUser?.id || m.proposedBy === currentUser?.id || currentUser?.isAdmin;
             const canApproveDeny = canApproveProposal(m, currentUser);
             return (
-              <div key={m.id} className="glass-panel" style={{ padding: '20px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderTop: `4px solid ${m.status === 'completed' ? '#10b981' : m.status === 'cancelled' ? '#ef4444' : m.status === 'proposed' ? '#f59e0b' : 'var(--accent-start)'}`, boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)' }}>
+              <div key={m.id} className="glass-panel" style={{ padding: '20px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderTop: `4px solid ${toneStyle(toneOf(m.status || 'upcoming')).color}`, boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)' }}>
                 <div onClick={() => setDetailMeeting(m)} style={{ cursor: 'pointer' }} title="View meeting details">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '4px 10px', borderRadius: '12px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', letterSpacing: '0.5px' }}>
-                      {m.section}
-                    </span>
-                    <span style={{ 
-                      fontSize: '0.75rem', 
-                      fontWeight: 700, 
-                      padding: '4px 10px', 
-                      borderRadius: '12px', 
-                      background: m.status === 'completed' ? 'rgba(16, 185, 129, 0.15)' : m.status === 'cancelled' ? 'rgba(239, 68, 68, 0.15)' : m.status === 'proposed' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(59, 130, 246, 0.15)',
-                      color: m.status === 'completed' ? '#10b981' : m.status === 'cancelled' ? '#ef4444' : m.status === 'proposed' ? '#f59e0b' : '#3b82f6',
-                      textTransform: 'capitalize'
-                    }}>
-                      {m.status}
-                    </span>
+                    {m.section ? <Badge>{m.section}</Badge> : <span />}
+                    <Badge status={m.status || 'upcoming'} />
                   </div>
 
                   <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 12px' }}>{m.title}</h3>
@@ -367,7 +357,8 @@ export default function Meetings() {
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                       {(m.attendees || []).map((id) => (
-                        <span key={id} style={{ fontSize: '0.75rem', padding: '4px 8px', borderRadius: '6px', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
+                        <span key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', padding: '3px 9px 3px 3px', borderRadius: '999px', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
+                          <Avatar member={members.find((x) => x && x.id === id) || { name: getMemberName(id) }} size={20} />
                           {getMemberName(id)}
                         </span>
                       ))}
@@ -377,19 +368,19 @@ export default function Meetings() {
 
                 {/* Actions */}
                 {m.status === 'proposed' && canApproveDeny && (
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)', marginBottom: '8px', background: 'rgba(245, 158, 11, 0.08)', padding: '12px', borderRadius: '8px' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#d97706', marginRight: 'auto', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      ⏳ Needs Approval
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)', marginBottom: '8px', background: 'var(--warning-bg)', padding: '12px', borderRadius: '8px' }}>
+                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--warning)', marginRight: 'auto', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      Needs approval
                     </span>
                     <button
                       onClick={() => saveMeeting({ ...m, status: 'upcoming' })}
-                      style={{ padding: '6px 14px', borderRadius: '6px', background: '#10b981', color: '#fff', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                      style={{ padding: '6px 14px', borderRadius: '6px', background: 'var(--success-solid)', color: '#fff', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                     >
                       <LuCircleCheck /> Approve
                     </button>
                     <button
                       onClick={() => saveMeeting({ ...m, status: 'cancelled' })}
-                      style={{ padding: '6px 14px', borderRadius: '6px', background: '#ef4444', color: '#fff', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                      style={{ padding: '6px 14px', borderRadius: '6px', background: 'var(--danger-solid)', color: '#fff', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                     >
                       <LuCircleX /> Deny
                     </button>
@@ -401,7 +392,7 @@ export default function Meetings() {
                       <button
                         onClick={() => saveMeeting({ ...m, status: 'completed' })}
                         title="Mark this meeting completed"
-                        style={{ padding: '6px 12px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                        style={{ padding: '6px 12px', borderRadius: '6px', background: 'var(--success-bg)', color: 'var(--success)', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                       >
                         <LuCircleCheck /> Complete
                       </button>
@@ -416,7 +407,7 @@ export default function Meetings() {
                     <button
                       onClick={() => handleDelete(m)}
                       title="Delete Meeting"
-                      style={{ padding: '6px 10px', borderRadius: '6px', background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                      style={{ padding: '6px 10px', borderRadius: '6px', background: 'var(--danger-bg)', color: 'var(--danger)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
                     >
                       <LuTrash2 />
                     </button>
@@ -575,12 +566,12 @@ export default function Meetings() {
                     style={{ flex: 1, minWidth: '200px', margin: 0 }}
                   />
                   {currentUser?.department && (
-                    <button type="button" onClick={addMyDepartmentAttendees} style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'rgba(156,27,47,0.06)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }} title={`Add everyone in ${currentUser.department}`}>
+                    <button type="button" onClick={addMyDepartmentAttendees} style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'var(--accent-soft)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }} title={`Add everyone in ${currentUser.department}`}>
                       + My Department
                     </button>
                   )}
                   {currentUser?.isAdmin && (
-                    <button type="button" onClick={addAllAttendees} style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'rgba(156,27,47,0.06)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }} title="Add every member">
+                    <button type="button" onClick={addAllAttendees} style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'var(--accent-soft)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }} title="Add every member">
                       + All Members
                     </button>
                   )}

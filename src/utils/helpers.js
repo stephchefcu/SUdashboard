@@ -214,12 +214,14 @@ export const buildApprovedMemberData = (app = {}, form = {}) => {
   return member;
 };
 
+// Categorical colours (which kind of event), not status — so not the semantic
+// tones. theme-allow on each line for the colour lint.
 export const categoryColors = {
-  Social: '#3b82f6',    // Vibrant Blue
-  Academic: '#8b5cf6',  // Purple
-  Sports: '#10b981',    // Emerald Green
-  Welfare: '#f59e0b',   // Amber / Orange
-  General: '#6366f1',   // Indigo
+  Social: '#3b82f6',    // Vibrant Blue // theme-allow
+  Academic: '#8b5cf6',  // Purple // theme-allow
+  Sports: '#10b981',    // Emerald Green // theme-allow
+  Welfare: '#f59e0b',   // Amber / Orange // theme-allow
+  General: '#6366f1',   // Indigo // theme-allow
 };
 
 // The photo is shrunk to a few hundred pixels before it's stored, so the size

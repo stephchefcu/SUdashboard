@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getInitials } from '../utils/helpers';
+import { LuCake, LuPartyPopper } from 'react-icons/lu';
+import { Avatar, Badge } from './ui';
 import { birthdaysInMonth, missingBirthdays, birthdayOn } from '../utils/birthdays';
 import { joinedInMonth, yearsLabel } from '../utils/anniversaries';
 
@@ -23,12 +24,12 @@ export default function BirthdaysByMonth({ members = [] }) {
   const short = MONTHS[month - 1].slice(0, 3);
 
   return (
-    <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '18px', margin: '16px 0' }}>
+    <div className="ui-card" style={{ margin: '16px 0' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
           <div className="view-toggle" style={{ display: 'inline-flex' }}>
-            <button type="button" className={`view-toggle-btn ${mode === 'birthdays' ? 'active' : ''}`} onClick={() => setMode('birthdays')}>🎂 Birthdays</button>
-            <button type="button" className={`view-toggle-btn ${mode === 'joined' ? 'active' : ''}`} onClick={() => setMode('joined')}>🎉 Joined SU</button>
+            <button type="button" className={`view-toggle-btn ${mode === 'birthdays' ? 'active' : ''}`} onClick={() => setMode('birthdays')}><LuCake aria-hidden="true" /> Birthdays</button>
+            <button type="button" className={`view-toggle-btn ${mode === 'joined' ? 'active' : ''}`} onClick={() => setMode('joined')}><LuPartyPopper aria-hidden="true" /> Joined SU</button>
           </div>
           <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
             {mode === 'birthdays' ? 'Birthdays' : 'Joined'} in {MONTHS[month - 1]} <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>({mode === 'birthdays' ? list.length : joined.length})</span>
@@ -40,47 +41,29 @@ export default function BirthdaysByMonth({ members = [] }) {
       </div>
 
       {mode === 'joined' ? (
-        joined.length === 0 ? (
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', padding: '6px 0' }}>Nobody joined in {MONTHS[month - 1]}.</div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {joined.map(({ member, day, year, years }) => (
-              <Link key={member.id} to={`/app/team/${member.id}`} className="hover-card-bg"
-                style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '8px 6px', borderTop: '1px solid var(--border-subtle)', textDecoration: 'none', borderRadius: '6px' }}>
-                <span style={{ width: '80px', fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)', flexShrink: 0 }}>{day} {short} {year}</span>
-                <span style={{ minWidth: 0, flex: 1 }}>
-                  <span style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{member.name}</span>
-                  <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{member.department || 'No department'}</span>
-                </span>
-                <span style={{ fontSize: '0.78rem', fontWeight: 650, color: years > 0 ? 'var(--accent-start)' : 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                  {years > 0 ? `🎉 ${yearsLabel(years)}` : 'New this year'}
-                </span>
-              </Link>
-            ))}
-          </div>
-        )
-      ) : list.length === 0 ? (
-        <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', padding: '6px 0' }}>No birthdays in {MONTHS[month - 1]}.</div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          {list.map(({ member, day }) => {
-            const today = birthdayOn(member, Date.now()) && month === thisMonth();
-            return (
-              <Link key={member.id} to={`/app/team/${member.id}`} className="hover-card-bg"
-                style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '8px 6px', borderTop: '1px solid var(--border-subtle)', textDecoration: 'none', borderRadius: '6px' }}>
-                <span style={{ width: '54px', fontSize: '0.86rem', fontWeight: 700, color: today ? 'var(--accent-start)' : 'var(--text-primary)', flexShrink: 0 }}>{day} {short}</span>
-                <span style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontSize: '0.72rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
-                  {member.avatar ? <img src={member.avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : getInitials(member.name || '?')}
-                </span>
-                <span style={{ minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{member.name}{today ? ' 🎉 today' : ''}</span>
-                  <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{member.department || 'No department'}</span>
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      )}
+        joined.length === 0 ? <div className="ui-empty">Nobody joined in {MONTHS[month - 1]}.</div> : joined.map(({ member, day, year, years }) => (
+          <Link key={member.id} to={`/app/team/${member.id}`} className="ui-row hover-card-bg" style={{ textDecoration: 'none' }}>
+            <Avatar member={member} size={36} />
+            <span className="ui-row-main">
+              <span className="ui-row-title">{member.name}</span>
+              <span className="ui-row-sub">{member.department || 'No department'} · joined {day} {short} {year}</span>
+            </span>
+            {years > 0 ? <Badge tone="accent">{yearsLabel(years)}</Badge> : <Badge>New this year</Badge>}
+          </Link>
+        ))
+      ) : list.length === 0 ? <div className="ui-empty">No birthdays in {MONTHS[month - 1]}.</div> : list.map(({ member, day }) => {
+        const today = birthdayOn(member, Date.now()) && month === thisMonth();
+        return (
+          <Link key={member.id} to={`/app/team/${member.id}`} className="ui-row hover-card-bg" style={{ textDecoration: 'none' }}>
+            <Avatar member={member} size={36} />
+            <span className="ui-row-main">
+              <span className="ui-row-title">{member.name}</span>
+              <span className="ui-row-sub">{member.department || 'No department'}</span>
+            </span>
+            {today ? <Badge tone="accent">🎉 Today</Badge> : <Badge>{day} {short}</Badge>}
+          </Link>
+        );
+      })}
       {mode === 'birthdays' && missing > 0 && (
         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '10px' }}>
           {missing} member{missing === 1 ? " hasn't" : "s haven't"} added a birthday to their profile, so they can't appear here.

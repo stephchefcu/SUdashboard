@@ -372,7 +372,7 @@ export default function Projects() {
       >
         <div className="modal-body">
           {isProposer && !editingItem && (
-            <div style={{ background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#92400e', padding: '10px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, marginBottom: '14px' }}>
+            <div style={{ background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', color: 'var(--warning)', padding: '10px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, marginBottom: '14px' }}>
               This will be sent to your manager{currentUser?.reportsTo ? '' : ' / an admin'} for approval before it becomes an active project.
             </div>
           )}
@@ -444,7 +444,7 @@ export default function Projects() {
                 <button
                   type="button"
                   onClick={assignMyDepartment}
-                  style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'rgba(156,27,47,0.06)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                  style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'var(--accent-soft)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
                   title={`Assign everyone in ${currentUser.department}`}
                 >
                   + My Department

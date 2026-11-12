@@ -328,6 +328,29 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
 - **Edit lockfiles with npm 11** (`npx npm@11 …`). Older npm (10.x) silently strips the
   `libc` fields from the root lockfile's native optional packages.
 
+## Design system — building blocks, tones, icons
+
+- **Building blocks** live in `src/components/ui.jsx` (`Card`, `SectionTitle`, `StatTile`,
+  `Avatar`, `Badge`, `Collapsible`) with their styles in `index.css` under "UI BUILDING
+  BLOCKS" (`.ui-card`, `.ui-row`, `.ui-stat`, …). New screens use these instead of
+  hand-rolled inline cards; the older card classes (`.widget`, `.glass-panel`, `.project-card`,
+  …) share the same `--radius-card`. Not every older page has been moved over yet.
+- **One "primary" card per page** (`<Card variant="primary">` — the dashboard's *Needs you*);
+  supporting content is `variant="quiet"`, and background reading goes in a `Collapsible`
+  (open/closed is remembered in `localStorage` — a UI preference, not PII).
+- **Status colours are the semantic tones only**: `--success`, `--warning`, `--danger`,
+  `--info`, `--neutral` (+ `-bg`, `-border`, `-solid` — the solid ones take white text in
+  both themes). `src/utils/tones.js` maps every status / priority to a tone; use
+  `<Badge status=…>` or `toneStyle()`. `npm run lint` fails on raw status hexes in inline
+  styles (`scripts/check-theme-colors.mjs`); categorical colours (event categories,
+  calendar types) are data and carry a `theme-allow` comment.
+- **Line icons (`react-icons/lu`) for the interface; emoji only for celebrations and
+  thanks** (🎂 🎉 🙏 in content and toasts). People in lists get an `<Avatar>`.
+- **Phones**: check new pages at 390px — nothing may scroll sideways. A wide row either
+  wraps or scrolls inside itself (`.view-toggle`, `.task-board`). Avoid inline
+  `gridTemplateColumns: '1fr 1fr …'` for things that must stay in columns on phones: the
+  mobile stylesheet collapses that exact pattern to one column (use `repeat(n, minmax(0, 1fr))`).
+
 ## Gotchas
 
 - **Every app page starts with `<PageHeader title subtitle actions />`**

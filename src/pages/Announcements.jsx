@@ -6,6 +6,7 @@ import { useData } from '../context/DataContext';
 import { needsApproval } from '../utils/permissions';
 import { generateId, isArchivedMember } from '../utils/helpers';
 import PageHeader from '../components/PageHeader';
+import { Badge } from '../components/ui';
 
 // Admin-only "seen by X / Y" badge for an announcement. Subscribes to the
 // announcement's `reads` subcollection.
@@ -212,30 +213,9 @@ export default function Announcements() {
               <div className="announcement-title">
                 {a.pinned && <LuPin style={{ fontSize: '0.85rem', color: 'var(--accent-start)' }} />}
                 {a.title}
-                {a.priority === 'urgent' && (
-                  <span
-                    style={{
-                      fontSize: '0.6rem',
-                      padding: '1px 6px',
-                      borderRadius: 'var(--radius-full)',
-                      background: 'rgba(239,68,68,0.15)',
-                      color: 'var(--color-urgent)',
-                      fontWeight: 600,
-                    }}
-                  >
-                    Urgent
-                  </span>
-                )}
-                {a.status === 'proposed' && (
-                  <span style={{ fontSize: '0.6rem', padding: '1px 6px', borderRadius: 'var(--radius-full)', background: 'rgba(245,158,11,0.16)', color: 'var(--color-medium)', fontWeight: 600 }}>
-                    Pending approval
-                  </span>
-                )}
-                {a.status === 'denied' && (
-                  <span style={{ fontSize: '0.6rem', padding: '1px 6px', borderRadius: 'var(--radius-full)', background: 'rgba(148,163,184,0.18)', color: 'var(--text-muted)', fontWeight: 600 }}>
-                    Not approved
-                  </span>
-                )}
+                {a.priority === 'urgent' && <Badge tone="danger">Urgent</Badge>}
+                {a.status === 'proposed' && <Badge tone="warning">Pending approval</Badge>}
+                {a.status === 'denied' && <Badge>Not approved</Badge>}
               </div>
               <span className="announcement-date" style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <span>{formatDate(a.date)} · By {getAuthorName(a.author)}</span>

@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { LuSearch, LuPlus, LuTriangleAlert, LuPencil, LuTrash2, LuArchive } from 'react-icons/lu';
+import { LuSearch, LuPlus, LuTriangleAlert, LuPencil, LuTrash2, LuArchive, LuCake } from 'react-icons/lu';
 import TeamCard from '../components/TeamCard';
 import OrgChart from '../components/OrgChart';
 import Modal from '../components/Modal';
@@ -429,7 +429,7 @@ export default function Team() {
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
-          <div style={{ display: 'flex', gap: 'var(--space-md)', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 'var(--space-md)', alignItems: 'center', flexWrap: 'wrap', minWidth: 0, maxWidth: '100%' }}>
             <div className="view-toggle">
               <button
                 className={`view-toggle-btn ${view === 'grid' ? 'active' : ''}`}
@@ -456,7 +456,7 @@ export default function Team() {
                 onClick={() => setView('birthdays')}
                 title="Birthdays by month"
               >
-                🎂 Birthdays
+                <LuCake aria-hidden="true" /> Birthdays
               </button>
               <button
                 className={`view-toggle-btn ${view === 'archive' ? 'active' : ''}`}
@@ -646,7 +646,7 @@ export default function Team() {
               </div>
             ))}
             {departments.length === 0 && (
-              <p style={{ fontSize: '0.8rem', color: '#94a3b8', textAlign: 'center', padding: '12px' }}>No departments found.</p>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', padding: '12px' }}>No departments found.</p>
             )}
           </div>
         </div>

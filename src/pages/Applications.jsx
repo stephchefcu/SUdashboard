@@ -399,7 +399,7 @@ export default function Applications() {
                       width: '32px',
                       height: '32px',
                       borderRadius: '50%',
-                      background: 'rgba(156, 27, 47, 0.1)',
+                      background: 'var(--accent-soft)',
                       color: 'var(--accent-start)',
                       display: 'flex',
                       alignItems: 'center',
@@ -538,7 +538,7 @@ export default function Applications() {
               ) : (
                 <div style={{
                   width: '48px', height: '48px', borderRadius: '12px',
-                  background: 'rgba(156, 27, 47, 0.1)', color: 'var(--accent-start)',
+                  background: 'var(--accent-soft)', color: 'var(--accent-start)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontWeight: 700, fontSize: '1.2rem', flexShrink: 0
                 }}>
@@ -670,9 +670,9 @@ export default function Applications() {
         title="Approve Member Credentials"
       >
         <div className="modal-body" style={{ maxWidth: '500px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', background: 'rgba(16, 185, 129, 0.06)', padding: '10px 14px', borderRadius: '6px', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', background: 'var(--success-bg)', padding: '10px 14px', borderRadius: '6px', border: '1px solid var(--success-border)' }}>
             <LuUserCheck style={{ color: 'var(--color-done)' }} />
-            <span style={{ fontSize: '0.8rem', color: '#065f46', fontWeight: 500 }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--success)', fontWeight: 500 }}>
               Convert registration request into a Student Union Team staff member profile.
             </span>
           </div>
@@ -691,9 +691,9 @@ export default function Applications() {
           </div>
 
           {String(approvalForm.role || '').trim().toLowerCase() === 'admin' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', background: 'rgba(239, 68, 68, 0.08)', padding: '10px 14px', borderRadius: '6px', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
-              <LuTriangleAlert style={{ color: '#dc2626', flexShrink: 0 }} />
-              <span style={{ fontSize: '0.8rem', color: '#b91c1c', fontWeight: 600 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', background: 'var(--danger-bg)', padding: '10px 14px', borderRadius: '6px', border: '1px solid var(--danger-border)' }}>
+              <LuTriangleAlert style={{ color: 'var(--danger)', flexShrink: 0 }} />
+              <span style={{ fontSize: '0.8rem', color: 'var(--danger)', fontWeight: 600 }}>
                 Role “Admin” grants full administrator access. Only set this for trusted executives.
               </span>
             </div>

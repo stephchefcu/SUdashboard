@@ -98,7 +98,7 @@ export default function MemberActivityPanel() {
 
   const t = data?.totals;
   return (
-    <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '14px', padding: '20px' }}>
+    <div className="ui-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
         <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <LuActivity style={{ color: 'var(--accent-start)' }} /> Member activity
@@ -118,7 +118,7 @@ export default function MemberActivityPanel() {
             <Stat label="Members" value={t.members} />
             <Stat label="Active this week" value={t.active7} sub={t.members ? `${Math.round((t.active7 / t.members) * 100)}%` : ''} />
             <Stat label="Active this month" value={t.active30} sub={t.members ? `${Math.round((t.active30 / t.members) * 100)}%` : ''} />
-            <Stat label="Never came back" value={t.neverReturned} sub="after signing up" tone={t.neverReturned ? '#b45309' : undefined} />
+            <Stat label="Never came back" value={t.neverReturned} sub="after signing up" tone={t.neverReturned ? 'var(--warning)' : undefined} />
             <Stat label="Telegram linked" value={`${t.telegramLinked}/${t.members}`} sub="reachable by the bot" />
           </div>
 
@@ -139,7 +139,7 @@ export default function MemberActivityPanel() {
                     <Link to={`/app/team/${r.uid}`} style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)', textDecoration: 'none' }}>{r.name}</Link>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                       {r.department} · last active {ago(r.daysSinceActive)}
-                      {r.neverReturned && <span style={{ color: '#b45309', fontWeight: 600 }}> · never came back after signing up</span>}
+                      {r.neverReturned && <span style={{ color: 'var(--warning)', fontWeight: 600 }}> · never came back after signing up</span>}
                     </div>
                   </div>
                   <span style={{ fontSize: '0.75rem', fontWeight: 600, color: r.telegram ? 'var(--text-secondary)' : 'var(--text-muted)' }}>

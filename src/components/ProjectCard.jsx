@@ -1,12 +1,6 @@
-import { LuCalendarDays, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX, LuLock, LuUserPlus } from 'react-icons/lu';
+import { LuCalendarDays, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX, LuLock, LuUserPlus, LuMessageCircle } from 'react-icons/lu';
 import { getInitials, formatDate } from '../utils/helpers';
-
-const priorityColors = {
-  urgent: '#9c1b2f',
-  high: '#b81d33',
-  medium: '#ef4444',
-  low: '#94a3b8',
-};
+import { priorityTone, toneStyle } from '../utils/tones';
 
 const MAX_AVATARS = 3;
 
@@ -20,8 +14,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
   const visibleMembers = assignedMembers.slice(0, MAX_AVATARS);
   const overflow = assignedMembers.length - MAX_AVATARS;
 
-  const priorityColor =
-    priorityColors[project.priority?.toLowerCase()] || '#6366f1';
+  const priority = toneStyle(priorityTone(project.priority || 'medium'));
 
 
 
@@ -85,23 +78,23 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
         <h3>{project?.title || 'Untitled'}</h3>
         <span
           className="project-card-priority"
-          style={{ background: priorityColor }}
+          style={{ background: priority.bg, color: priority.color }}
         >
           {project?.priority || 'medium'}
         </span>
       </div>
 
-      {unreadChat && <span className="chat-new-chip">💬 New messages</span>}
+      {unreadChat && <span className="chat-new-chip"><LuMessageCircle aria-hidden="true" /> New messages</span>}
 
       {(isProposed || isDenied) && (
         <div style={{
           display: 'inline-flex', alignItems: 'center', gap: '6px',
           fontSize: '0.72rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px',
           margin: '4px 0 8px',
-          background: isProposed ? 'rgba(245, 158, 11, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-          color: isProposed ? '#b45309' : '#b91c1c',
+          background: isProposed ? 'var(--warning-bg)' : 'var(--danger-bg)',
+          color: isProposed ? 'var(--warning)' : 'var(--danger)',
         }}>
-          {isProposed ? '⏳ Proposed — Awaiting Approval' : '✕ Proposal Denied'}
+          {isProposed ? 'Proposed — awaiting approval' : 'Proposal denied'}
         </div>
       )}
 
@@ -116,7 +109,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
           className="project-card-progress-bar"
           style={{
             width: `${Math.min(100, Math.max(0, project.progress ?? 0))}%`,
-            background: priorityColor,
+            background: 'var(--accent-start)',
           }}
         />
       </div>
@@ -127,7 +120,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
           onClick={(e) => e.stopPropagation()} 
           style={{ 
             display: 'grid', 
-            gridTemplateColumns: '1fr 1fr 1fr', 
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', 
             gap: '6px', 
             margin: '14px 0 10px',
             background: 'var(--bg-secondary)', 
@@ -139,7 +132,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
           {['todo', 'in-progress', 'done'].map((st) => {
             const isCurrent = (project?.status || 'todo').toLowerCase() === st;
             const labels = { 'todo': 'To Do', 'in-progress': 'In Progress', 'done': 'Done' };
-            const activeColors = { 'todo': '#64748b', 'in-progress': '#3b82f6', 'done': '#10b981' };
+            const activeColors = { 'todo': 'var(--neutral-solid)', 'in-progress': 'var(--info-solid)', 'done': 'var(--success-solid)' };
             return (
               <button
                 key={st}
@@ -176,7 +169,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
           {onApprove && (
             <button
               onClick={(e) => { e.stopPropagation(); onApprove(project); }}
-              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: '#10b981', color: '#fff', border: 'none', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
+              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'var(--success-solid)', color: '#fff', border: 'none', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
             >
               <LuCircleCheck size={14} /> Approve
             </button>
@@ -184,7 +177,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
           {onDeny && (
             <button
               onClick={(e) => { e.stopPropagation(); onDeny(project); }}
-              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.3)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
+              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'var(--danger-bg)', color: 'var(--danger)', border: '1px solid var(--danger-border)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
             >
               <LuCircleX size={14} /> Deny
             </button>

@@ -305,7 +305,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
           onMouseEnter={(e) => {
             e.currentTarget.style.background = '#f87171';
             e.currentTarget.style.color = '#ffffff';
-            e.currentTarget.style.borderColor = '#ef4444';
+            e.currentTarget.style.borderColor = 'var(--danger)';
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.background = 'var(--bg-primary)';

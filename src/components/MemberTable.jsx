@@ -118,7 +118,7 @@ export default function MemberTable({ members, currentUser, onRowClick, onEdit, 
                           onClick={() => onDelete?.(member)}
                           className="btn-icon delete"
                           title="Delete member"
-                          style={{ background: '#fef2f2', border: '1px solid #fecaca', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: '#ef4444' }}
+                          style={{ background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: 'var(--danger)' }}
                         >
                           <LuTrash2 />
                         </button>

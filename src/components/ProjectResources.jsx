@@ -39,7 +39,7 @@ export default function ProjectResources({ project, canEdit }) {
   };
 
   return (
-    <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '18px' }}>
+    <div className="ui-card">
       <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>Resources</div>
       <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '2px 0 14px' }}>
         Links the team needs — Drive folders, posters, budgets, contacts — in one place instead of buried in chat.

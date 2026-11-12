@@ -159,7 +159,7 @@ export default function Settings() {
             onClick={handleSaveAll}
             disabled={saving}
             className="btn-primary"
-            style={saved ? { background: '#10b981' } : undefined}
+            style={saved ? { background: 'var(--success-solid)' } : undefined}
           >
             {saved ? <LuCheck /> : <LuSave />}
             {saving ? 'Saving…' : saved ? 'All saved' : 'Save changes'}
@@ -168,8 +168,8 @@ export default function Settings() {
       />
 
       {!isCloudConnected && (
-        <div style={{ background: '#fef3c7', border: '1px solid #fde68a', color: '#92400e', padding: '14px 18px', borderRadius: '12px', fontSize: '0.9rem', fontWeight: 600, marginBottom: '24px' }}>
-          ⚠️ Cloud Database not connected. Changes will be saved to browser storage until Firebase keys are configured.
+        <div style={{ background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', color: 'var(--warning)', padding: '14px 18px', borderRadius: '12px', fontSize: '0.9rem', fontWeight: 600, marginBottom: '24px' }}>
+          Cloud Database not connected. Changes will be saved to browser storage until Firebase keys are configured.
         </div>
       )}
 
@@ -177,14 +177,14 @@ export default function Settings() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
         
         {/* 1. Cities Collection */}
-        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-            <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: '#9c1b2f', padding: '10px', borderRadius: '10px', display: 'flex' }}>
+            <div style={{ background: 'var(--accent-soft)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
               <LuMapPin size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: 'var(--text-primary)' }}>Allowed Cities</h3>
-              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Registration City Dropdown</span>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Allowed Cities</h3>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Registration City Dropdown</span>
             </div>
           </div>
 
@@ -201,7 +201,7 @@ export default function Settings() {
             <button
               type="button"
               onClick={() => addItem('city')}
-              style={{ background: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '0 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              style={{ background: 'var(--accent-start)', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '0 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             >
               <LuPlus size={18} />
             </button>
@@ -214,7 +214,7 @@ export default function Settings() {
                 <button
                   type="button"
                   onClick={() => removeItem('city', c)}
-                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
+                  style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
                   onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
                   onMouseLeave={(e) => e.currentTarget.style.opacity = 0.7}
                   title="Remove City"
@@ -224,20 +224,20 @@ export default function Settings() {
               </div>
             ))}
             {cities.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '24px', color: '#94a3b8', fontSize: '0.85rem' }}>No cities added yet.</div>
+              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>No cities added yet.</div>
             )}
           </div>
         </div>
 
         {/* 2. Branches / Campuses Collection */}
-        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-            <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: '#9c1b2f', padding: '10px', borderRadius: '10px', display: 'flex' }}>
+            <div style={{ background: 'var(--accent-soft)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
               <LuBuilding2 size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: 'var(--text-primary)' }}>Branches &amp; Campuses</h3>
-              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Registration Branch Dropdown</span>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Branches &amp; Campuses</h3>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Registration Branch Dropdown</span>
             </div>
           </div>
 
@@ -254,7 +254,7 @@ export default function Settings() {
             <button
               type="button"
               onClick={() => addItem('branch')}
-              style={{ background: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '0 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              style={{ background: 'var(--accent-start)', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '0 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             >
               <LuPlus size={18} />
             </button>
@@ -267,7 +267,7 @@ export default function Settings() {
                 <button
                   type="button"
                   onClick={() => removeItem('branch', b)}
-                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
+                  style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
                   onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
                   onMouseLeave={(e) => e.currentTarget.style.opacity = 0.7}
                   title="Remove Branch"
@@ -277,20 +277,20 @@ export default function Settings() {
               </div>
             ))}
             {branches.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '24px', color: '#94a3b8', fontSize: '0.85rem' }}>No branches added yet.</div>
+              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>No branches added yet.</div>
             )}
           </div>
         </div>
 
         {/* 3. Departments Option List */}
-        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-            <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: '#9c1b2f', padding: '10px', borderRadius: '10px', display: 'flex' }}>
+            <div style={{ background: 'var(--accent-soft)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
               <LuBriefcase size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: 'var(--text-primary)' }}>Departments Option List</h3>
-              <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Registration Department Dropdown</span>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Departments Option List</h3>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Registration Department Dropdown</span>
             </div>
           </div>
 
@@ -307,7 +307,7 @@ export default function Settings() {
             <button
               type="button"
               onClick={() => addItem('dept')}
-              style={{ background: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '0 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              style={{ background: 'var(--accent-start)', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '0 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             >
               <LuPlus size={18} />
             </button>
@@ -320,7 +320,7 @@ export default function Settings() {
                 <button
                   type="button"
                   onClick={() => removeItem('dept', d.id || d.name)}
-                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
+                  style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
                   onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
                   onMouseLeave={(e) => e.currentTarget.style.opacity = 0.7}
                   title="Remove Department"
@@ -330,7 +330,7 @@ export default function Settings() {
               </div>
             ))}
             {departments.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '24px', color: '#94a3b8', fontSize: '0.85rem' }}>No departments added yet.</div>
+              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>No departments added yet.</div>
             )}
           </div>
         </div>
@@ -339,13 +339,13 @@ export default function Settings() {
         <EventTypesSettings />
 
         {/* Approvals */}
-        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-            <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
+            <div style={{ background: 'var(--accent-soft)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
               <LuShieldCheck size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: 'var(--text-primary)' }}>Approvals</h3>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Approvals</h3>
               <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>What members must propose before it goes live</span>
             </div>
           </div>
@@ -372,13 +372,13 @@ export default function Settings() {
         </div>
 
         {/* 4. Project templates */}
-        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>
+        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-            <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
+            <div style={{ background: 'var(--accent-soft)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
               <LuLayoutTemplate size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: 'var(--text-primary)' }}>Project templates</h3>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Project templates</h3>
               <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>To add one: open a project → “Save as template”</span>
             </div>
           </div>
@@ -394,7 +394,7 @@ export default function Settings() {
                     if (!(await confirm({ title: 'Delete this template?', message: `“${t.name}” won't be offered for new projects any more. Projects already created from it are not affected.`, confirmText: 'Delete' }))) return;
                     try { await deleteTemplate(t); notify('Template deleted.', 'success'); } catch { notify('Could not delete the template.', 'error'); }
                   }}
-                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px', display: 'flex' }}>
+                  style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '4px', display: 'flex' }}>
                   <LuTrash2 size={16} />
                 </button>
               </div>
@@ -406,13 +406,13 @@ export default function Settings() {
         </div>
 
         {/* 5. Term handover */}
-        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-            <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
+            <div style={{ background: 'var(--accent-soft)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
               <LuGraduationCap size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: 'var(--text-primary)' }}>End of term</h3>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>End of term</h3>
               <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Summary, archive finished work, hand over roles</span>
             </div>
           </div>

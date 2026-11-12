@@ -27,7 +27,8 @@ const dayLabel = (date, today) => {
 };
 
 /**
- * Items, most urgent first: { key, kind, icon, title, detail, rank, action, item, to }
+ * Items, most urgent first: { key, kind, tone, title, detail, rank, action, item, to }
+ * (tone: 'danger' overdue · 'warning' due today / waiting on you · 'info' · 'accent' · 'neutral')
  * kind/action: task → 'done' · actionItem → 'done' · approval → 'approve' ·
  * chat → 'open' · event → 'going' · applications → 'open'.
  * - tasks / action items: open, mine, due within `dueDays` days or overdue
@@ -49,12 +50,13 @@ export function needsYou({
   const closed = new Set(projects.filter((p) => ['done', 'archived'].includes(lc(p.status))).map((p) => String(p.id)));
   const byId = (list, id) => list.find((x) => x && String(x.id) === String(id));
   const rankDue = (d) => (d < today ? 0 : d === today ? 1 : 3);
+  const toneDue = (d) => (d < today ? 'danger' : d === today ? 'warning' : 'neutral');
 
   tasks.forEach((t) => {
     if (!t || lc(t.status) === 'done' || !t.dueDate || t.dueDate > horizon || closed.has(String(t.projectId))) return;
     const project = byId(projects, t.projectId);
     out.push({
-      key: `task-${t.projectId}-${t.id}`, kind: 'task', icon: '✅', rank: rankDue(t.dueDate), sort: t.dueDate,
+      key: `task-${t.projectId}-${t.id}`, kind: 'task', tone: toneDue(t.dueDate), rank: rankDue(t.dueDate), sort: t.dueDate,
       title: t.title || 'Task', detail: [dueLabel(t.dueDate, today), project?.title].filter(Boolean).join(' · '),
       action: 'done', item: t, to: `/app/projects/${t.projectId}`,
     });
@@ -62,24 +64,24 @@ export function needsYou({
   actions.forEach((a) => {
     if (!a || a.done || a.taskId || !a.dueDate || a.dueDate > horizon) return;
     out.push({
-      key: `action-${a.id}`, kind: 'actionItem', icon: '📝', rank: rankDue(a.dueDate), sort: a.dueDate,
+      key: `action-${a.id}`, kind: 'actionItem', tone: toneDue(a.dueDate), rank: rankDue(a.dueDate), sort: a.dueDate,
       title: a.text || 'Action item', detail: [dueLabel(a.dueDate, today), a.meetingTitle && `from “${a.meetingTitle}”`].filter(Boolean).join(' · '),
       action: 'done', item: a, to: a.meetingId ? `/app/meetings?open=${a.meetingId}` : '/app/meetings',
     });
   });
 
   const approvals = [
-    ['projects', projects, '📋', (p) => `/app/projects/${p.id}`],
-    ['events', events, '📅', (e) => `/app/events?open=${e.id}`],
-    ['meetings', meetings, '🗓', (m) => `/app/meetings?open=${m.id}`],
-    ['announcements', announcements, '📣', (a) => `/app/announcements?open=${a.id}`],
+    ['projects', projects, (p) => `/app/projects/${p.id}`],
+    ['events', events, (e) => `/app/events?open=${e.id}`],
+    ['meetings', meetings, (m) => `/app/meetings?open=${m.id}`],
+    ['announcements', announcements, (a) => `/app/announcements?open=${a.id}`],
   ];
-  approvals.forEach(([col, list, icon, to]) => list.forEach((x) => {
+  approvals.forEach(([col, list, to]) => list.forEach((x) => {
     if (!x || lc(x.status) !== 'proposed') return;
     const may = col === 'announcements' ? user.isAdmin === true : canApproveProposal(x, user);
     if (!may || x.proposedBy === user.id) return;
     out.push({
-      key: `approve-${col}-${x.id}`, kind: 'approval', icon, rank: 2, sort: String(x.createdAt || ''),
+      key: `approve-${col}-${x.id}`, kind: 'approval', tone: 'warning', rank: 2, sort: String(x.createdAt || ''),
       title: x.title || 'Proposal', detail: `Waiting for your approval · ${col.slice(0, -1)}`,
       action: 'approve', col, item: x, to: to(x),
     });
@@ -91,7 +93,7 @@ export function needsYou({
     const item = byId(kind === 'projects' ? projects : events, id);
     if (!item) return;
     out.push({
-      key: `chat-${key}`, kind: 'chat', icon: '💬', rank: 2, sort: '',
+      key: `chat-${key}`, kind: 'chat', tone: 'info', rank: 2, sort: '',
       title: item.title || 'Chat', detail: 'New messages',
       action: 'open', item, to: kind === 'projects' ? `/app/projects/${id}?tab=chat` : `/app/events?chat=${id}`,
     });
@@ -102,7 +104,7 @@ export function needsYou({
     .sort((a, b) => String(a.date).localeCompare(String(b.date)))
     .slice(0, 3)
     .forEach((e) => out.push({
-      key: `event-${e.id}`, kind: 'event', icon: '🎟', rank: 4, sort: e.date,
+      key: `event-${e.id}`, kind: 'event', tone: 'neutral', rank: 4, sort: e.date,
       title: e.title || 'Event', detail: [dayLabel(e.date, today), e.time, e.location].filter(Boolean).join(' · '),
       action: 'going', item: e, to: `/app/events?open=${e.id}`,
     }));
@@ -110,7 +112,7 @@ export function needsYou({
   const pending = user.isAdmin ? applications.filter((a) => a && lc(a.status || 'pending') === 'pending').length : 0;
   if (pending) {
     out.push({
-      key: 'applications', kind: 'applications', icon: '🙋', rank: 2, sort: '',
+      key: 'applications', kind: 'applications', tone: 'accent', rank: 2, sort: '',
       title: `${pending} new application${pending === 1 ? '' : 's'}`, detail: 'People waiting to join the SU',
       action: 'open', to: '/app/applications',
     });

@@ -423,7 +423,7 @@ export default function AdminPortal() {
                           padding: '10px 16px',
                           borderBottom: '1px solid var(--border-subtle)',
                           cursor: 'pointer',
-                          background: n.read ? 'transparent' : 'rgba(156, 27, 47, 0.03)',
+                          background: n.read ? 'transparent' : 'var(--accent-soft)',
                           transition: 'background-color 0.2s',
                           display: 'flex',
                           flexDirection: 'column',

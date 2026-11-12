@@ -129,7 +129,7 @@ export default function WebsiteUsagePanel() {
   const maxMember = s ? Math.max(1, ...s.topMembers.map((m) => m.seconds)) : 1;
 
   return (
-    <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '14px', padding: '20px' }}>
+    <div className="ui-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
         <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <LuMonitorSmartphone style={{ color: ACCENT }} /> Website usage

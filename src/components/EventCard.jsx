@@ -1,12 +1,12 @@
-import { LuMapPin, LuPencil, LuTrash2, LuUsers, LuCircleCheck, LuCircleX, LuArchive } from 'react-icons/lu';
+import { LuMapPin, LuPencil, LuTrash2, LuUsers, LuCircleCheck, LuCircleX, LuArchive, LuMessageCircle } from 'react-icons/lu';
 import { categoryColors, getInitials } from '../utils/helpers';
 
 const statusMap = {
-  proposed: { bg: 'rgba(245,158,11,0.15)', color: '#b45309', label: 'Proposed' },
-  upcoming: { bg: 'rgba(59,130,246,0.15)', color: '#2563eb', label: 'Upcoming' },
-  archived: { bg: 'rgba(100,116,139,0.15)', color: '#475569', label: 'Archived' },
-  denied: { bg: 'rgba(239,68,68,0.15)', color: '#b91c1c', label: 'Denied' },
-  cancelled: { bg: 'rgba(239,68,68,0.15)', color: '#b91c1c', label: 'Cancelled' },
+  proposed: { bg: 'var(--warning-bg)', color: 'var(--warning)', label: 'Proposed' },
+  upcoming: { bg: 'var(--info-bg)', color: 'var(--info)', label: 'Upcoming' },
+  archived: { bg: 'var(--neutral-bg)', color: 'var(--neutral)', label: 'Archived' },
+  denied: { bg: 'var(--danger-bg)', color: 'var(--danger)', label: 'Denied' },
+  cancelled: { bg: 'var(--danger-bg)', color: 'var(--danger)', label: 'Cancelled' },
 };
 
 const MAX_AVATARS = 4;
@@ -66,10 +66,10 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
       </div>
 
       <h3 className="event-card-title">{event.title || 'Untitled Event'}</h3>
-      {unreadChat && <span className="chat-new-chip">💬 New messages</span>}
+      {unreadChat && <span className="chat-new-chip"><LuMessageCircle aria-hidden="true" /> New messages</span>}
 
       {isProposed && proposer && (
-        <div style={{ fontSize: '0.75rem', color: '#b45309', fontWeight: 600, marginBottom: '6px' }}>
+        <div style={{ fontSize: '0.75rem', color: 'var(--warning)', fontWeight: 600, marginBottom: '6px' }}>
           Proposed by {proposer.name}
         </div>
       )}
@@ -119,13 +119,13 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
         <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }} onClick={(e) => e.stopPropagation()}>
           {onApprove && (
             <button onClick={(e) => { e.stopPropagation(); onApprove(event); }}
-              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: '#10b981', color: '#fff', border: 'none', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
+              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'var(--success-solid)', color: '#fff', border: 'none', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
               <LuCircleCheck size={14} /> Approve
             </button>
           )}
           {onDeny && (
             <button onClick={(e) => { e.stopPropagation(); onDeny(event); }}
-              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'rgba(239,68,68,0.12)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.3)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
+              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'var(--danger-bg)', color: 'var(--danger)', border: '1px solid var(--danger-border)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
               <LuCircleX size={14} /> Deny
             </button>
           )}
@@ -142,7 +142,7 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
               aria-pressed={isGoing}
               className={isGoing ? undefined : 'btn-primary'}
               style={isGoing
-                ? { flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'rgba(16,185,129,0.12)', color: '#059669', border: '1px solid rgba(16,185,129,0.4)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }
+                ? { flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'var(--success-bg)', color: 'var(--success)', border: '1px solid var(--success-border)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }
                 : { flex: 1, padding: '7px 10px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
             >
               <LuCircleCheck size={14} /> {isGoing ? "You're going" : "I'm going"}

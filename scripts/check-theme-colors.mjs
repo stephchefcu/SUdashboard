@@ -28,6 +28,7 @@ const ALLOW_FILES = new Set([
   'pages/LandingPage.jsx',
   'pages/Register.jsx',
   'components/ErrorBoundary.jsx',
+  'components/WelcomeOverlay.jsx',
 ]);
 
 // Solid light backgrounds, the darkest text shades, and light borders/dividers.
@@ -35,6 +36,10 @@ const CHECKS = [
   { label: 'light background', re: /background(?:Color)?:\s*'#(?:fff|ffffff|f8fafc|f1f5f9|fafafa|f9fafb|fffcfc|fcfcfc)'/i },
   { label: 'dark text', re: /(?:^|[^a-zA-Z])color:\s*'#(?:0f172a|0f172b|1e293b|1e2937|111827|334155)'/i },
   { label: 'light border', re: /border[a-zA-Z]*:\s*'[^']*#(?:e2e8f0|cbd5e1|f1f5f9)[^']*'/i },
+  // Status colours come from the semantic tokens (var(--success), var(--warning),
+  // var(--danger), var(--info), var(--accent-start) — see src/utils/tones.js), so
+  // a status looks the same everywhere and follows the theme.
+  { label: 'raw status colour', re: /'#(?:10b981|059669|16a34a|ef4444|dc2626|b91c1c|f59e0b|d97706|b45309|92400e|3b82f6|2563eb|9c1b2f)'|'rgba\((?:16, ?185, ?129|239, ?68, ?68|245, ?158, ?11|59, ?130, ?246|156, ?27, ?47), ?0?\.[0-9]+\)'/i },
 ];
 
 function walk(dir, out = []) {
@@ -63,10 +68,10 @@ for (const file of walk(SRC)) {
 }
 
 if (violations.length) {
-  console.error(`\n✖ theme-colours: ${violations.length} hard-coded light colour(s) in inline styles (these break dark mode):\n`);
+  console.error(`\n✖ theme-colours: ${violations.length} hard-coded colour(s) in inline styles (these break dark mode / colour consistency):\n`);
   for (const v of violations) console.error(`  ${v.file}:${v.line}  [${v.label}]\n     ${v.text}`);
-  console.error('\n  Fix: use a CSS variable (var(--bg-card), var(--text-primary), var(--border-subtle), …).');
+  console.error('\n  Fix: use a CSS variable (var(--bg-card), var(--text-primary), var(--border-subtle), var(--success), var(--danger), …).');
   console.error('  Intentional (e.g. on a coloured hero)? Add a  theme-allow  comment on that line.\n');
   process.exit(1);
 }
-console.log('✓ theme-colours: no hard-coded light colours in inline styles.');
+console.log('✓ theme-colours: no hard-coded light or status colours in inline styles.');

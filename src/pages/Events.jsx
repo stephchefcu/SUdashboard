@@ -393,7 +393,7 @@ export default function Events() {
       >
         <div className="modal-body">
           {!currentUser?.isAdmin && !editingEvent && needsApproval(settings, 'events') && (
-            <div style={{ background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#92400e', padding: '10px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, marginBottom: '14px' }}>
+            <div style={{ background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', color: 'var(--warning)', padding: '10px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, marginBottom: '14px' }}>
               This event will be sent to your manager{currentUser?.reportsTo ? '' : ' / an admin'} for approval before it goes live.
             </div>
           )}
@@ -480,7 +480,7 @@ export default function Events() {
             <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
               <input className="form-input" placeholder="Search members by name, role, or department..." value={memberSearch} onChange={(e) => setMemberSearch(e.target.value)} style={{ flex: 1, minWidth: '200px', margin: 0 }} />
               {currentUser?.department && (
-                <button type="button" onClick={assignMyDepartment} style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'rgba(156,27,47,0.06)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }} title={`Assign everyone in ${currentUser.department}`}>
+                <button type="button" onClick={assignMyDepartment} style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'var(--accent-soft)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }} title={`Assign everyone in ${currentUser.department}`}>
                   + My Department
                 </button>
               )}
@@ -544,7 +544,7 @@ export default function Events() {
       <Modal isOpen={conflictModalOpen} onClose={() => setConflictModalOpen(false)} title="Scheduling Conflict Warning">
         <div className="modal-body" style={{ minWidth: '320px', maxWidth: '440px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', textAlign: 'center', padding: '10px 0' }}>
-            <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'rgba(156, 27, 47, 0.1)', color: 'var(--accent-start)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', fontSize: '1.5rem', fontWeight: 700 }}>⚠️</div>
+            <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--accent-soft)', color: 'var(--accent-start)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', fontSize: '1.5rem', fontWeight: 700 }}><LuTriangleAlert aria-hidden="true" /></div>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Overlapping Event Detected</h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
               The selected time overlaps with one or more existing events on <strong>{eventForm.date}</strong>.
@@ -637,7 +637,7 @@ export default function Events() {
                 item={liveDetail}
                 height={300}
                 notMemberHint="The chat is for the organisers and everyone going."
-                notMemberAction={canRsvp(liveDetail) ? { label: "✅ I'm going — join the chat", onClick: () => handleToggleGoing(liveDetail, true) } : undefined}
+                notMemberAction={canRsvp(liveDetail) ? { label: "I'm going — join the chat", onClick: () => handleToggleGoing(liveDetail, true) } : undefined}
               />
             </div>
 

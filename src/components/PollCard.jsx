@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { LuChartNoAxesColumn } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 
 /**
@@ -32,7 +33,7 @@ export default function PollCard({ kind, chatId, message, mine = false }) {
   const fg = mine ? '#fff' : 'var(--text-primary)';
   return (
     <div style={{ minWidth: '220px' }}>
-      <div style={{ fontWeight: 700, marginBottom: '8px', color: fg }}>📊 {poll.question}</div>
+      <div style={{ fontWeight: 700, marginBottom: '8px', color: fg, display: 'flex', alignItems: 'center', gap: '6px' }}><LuChartNoAxesColumn aria-hidden="true" style={{ flexShrink: 0 }} /> {poll.question}</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
         {poll.options.map((opt, i) => {
           const n = counts[i].length;

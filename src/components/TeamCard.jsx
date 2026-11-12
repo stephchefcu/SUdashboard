@@ -90,8 +90,8 @@ export default function TeamCard({ member, onClick, onEdit, onArchive, onRestore
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#0f172a',
-          color: '#ffffff',
+          background: 'var(--accent-soft)',
+          color: 'var(--accent-start)',
           fontWeight: 600,
           fontSize: '1.2rem',
           borderRadius: '50%',
@@ -117,13 +117,13 @@ export default function TeamCard({ member, onClick, onEdit, onArchive, onRestore
       <span className="team-card-department">{member.department}</span>
       {isArchived && (
         <div style={{ marginTop: '8px' }}>
-          <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', color: '#475569', background: 'rgba(100,116,139,0.15)', padding: '3px 10px', borderRadius: '20px' }}>
+          <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--neutral)', background: 'var(--neutral-bg)', padding: '3px 10px', borderRadius: '20px' }}>
             Former member
           </span>
         </div>
       )}
       {member.telegram && (
-        <div style={{ fontSize: '0.75rem', color: '#0088cc', marginTop: '8px', fontWeight: 600 }}>
+        <div style={{ fontSize: '0.75rem', color: 'var(--telegram)', marginTop: '8px', fontWeight: 600 }}>
           {member.telegram.startsWith('@') ? member.telegram : '@' + member.telegram}
         </div>
       )}

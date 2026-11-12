@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LuCircleCheck, LuCircle, LuX } from 'react-icons/lu';
+import { LuCircleCheck, LuCircle, LuX, LuRocket } from 'react-icons/lu';
+import { Card, SectionTitle } from './ui';
 import { useData } from '../context/DataContext';
 import { gettingStartedSteps } from '../utils/gettingStarted';
 
@@ -53,25 +54,23 @@ export default function GettingStarted() {
   const cta = { profile: 'Edit profile', telegram: busy ? 'Opening…' : 'Connect', project: 'Browse', thanks: 'Find someone' };
 
   return (
-    <div role="region" aria-label="Getting started"
-      style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '14px', padding: '18px', marginBottom: 'var(--space-lg)', position: 'relative' }}>
+    <Card variant="quiet" role="region" aria-label="Getting started" style={{ position: 'relative' }}>
       <button type="button" onClick={hide} aria-label="Hide getting started" title="Hide"
-        style={{ position: 'absolute', top: '10px', right: '10px', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px' }}>
+        style={{ position: 'absolute', top: '12px', right: '12px', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px', display: 'flex' }}>
         <LuX />
       </button>
-      <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', paddingRight: '28px' }}>👋 Getting started</div>
-      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '2px' }}>{done} of {steps.length} done</div>
-      <div style={{ height: '6px', background: 'var(--bg-tertiary)', borderRadius: '999px', margin: '10px 0 6px', overflow: 'hidden' }}>
+      <SectionTitle icon={LuRocket} count={`${done} of ${steps.length}`} style={{ paddingRight: '32px' }}>Getting started</SectionTitle>
+      <div style={{ height: '6px', background: 'var(--bg-tertiary)', borderRadius: '999px', margin: '0 0 6px', overflow: 'hidden' }}>
         <div style={{ width: `${(done / steps.length) * 100}%`, height: '100%', background: 'var(--accent-start)', borderRadius: '999px', transition: 'width 0.3s' }} />
       </div>
       {steps.map((s) => (
-        <div key={s.key} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 0', borderTop: '1px solid var(--border-subtle)' }}>
-          <span style={{ color: s.done ? 'var(--accent-start)' : 'var(--text-muted)', fontSize: '1.2rem', display: 'flex', flexShrink: 0 }}>
+        <div key={s.key} className="ui-row">
+          <span style={{ color: s.done ? 'var(--success)' : 'var(--text-muted)', fontSize: '1.2rem', display: 'flex', flexShrink: 0 }}>
             {s.done ? <LuCircleCheck /> : <LuCircle />}
           </span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: 'block', fontSize: '0.9rem', fontWeight: 650, color: s.done ? 'var(--text-muted)' : 'var(--text-primary)', textDecoration: s.done ? 'line-through' : 'none' }}>{s.label}</span>
-            {!s.done && <span style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '1px' }}>{s.key === 'telegram' && msg ? msg : s.hint}</span>}
+          <span className="ui-row-main">
+            <span className="ui-row-title" style={s.done ? { color: 'var(--text-muted)', textDecoration: 'line-through', fontWeight: 500 } : undefined}>{s.label}</span>
+            {!s.done && <span className="ui-row-sub" style={{ whiteSpace: 'normal' }}>{s.key === 'telegram' && msg ? msg : s.hint}</span>}
           </span>
           {!s.done && (
             <button type="button" className="btn-secondary" onClick={go[s.key]} disabled={s.key === 'telegram' && busy}
@@ -81,6 +80,6 @@ export default function GettingStarted() {
           )}
         </div>
       ))}
-    </div>
+    </Card>
   );
 }

@@ -17,9 +17,9 @@ export const useNotify = () => {
 };
 
 const TYPE_STYLES = {
-  success: { color: '#10b981', Icon: LuCircleCheck },
-  error: { color: '#ef4444', Icon: LuCircleX },
-  warning: { color: '#f59e0b', Icon: LuTriangleAlert },
+  success: { color: 'var(--success)', Icon: LuCircleCheck },
+  error: { color: 'var(--danger)', Icon: LuCircleX },
+  warning: { color: 'var(--warning)', Icon: LuTriangleAlert },
   info: { color: 'var(--accent-start)', Icon: LuInfo },
 };
 
@@ -155,7 +155,7 @@ export function NotificationProvider({ children }) {
                 <button
                   className="btn-primary"
                   onClick={() => settle(dialog.kind === 'prompt' ? promptValue : true)}
-                  style={danger ? { background: '#ef4444', borderColor: '#ef4444', color: '#fff' } : undefined}
+                  style={danger ? { background: 'var(--danger-solid)', borderColor: 'var(--danger-solid)', color: '#fff' } : undefined}
                 >
                   {dialog.confirmText || (dialog.kind === 'prompt' ? 'Submit' : 'Confirm')}
                 </button>

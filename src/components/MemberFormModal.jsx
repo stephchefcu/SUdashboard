@@ -141,7 +141,7 @@ export default function MemberFormModal({
           </select>
         </div>
         {formError && (
-          <p style={{ color: '#ef4444', fontSize: '0.82rem', fontWeight: 600, margin: '0 0 10px', textAlign: 'right' }}>{formError}</p>
+          <p style={{ color: 'var(--danger)', fontSize: '0.82rem', fontWeight: 600, margin: '0 0 10px', textAlign: 'right' }}>{formError}</p>
         )}
         <div className="form-actions">
           <button className="btn-secondary" onClick={onClose}>Cancel</button>

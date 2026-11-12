@@ -4,6 +4,11 @@ import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { needsYou } from '../utils/needsYou';
 import { LIVE_STATUS } from '../utils/permissions';
+import { LuListChecks, LuNotebookPen, LuKanban, LuCalendarDays, LuClock, LuMegaphone, LuMessageCircle, LuTicket, LuUserPlus, LuCheck, LuBellRing } from 'react-icons/lu';
+import { Card, SectionTitle } from './ui';
+
+const ICON = { task: LuListChecks, actionItem: LuNotebookPen, chat: LuMessageCircle, event: LuTicket, applications: LuUserPlus };
+const APPROVAL_ICON = { projects: LuKanban, events: LuCalendarDays, meetings: LuClock, announcements: LuMegaphone };
 
 const MAX = 6;
 
@@ -51,45 +56,43 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
     }
   };
 
-  const LABEL = { done: '✔️ Done', approve: 'Approve', going: "I'm going", open: 'Open' };
+  const LABEL = { done: 'Done', approve: 'Approve', going: "I'm going", open: 'Open' };
   const shown = showAll ? items : items.slice(0, MAX);
 
+  if (items.length === 0) {
+    return (
+      <Card variant="quiet" role="region" aria-label="Needs you">
+        <SectionTitle style={{ margin: 0 }}>🎉 You’re all caught up</SectionTitle>
+        <div className="ui-empty" style={{ color: 'var(--text-secondary)' }}>Nothing due, nothing waiting for you. Nice.</div>
+      </Card>
+    );
+  }
+
   return (
-    <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '14px', padding: '18px', marginBottom: 'var(--space-lg)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: items.length ? '10px' : 0 }}>
-        <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-          {items.length ? 'Needs you' : '🎉 You’re all caught up'}
-        </h3>
-        {items.length > 0 && (
-          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', background: 'var(--bg-tertiary)', borderRadius: '999px', padding: '2px 8px' }}>{items.length}</span>
-        )}
-      </div>
-      {items.length === 0 ? (
-        <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '4px' }}>Nothing due, nothing waiting for you. Nice.</div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          {shown.map((it) => (
-            <div key={it.key} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 0', borderTop: '1px solid var(--border-subtle)' }}>
-              <span aria-hidden="true" style={{ fontSize: '1.1rem', width: '24px', textAlign: 'center', flexShrink: 0 }}>{it.icon}</span>
-              <button type="button" onClick={() => navigate(it.to)}
-                style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>
-                <span style={{ display: 'block', fontSize: '0.9rem', fontWeight: 650, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.title}</span>
-                <span style={{ display: 'block', fontSize: '0.76rem', color: it.detail.startsWith('Overdue') ? 'var(--danger, #dc2626)' : 'var(--text-muted)', marginTop: '1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.detail}</span>
-              </button>
-              <button type="button" className={it.action === 'open' ? 'btn-secondary' : 'btn-primary'} disabled={busy === it.key} onClick={() => act(it)}
-                style={{ flexShrink: 0, padding: '7px 14px', fontSize: '0.8rem', whiteSpace: 'nowrap', minHeight: '36px' }}>
-                {busy === it.key ? '…' : LABEL[it.action]}
-              </button>
-            </div>
-          ))}
-          {items.length > MAX && (
-            <button type="button" onClick={() => setShowAll((v) => !v)}
-              style={{ marginTop: '8px', alignSelf: 'flex-start', background: 'none', border: 'none', color: 'var(--accent-start)', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', padding: 0 }}>
-              {showAll ? 'Show less' : `Show ${items.length - MAX} more`}
+    <Card variant="primary" role="region" aria-label="Needs you">
+      <SectionTitle icon={LuBellRing} count={items.length}>Needs you</SectionTitle>
+      {shown.map((it) => {
+        const Icon = it.kind === 'approval' ? APPROVAL_ICON[it.col] : ICON[it.kind];
+        return (
+          <div key={it.key} className="ui-row">
+            <span className="ui-row-icon" data-tone={it.tone} aria-hidden="true">{Icon && <Icon />}</span>
+            <button type="button" className="ui-row-main" onClick={() => navigate(it.to)}>
+              <span className="ui-row-title">{it.title}</span>
+              <span className="ui-row-sub" style={it.tone === 'danger' ? { color: 'var(--danger)' } : undefined}>{it.detail}</span>
             </button>
-          )}
-        </div>
+            <button type="button" className={it.action === 'open' ? 'btn-secondary' : 'btn-primary'} disabled={busy === it.key} onClick={() => act(it)}
+              style={{ flexShrink: 0, padding: '7px 14px', fontSize: '0.8rem', whiteSpace: 'nowrap', minHeight: '36px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              {it.action === 'done' && busy !== it.key && <LuCheck aria-hidden="true" />}
+              {busy === it.key ? '…' : LABEL[it.action]}
+            </button>
+          </div>
+        );
+      })}
+      {items.length > MAX && (
+        <button type="button" className="ui-link" onClick={() => setShowAll((v) => !v)} style={{ marginTop: '8px' }}>
+          {showAll ? 'Show less' : `Show ${items.length - MAX} more`}
+        </button>
       )}
-    </div>
+    </Card>
   );
 }

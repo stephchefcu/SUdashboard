@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { LuPencil, LuTrash2, LuTag } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
+import { CardHeader } from './ui';
 
 /**
  * Settings card: the event types offered in the event form. Renaming a type
@@ -36,16 +37,8 @@ export default function EventTypesSettings() {
   const iconBtn = { background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '6px', padding: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' };
 
   return (
-    <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-        <div style={{ background: 'rgba(156, 27, 47, 0.1)', color: 'var(--accent-start)', padding: '10px', borderRadius: '10px', display: 'flex' }}>
-          <LuTag size={20} />
-        </div>
-        <div>
-          <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 750, color: 'var(--text-primary)' }}>Event types</h3>
-          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Offered in the event form</span>
-        </div>
-      </div>
+    <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
+      <CardHeader icon={LuTag} subtitle="Offered in the event form">Event types</CardHeader>
 
       <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
         <input
@@ -62,7 +55,7 @@ export default function EventTypesSettings() {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
         {eventTypes.map((et) => (
-          <div key={et.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+          <div key={et.id} className="ui-list-item">
             <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{et.name}</span>
             <div style={{ display: 'flex', gap: '6px' }}>
               <button type="button" style={iconBtn} title="Rename" aria-label={`Rename ${et.name}`} onClick={() => { setEditing(et); setName(et.name); }}>

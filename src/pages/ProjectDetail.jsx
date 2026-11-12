@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { toneOf, priorityTone, toneStyle } from '../utils/tones';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { clickable, formatDate } from '../utils/helpers';
@@ -23,28 +24,24 @@ import {
   LuKanban,
   LuLink,
   LuCalendarDays,
+  LuLock,
 } from 'react-icons/lu';
 
 const taskColumns = [
-  { key: 'todo', label: 'To Do', color: '#3b82f6' },
-  { key: 'in-progress', label: 'In Progress', color: '#f59e0b' },
-  { key: 'done', label: 'Done', color: '#10b981' },
+  { key: 'todo', label: 'To Do', color: 'var(--neutral-solid)' },
+  { key: 'in-progress', label: 'In Progress', color: 'var(--info)' },
+  { key: 'done', label: 'Done', color: 'var(--success)' },
 ];
 
-const statusStyles = {
-  'todo': { bg: 'rgba(59,130,246,0.12)', color: '#2563eb', label: 'To Do' },
-  'in-progress': { bg: 'rgba(245,158,11,0.15)', color: '#b45309', label: 'In Progress' },
-  'done': { bg: 'rgba(16,185,129,0.15)', color: '#047857', label: 'Done' },
-  'archived': { bg: 'rgba(100,116,139,0.15)', color: '#475569', label: 'Archived' },
-  'proposed': { bg: 'rgba(245,158,11,0.15)', color: '#b45309', label: 'Proposed' },
-  'denied': { bg: 'rgba(239,68,68,0.15)', color: '#b91c1c', label: 'Denied' },
+const STATUS_LABEL = { 'todo': 'To Do', 'in-progress': 'In Progress', 'done': 'Done', 'archived': 'Archived', 'proposed': 'Proposed', 'denied': 'Denied' };
+const statusStyleOf = (status) => {
+  const key = STATUS_LABEL[status] ? status : 'todo';
+  const t = toneStyle(toneOf(key));
+  return { bg: t.bg, color: t.color, label: STATUS_LABEL[key] };
 };
-
-const priorityStyles = {
-  urgent: { bg: 'rgba(156,27,47,0.12)', color: '#9c1b2f' },
-  high: { bg: 'rgba(184,29,51,0.12)', color: '#b81d33' },
-  medium: { bg: 'rgba(239,68,68,0.10)', color: '#ef4444' },
-  low: { bg: 'rgba(148,163,184,0.18)', color: '#475569' },
+const priorityStyleOf = (priority) => {
+  const t = toneStyle(priorityTone(priority));
+  return { bg: t.bg, color: t.color };
 };
 
 export default function ProjectDetail() {
@@ -134,8 +131,8 @@ export default function ProjectDetail() {
     return (
       <div style={{ padding: '48px 24px', textAlign: 'center', minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ background: 'var(--bg-card)', padding: '40px', borderRadius: '16px', boxShadow: 'var(--shadow-md)', maxWidth: '440px', border: '1px solid var(--border-subtle)' }}>
-          <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'rgba(239,68,68,0.15)', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: '28px' }}>
-            🔒
+          <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'var(--danger-bg)', color: 'var(--danger)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: '28px' }}>
+            <LuLock aria-hidden="true" />
           </div>
           <h2 style={{ margin: '0 0 12px', color: 'var(--text-primary)', fontSize: '1.5rem', fontWeight: 700 }}>Access Denied</h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: 1.6, margin: '0 0 24px' }}>
@@ -260,8 +257,8 @@ export default function ProjectDetail() {
     done: tasks.filter((t) => t?.status === 'done'),
   };
 
-  const statusStyle = statusStyles[(project.status || 'todo').toLowerCase()] || statusStyles.todo;
-  const priorityStyle = priorityStyles[(project.priority || 'medium').toLowerCase()] || priorityStyles.medium;
+  const statusStyle = statusStyleOf((project.status || 'todo').toLowerCase());
+  const priorityStyle = priorityStyleOf((project.priority || 'medium').toLowerCase());
 
   return (
     <div className="admin-page animate-fade-in">
@@ -472,7 +469,7 @@ export default function ProjectDetail() {
       </div>
 
       {/* Task Kanban Columns */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', alignItems: 'start' }}>
+      <div className="task-board">
         {taskColumns.map((col) => {
           const colTasks = tasksByColumn[col.key] || [];
           const isOver = draggedOverCol === col.key;
@@ -489,7 +486,7 @@ export default function ProjectDetail() {
                 padding: '16px',
                 borderRadius: '16px',
                 minHeight: '480px',
-                background: isOver ? 'rgba(156, 27, 47, 0.05)' : 'var(--bg-secondary)',
+                background: isOver ? 'var(--accent-soft)' : 'var(--bg-secondary)',
                 border: isOver ? '2px dashed var(--accent-start)' : '1px solid var(--border-subtle)',
                 transition: 'all 0.2s ease',
               }}
@@ -542,7 +539,7 @@ export default function ProjectDetail() {
                             <button
                               onClick={(e) => { e.stopPropagation(); handleDeleteTask(t); }}
                               title="Delete Task"
-                              style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '2px' }}
+                              style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '2px' }}
                             >
                               <LuTrash2 size={14} />
                             </button>
