@@ -1,13 +1,17 @@
 import { useEffect, useState, useRef } from 'react';
 import { LuX } from 'react-icons/lu';
 
-export default function Modal({ isOpen, onClose, title, children }) {
+/**
+ * The app's dialog. `subtitle` sits under the title; `size="lg"` widens it for
+ * long forms. On phones it becomes a sheet that slides up from the bottom.
+ */
+export default function Modal({ isOpen, onClose, title, subtitle, size, children }) {
   const [visible, setVisible] = useState(false);
   const [animating, setAnimating] = useState(false);
-  const cachedRef = useRef({ title, children });
+  const cachedRef = useRef({ title, subtitle, children });
 
   if (isOpen) {
-    cachedRef.current = { title, children };
+    cachedRef.current = { title, subtitle, children };
   }
 
   useEffect(() => {
@@ -43,13 +47,16 @@ export default function Modal({ isOpen, onClose, title, children }) {
       onClick={handleOverlayClick}
     >
       <div
-        className={`modal-content${animating ? ' modal-content-active' : ''}`}
+        className={`modal-content${size === 'lg' ? ' modal-lg' : ''}${animating ? ' modal-content-active' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={typeof dialogTitle === 'string' ? dialogTitle : undefined}
       >
         <div className="modal-header">
-          <h2>{isOpen ? title : cachedRef.current.title}</h2>
+          <div style={{ minWidth: 0 }}>
+            <h2>{isOpen ? title : cachedRef.current.title}</h2>
+            {(isOpen ? subtitle : cachedRef.current.subtitle) && <p className="modal-subtitle">{isOpen ? subtitle : cachedRef.current.subtitle}</p>}
+          </div>
           <button className="modal-close" onClick={onClose} aria-label="Close">
             <LuX />
           </button>

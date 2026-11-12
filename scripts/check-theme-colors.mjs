@@ -26,7 +26,6 @@ const SRC = path.resolve('src');
 // Files that are deliberately light in both themes.
 const ALLOW_FILES = new Set([
   'pages/LandingPage.jsx',
-  'pages/Register.jsx',
   'components/ErrorBoundary.jsx',
   'components/WelcomeOverlay.jsx',
 ]);

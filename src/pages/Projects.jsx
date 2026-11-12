@@ -9,6 +9,7 @@ import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { canAccess, isMine as isPartyMine, canApproveProposal as canApproveProposalOf, needsApproval } from '../utils/permissions';
 import MoreDetails from '../components/MoreDetails';
+import { FormSection, Field, FieldRow, MemberPicker } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
@@ -31,9 +32,8 @@ export default function Projects() {
   const [editingItem, setEditingItem] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [form, setForm] = useState({});
-  const [memberSearch, setMemberSearch] = useState('');
 
-  const resetForm = () => { setForm({}); setMemberSearch(''); };
+  const resetForm = () => { setForm({}); };
 
   const openAdd = () => {
     setEditingItem(null);
@@ -43,7 +43,7 @@ export default function Projects() {
 
   const openEdit = (item) => {
     setEditingItem(item);
-    setMemberSearch('');
+   
     setForm({
       ...item,
       assignedMembers: Array.isArray(item.assignedMembers) ? item.assignedMembers : []
@@ -55,28 +55,7 @@ export default function Projects() {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  // Members filtered by the picker search box (name / role / department).
-  const memberOptions = useMemo(() => {
-    const list = activeMembers;
-    const q = memberSearch.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((m) => m && (
-      (m.name || '').toLowerCase().includes(q) ||
-      (m.role || '').toLowerCase().includes(q) ||
-      (m.department || '').toLowerCase().includes(q)
-    ));
-  }, [activeMembers, memberSearch]);
 
-  // Assign every member of the current user's department in one click.
-  const assignMyDepartment = () => {
-    const dept = currentUser?.department;
-    if (!dept) return;
-    const deptIds = activeMembers
-      .filter((m) => m && m.department === dept)
-      .map((m) => m.id);
-    const current = Array.isArray(form.assignedMembers) ? form.assignedMembers : [];
-    handleChange('assignedMembers', Array.from(new Set([...current, ...deptIds])));
-  };
 
   const generateId = (prefix) => `${prefix}-${Date.now()}`;
 
@@ -368,138 +347,67 @@ export default function Projects() {
       <Modal
         isOpen={modalOpen}
         onClose={() => { setModalOpen(false); resetForm(); }}
-        title={`${editingItem ? 'Edit' : 'Add'} Project`}
+        title={editingItem ? 'Edit project' : isProposer ? 'Propose a project' : 'Add a project'}
       >
-        <div className="modal-body">
+        <div className="modal-body ui-form">
           {isProposer && !editingItem && (
-            <div style={{ background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', color: 'var(--warning)', padding: '10px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, marginBottom: '14px' }}>
+            <div className="ui-notice">
               This will be sent to your manager{currentUser?.reportsTo ? '' : ' / an admin'} for approval before it becomes an active project.
             </div>
           )}
-          {!editingItem && templates.length > 0 && (
-            <div className="form-group">
-              <label>Start from a template <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(optional)</span></label>
-              <select className="form-select" value={form.templateId || ''} onChange={(e) => {
-                const t = templates.find((x) => x.id === e.target.value);
-                setForm((f) => ({ ...f, templateId: e.target.value, ...(t && !f.title ? { title: t.name } : {}), ...(t && !f.description && t.description ? { description: t.description } : {}) }));
-              }}>
-                <option value="">— Blank project —</option>
-                {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({templateSummary(t)})</option>)}
-              </select>
-            </div>
-          )}
-          <div className="form-group">
-            <label>Title</label>
-            <input className="form-input" value={form.title || ''} onChange={(e) => handleChange('title', e.target.value)} placeholder="Project title" />
-          </div>
-          <MoreDetails open={!!editingItem}>
-          <div className="form-group">
-            <label>Description</label>
-            <textarea className="form-textarea" value={form.description || ''} onChange={(e) => handleChange('description', e.target.value)} placeholder="Brief description..." />
-          </div>
-          <div className="form-row">
-            {currentUser?.isAdmin && (
-              <div className="form-group">
-                <label>Status</label>
-                <select className="form-select" value={form.status || 'todo'} onChange={(e) => handleChange('status', e.target.value)}>
-                  <option value="todo">To Do</option>
-                  <option value="in-progress">In Progress</option>
-                  <option value="done">Done</option>
+          <FormSection title="What">
+            {!editingItem && templates.length > 0 && (
+              <Field label="Start from a template" optional hint="Adds the template's tasks, with due dates counted back from the project's.">
+                <select className="form-select" value={form.templateId || ''} onChange={(e) => {
+                  const t = templates.find((x) => x.id === e.target.value);
+                  setForm((f) => ({ ...f, templateId: e.target.value, ...(t && !f.title ? { title: t.name } : {}), ...(t && !f.description && t.description ? { description: t.description } : {}) }));
+                }}>
+                  <option value="">— Blank project —</option>
+                  {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({templateSummary(t)})</option>)}
                 </select>
-              </div>
+              </Field>
             )}
-            <div className="form-group">
-              <label>Priority</label>
-              <select className="form-select" value={form.priority || 'medium'} onChange={(e) => handleChange('priority', e.target.value)}>
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
-              </select>
-            </div>
-          </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Due Date</label>
-              <input className="form-input" type="date" value={form.dueDate || ''} onChange={(e) => handleChange('dueDate', e.target.value)} />
-            </div>
-            <div className="form-group">
-              <label>Progress (%)</label>
-              <input className="form-input" type="number" min="0" max="100" value={form.progress ?? 0} onChange={(e) => handleChange('progress', e.target.value)} />
-            </div>
-          </div>
-          <div className="form-group">
-            <label>Assigned Members {Array.isArray(form.assignedMembers) && form.assignedMembers.length > 0 && (
-              <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>({form.assignedMembers.length} selected)</span>
-            )}</label>
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <input
-                className="form-input"
-                placeholder="Search members by name, role, or department..."
-                value={memberSearch}
-                onChange={(e) => setMemberSearch(e.target.value)}
-                style={{ flex: 1, minWidth: '200px', margin: 0 }}
-              />
-              {currentUser?.department && (
-                <button
-                  type="button"
-                  onClick={assignMyDepartment}
-                  style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'var(--accent-soft)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
-                  title={`Assign everyone in ${currentUser.department}`}
-                >
-                  + My Department
-                </button>
-              )}
-              {Array.isArray(form.assignedMembers) && form.assignedMembers.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => handleChange('assignedMembers', [])}
-                  style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '10px', background: 'var(--bg-secondary)', borderRadius: '6px', border: '1px solid var(--border-subtle)', maxHeight: '180px', overflowY: 'auto' }}>
-              {activeMembers.length === 0 && <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No team members available.</span>}
-              {activeMembers.length > 0 && memberOptions.length === 0 && (
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No members match “{memberSearch}”.</span>
-              )}
-              {memberOptions.map((m) => {
-                const assignedList = Array.isArray(form.assignedMembers) ? form.assignedMembers : [];
-                const isSelected = assignedList.includes(m.id);
-                return (
-                  <button
-                    type="button"
-                    key={m.id}
-                    onClick={() => {
-                      const newList = isSelected
-                        ? assignedList.filter((id) => id !== m.id)
-                        : [...assignedList, m.id];
-                      handleChange('assignedMembers', newList);
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '6px 12px',
-                      borderRadius: '20px',
-                      fontSize: '0.8rem',
-                      cursor: 'pointer',
-                      border: isSelected ? '1px solid var(--accent-start)' : '1px solid var(--border-color)',
-                      background: isSelected ? 'var(--accent-start)' : 'var(--bg-primary)',
-                      color: isSelected ? '#ffffff' : 'var(--text-primary)',
-                      transition: 'all 0.15s ease'
-                    }}
-                  >
-                    <span>{m.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+            <Field label="Title" required>
+              <input className="form-input" value={form.title || ''} onChange={(e) => handleChange('title', e.target.value)} placeholder="Project title" autoFocus={!editingItem} />
+            </Field>
+          </FormSection>
+          <MoreDetails open={!!editingItem}>
+            <FormSection title="Details">
+              <Field label="Description" optional>
+                <textarea className="form-textarea" rows={3} value={form.description || ''} onChange={(e) => handleChange('description', e.target.value)} placeholder="The goal, in a sentence or two" />
+              </Field>
+              <FieldRow min={140}>
+                {currentUser?.isAdmin && (
+                  <Field label="Status">
+                    <select className="form-select" value={form.status || 'todo'} onChange={(e) => handleChange('status', e.target.value)}>
+                      <option value="todo">To do</option>
+                      <option value="in-progress">In progress</option>
+                      <option value="done">Done</option>
+                    </select>
+                  </Field>
+                )}
+                <Field label="Priority">
+                  <select className="form-select" value={form.priority || 'medium'} onChange={(e) => handleChange('priority', e.target.value)}>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
+                </Field>
+                <Field label="Due date" optional>
+                  <input className="form-input" type="date" value={form.dueDate || ''} onChange={(e) => handleChange('dueDate', e.target.value)} />
+                </Field>
+                <Field label="Progress (%)">
+                  <input className="form-input" type="number" min="0" max="100" value={form.progress ?? 0} onChange={(e) => handleChange('progress', e.target.value)} />
+                </Field>
+              </FieldRow>
+            </FormSection>
+            <FormSection title="People">
+              <MemberPicker label="Team" members={activeMembers} value={form.assignedMembers || []}
+                onChange={(ids) => handleChange('assignedMembers', ids)} myDepartment={currentUser?.department} />
+            </FormSection>
           </MoreDetails>
-          <div className="form-actions">
+          <div className="ui-form-actions">
             <button className="btn-secondary" onClick={() => { setModalOpen(false); resetForm(); }}>Cancel</button>
             <button className="btn-primary" onClick={handleSave} disabled={!(form.title || '').trim()}>
               {editingItem ? 'Save Changes' : (isProposer ? 'Submit Proposal' : 'Add Project')}

@@ -5,7 +5,7 @@ import { useNotify } from '../context/NotificationContext';
 import { groupMeetingsByDay, clickable, settingsOptions } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
 import { toneOf, toneStyle } from '../utils/tones';
-import { Avatar, Badge } from '../components/ui';
+import { Avatar, Badge, FormSection, Field, FieldRow, MemberPicker } from '../components/ui';
 import Modal from '../components/Modal';
 import {
   LuPlus,
@@ -62,35 +62,14 @@ export default function Meetings() {
   const [branch, setBranch] = useState('');
   const [location, setLocation] = useState('');
   const [attendees, setAttendees] = useState([]);
-  const [attendeeSearch, setAttendeeSearch] = useState('');
   const [status, setStatus] = useState('upcoming');
 
   // From Settings (plus the one this meeting already has), never a built-in list.
   const cityOptions = useMemo(() => settingsOptions(settings, 'cities', [city]), [settings, city]);
   const branchOptions = useMemo(() => settingsOptions(settings, 'branches', [branch]), [settings, branch]);
 
-  // Attendees filtered by the picker search box (name / role / department).
-  const attendeeOptions = useMemo(() => {
-    const list = activeMembers;
-    const q = attendeeSearch.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((m) => m && (
-      (m.name || '').toLowerCase().includes(q) ||
-      (m.role || '').toLowerCase().includes(q) ||
-      (m.department || '').toLowerCase().includes(q)
-    ));
-  }, [activeMembers, attendeeSearch]);
 
-  const addMyDepartmentAttendees = () => {
-    const dept = currentUser?.department;
-    if (!dept) return;
-    const deptIds = activeMembers.filter((m) => m && m.department === dept).map((m) => m.id);
-    setAttendees((prev) => Array.from(new Set([...prev, ...deptIds])));
-  };
 
-  const addAllAttendees = () => {
-    setAttendees(activeMembers.map((m) => m.id));
-  };
 
   // Open modal for new meeting
   const handleOpenNew = () => {
@@ -105,7 +84,6 @@ export default function Meetings() {
     setBranch(currentUser?.branch || '');
     setLocation('');
     setAttendees(currentUser?.id ? [currentUser.id] : []);
-    setAttendeeSearch('');
     setStatus(currentUser?.isAdmin || !mustPropose ? 'upcoming' : 'proposed');
     setShowModal(true);
   };
@@ -123,14 +101,13 @@ export default function Meetings() {
     setBranch(m.branch || '');
     setLocation(m.location || '');
     setAttendees(m.attendees || []);
-    setAttendeeSearch('');
     setStatus(m.status || 'upcoming');
     setShowModal(true);
   };
 
   const handleSave = (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || !date) return; // the button is disabled too (noValidate form)
 
     const meetingData = {
       // Preserve server-added fields on edit (e.g. the reminder24hSentAt dedup
@@ -190,14 +167,6 @@ export default function Meetings() {
     setDetailMeeting(m);
     setSearchParams({}, { replace: true });
   }, [openParam, meetings, setSearchParams]);
-
-  const toggleAttendee = (memberId) => {
-    setAttendees((prev) =>
-      prev.includes(memberId)
-        ? prev.filter((id) => id !== memberId)
-        : [...prev, memberId]
-    );
-  };
 
   // Filter meetings based on user permissions and selected filters
   const visibleMeetings = meetings.filter((m) => {
@@ -422,215 +391,91 @@ export default function Meetings() {
         </div>
       )}
 
-      {/* Modal for Create/Edit */}
-      {showModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
-          <div className="glass-panel" style={{ width: '100%', maxWidth: '600px', maxHeight: '90vh', overflowY: 'auto', padding: '28px', borderRadius: '16px', background: 'var(--bg-primary)' }}>
-            <h2 style={{ margin: '0 0 20px', fontSize: '1.4rem', color: 'var(--text-primary)' }}>
-              {editingMeeting ? 'Edit Meeting' : mustPropose ? 'Propose New Meeting' : 'Schedule New Meeting'}
-            </h2>
-
-            <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div>
-                <label className="form-label">Meeting Title *</label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Budget Review & Event Planning"
-                  className="form-input"
-                  style={{ width: '100%' }}
-                />
-              </div>
-
-              <div>
-                <label className="form-label">Description</label>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="What is this meeting about?"
-                  rows={2}
-                  className="form-input"
-                  style={{ width: '100%', resize: 'vertical' }}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div>
-                  <label className="form-label">Section / Dept *</label>
-                  <select
-                    value={section}
-                    onChange={(e) => setSection(e.target.value)}
-                    className="form-input"
-                    style={{ width: '100%' }}
-                  >
-                    <option value="General">General</option>
-                    <option value="All Departments">All Departments</option>
-                    {departments.map((dep) => {
-                      const depName = typeof dep === 'object' ? (dep.name || dep.title || String(dep.id)) : dep;
-                      if (depName === 'General' || depName === 'All Departments') return null;
-                      return <option key={depName} value={depName}>{depName}</option>;
-                    })}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="form-label">Status</label>
-                  <select
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                    disabled={!currentUser?.isAdmin && !editingMeeting}
-                    className="form-input"
-                    style={{ width: '100%', opacity: (!currentUser?.isAdmin && !editingMeeting) ? 0.7 : 1 }}
-                  >
-                    <option value="proposed">Proposed (Needs Approval)</option>
+      {/* Create / edit */}
+      <Modal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        size="lg"
+        title={editingMeeting ? 'Edit meeting' : mustPropose ? 'Propose a meeting' : 'Schedule a meeting'}
+        subtitle={!editingMeeting && mustPropose ? `Sent to your manager${currentUser?.reportsTo ? '' : ' / an admin'} for approval first.` : undefined}
+      >
+        <form onSubmit={handleSave} className="ui-form" noValidate>
+          <FormSection title="What and when">
+            <Field label="Title" required>
+              <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Budget review" className="form-input" autoFocus={!editingMeeting} />
+            </Field>
+            <FieldRow min={140}>
+              <Field label="Date" required>
+                <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="form-input" />
+              </Field>
+              <Field label="Starts" optional>
+                <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="form-input" />
+              </Field>
+              <Field label="Ends" optional>
+                <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="form-input" />
+              </Field>
+            </FieldRow>
+            <Field label="Agenda" optional>
+              <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is this meeting about?" rows={2} className="form-textarea" />
+            </Field>
+            <FieldRow>
+              <Field label="For" hint="Which part of the union this meeting is for.">
+                <select value={section} onChange={(e) => setSection(e.target.value)} className="form-select">
+                  <option value="General">General</option>
+                  <option value="All Departments">All departments</option>
+                  {departments.map((dep) => {
+                    const depName = typeof dep === 'object' ? (dep.name || dep.title || String(dep.id)) : dep;
+                    if (depName === 'General' || depName === 'All Departments') return null;
+                    return <option key={depName} value={depName}>{depName}</option>;
+                  })}
+                </select>
+              </Field>
+              {(currentUser?.isAdmin || editingMeeting) && (
+                <Field label="Status">
+                  <select value={status} onChange={(e) => setStatus(e.target.value)} disabled={!currentUser?.isAdmin && !editingMeeting} className="form-select">
+                    <option value="proposed">Proposed (needs approval)</option>
                     <option value="upcoming">Upcoming</option>
                     <option value="completed">Completed</option>
                     <option value="cancelled">Cancelled</option>
                   </select>
-                </div>
-              </div>
+                </Field>
+              )}
+            </FieldRow>
+          </FormSection>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
-                <div>
-                  <label className="form-label">Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="form-input"
-                    style={{ width: '100%' }}
-                  />
-                </div>
-                <div>
-                  <label className="form-label">Start Time</label>
-                  <input
-                    type="time"
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    className="form-input"
-                    style={{ width: '100%' }}
-                  />
-                </div>
-                <div>
-                  <label className="form-label">End Time</label>
-                  <input
-                    type="time"
-                    value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
-                    className="form-input"
-                    style={{ width: '100%' }}
-                  />
-                </div>
-              </div>
+          <FormSection title="Where">
+            <FieldRow min={150}>
+              <Field label="City" optional>
+                <select value={city} onChange={(e) => setCity(e.target.value)} className="form-select">
+                  <option value="">Choose a city</option>
+                  {cityOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </Field>
+              <Field label="Branch" optional>
+                <select value={branch} onChange={(e) => setBranch(e.target.value)} className="form-select">
+                  <option value="">Choose a branch</option>
+                  {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
+                </select>
+              </Field>
+              <Field label="Room" optional>
+                <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Room 204" className="form-input" />
+              </Field>
+            </FieldRow>
+          </FormSection>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div>
-                  <label className="form-label">City</label>
-                  <select value={city} onChange={(e) => setCity(e.target.value)} className="form-input" style={{ width: '100%' }}>
-                    <option value="">Select city</option>
-                    {cityOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="form-label">Branch</label>
-                  <select value={branch} onChange={(e) => setBranch(e.target.value)} className="form-input" style={{ width: '100%' }}>
-                    <option value="">Select branch</option>
-                    {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
-                  </select>
-                </div>
-              </div>
+          <FormSection title="Who" description="Only the people invited see this meeting.">
+            <MemberPicker label="Attendees" members={activeMembers} value={attendees} onChange={setAttendees}
+              myDepartment={currentUser?.department} allowAll={!!currentUser?.isAdmin} />
+          </FormSection>
 
-              <div>
-                <label className="form-label">Room</label>
-                <input
-                  type="text"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  className="form-input"
-                  style={{ width: '100%' }}
-                />
-              </div>
-
-              <div>
-                <label className="form-label">Attendees ({attendees.length} selected)</label>
-                <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <input
-                    type="text"
-                    value={attendeeSearch}
-                    onChange={(e) => setAttendeeSearch(e.target.value)}
-                    placeholder="Search attendees by name, role, or department..."
-                    className="form-input"
-                    style={{ flex: 1, minWidth: '200px', margin: 0 }}
-                  />
-                  {currentUser?.department && (
-                    <button type="button" onClick={addMyDepartmentAttendees} style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'var(--accent-soft)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }} title={`Add everyone in ${currentUser.department}`}>
-                      + My Department
-                    </button>
-                  )}
-                  {currentUser?.isAdmin && (
-                    <button type="button" onClick={addAllAttendees} style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'var(--accent-soft)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }} title="Add every member">
-                      + All Members
-                    </button>
-                  )}
-                  {attendees.length > 0 && (
-                    <button type="button" onClick={() => setAttendees([])} style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-primary)', color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
-                      Clear
-                    </button>
-                  )}
-                </div>
-                <div style={{ maxHeight: '160px', overflowY: 'auto', padding: '10px', border: '1px solid var(--border-subtle)', borderRadius: '8px', background: 'var(--bg-secondary)', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                  {attendeeOptions.length === 0 && (
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No members match “{attendeeSearch}”.</span>
-                  )}
-                  {attendeeOptions.map((m) => {
-                    const isSelected = attendees.includes(m.id);
-                    return (
-                      <button
-                        type="button"
-                        key={m.id}
-                        onClick={() => toggleAttendee(m.id)}
-                        style={{
-                          padding: '6px 10px',
-                          borderRadius: '6px',
-                          fontSize: '0.8rem',
-                          border: isSelected ? '1px solid var(--accent-start)' : '1px solid var(--border-subtle)',
-                          background: isSelected ? 'var(--accent-start)' : 'var(--bg-primary)',
-                          color: isSelected ? '#fff' : 'var(--text-primary)',
-                          cursor: 'pointer',
-                          fontWeight: isSelected ? 600 : 400,
-                          transition: 'all 0.2s ease',
-                        }}
-                      >
-                        {m.name} {isSelected && '✓'}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '12px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  style={{ padding: '10px 18px', borderRadius: '8px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', cursor: 'pointer', fontWeight: 600 }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  style={{ padding: '10px 22px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600 }}
-                >
-                  {editingMeeting ? 'Save Changes' : !mustPropose ? 'Schedule Meeting' : 'Submit Proposal'}
-                </button>
-              </div>
-            </form>
+          <div className="ui-form-actions">
+            <button type="button" className="btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
+            <button type="submit" className="btn-primary" disabled={!title.trim() || !date}>
+              {editingMeeting ? 'Save changes' : !mustPropose ? 'Schedule meeting' : 'Submit proposal'}
+            </button>
           </div>
-        </div>
-      )}
+        </form>
+      </Modal>
 
       {/* Meeting Details Modal (opened by clicking a card) */}
       <Modal isOpen={!!detailMeeting} onClose={() => setDetailMeeting(null)} title="Meeting Details">

@@ -337,6 +337,11 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   …) share the same `--radius-card`. Also `CardHeader` (icon chip + title + subtitle,
   Settings), `.ui-list-item` (editable list rows) and `.form-label` (labels outside
   `.form-group`). The old `--color-urgent` / `--color-done` … names are aliases of the tones.
+- **Forms** use `FormSection` / `Field` / `FieldRow` / `MemberPicker` (ui.jsx) inside the
+  shared `Modal` (`size="lg"` for long forms, `subtitle` for the one-line note; on phones it
+  is a bottom sheet with the form's `.ui-form-actions` pinned). Sections run in the order
+  people fill them in; `Field required` marks only what the save really requires.
+  `MemberPicker` is the one people picker (projects, events, meetings) — don't fork it.
 - **One "primary" card per page** (`<Card variant="primary">` — the dashboard's *Needs you*);
   supporting content is `variant="quiet"`, and background reading goes in a `Collapsible`
   (open/closed is remembered in `localStorage` — a UI preference, not PII).
@@ -374,9 +379,9 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   full page reload logs you out, so navigate in-app (React Router) when testing. Archive
   /restore fall back to a doc-only status flip here (no Cloud Function, no self-archive
   guard), so local mode exercises the UI, not the revocation chain.
-- **The registration form's native `required` attributes block React's `onSubmit`** —
-  when driving it programmatically, set `form.noValidate = true` or validation never
-  runs and the form silently appears to pass.
+- **Forms are `noValidate`** (registration, profile edit, meetings): the page's own
+  check shows each message next to its field (`<Field error>`) and focuses the first
+  one; the browser's bubbles used to pop up on a field scrolled out of view.
 - **Legacy data tolerance:** `assignedMembers` / `createdBy` may hold a name, username or
   email instead of a member id (see `src/utils/permissions.js`). Rules can only match
   uid/email, so a member assigned purely *by name* has UI access but not rules access.

@@ -3,6 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { compressImage, snapToOption, socialLink, settingsOptions } from '../utils/helpers';
 import TagInput from '../components/TagInput';
+import { LuCheck, LuPlus, LuCamera } from 'react-icons/lu';
+import { FormSection, Field, FieldRow, Avatar } from '../components/ui';
 
 export default function Register() {
   const { departments = [], directory = [], settings = {}, register, checkPasswordPolicy, getMinPasswordLength } = useData();
@@ -156,7 +158,12 @@ export default function Register() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!(await validate())) return;
+    if (!(await validate())) {
+      // Let React paint the messages (and open "More about you" if needed), then
+      // take the person to the first field that needs fixing.
+      requestAnimationFrame(() => document.querySelector('.register-page [aria-invalid="true"]')?.focus());
+      return;
+    }
 
     setSubmitting(true);
     setErrors({});
@@ -203,541 +210,210 @@ export default function Register() {
     }
   };
 
+  const err = (k) => errors[k] || undefined;
+  const invalid = (k) => (errors[k] ? { 'aria-invalid': true } : {});
+
   if (submitted) {
     return (
-      <div style={{ padding: '48px 24px', minHeight: '100vh', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ maxWidth: '560px', width: '100%', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '24px', padding: '48px 36px', textAlign: 'center', boxShadow: '0 10px 30px -5px rgba(0,0,0,0.05)', animation: 'fadeIn 0.3s ease' }}>
-          <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: '#dcfce7', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.2rem', margin: '0 auto 24px' }}>
-            ✓
-          </div>
-          <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', marginBottom: '12px', fontFamily: 'var(--font-heading)' }}>
-            You're almost in!
-          </h2>
-          <p style={{ fontSize: '1rem', color: '#475569', lineHeight: '1.6', marginBottom: '28px' }}>
-            Thanks for signing up! Your request to join the SU team is with the admins now.
-          </p>
-          <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '14px', border: '1px solid #e2e8f0', marginBottom: '32px', textAlign: 'left', fontSize: '0.9rem', color: '#334155' }}>
-            <div style={{ fontWeight: 700, marginBottom: '8px', color: '#0f172a' }}>What happens next?</div>
-            <ul style={{ margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div className="register-page">
+        <div className="ui-card ui-card-lg register-card" style={{ textAlign: 'center' }}>
+          <div className="register-done-icon" aria-hidden="true"><LuCheck /></div>
+          <h1 className="register-title">You're almost in!</h1>
+          <p className="register-lead">Thanks for signing up! Your request to join the SU team is with the admins now.</p>
+          <div className="ui-list-item" style={{ display: 'block', textAlign: 'left', margin: '20px 0 24px' }}>
+            <div style={{ fontWeight: 700, marginBottom: '6px', color: 'var(--text-primary)' }}>What happens next?</div>
+            <ul style={{ margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
               <li>An admin reviews your request.</li>
               <li>You'll get an email when you're approved — with a link to connect Telegram, so you never miss a meeting or event.</li>
               <li>Then sign in with your email and password, and fill in the rest of your profile whenever you like.</li>
             </ul>
           </div>
-          <Link to="/" className="btn-primary" style={{ display: 'inline-block', width: '100%', padding: '14px 28px', textDecoration: 'none', fontWeight: 700, borderRadius: '12px', background: '#9c1b2f', color: '#ffffff', textAlign: 'center', fontSize: '1rem' }}>
-            Back to sign in
-          </Link>
+          <Link to="/" className="btn-primary register-submit">Back to sign in</Link>
         </div>
       </div>
     );
   }
 
   return (
-    <div style={{ padding: '48px 24px', minHeight: '100vh', background: '#f8fafc', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <div style={{ maxWidth: '1080px', width: '100%' }}>
-        
-        {/* Back Link */}
-        <div style={{ marginBottom: '32px' }}>
-          <Link to="/" style={{ color: '#64748b', textDecoration: 'none', fontSize: '0.9rem', fontWeight: 600, transition: 'color 0.2s' }}>
-            &larr; Back to sign in
-          </Link>
-        </div>
+    <div className="register-page">
+      <div className="register-wrap">
+        <Link to="/" className="ui-link register-back">&larr; Back to sign in</Link>
+        <header style={{ textAlign: 'center' }}>
+          <h1 className="register-title">Join the SU team</h1>
+          <p className="register-lead">It takes a minute — just the essentials. An admin approves new members before they can sign in.</p>
+        </header>
 
-        {/* Header (No Logo, Normal Case) */}
-        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <h1 style={{ fontSize: '2.2rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px', letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
-            Join the SU team
-          </h1>
-          <p style={{ color: '#64748b', fontSize: '1rem' }}>
-            It takes a minute — just the essentials. An admin approves new members before they can sign in.
-          </p>
-        </div>
+        {errors.general && <div className="ui-notice" role="alert" style={{ color: 'var(--danger)', background: 'var(--danger-bg)', borderColor: 'var(--danger-border)' }}>{errors.general}</div>}
 
-        {errors.general && (
-          <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#9c1b2f', padding: '16px 20px', borderRadius: '12px', fontSize: '0.9rem', fontWeight: 600, marginBottom: '28px' }}>
-            {errors.general}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit}>
-          
+        {/* noValidate: validate() checks every required field and shows the
+            message next to it (and focuses the first one), instead of the
+            browser's bubbles. */}
+        <form onSubmit={handleSubmit} noValidate className="ui-form">
           {/* The only required part: what an admin needs to approve someone and
               what we need to reach them. Everything else is optional below and
               can be added later from the profile — a 3½-screen form of
               mandatory fields was where people gave up. */}
-          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '28px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }} >
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px', margin: 0, fontFamily: 'var(--font-heading)' }}>Your account</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Full Name *</label>
-                  <input
-                    required
-                    type="text"
-                    placeholder="Alex Rivera"
-                    value={form.name}
-                    onChange={(e) => handleChange('name', e.target.value)}
-                    className={`form-input ${errors.name ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                  {errors.name && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.name}</span>}
-                </div>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Email Address *</label>
-                  <input
-                    required
-                    type="email"
-                    placeholder="alex@university.edu"
-                    value={form.email}
-                    onChange={(e) => handleChange('email', e.target.value)}
-                    className={`form-input ${errors.email ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                  {errors.email && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.email}</span>}
-                </div>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Password *{minPwLength ? ` (Min ${minPwLength} chars)` : ''}</label>
-                  <input
-                    required
-                    type="password"
-                    placeholder="••••••••"
-                    value={form.password}
-                    onChange={(e) => handleChange('password', e.target.value)}
-                    className={`form-input ${errors.password ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                  {errors.password && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.password}</span>}
-                </div>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Confirm Password *</label>
-                  <input
-                    required
-                    type="password"
-                    placeholder="••••••••"
-                    value={form.confirmPassword}
-                    onChange={(e) => handleChange('confirmPassword', e.target.value)}
-                    className={`form-input ${errors.confirmPassword ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                  {errors.confirmPassword && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.confirmPassword}</span>}
-                </div>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Department *</label>
-                  <select
-                    required
-                    value={form.department}
-                    onChange={(e) => handleChange('department', e.target.value)}
-                    className={`form-select ${errors.department ? 'input-error' : ''}`}
-                    style={{ margin: 0, width: '100%' }}
-                  >
-                    {availableDepartments.map((d) => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
+          <div className="ui-card ui-card-lg">
+            <FormSection title="Your account">
+              <FieldRow min={200}>
+                <Field label="Full name" required error={err('name')}>
+                  <input type="text" placeholder="Alex Rivera" autoComplete="name" value={form.name} onChange={(e) => handleChange('name', e.target.value)} className="form-input" {...invalid('name')} />
+                </Field>
+                <Field label="Email" required error={err('email')}>
+                  <input type="email" placeholder="alex@university.edu" autoComplete="email" value={form.email} onChange={(e) => handleChange('email', e.target.value)} className="form-input" {...invalid('email')} />
+                </Field>
+              </FieldRow>
+              <FieldRow min={200}>
+                <Field label="Password" required error={err('password')} hint={minPwLength ? `At least ${minPwLength} characters.` : undefined}>
+                  <input type="password" autoComplete="new-password" value={form.password} onChange={(e) => handleChange('password', e.target.value)} className="form-input" {...invalid('password')} />
+                </Field>
+                <Field label="Confirm password" required error={err('confirmPassword')}>
+                  <input type="password" autoComplete="new-password" value={form.confirmPassword} onChange={(e) => handleChange('confirmPassword', e.target.value)} className="form-input" {...invalid('confirmPassword')} />
+                </Field>
+              </FieldRow>
+              <FieldRow min={200}>
+                <Field label="Department" required error={err('department')}>
+                  <select value={form.department} onChange={(e) => handleChange('department', e.target.value)} className="form-select" {...invalid('department')}>
+                    {availableDepartments.map((d) => <option key={d} value={d}>{d}</option>)}
                   </select>
-                </div>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Telegram Username *</label>
-                  <input
-                    required
-                    type="text"
-                    placeholder="@username"
-                    value={form.telegram}
-                    onChange={(e) => handleChange('telegram', e.target.value)}
-                    className={`form-input ${errors.telegram ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                  {errors.telegram && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.telegram}</span>}
-                </div>
-            </div>
-<div className="form-group" style={{ margin: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
-                  Who's your lead? <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional — an admin can set this)</span>
-                </label>
+                </Field>
+                <Field label="Telegram username" required error={err('telegram')} hint="Reminders and invites come through the SU bot.">
+                  <input type="text" placeholder="@username" autoCapitalize="none" value={form.telegram} onChange={(e) => handleChange('telegram', e.target.value)} className="form-input" {...invalid('telegram')} />
+                </Field>
+              </FieldRow>
+              <Field label="Who's your lead?" optional hint="An admin can set this later.">
                 {selectedManager ? (
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '12px 16px',
-                    background: '#f8fafc',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: '12px',
-                    width: '100%'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <div style={{
-                        width: '36px',
-                        height: '36px',
-                        borderRadius: '50%',
-                        background: '#9c1b2f',
-                        color: '#ffffff',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 700,
-                        fontSize: '0.9rem'
-                      }}>
-                        {selectedManager.name ? selectedManager.name.charAt(0).toUpperCase() : 'M'}
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a' }}>{selectedManager.name}</div>
-                        <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{selectedManager.role || 'Member'} • {selectedManager.department || 'General'}</div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleChange('reportsTo', null)}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: '#9c1b2f',
-                        cursor: 'pointer',
-                        fontSize: '0.82rem',
-                        fontWeight: 700,
-                        padding: '6px 12px',
-                        borderRadius: '6px',
-                        textDecoration: 'underline'
-                      }}
-                    >
-                      Change / Clear
-                    </button>
+                  <div className="ui-list-item">
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                      <Avatar member={selectedManager} size={32} />
+                      <span className="ui-row-main">
+                        <span className="ui-row-title">{selectedManager.name}</span>
+                        <span className="ui-row-sub">{selectedManager.role || 'Member'} · {selectedManager.department || 'General'}</span>
+                      </span>
+                    </span>
+                    <button type="button" className="ui-link" onClick={() => handleChange('reportsTo', null)}>Change</button>
                   </div>
                 ) : (
                   <div style={{ position: 'relative' }}>
-                    <input
-                      type="text"
-                      placeholder="Search people by name, role, or department... (Leave blank if None / Executive Board)"
-                      value={managerSearch}
+                    <input type="text" placeholder="Search by name, role or department" value={managerSearch}
                       onChange={(e) => { setManagerSearch(e.target.value); setShowManagerDropdown(true); }}
                       onFocus={() => setShowManagerDropdown(true)}
                       onBlur={() => setTimeout(() => setShowManagerDropdown(false), 250)}
-                      className="form-input"
-                      style={{ margin: 0, width: '100%', paddingLeft: '14px', background: '#ffffff' }}
-                    />
+                      className="form-input" />
                     {showManagerDropdown && (
-                      <div style={{
-                        position: 'absolute',
-                        top: '100%',
-                        left: 0,
-                        right: 0,
-                        background: '#ffffff',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '12px',
-                        boxShadow: '0 12px 30px rgba(0,0,0,0.12)',
-                        zIndex: 100,
-                        maxHeight: '240px',
-                        overflowY: 'auto',
-                        marginTop: '6px'
-                      }}>
-                        <div
-                          onClick={() => {
-                            handleChange('reportsTo', null);
-                            setShowManagerDropdown(false);
-                            setManagerSearch('');
-                          }}
-                          style={{
-                            padding: '12px 16px',
-                            cursor: 'pointer',
-                            borderBottom: '1px solid #f1f5f9',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            background: '#fffcfc',
-                            color: '#9c1b2f',
-                            fontWeight: 700,
-                            fontSize: '0.84rem'
-                          }}
-                        >
-                          <span>🏢 None / Executive Leadership (Report directly to Board)</span>
-                        </div>
-                        {filteredManagers.map(m => (
-                          <div
-                            key={m.id}
-                            onClick={() => {
-                              handleChange('reportsTo', m.id);
-                              setShowManagerDropdown(false);
-                              setManagerSearch('');
-                            }}
-                            style={{
-                              padding: '12px 16px',
-                              cursor: 'pointer',
-                              borderBottom: '1px solid #f1f5f9',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              background: '#ffffff',
-                              transition: 'background 0.15s'
-                            }}
-                            onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
-                            onMouseLeave={(e) => e.currentTarget.style.background = '#ffffff'}
-                          >
-                            <div>
-                              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a' }}>{m.name}</div>
-                              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{m.role || 'Member'} • {m.department || 'General'}</div>
-                            </div>
-                            <span style={{ fontSize: '0.72rem', background: '#f1f5f9', padding: '4px 10px', borderRadius: '12px', color: '#475569', fontWeight: 700 }}>Select</span>
-                          </div>
+                      <div className="ui-dropdown">
+                        <button type="button" className="ui-dropdown-item" onClick={() => { handleChange('reportsTo', null); setShowManagerDropdown(false); setManagerSearch(''); }}>
+                          <span className="ui-row-main"><span className="ui-row-title">Nobody — I report to the board</span></span>
+                        </button>
+                        {filteredManagers.map((m) => (
+                          <button type="button" key={m.id} className="ui-dropdown-item" onClick={() => { handleChange('reportsTo', m.id); setShowManagerDropdown(false); setManagerSearch(''); }}>
+                            <Avatar member={m} size={28} />
+                            <span className="ui-row-main">
+                              <span className="ui-row-title">{m.name}</span>
+                              <span className="ui-row-sub">{m.role || 'Member'} · {m.department || 'General'}</span>
+                            </span>
+                          </button>
                         ))}
-                        {filteredManagers.length === 0 && (
-                          <div style={{ padding: '16px', fontSize: '0.85rem', color: '#94a3b8', fontStyle: 'italic', textAlign: 'center' }}>
-                            No matching team members found.
-                          </div>
-                        )}
+                        {filteredManagers.length === 0 && <div className="ui-empty" style={{ padding: '10px' }}>No one matches “{managerSearch}”.</div>}
                       </div>
                     )}
                   </div>
                 )}
-              </div>
+              </Field>
+            </FormSection>
           </div>
 
           {/* Optional details, collapsed by default */}
-          <button
-            type="button"
-            onClick={() => setShowMore((v) => !v)}
-            aria-expanded={showMore}
-            style={{ width: '100%', margin: '20px 0', padding: '14px 18px', borderRadius: '14px', border: '1px dashed #cbd5e1', background: '#f8fafc', color: '#334155', fontWeight: 650, fontSize: '0.92rem', cursor: 'pointer', textAlign: 'left', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-          >
-            <span>More about you <span style={{ fontWeight: 500, color: '#64748b' }}>— optional, you can add this later from your profile</span></span>
-            <span aria-hidden="true">{showMore ? '−' : '+'}</span>
-          </button>
-
-          {showMore && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: '24px', marginBottom: '28px' }}>
-            <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '28px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px', margin: 0, fontFamily: 'var(--font-heading)' }}>About you</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label title="Leave blank and we'll make one from your email" style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Username <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
-                  <input
-                    type="text"
-                    placeholder="alexrivera"
-                    value={form.username}
-                    onChange={(e) => handleChange('username', e.target.value)}
-                    className={`form-input ${errors.username ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                  {errors.username && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.username}</span>}
-                </div>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Union Title / Role <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
-                  <input
-                    type="text"
-                    placeholder="Events Officer / Member"
-                    value={form.role}
-                    onChange={(e) => handleChange('role', e.target.value)}
-                    className={`form-input ${errors.role ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Phone Number <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
-                  <input
-                    type="text"
-                    placeholder="+998 90 000 0000"
-                    value={form.phone}
-                    onChange={(e) => handleChange('phone', e.target.value)}
-                    className={`form-input ${errors.phone ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                  {errors.phone && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.phone}</span>}
-                </div>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Birth Date <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
-                  <input
-                    type="date"
-                    value={form.birthDate}
-                    onChange={(e) => handleChange('birthDate', e.target.value)}
-                    className={`form-input ${errors.birthDate ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                  {errors.birthDate && <span style={{ fontSize: '0.75rem', color: '#9c1b2f', marginTop: '4px', display: 'block', fontWeight: 600 }}>{errors.birthDate}</span>}
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>City <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
-                  <select
-                    value={form.city}
-                    onChange={(e) => handleChange('city', e.target.value)}
-                    className={`form-select ${errors.city ? 'input-error' : ''}`}
-                    style={{ margin: 0, width: '100%' }}
-                  >
-                    <option value="">Not set</option>
-                    {availableCities.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Branch / Campus <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
-                  <select
-                    value={form.branch}
-                    onChange={(e) => handleChange('branch', e.target.value)}
-                    className={`form-select ${errors.branch ? 'input-error' : ''}`}
-                    style={{ margin: 0, width: '100%' }}
-                  >
-                    <option value="">Not set</option>
-                    {availableBranches.map((b) => (
-                      <option key={b} value={b}>{b}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '28px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px', margin: 0, fontFamily: 'var(--font-heading)' }}>Studies &amp; interests</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Current School / College <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
-                  <input
-                    type="text"
-                    placeholder="Academic Lyceum / WIUT"
-                    value={form.currentSchool}
-                    onChange={(e) => handleChange('currentSchool', e.target.value)}
-                    className={`form-input ${errors.currentSchool ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                </div>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Dream University / Ambition <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
-                  <input
-                    type="text"
-                    placeholder="Oxford / Cambridge / Harvard"
-                    value={form.dreamUniversity}
-                    onChange={(e) => handleChange('dreamUniversity', e.target.value)}
-                    className={`form-input ${errors.dreamUniversity ? 'input-error' : ''}`}
-                    style={{ margin: 0 }}
-                  />
-                </div>
-              </div>
-<div className="form-group" style={{ margin: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Major / Faculty <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
-                <input
-                  type="text"
-                  placeholder="Economics / Business / IT"
-                  value={form.major}
-                  onChange={(e) => handleChange('major', e.target.value)}
-                  className={`form-input ${errors.major ? 'input-error' : ''}`}
-                  style={{ margin: 0 }}
-                />
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Interests <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
-                  <TagInput
-                    value={form.interests}
-                    onChange={(next) => handleChange('interests', next)}
-                    placeholder="e.g. Coding, Football, Music"
-                    error={!!errors.interests}
-                  />
-                </div>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Skills &amp; Competencies <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
-                  <TagInput
-                    value={form.skills}
-                    onChange={(next) => handleChange('skills', next)}
-                    placeholder="e.g. Leadership, Event Planning"
-                    error={!!errors.skills}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '28px', boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#9c1b2f', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px', margin: 0, fontFamily: 'var(--font-heading)' }}>Photo &amp; links</h3>
-<div style={{ padding: '20px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#0f172a', marginBottom: '14px' }}>
-                  Profile Picture <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span>
-                </label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
-                  <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: '#f1f5f9', border: '1px solid #cbd5e1', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0, fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>
-                    {form.avatar ? (
-                      <img src={form.avatar} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    ) : (
-                      'No Photo'
-                    )}
-                  </div>
-
-                  <div style={{ flex: 1, minWidth: '220px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div>
-                      <label style={{ background: '#9c1b2f', color: '#ffffff', padding: '10px 20px', borderRadius: '8px', fontSize: '0.88rem', fontWeight: 700, cursor: 'pointer', display: 'inline-block', transition: 'all 0.2s', boxShadow: '0 2px 8px rgba(156, 27, 47, 0.25)' }}>
-                        Upload Photo From Device
+          {!showMore ? (
+            <button type="button" className="ui-more-details" onClick={() => setShowMore(true)} aria-expanded={false}>
+              <LuPlus aria-hidden="true" /> More about you <span className="ui-optional"> — optional, you can add this later from your profile</span>
+            </button>
+          ) : (
+            <div className="ui-card ui-card-lg">
+              <div className="ui-form">
+                <FormSection title="About you">
+                  <div className="ui-photo-row">
+                    <Avatar member={{ name: form.name, avatar: form.avatar }} size={64} />
+                    <div style={{ minWidth: 0 }}>
+                      <label className="btn-secondary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <LuCamera aria-hidden="true" /> {form.avatar ? 'Change photo' : 'Add a photo'}
                         <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
                       </label>
+                      <div className="ui-field-hint">{errors.avatar ? <span style={{ color: 'var(--danger)', fontWeight: 600 }}>{errors.avatar}</span> : 'Any phone photo works.'}</div>
                     </div>
-                    {errors.avatar && <span style={{ fontSize: '0.78rem', color: '#9c1b2f', fontWeight: 600 }}>{errors.avatar}</span>}
                   </div>
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px' }}>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>LinkedIn <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
-                  <input
-                    type="text"
-                    inputMode="url"
-                    autoCapitalize="none"
-                    placeholder="linkedin.com/in/yourname"
-                    value={form.socialLinkedin}
-                    onChange={(e) => handleChange('socialLinkedin', e.target.value)}
-                    className="form-input"
-                    style={{ margin: 0 }}
-                  />
-                </div>
-<div className="form-group" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Instagram <span style={{ fontWeight: 500, color: '#94a3b8' }}>(optional)</span></label>
-                  <input
-                    type="text"
-                    inputMode="url"
-                    autoCapitalize="none"
-                    placeholder="@yourhandle"
-                    value={form.socialInstagram}
-                    onChange={(e) => handleChange('socialInstagram', e.target.value)}
-                    className="form-input"
-                    style={{ margin: 0 }}
-                  />
-                </div>
+                  <FieldRow min={200}>
+                    <Field label="Username" optional error={err('username')} hint="Leave blank and we'll make one from your email.">
+                      <input type="text" placeholder="alexrivera" autoCapitalize="none" value={form.username} onChange={(e) => handleChange('username', e.target.value)} className="form-input" {...invalid('username')} />
+                    </Field>
+                    <Field label="Title / role" optional>
+                      <input type="text" placeholder="e.g. Events officer" value={form.role} onChange={(e) => handleChange('role', e.target.value)} className="form-input" />
+                    </Field>
+                  </FieldRow>
+                  <FieldRow min={200}>
+                    <Field label="Phone" optional>
+                      <input type="tel" placeholder="+998 90 000 0000" autoComplete="tel" value={form.phone} onChange={(e) => handleChange('phone', e.target.value)} className="form-input" />
+                    </Field>
+                    <Field label="Birthday" optional hint="Only the day and month are ever shown.">
+                      <input type="date" value={form.birthDate} onChange={(e) => handleChange('birthDate', e.target.value)} className="form-input" />
+                    </Field>
+                  </FieldRow>
+                  <FieldRow min={200}>
+                    <Field label="City" optional>
+                      <select value={form.city} onChange={(e) => handleChange('city', e.target.value)} className="form-select">
+                        <option value="">Not set</option>
+                        {availableCities.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </Field>
+                    <Field label="Branch / campus" optional>
+                      <select value={form.branch} onChange={(e) => handleChange('branch', e.target.value)} className="form-select">
+                        <option value="">Not set</option>
+                        {availableBranches.map((b) => <option key={b} value={b}>{b}</option>)}
+                      </select>
+                    </Field>
+                  </FieldRow>
+                </FormSection>
+                <FormSection title="Studies and interests">
+                  <FieldRow min={200}>
+                    <Field label="School / college" optional>
+                      <input type="text" placeholder="e.g. WIUT" value={form.currentSchool} onChange={(e) => handleChange('currentSchool', e.target.value)} className="form-input" />
+                    </Field>
+                    <Field label="Major / faculty" optional>
+                      <input type="text" placeholder="e.g. Economics" value={form.major} onChange={(e) => handleChange('major', e.target.value)} className="form-input" />
+                    </Field>
+                  </FieldRow>
+                  <Field label="Dream university / ambition" optional>
+                    <input type="text" value={form.dreamUniversity} onChange={(e) => handleChange('dreamUniversity', e.target.value)} className="form-input" />
+                  </Field>
+                  <FieldRow min={200}>
+                    <Field label="Interests" optional>
+                      <TagInput value={form.interests} onChange={(next) => handleChange('interests', next)} placeholder="e.g. Coding, Football" error={!!errors.interests} />
+                    </Field>
+                    <Field label="Skills" optional>
+                      <TagInput value={form.skills} onChange={(next) => handleChange('skills', next)} placeholder="e.g. Design, Event planning" error={!!errors.skills} />
+                    </Field>
+                  </FieldRow>
+                </FormSection>
+                <FormSection title="Links">
+                  <FieldRow min={200}>
+                    <Field label="LinkedIn" optional>
+                      <input type="text" inputMode="url" autoCapitalize="none" placeholder="linkedin.com/in/yourname" value={form.socialLinkedin} onChange={(e) => handleChange('socialLinkedin', e.target.value)} className="form-input" />
+                    </Field>
+                    <Field label="Instagram" optional>
+                      <input type="text" inputMode="url" autoCapitalize="none" placeholder="@yourhandle" value={form.socialInstagram} onChange={(e) => handleChange('socialInstagram', e.target.value)} className="form-input" />
+                    </Field>
+                  </FieldRow>
+                </FormSection>
               </div>
             </div>
-          </div>
           )}
 
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={submitting}
-            style={{
-              width: '100%',
-              background: '#9c1b2f',
-              color: '#ffffff',
-              padding: '18px',
-              borderRadius: '50px',
-              fontWeight: 700,
-              fontSize: '1.05rem',
-              border: 'none',
-              cursor: submitting ? 'not-allowed' : 'pointer',
-              opacity: submitting ? 0.7 : 1,
-              boxShadow: '0 6px 20px rgba(156, 27, 47, 0.3)',
-              transition: 'all 0.2s',
-              textAlign: 'center'
-            }}
-          >
+          <button type="submit" className="btn-primary register-submit" disabled={submitting}>
             {submitting ? 'Creating your account…' : 'Join the SU team'}
           </button>
         </form>
 
-        <div style={{ textAlign: 'center', marginTop: '28px', paddingTop: '24px', borderTop: '1px solid #e2e8f0', fontSize: '0.95rem', color: '#64748b' }}>
-          Already registered?{' '}
-          <Link to="/" style={{ color: '#9c1b2f', fontWeight: 700, textDecoration: 'none' }}>
-            Sign in
-          </Link>
-        </div>
-
+        <p className="register-footer">Already registered? <Link to="/" className="ui-link" style={{ fontSize: 'inherit' }}>Sign in</Link></p>
       </div>
     </div>
   );

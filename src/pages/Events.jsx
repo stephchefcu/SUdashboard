@@ -7,6 +7,7 @@ import { useData } from '../context/DataContext';
 import { generateId, settingsOptions } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
 import MoreDetails from '../components/MoreDetails';
+import { FormSection, Field, FieldRow, MemberPicker } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import ChatPanel from '../components/ChatPanel';
 import ThankButton from '../components/ThankButton';
@@ -79,7 +80,6 @@ export default function Events() {
   const [editingEvent, setEditingEvent] = useState(null);
   const [deleteEventConfirm, setDeleteEventConfirm] = useState(null);
   const [eventForm, setEventForm] = useState({});
-  const [memberSearch, setMemberSearch] = useState('');
 
   // Conflict warning state hooks
   const [conflictModalOpen, setConflictModalOpen] = useState(false);
@@ -101,31 +101,21 @@ export default function Events() {
   }, [projects, currentUser]);
 
   // Members filtered by the assigned-picker search box.
-  const memberOptions = useMemo(() => {
-    const list = activeMembers;
-    const q = memberSearch.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((m) => m && (
-      (m.name || '').toLowerCase().includes(q) ||
-      (m.role || '').toLowerCase().includes(q) ||
-      (m.department || '').toLowerCase().includes(q)
-    ));
-  }, [activeMembers, memberSearch]);
 
   // EVENT CRUD HANDLERS
-  const closeEventModal = () => { setEventModalOpen(false); setEventForm({}); setMemberSearch(''); };
+  const closeEventModal = () => { setEventModalOpen(false); setEventForm({}); };
 
   const openAddEvent = () => {
     setEditingEvent(null);
     setEventForm({ assignedMembers: currentUser?.id ? [currentUser.id] : [] });
-    setMemberSearch('');
+   
     setEventModalOpen(true);
   };
 
   const openEditEvent = (ev) => {
     setEditingEvent(ev);
     setEventForm({ ...ev, assignedMembers: Array.isArray(ev.assignedMembers) ? ev.assignedMembers : [] });
-    setMemberSearch('');
+   
     setEventModalOpen(true);
   };
 
@@ -133,13 +123,6 @@ export default function Events() {
     setEventForm((prev) => ({ ...prev, [field]: val }));
   };
 
-  const assignMyDepartment = () => {
-    const dept = currentUser?.department;
-    if (!dept) return;
-    const deptIds = activeMembers.filter((m) => m && m.department === dept).map((m) => m.id);
-    const current = Array.isArray(eventForm.assignedMembers) ? eventForm.assignedMembers : [];
-    handleEventFormChange('assignedMembers', Array.from(new Set([...current, ...deptIds])));
-  };
 
   // Picking a project in the form fills empty title/description from it (and
   // adds its team). From a project's own "Add event" (prefill off) only the link
@@ -389,133 +372,88 @@ export default function Events() {
       <Modal
         isOpen={eventModalOpen}
         onClose={closeEventModal}
-        title={`${editingEvent ? 'Edit' : (currentUser?.isAdmin ? 'Add' : 'Propose')} Event`}
+        title={editingEvent ? 'Edit event' : (currentUser?.isAdmin || !needsApproval(settings, 'events')) ? 'Add an event' : 'Propose an event'}
       >
-        <div className="modal-body">
+        <div className="modal-body ui-form">
           {!currentUser?.isAdmin && !editingEvent && needsApproval(settings, 'events') && (
-            <div style={{ background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', color: 'var(--warning)', padding: '10px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 600, marginBottom: '14px' }}>
+            <div className="ui-notice">
               This event will be sent to your manager{currentUser?.reportsTo ? '' : ' / an admin'} for approval before it goes live.
             </div>
           )}
 
-          {!editingEvent && myProjects.length > 0 && (
-            <div className="form-group">
-              <label>Create from one of your projects (optional)</label>
-              <select className="form-select" value={eventForm.linkedProjectId || ''} onChange={(e) => handlePickProject(e.target.value)}>
-                <option value="">— Start blank —</option>
-                {myProjects.map((p) => <option key={p.id} value={p.id}>{p.title || 'Untitled project'}</option>)}
-              </select>
-            </div>
-          )}
-
-          <div className="form-group">
-            <label>Title</label>
-            <input className="form-input" value={eventForm.title || ''} onChange={(e) => handleEventFormChange('title', e.target.value)} placeholder="Event title" />
-          </div>
-          <div className="form-group">
-            <label>Date</label>
-            <input className="form-input" type="date" value={eventForm.date || ''} onChange={(e) => handleEventFormChange('date', e.target.value)} />
-          </div>
+          <FormSection title="What and when">
+            {!editingEvent && myProjects.length > 0 && (
+              <Field label="Start from one of your projects" optional hint="Fills in the title and people, and links the event to the project.">
+                <select className="form-select" value={eventForm.linkedProjectId || ''} onChange={(e) => handlePickProject(e.target.value)}>
+                  <option value="">— Start blank —</option>
+                  {myProjects.map((p) => <option key={p.id} value={p.id}>{p.title || 'Untitled project'}</option>)}
+                </select>
+              </Field>
+            )}
+            <Field label="Title" required>
+              <input className="form-input" value={eventForm.title || ''} onChange={(e) => handleEventFormChange('title', e.target.value)} placeholder="e.g. Autumn Gala" autoFocus={!editingEvent} />
+            </Field>
+            <FieldRow min={140}>
+              <Field label="Date">
+                <input className="form-input" type="date" value={eventForm.date || ''} onChange={(e) => handleEventFormChange('date', e.target.value)} />
+              </Field>
+              <Field label="Starts" optional>
+                <input className="form-input" type="time" value={eventForm.time || ''} onChange={(e) => handleEventFormChange('time', e.target.value)} />
+              </Field>
+              <Field label="Ends" optional>
+                <input className="form-input" type="time" value={eventForm.endTime || ''} onChange={(e) => handleEventFormChange('endTime', e.target.value)} />
+              </Field>
+            </FieldRow>
+          </FormSection>
 
           <MoreDetails open={!!editingEvent}>
-          <div className="form-group">
-            <label>Description</label>
-            <textarea className="form-textarea" value={eventForm.description || ''} onChange={(e) => handleEventFormChange('description', e.target.value)} placeholder="Event description..." />
-          </div>
+            <FormSection title="Details">
+              <Field label="Description" optional>
+                <textarea className="form-textarea" rows={3} value={eventForm.description || ''} onChange={(e) => handleEventFormChange('description', e.target.value)} placeholder="What's happening, who it's for, what to bring…" />
+              </Field>
+              <FieldRow>
+                <Field label="Category" optional>
+                  <select className="form-select" value={eventForm.category || ''} onChange={(e) => handleEventFormChange('category', e.target.value)}>
+                    <option value="">Choose a category</option>
+                    {eventTypes.map((et) => <option key={et.id} value={et.name}>{et.name}</option>)}
+                  </select>
+                </Field>
+                {currentUser?.isAdmin && (
+                  <Field label="Status">
+                    <select className="form-select" value={eventForm.status || 'upcoming'} onChange={(e) => handleEventFormChange('status', e.target.value)}>
+                      <option value="upcoming">Upcoming</option>
+                      <option value="proposed">Proposed (needs approval)</option>
+                      <option value="archived">Archived</option>
+                    </select>
+                  </Field>
+                )}
+              </FieldRow>
+            </FormSection>
 
-          <div className="form-row">
-            <div className="form-group">
-              <label>Category</label>
-              <select className="form-select" value={eventForm.category || ''} onChange={(e) => handleEventFormChange('category', e.target.value)}>
-                <option value="">Select category</option>
-                {eventTypes.map((et) => <option key={et.id} value={et.name}>{et.name}</option>)}
-              </select>
-            </div>
-          </div>
+            <FormSection title="Where">
+              <FieldRow>
+                <Field label="City" optional>
+                  <select className="form-select" value={eventForm.city || ''} onChange={(e) => handleEventFormChange('city', e.target.value)}>
+                    <option value="">Choose a city</option>
+                    {cityOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </Field>
+                <Field label="Branch" optional>
+                  <select className="form-select" value={eventForm.branch || ''} onChange={(e) => handleEventFormChange('branch', e.target.value)}>
+                    <option value="">Choose a branch</option>
+                    {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
+                  </select>
+                </Field>
+              </FieldRow>
+            </FormSection>
 
-          <div className="form-row">
-            <div className="form-group">
-              <label>City</label>
-              <select className="form-select" value={eventForm.city || ''} onChange={(e) => handleEventFormChange('city', e.target.value)}>
-                <option value="">Select city</option>
-                {cityOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-            <div className="form-group">
-              <label>Branch</label>
-              <select className="form-select" value={eventForm.branch || ''} onChange={(e) => handleEventFormChange('branch', e.target.value)}>
-                <option value="">Select branch</option>
-                {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <div className="form-row">
-            <div className="form-group">
-              <label>Start Time</label>
-              <input className="form-input" type="time" value={eventForm.time || ''} onChange={(e) => handleEventFormChange('time', e.target.value)} />
-            </div>
-            <div className="form-group">
-              <label>End Time</label>
-              <input className="form-input" type="time" value={eventForm.endTime || ''} onChange={(e) => handleEventFormChange('endTime', e.target.value)} />
-            </div>
-          </div>
-
-          {currentUser?.isAdmin && (
-            <div className="form-group">
-              <label>Status</label>
-              <select className="form-select" value={eventForm.status || 'upcoming'} onChange={(e) => handleEventFormChange('status', e.target.value)}>
-                <option value="upcoming">Upcoming</option>
-                <option value="proposed">Proposed (Needs Approval)</option>
-                <option value="archived">Archived</option>
-              </select>
-            </div>
-          )}
-
-          {/* Assigned Members (search + My Department) */}
-          <div className="form-group">
-            <label>Assigned Members {Array.isArray(eventForm.assignedMembers) && eventForm.assignedMembers.length > 0 && (
-              <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>({eventForm.assignedMembers.length} selected)</span>
-            )}</label>
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <input className="form-input" placeholder="Search members by name, role, or department..." value={memberSearch} onChange={(e) => setMemberSearch(e.target.value)} style={{ flex: 1, minWidth: '200px', margin: 0 }} />
-              {currentUser?.department && (
-                <button type="button" onClick={assignMyDepartment} style={{ padding: '8px 14px', borderRadius: '6px', border: '1px solid var(--accent-start)', background: 'var(--accent-soft)', color: 'var(--accent-start)', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }} title={`Assign everyone in ${currentUser.department}`}>
-                  + My Department
-                </button>
-              )}
-              {Array.isArray(eventForm.assignedMembers) && eventForm.assignedMembers.length > 0 && (
-                <button type="button" onClick={() => handleEventFormChange('assignedMembers', [])} style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-primary)', color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>Clear</button>
-              )}
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '10px', background: 'var(--bg-secondary)', borderRadius: '6px', border: '1px solid var(--border-subtle)', maxHeight: '180px', overflowY: 'auto' }}>
-              {activeMembers.length === 0 && <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No team members available.</span>}
-              {activeMembers.length > 0 && memberOptions.length === 0 && (
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No members match “{memberSearch}”.</span>
-              )}
-              {memberOptions.map((m) => {
-                const assignedList = Array.isArray(eventForm.assignedMembers) ? eventForm.assignedMembers : [];
-                const isSelected = assignedList.includes(m.id);
-                return (
-                  <button
-                    type="button"
-                    key={m.id}
-                    onClick={() => {
-                      const newList = isSelected ? assignedList.filter((id) => id !== m.id) : [...assignedList, m.id];
-                      handleEventFormChange('assignedMembers', newList);
-                    }}
-                    style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '20px', fontSize: '0.8rem', cursor: 'pointer', border: isSelected ? '1px solid var(--accent-start)' : '1px solid var(--border-color)', background: isSelected ? 'var(--accent-start)' : 'var(--bg-primary)', color: isSelected ? '#ffffff' : 'var(--text-primary)', transition: 'all 0.15s ease' }}
-                  >
-                    <span>{m.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
+            <FormSection title="People" description="The organisers. Anyone can still say “I’m going”.">
+              <MemberPicker label="Organisers" members={activeMembers} value={eventForm.assignedMembers || []}
+                onChange={(ids) => handleEventFormChange('assignedMembers', ids)} myDepartment={currentUser?.department} />
+            </FormSection>
           </MoreDetails>
 
-          <div className="form-actions">
+          <div className="ui-form-actions">
             <button className="btn-secondary" onClick={closeEventModal}>Cancel</button>
             <button className="btn-primary" onClick={handleSaveEvent} disabled={!(eventForm.title || '').trim()}>
               {editingEvent ? 'Save Changes' : (currentUser?.isAdmin || !needsApproval(settings, 'events') ? 'Add Event' : 'Submit Proposal')}

@@ -2,7 +2,7 @@
 // BLOCKS"; these are thin wrappers so pages stop hand-rolling cards, titles,
 // tiles, avatars and badges with inline styles.
 import { useState } from 'react';
-import { LuChevronDown } from 'react-icons/lu';
+import { LuChevronDown, LuUser } from 'react-icons/lu';
 import { getInitials } from '../utils/helpers';
 import { toneOf, statusLabel } from '../utils/tones';
 
@@ -64,7 +64,7 @@ export function Avatar({ member, size = 32, className, style }) {
   const name = member?.name || '';
   return (
     <span className={cx('ui-avatar', className)} style={{ '--s': `${size}px`, ...style }} aria-hidden="true">
-      {member?.avatar ? <img src={member.avatar} alt="" loading="lazy" /> : getInitials(name || '?')}
+      {member?.avatar ? <img src={member.avatar} alt="" loading="lazy" /> : name.trim() ? getInitials(name) : <LuUser style={{ fontSize: '1.15em' }} />}
     </span>
   );
 }
@@ -101,5 +101,85 @@ export function Collapsible({ id, icon: Icon, title, count, defaultOpen = true, 
       </button>
       {open && <div className="ui-collapse-body">{children}</div>}
     </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ forms */
+
+/** A titled group of fields. Use a few per form, in the order people fill them in. */
+export function FormSection({ title, description, children, className }) {
+  return (
+    <section className={cx('ui-form-section', className)}>
+      {(title || description) && (
+        <header className="ui-form-section-head">
+          {title && <h4 className="ui-form-section-title">{title}</h4>}
+          {description && <p className="ui-form-section-desc">{description}</p>}
+        </header>
+      )}
+      <div className="ui-form-section-body">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * One labelled input. `required` adds a red asterisk, `optional` a quiet
+ * "(optional)"; `hint` sits under the input, `error` replaces it in red.
+ */
+export function Field({ label, htmlFor, required, optional, hint, error, children, className, style }) {
+  return (
+    <div className={cx('ui-field', className)} style={style}>
+      {label && (
+        <label className="form-label" htmlFor={htmlFor}>
+          {label}
+          {required && <span className="ui-required" aria-hidden="true"> *</span>}
+          {optional && <span className="ui-optional"> (optional)</span>}
+        </label>
+      )}
+      {children}
+      {error ? <div className="ui-field-error" role="alert">{error}</div> : hint ? <div className="ui-field-hint">{hint}</div> : null}
+    </div>
+  );
+}
+
+/** Fields side by side; wraps to one column when narrow (phones). */
+export function FieldRow({ children, min = 180 }) {
+  return <div className="ui-field-row" style={{ '--min': `${min}px` }}>{children}</div>;
+}
+
+/**
+ * Pick members: search by name / role / department, quick-add my
+ * department (and optionally everyone), clear. `value` is a list of member ids.
+ */
+export function MemberPicker({ members = [], value = [], onChange, myDepartment, allowAll = false, label = 'People', emptyText = 'No team members available.' }) {
+  const [q, setQ] = useState('');
+  const selected = Array.isArray(value) ? value : [];
+  const query = q.trim().toLowerCase();
+  const options = !query ? members : members.filter((m) => m && [m.name, m.role, m.department]
+    .some((x) => String(x || '').toLowerCase().includes(query)));
+  const set = (ids) => onChange(Array.from(new Set(ids)));
+  const toggle = (id) => set(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  const deptIds = myDepartment ? members.filter((m) => m && m.department === myDepartment).map((m) => m.id) : [];
+  return (
+    <Field label={<>{label}{selected.length > 0 && <span className="ui-optional"> · {selected.length} selected</span>}</>}>
+      <div className="ui-picker-tools">
+        <input className="form-input" placeholder="Search by name, role or department" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Search ${String(label).toLowerCase()}`} />
+        {deptIds.length > 0 && <button type="button" className="btn-secondary ui-picker-btn" onClick={() => set([...selected, ...deptIds])}>+ My department</button>}
+        {allowAll && <button type="button" className="btn-secondary ui-picker-btn" onClick={() => set(members.map((m) => m.id))}>+ Everyone</button>}
+        {selected.length > 0 && <button type="button" className="ui-link ui-picker-clear" onClick={() => onChange([])}>Clear</button>}
+      </div>
+      <div className="ui-picker-list">
+        {members.length === 0 && <span className="ui-empty">{emptyText}</span>}
+        {members.length > 0 && options.length === 0 && <span className="ui-empty">No members match “{q}”.</span>}
+        {options.map((m) => {
+          const on = selected.includes(m.id);
+          return (
+            <button type="button" key={m.id} className={cx('ui-chip', on && 'is-on')} aria-pressed={on} onClick={() => toggle(m.id)} title={[m.role, m.department].filter(Boolean).join(' · ')}>
+              <Avatar member={m} size={22} />
+              <span>{m.name}</span>
+            </button>
+          );
+        })}
+      </div>
+    </Field>
   );
 }

@@ -1709,7 +1709,7 @@ input, select, textarea {
 }
 
 .modal-content {
-  background: var(--bg-secondary);
+  background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xl);
   padding: var(--space-xl);
@@ -1724,15 +1724,19 @@ input, select, textarea {
 
 .modal-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  gap: 12px;
   justify-content: space-between;
   margin-bottom: var(--space-lg);
 }
 
 .modal-header h2 {
   font-size: 1.2rem;
-  font-weight: 600;
+  font-weight: 700;
+  margin: 0;
 }
+.modal-subtitle { margin: 3px 0 0; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.4; }
+.modal-content.modal-lg { max-width: 720px; }
 
 .modal-close {
   width: 32px;
@@ -1747,9 +1751,10 @@ input, select, textarea {
 }
 
 .modal-close:hover {
-  background: rgba(239, 68, 68, 0.15);
-  color: var(--color-urgent);
+  background: var(--danger-bg);
+  color: var(--danger);
 }
+.modal-close { flex-shrink: 0; }
 
 .modal-body {
   display: flex;
@@ -2116,8 +2121,59 @@ button.ui-row-main { background: none; border: none; padding: 0; text-align: lef
   border-radius: 10px;
 }
 .ui-icon-btn { padding: 0 14px; min-width: 42px; justify-content: center; }
-/* Form labels outside .form-group (older forms) — same look as inside it. */
+/* Forms (FormSection / Field / FieldRow / MemberPicker in ui.jsx). */
 .form-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
+.ui-required { color: var(--danger); }
+.ui-optional { color: var(--text-muted); font-weight: 500; }
+.ui-form { display: flex; flex-direction: column; gap: 22px; }
+.ui-form-section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ui-form-section + .ui-form-section { border-top: 1px solid var(--border-subtle); padding-top: 20px; }
+.ui-form-section-head { display: flex; flex-direction: column; gap: 2px; }
+.ui-form-section-title { margin: 0; font-family: var(--font-heading); font-size: 0.95rem; font-weight: 700; color: var(--text-primary); }
+.ui-form-section-desc { margin: 0; font-size: 0.78rem; color: var(--text-muted); line-height: 1.45; }
+.ui-form-section-body { display: flex; flex-direction: column; gap: 14px; }
+.ui-field { display: flex; flex-direction: column; min-width: 0; }
+.ui-field .form-input, .ui-field .form-select, .ui-field .form-textarea { margin: 0; width: 100%; }
+.ui-field-hint { font-size: 0.74rem; color: var(--text-muted); margin-top: 5px; line-height: 1.4; }
+.ui-field-error { font-size: 0.76rem; color: var(--danger); font-weight: 600; margin-top: 5px; }
+.ui-field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--min, 180px)), 1fr)); gap: 14px; }
+.ui-form-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding-top: 18px; border-top: 1px solid var(--border-subtle); }
+.ui-notice { font-size: 0.82rem; line-height: 1.45; padding: 10px 14px; border-radius: 10px; color: var(--warning); background: var(--warning-bg); border: 1px solid var(--warning-border); }
+.ui-notice[data-tone="info"] { color: var(--info); background: var(--info-bg); border-color: var(--info-border); }
+.ui-picker-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ui-picker-tools > .form-input { flex: 1 1 200px; margin: 0; min-width: 0; }
+.ui-picker-btn { padding: 8px 12px; font-size: 0.8rem; white-space: nowrap; }
+.ui-picker-clear { padding: 4px; }
+.ui-picker-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 190px; overflow-y: auto; padding: 2px; }
+.ui-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 11px 3px 3px; border-radius: var(--radius-full);
+  border: 1px solid var(--border-subtle); background: var(--bg-card);
+  color: var(--text-primary); font-size: 0.8rem; font-weight: 500; cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+.ui-chip:hover { border-color: var(--border-hover); }
+.ui-more-details {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  background: none; border: 1px dashed var(--border-hover); border-radius: 10px;
+  padding: 11px 14px; color: var(--text-secondary); font-size: 0.85rem; font-weight: 600;
+  text-align: left; cursor: pointer;
+}
+.ui-photo-row { display: flex; align-items: center; gap: 16px; }
+.ui-dropdown {
+  position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 20;
+  background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px;
+  box-shadow: var(--shadow-lg); max-height: 260px; overflow-y: auto; padding: 4px;
+}
+.ui-dropdown-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px;
+  border: none; background: none; border-radius: 8px; text-align: left; cursor: pointer; font: inherit;
+}
+.ui-dropdown-item:hover, .ui-dropdown-item:focus-visible { background: var(--bg-tertiary); }
+.form-input:disabled { background: var(--bg-tertiary); color: var(--text-muted); cursor: not-allowed; }
+.ui-more-details:hover { border-color: var(--accent-start); color: var(--accent-start); }
+.ui-more-details > .ui-optional { font-weight: 500; }
+.ui-chip.is-on { background: var(--accent-soft); border-color: var(--accent-start); color: var(--accent-start); font-weight: 650; }
 
 .ui-collapse-head {
   display: flex;
@@ -2141,6 +2197,19 @@ button.ui-row-main { background: none; border: none; padding: 0; text-align: lef
 
 .task-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .chat-new-chip > svg { vertical-align: -2px; }
+
+/* Registration (public, always light — see Register.jsx). */
+.register-page { min-height: 100vh; background: var(--bg-secondary); padding: 40px 16px 56px; display: flex; justify-content: center; align-items: flex-start; }
+.register-wrap { width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 22px; }
+.register-card { width: 100%; max-width: 560px; margin-top: 8vh; }
+.register-back { align-self: flex-start; font-size: 0.88rem; }
+.register-title { font-family: var(--font-heading); font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text-primary); margin: 0 0 6px; }
+.register-lead { margin: 0 auto; max-width: 480px; color: var(--text-secondary); font-size: 0.98rem; line-height: 1.5; }
+.register-submit { width: 100%; justify-content: center; padding: 15px 24px; font-size: 1rem; border-radius: var(--radius-full); text-decoration: none; display: inline-flex; }
+.register-footer { text-align: center; color: var(--text-secondary); font-size: 0.92rem; margin: 0; padding-top: 18px; border-top: 1px solid var(--border-subtle); }
+.register-done-icon { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 18px; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; color: var(--success); background: var(--success-bg); }
+.form-input[aria-invalid="true"], .form-select[aria-invalid="true"] { border-color: var(--danger); }
+@media (max-width: 768px) { .register-title { font-size: 1.6rem; } .register-page { padding-top: 24px; } }
 
 /* Phone tab bar (MobileTabBar) — hidden on wider screens. */
 .mobile-tabbar { display: none; }
@@ -2175,6 +2244,23 @@ button.ui-row-main { background: none; border: none; padding: 0; text-align: lef
     -webkit-tap-highlight-color: transparent;
   }
   .mobile-tab.active { color: var(--accent-start); }
+  /* Dialogs become bottom sheets: full width, thumb-reachable, scroll inside. */
+  .modal-overlay { padding: 0; align-items: flex-end; }
+  .modal-content, .modal-content.modal-lg {
+    max-width: 100%;
+    max-height: 92vh;
+    border-radius: 20px 20px 0 0;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+  /* Keep the form's buttons in reach while scrolling a long form. */
+  .modal-content .ui-form-actions {
+    position: sticky;
+    bottom: calc(-20px - env(safe-area-inset-bottom));
+    background: var(--bg-card);
+    margin: 0 -16px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    z-index: 1;
+  }
   /* Task board: one column per screen, swipe sideways between them. */
   .task-board {
     grid-template-columns: none;
