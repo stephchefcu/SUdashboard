@@ -275,7 +275,7 @@ export default function Meetings() {
                 <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: group.isPast ? 'var(--text-secondary)' : 'var(--text-primary)' }}>{group.label}</h2>
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>{group.list.length} meeting{group.list.length !== 1 ? 's' : ''}</span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 360px), 1fr))', gap: '20px' }}>
                 {group.list.map((m) => {
             const isOrganizer = m.organizer === currentUser?.id || m.proposedBy === currentUser?.id || currentUser?.isAdmin;
             const canApproveDeny = canApproveProposal(m, currentUser);

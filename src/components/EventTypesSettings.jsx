@@ -47,7 +47,7 @@ export default function EventTypesSettings() {
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSave()}
           placeholder={editing ? 'New name' : 'Add event type (e.g. Social)...'}
-          style={{ margin: 0, flex: 1, fontSize: '0.88rem' }}
+          style={{ margin: 0, flex: 1, minWidth: 0, fontSize: '0.88rem' }}
         />
         <button type="button" className="btn-primary" onClick={handleSave}>{editing ? 'Save' : 'Add'}</button>
         {editing && <button type="button" className="btn-secondary" onClick={reset}>Cancel</button>}

@@ -264,7 +264,7 @@ export default function Projects() {
       </div>
 
       {viewMode === 'archived' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 'var(--space-md)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: 'var(--space-md)' }}>
           {filtered.map((project) => (
             <div key={project.id} style={{ position: 'relative' }}>
               <ProjectCard
@@ -298,7 +298,7 @@ export default function Projects() {
           )}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '20px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: '20px' }}>
           {filtered.map((project) => {
             const proposed = (project.status || '').toLowerCase() === 'proposed';
             const canManage = currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) || project.proposedBy === currentUser?.id;

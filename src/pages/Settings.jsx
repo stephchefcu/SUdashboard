@@ -175,7 +175,7 @@ export default function Settings() {
       )}
 
       {/* 3 Grid Column Layout for Options */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px' }}>
         
         {/* 1. Cities Collection */}
         <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
@@ -189,7 +189,7 @@ export default function Settings() {
               onChange={(e) => setNewCity(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && addItem('city')}
               className="form-input"
-              style={{ margin: 0, flex: 1, fontSize: '0.88rem' }}
+              style={{ margin: 0, flex: 1, minWidth: 0, fontSize: '0.88rem' }}
             />
             <button
               type="button"
@@ -234,7 +234,7 @@ export default function Settings() {
               onChange={(e) => setNewBranch(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && addItem('branch')}
               className="form-input"
-              style={{ margin: 0, flex: 1, fontSize: '0.88rem' }}
+              style={{ margin: 0, flex: 1, minWidth: 0, fontSize: '0.88rem' }}
             />
             <button
               type="button"
@@ -279,7 +279,7 @@ export default function Settings() {
               onChange={(e) => setNewDepartment(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && addItem('dept')}
               className="form-input"
-              style={{ margin: 0, flex: 1, fontSize: '0.88rem' }}
+              style={{ margin: 0, flex: 1, minWidth: 0, fontSize: '0.88rem' }}
             />
             <button
               type="button"

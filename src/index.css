@@ -2244,6 +2244,7 @@ button.ui-row-main { background: none; border: none; padding: 0; text-align: lef
     -webkit-tap-highlight-color: transparent;
   }
   .mobile-tab.active { color: var(--accent-start); }
+  .ui-card-lg { padding: 20px 16px; }
   /* Dialogs become bottom sheets: full width, thumb-reachable, scroll inside. */
   .modal-overlay { padding: 0; align-items: flex-end; }
   .modal-content, .modal-content.modal-lg {
