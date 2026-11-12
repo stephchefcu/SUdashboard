@@ -24,13 +24,19 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
 
 ## Features
 
+- **Overview** — the member's own work: Needs you, getting started, my tasks / meetings /
+  projects, upcoming events, projects looking for people, highlights, birthdays.
 - **Team** — member directory with Grid, Org Chart (drag-to-reassign reporting lines),
-  and an admin DB-list view; department/branch/city filters.
-- **Projects** — Projects | Events tabs under one menu item (each keeps its own URL).
+  and an admin DB-list view; department/branch/city filters. Admins get a
+  **Members | Applications** tab bar (the registration review queue lives there).
+- **Projects & Events** — Projects | Events tabs under one menu item (each keeps its own URL).
   Per-project task boards (kanban), progress tracking and archiving; any member can
   **Join** a running project. Each project page has an **Events** tab listing the
   events linked to it, with "Add event" (opens the event form already linked).
   Events can also stand alone; they carry attendees, reminders and **"I'm going"** RSVPs.
+  The Events page is All / My events (branch filter only when events span branches), with
+  past events behind "See past events"; dated events finish on their own the night after
+  (`finishPastEvents`). Event types are managed in Settings.
 - **Meetings** — its own menu item: attendees, rooms, reminders and minutes.
 - **Chat** — every project and event has its own chat (Chat tab on a project;
   in an event's details). Only its people can read or post — for an event, the
@@ -51,9 +57,8 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
 - **End of term** (admins, Settings → End of term) — printable term summary, archive finished work in one go, and pass
   a role (title, org-chart place, direct reports) to the new board.
 - **Announcements** — with per-member read receipts.
-- **Applications** — admin review queue for new registrations.
 - **Suggestions** — member feedback (members see their own; admins see all).
-- **Analytics & Settings** — admin-only. Analytics shows **website usage** (active members per day, time spent, time by page, busiest hours, phone vs computer, departments, most active members), Member activity with Telegram nudges, and the admin audit trail. Usage is measured first-party (`src/utils/usage.js` → `usage/{uid}_{date}`, no Google Analytics, no cookies): only time with the tab visible and touched in the last 2 minutes counts.
+- **Analytics & Settings** — admin-only. Analytics shows members by department, recent activity, **website usage** (active members per day, time spent, time by page, busiest hours, phone vs computer, departments, most active members), Member activity with Telegram nudges, and the admin audit trail. Usage is measured first-party (`src/utils/usage.js` → `usage/{uid}_{date}`, no Google Analytics, no cookies): only time with the tab visible and touched in the last 2 minutes counts.
 - **Proposals** — any member can *propose* a project/event/meeting/announcement; it stays
   `proposed` until a manager (their `reportsTo`) or an admin approves it.
 - **Telegram-first** — new events are announced to every linked member once, and the
@@ -156,7 +161,8 @@ npm run test:rules # Firestore security-rules tests via the emulator (needs JDK 
   `telegramWebhook`, `notifyTelegram`, `notifyNewRegistration`, `chatMessageSent` (stamps a
   chat's last message for unread badges and sends its Telegram notifications), `kudosSent` (Telegram to the person thanked)
 - **Scheduled:** `syncDirectory` (mirror members → public directory, every 5 min),
-  `archiveCompletedProjects` (every 15 min), `weeklyDigest` (Mon 08:00 Tashkent),
+  `archiveCompletedProjects` (every 15 min), `finishPastEvents` (00:15 Tashkent: archives
+  live events dated before today), `weeklyDigest` (Mon 08:00 Tashkent),
   `sendReminders` (hourly; 24h-before meeting reminders, task and meeting-action "due tomorrow"
   reminders, birthday greetings once a day)
 

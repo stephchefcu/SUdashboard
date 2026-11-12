@@ -166,12 +166,6 @@
 :root[data-theme="dark"] .admin-table-row:hover {
   background: rgba(255, 255, 255, 0.03);
 }
-/* Selected calendar day inverts to a light chip — keep its label readable. */
-:root[data-theme="dark"] .calendar-day-selected,
-:root[data-theme="dark"] .calendar-day-selected:hover {
-  background: var(--text-primary) !important;
-  color: #0c111d !important;
-}
 /* Dark, translucent scrollbar thumb reads on light; flip it for dark surfaces. */
 :root[data-theme="dark"] ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.12);
@@ -1297,13 +1291,7 @@ input, select, textarea {
   gap: 4px;
 }
 
-/* ---------- Events & Calendar ---------- */
-.events-layout {
-  display: grid;
-  grid-template-columns: 340px 1fr;
-  gap: var(--space-lg);
-}
-
+/* ---------- Events ---------- */
 .events-list {
   display: flex;
   flex-direction: column;
@@ -1409,128 +1397,6 @@ input, select, textarea {
   height: 100%;
   border-radius: var(--radius-full);
   background: var(--gradient-primary);
-}
-
-/* ---------- Calendar ---------- */
-.calendar {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: var(--space-lg);
-  backdrop-filter: blur(12px);
-  animation: fadeInUp 0.4s ease;
-  position: sticky;
-  top: 24px;
-  align-self: start;
-}
-
-.calendar-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-md);
-}
-
-.calendar-header h3 {
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.calendar-header-actions {
-  display: flex;
-  gap: var(--space-xs);
-}
-
-.calendar-nav-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-secondary);
-  transition: all var(--transition-fast);
-  font-size: 0.9rem;
-}
-
-.calendar-nav-btn:hover {
-  background: var(--bg-input);
-  color: var(--text-primary);
-}
-
-.calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
-}
-
-.calendar-day-name {
-  text-align: center;
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  font-weight: 600;
-  padding: var(--space-sm) 0;
-}
-
-.calendar-day {
-  aspect-ratio: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  position: relative;
-  gap: 2px;
-}
-
-.calendar-day:hover {
-  background: var(--bg-input);
-  color: var(--text-primary);
-}
-
-.calendar-day-today {
-  background: var(--gradient-primary);
-  color: white;
-  font-weight: 600;
-}
-
-.calendar-day-today:hover {
-  opacity: 0.9;
-  background: var(--gradient-primary);
-  color: white;
-}
-
-.calendar-day-selected {
-  background: var(--text-primary) !important;
-  color: var(--bg-primary) !important;
-  font-weight: 600;
-}
-
-.calendar-day-selected:hover {
-  opacity: 0.9;
-  background: var(--text-primary) !important;
-  color: var(--bg-primary) !important;
-}
-
-.calendar-day-other-month {
-  color: var(--text-muted);
-  opacity: 0.4;
-}
-
-.calendar-event-dots,
-.calendar-day-dots {
-  display: flex;
-  gap: 2px;
-}
-
-.calendar-event-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
 }
 
 /* ---------- Announcements ---------- */
@@ -2064,9 +1930,6 @@ input, select, textarea {
 @media (max-width: 1200px) {
   .kanban-board {
     grid-template-columns: repeat(2, 1fr);
-  }
-  .events-layout {
-    grid-template-columns: 1fr;
   }
   .dashboard-widgets {
     grid-template-columns: 1fr;

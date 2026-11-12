@@ -16,4 +16,16 @@ function isLiveItem(item) {
   return !NOT_LIVE_STATUSES.has(status);
 }
 
-module.exports = { isLiveItem, NOT_LIVE_STATUSES };
+/**
+ * Is this event over and still marked live, i.e. due to be finished
+ * (archived) automatically? Its date (Tashkent YYYY-MM-DD) is before `today`
+ * and it's upcoming (or a legacy event with no status). Proposals, denied and
+ * already-finished events are left alone, as are events without a date.
+ */
+function isPastLiveEvent(event, today) {
+  if (!event || typeof event.date !== "string" || !event.date) return false;
+  const status = String(event.status || "upcoming").toLowerCase();
+  return status === "upcoming" && event.date < today;
+}
+
+module.exports = { isLiveItem, isPastLiveEvent, NOT_LIVE_STATUSES };

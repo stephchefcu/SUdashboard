@@ -8,7 +8,7 @@ const TABS = [
   { label: 'Home', icon: LuLayoutDashboard, to: '/app', exact: true },
   { label: 'Projects', icon: LuKanban, to: '/app/projects', also: ['/app/events'], chat: ['projects', 'events'] },
   { label: 'Meetings', icon: LuClock, to: '/app/meetings' },
-  { label: 'Team', icon: LuUsers, to: '/app/team', also: ['/app/profile', '/app/departments'] },
+  { label: 'Team', icon: LuUsers, to: '/app/team', also: ['/app/profile', '/app/departments', '/app/applications'] },
 ];
 
 export default function MobileTabBar({ onMore }) {

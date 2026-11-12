@@ -8,7 +8,6 @@ import {
   LuClock,
   LuMegaphone,
   LuChevronsLeft,
-  LuUserCheck,
   LuMessageSquare,
   LuLogOut,
   LuSettings,
@@ -20,12 +19,12 @@ import { useData } from '../context/DataContext';
 
 const navItems = [
   { label: 'Overview', icon: <LuLayoutDashboard />, route: '/app' },
-  { label: 'Team', icon: <LuUsers />, route: '/app/team' },
-  // Projects + Events as one item (tabs inside — see ProjectsTabs).
-  { label: 'Projects', icon: <LuKanban />, route: '/app/projects', also: ['/app/events'] },
+  // Team: admins get a Members | Applications tab bar inside (see SectionTabs).
+  { label: 'Team', icon: <LuUsers />, route: '/app/team', also: ['/app/applications'] },
+  // Projects + Events as one item (tabs inside — see SectionTabs).
+  { label: 'Projects & Events', icon: <LuKanban />, route: '/app/projects', also: ['/app/events'] },
   { label: 'Meetings', icon: <LuClock />, route: '/app/meetings' },
   { label: 'Announcements', icon: <LuMegaphone />, route: '/app/announcements' },
-  { label: 'Applications', icon: <LuUserCheck />, route: '/app/applications', adminOnly: true },
   { label: 'Suggestions', icon: <LuMessageSquare />, route: '/app/suggestions' },
   { label: 'Analytics', icon: <LuChartColumn />, route: '/app/analytics', adminOnly: true },
   { label: 'Settings', icon: <LuSettings />, route: '/app/settings', adminOnly: true },
@@ -36,8 +35,8 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
   const navigate = useNavigate();
   const { applications = [], projects = [], events = [], meetings = [], currentUser, unreadChats = {} } = useData();
 
-  // Sidebar badges surface work that needs attention. Applications counts every
-  // pending registration (only admins see that nav item). Projects/Events/Meetings
+  // Sidebar badges surface work that needs attention. Team counts every pending
+  // registration for admins (Applications is a tab there). Projects/Events/Meetings
   // count proposals awaiting the current user's approval — admins see all, a
   // manager sees the ones routed to them (proposedTo) — mirroring the notification
   // bell in AdminPortal so the two never disagree.
@@ -53,7 +52,8 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
     // Projects: project + event proposals and chats together.
     '/app/projects': awaitingApproval(projects) + awaitingApproval(events) + unreadIn('projects') + unreadIn('events'),
     '/app/meetings': awaitingApproval(meetings),
-    '/app/applications': applications.filter((app) => app.status === 'pending').length,
+    // Team: pending registrations (only admins load applications).
+    '/app/team': isAdmin ? applications.filter((app) => app.status === 'pending').length : 0,
   };
 
   // Light/dark theme. localStorage is the durable source of truth (the public

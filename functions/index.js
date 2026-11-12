@@ -8,7 +8,7 @@ const { FieldValue } = require("firebase-admin/firestore");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
 const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial } = require("./guards");
-const { isLiveItem } = require("./scheduling");
+const { isLiveItem, isPastLiveEvent } = require("./scheduling");
 const tgActions = require("./telegramActions");
 const { sendTaskReminders, sendActionReminders } = require("./taskReminders");
 const { summarizeActivity } = require("./activity");
@@ -548,6 +548,27 @@ exports.archiveCompletedProjects = onSchedule("every 15 minutes", async () => {
     await batch.commit();
   }
   console.log(`archiveCompletedProjects: archived ${count} project(s).`);
+});
+
+/**
+ * Finish (archive) events once their day is over, so nobody has to press
+ * "Mark finished" on every event. Runs just after midnight Tashkent, so
+ * yesterday's events move to the Events archive (where they can be restored).
+ * Only dated, live events — see isPastLiveEvent.
+ */
+exports.finishPastEvents = onSchedule({ schedule: "15 0 * * *", timeZone: "Asia/Tashkent" }, async () => {
+  const db = admin.firestore();
+  const today = tashkentToday();
+  // Single-field range query (automatic index); status is checked in code so
+  // legacy events with no status are included.
+  const snap = await db.collection("events").where("date", "<", today).get();
+  const due = snap.docs.filter((d) => isPastLiveEvent(d.data(), today));
+  for (let i = 0; i < due.length; i += 400) {
+    const batch = db.batch();
+    due.slice(i, i + 400).forEach((d) => batch.update(d.ref, { status: "archived" }));
+    await batch.commit();
+  }
+  console.log(`finishPastEvents: finished ${due.length} event(s).`);
 });
 
 /**

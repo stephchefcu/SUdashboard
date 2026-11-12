@@ -7,6 +7,7 @@ import { templateSummary } from '../utils/templates';
 import { needsApproval, LIVE_STATUS } from '../utils/permissions';
 import { generateId } from '../utils/helpers';
 import PageHeader from '../components/PageHeader';
+import EventTypesSettings from '../components/EventTypesSettings';
 
 export default function Settings() {
   const {
@@ -333,6 +334,9 @@ export default function Settings() {
             )}
           </div>
         </div>
+
+        {/* Event types (used to live on the Events page) */}
+        <EventTypesSettings />
 
         {/* Approvals */}
         <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '24px', boxShadow: 'var(--shadow-sm)', display: 'flex', flexDirection: 'column' }}>

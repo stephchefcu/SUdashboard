@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useMemo, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { LuBell, LuMenu } from 'react-icons/lu';
+import { LuBell, LuMenu, LuKanban, LuCalendarDays, LuUsers, LuUserCheck } from 'react-icons/lu';
 import { getInitials, clickable } from '../utils/helpers';
 import Sidebar from '../components/Sidebar';
 import MobileTabBar from '../components/MobileTabBar';
@@ -8,7 +8,7 @@ import useUsageTracking from '../hooks/useUsageTracking';
 import GlobalSearch from '../components/GlobalSearch';
 import WelcomeOverlay, { takeWelcomeSlot } from '../components/WelcomeOverlay';
 import { useData } from '../context/DataContext';
-import ProjectsTabs from '../components/ProjectsTabs';
+import SectionTabs from '../components/SectionTabs';
 import OrphanAlert from '../components/OrphanAlert';
 
 // Lazy-load route pages so they are code-split out of the initial bundle.
@@ -27,11 +27,26 @@ const ProjectDetail = lazy(() => import('./ProjectDetail'));
 const Settings = lazy(() => import('./Settings'));
 const Analytics = lazy(() => import('./Analytics'));
 
+// Projects and Events: one menu item ("Projects & Events") with tabs.
+const PROJECT_TABS = [
+  { to: '/app/projects', label: 'Projects', icon: <LuKanban /> },
+  { to: '/app/events', label: 'Events', icon: <LuCalendarDays /> },
+];
+
 export default function AdminPortal() {
   const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], events = [], currentUser, authLoading, dataReady, logout, subscribeNotificationState, saveNotificationState, recordUsage } = useData();
   const notifUid = currentUser?.id;
   const navigate = useNavigate();
   const location = useLocation();
+  // Team: admins also get an Applications tab (new members arrive there), which
+  // replaced Applications' own menu item. Members just see the Team page.
+  const pendingApplications = applications.filter((a) => a?.status === 'pending').length;
+  const teamSection = (page) => (currentUser?.isAdmin ? (
+    <SectionTabs label="Team" tabs={[
+      { to: '/app/team', label: 'Members', icon: <LuUsers /> },
+      { to: '/app/applications', label: 'Applications', icon: <LuUserCheck />, badge: pendingApplications },
+    ]}>{page}</SectionTabs>
+  ) : page);
   // Website usage for Analytics (time spent, pages, devices) — see utils/usage.js.
   useUsageTracking(currentUser?.id, location.pathname, recordUsage);
 
@@ -480,20 +495,20 @@ export default function AdminPortal() {
             <Route path="/" element={<Dashboard />} />
             <Route path="profile" element={<MemberProfile />} />
             <Route path="profile/:memberId" element={<MemberProfile />} />
-            <Route path="team" element={<Team />} />
+            <Route path="team" element={teamSection(<Team />)} />
             <Route path="team/:memberId" element={<MemberProfile />} />
             <Route path="departments/:name" element={<Department />} />
             <Route path="members/*" element={<Navigate to="/app/team" replace />} />
             {/* Projects and Events: one menu item with tabs; each keeps its own URL. */}
-            <Route path="projects" element={<ProjectsTabs><Projects /></ProjectsTabs>} />
+            <Route path="projects" element={<SectionTabs label="Projects and events" tabs={PROJECT_TABS}><Projects /></SectionTabs>} />
             <Route path="projects/:projectId" element={<ProjectDetail />} />
-            <Route path="events" element={<ProjectsTabs><Events /></ProjectsTabs>} />
+            <Route path="events" element={<SectionTabs label="Projects and events" tabs={PROJECT_TABS}><Events /></SectionTabs>} />
             <Route path="meetings" element={<Meetings />} />
             {/* Old Schedule / shared Calendar links (bookmarks, old bot messages). */}
             <Route path="schedule" element={<Navigate to="/app/events" replace />} />
             <Route path="calendar" element={<Navigate to="/app/meetings" replace />} />
             <Route path="announcements" element={<Announcements />} />
-            <Route path="applications" element={currentUser?.isAdmin ? <Applications /> : <Navigate to="" replace />} />
+            <Route path="applications" element={currentUser?.isAdmin ? teamSection(<Applications />) : <Navigate to="" replace />} />
             <Route path="suggestions" element={<Suggestions />} />
             <Route path="analytics" element={currentUser?.isAdmin ? <Analytics /> : <Navigate to="" replace />} />
             <Route path="settings" element={currentUser?.isAdmin ? <Settings /> : <Navigate to="" replace />} />

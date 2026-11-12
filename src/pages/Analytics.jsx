@@ -5,10 +5,12 @@ import { useData } from '../context/DataContext';
 import PageHeader from '../components/PageHeader';
 import MemberActivityPanel from '../components/MemberActivityPanel';
 import WebsiteUsagePanel from '../components/WebsiteUsagePanel';
+import { departmentStaffing, recentActivity } from '../utils/teamStats';
 
 // Analytics is about how the dashboard itself is used: website usage (time,
 // pages, devices, departments), who's drifting away (Member activity, with a
-// nudge), and the admin audit trail. The completion-report panels
+// nudge), members per department, what happened recently (both moved here from
+// the Overview), and the admin audit trail. The completion-report panels
 // (satisfaction / budget) were removed — the reports are optional and were
 // almost never filed, so they only ever showed empty numbers.
 
@@ -43,7 +45,10 @@ function Panel({ title, children, right }) {
 }
 
 export default function Analytics() {
-  const { members = [], applications = [], currentUser, subscribeAuditLog } = useData();
+  const { members = [], applications = [], departments = [], projects = [], events = [], announcements = [], currentUser, subscribeAuditLog } = useData();
+  const staffing = useMemo(() => departmentStaffing(departments, members), [departments, members]);
+  const maxStaff = Math.max(1, ...staffing.map((d) => d.count));
+  const activity = useMemo(() => recentActivity({ members, projects, announcements, events }), [members, projects, announcements, events]);
 
   const [audit, setAudit] = useState([]);
 
@@ -72,6 +77,44 @@ export default function Analytics() {
       <PageHeader title="Analytics" subtitle="How the team uses the dashboard: time spent, pages, devices and departments." />
 
       <WebsiteUsagePanel />
+
+      {/* The team at a glance */}
+      <div style={{ marginTop: '20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '20px' }}>
+        <Panel title="Members by department">
+          {staffing.length === 0 ? <Empty text="No departments yet." /> : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {staffing.map((d) => (
+                <div key={d.name}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                    <span>{d.name}</span>
+                    <span style={{ fontWeight: 650, color: 'var(--text-primary)' }}>{d.count}</span>
+                  </div>
+                  <div style={{ height: '6px', background: 'var(--bg-tertiary)', borderRadius: '3px', overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${(d.count / maxStaff) * 100}%`, background: 'var(--gradient-primary)', borderRadius: '3px' }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+        <Panel title="Recent activity">
+          {activity.length === 0 ? <Empty text="Nothing yet." /> : (
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              {activity.map((a, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '8px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{a.title}</span>
+                    <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}> — {a.description}</span>
+                  </div>
+                  <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                    {new Date(a.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
 
       {/* Who uses the dashboard, and a way to bring people back */}
       <div style={{ marginTop: '20px' }}>

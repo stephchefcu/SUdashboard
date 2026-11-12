@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { isLiveItem } = require('./scheduling.js');
+const { isLiveItem, isPastLiveEvent } = require('./scheduling.js');
 
 describe('isLiveItem', () => {
   it('treats upcoming / active work as live', () => {
@@ -22,5 +22,26 @@ describe('isLiveItem', () => {
   it('tolerates junk input', () => {
     expect(isLiveItem(null)).toBe(true);
     expect(isLiveItem(undefined)).toBe(true);
+  });
+});
+
+describe('isPastLiveEvent', () => {
+  const today = '2026-11-12';
+  it('finishes an upcoming event once its date has passed', () => {
+    expect(isPastLiveEvent({ date: '2026-11-11', status: 'upcoming' }, today)).toBe(true);
+    expect(isPastLiveEvent({ date: '2025-01-01' }, today)).toBe(true); // legacy: no status
+  });
+  it('leaves today and future events alone', () => {
+    expect(isPastLiveEvent({ date: today, status: 'upcoming' }, today)).toBe(false);
+    expect(isPastLiveEvent({ date: '2026-11-13', status: 'upcoming' }, today)).toBe(false);
+  });
+  it('leaves proposals, denied and finished events alone', () => {
+    for (const status of ['proposed', 'denied', 'archived', 'cancelled', 'completed']) {
+      expect(isPastLiveEvent({ date: '2026-01-01', status }, today)).toBe(false);
+    }
+  });
+  it('leaves events without a date alone', () => {
+    expect(isPastLiveEvent({ status: 'upcoming' }, today)).toBe(false);
+    expect(isPastLiveEvent(null, today)).toBe(false);
   });
 });
