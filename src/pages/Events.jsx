@@ -4,7 +4,7 @@ import { LuPlus, LuTriangleAlert } from 'react-icons/lu';
 import EventCard from '../components/EventCard';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
-import { generateId } from '../utils/helpers';
+import { generateId, settingsOptions } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
 import MoreDetails from '../components/MoreDetails';
 import PageHeader from '../components/PageHeader';
@@ -86,15 +86,9 @@ export default function Events() {
   const [conflictingEvents, setConflictingEvents] = useState([]);
   const [pendingEvent, setPendingEvent] = useState(null);
 
-  const cityOptions = useMemo(() => {
-    const fromSettings = settings?.registration?.cities || settings?.cities || [];
-    return fromSettings.length ? fromSettings : ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
-  }, [settings]);
-
-  const branchOptions = useMemo(() => {
-    const fromSettings = settings?.registration?.branches || settings?.branches || [];
-    return fromSettings.length ? fromSettings : ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
-  }, [settings]);
+  // From Settings (plus the one this event already has), never a built-in list.
+  const cityOptions = useMemo(() => settingsOptions(settings, 'cities', [eventForm.city]), [settings, eventForm.city]);
+  const branchOptions = useMemo(() => settingsOptions(settings, 'branches', [eventForm.branch]), [settings, eventForm.branch]);
 
   // Projects the current user can turn into an event.
   const myProjects = useMemo(() => {

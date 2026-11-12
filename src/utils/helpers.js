@@ -89,6 +89,19 @@ export const getMissingFields = (values = {}, fields = []) => {
 };
 
 /**
+ * Choices for a Settings-driven dropdown (`kind` = 'cities' | 'branches'): the
+ * admin's list (Settings → settings/registration, or a legacy top-level list)
+ * plus any `extra` values already in use, de-duplicated. Never a built-in list —
+ * an empty Settings list means no choices, not made-up ones.
+ */
+export const settingsOptions = (settings, kind, extra = []) => {
+  const fromSettings = settings?.registration?.[kind] || settings?.[kind] || [];
+  return Array.from(new Set([...(Array.isArray(fromSettings) ? fromSettings : []), ...extra]
+    .map((v) => (typeof v === 'string' ? v.trim() : ''))
+    .filter(Boolean)));
+};
+
+/**
  * Return `value` if it is one of `options`, otherwise fall back to the first
  * option. Guards the controlled-<select> trap: a value that isn't among the
  * <option>s is silently kept in state while the browser shows the first option,
@@ -185,8 +198,9 @@ export const buildApprovedMemberData = (app = {}, form = {}) => {
     reportsTo: form.reportsTo || app.reportsTo || null,
     skills,
     telegram: app.telegram || '',
-    city: app.city || 'Tashkent',
-    branch: app.branch || 'Main Campus',
+    // Optional: left empty rather than invented (no made-up "Main Campus").
+    city: app.city || '',
+    branch: app.branch || '',
     birthDate: app.birthDate || '',
     currentSchool: app.currentSchool || '',
     dreamUniversity: app.dreamUniversity || '',

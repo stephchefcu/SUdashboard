@@ -8,7 +8,7 @@ import MemberTable from '../components/MemberTable';
 import MemberFormModal from '../components/MemberFormModal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
-import { generateId, getMissingFields, isValidEmail } from '../utils/helpers';
+import { generateId, getMissingFields, isValidEmail, settingsOptions } from '../utils/helpers';
 import { canReassign } from '../utils/orgChart';
 import PageHeader from '../components/PageHeader';
 import BirthdaysByMonth from '../components/BirthdaysByMonth';
@@ -42,19 +42,8 @@ export default function Team() {
     [members]
   );
 
-  const cities = useMemo(() => {
-    const fromSettings = settings.registration?.cities || settings.cities || [];
-    const fromMembers = members.map(m => m && m.city).filter(Boolean);
-    const combined = Array.from(new Set([...fromSettings, ...fromMembers])).filter(Boolean);
-    return combined.length > 0 ? combined : ['Tashkent'];
-  }, [settings, members]);
-
-  const branches = useMemo(() => {
-    const fromSettings = settings.registration?.branches || settings.branches || [];
-    const fromMembers = members.map(m => m && m.branch).filter(Boolean);
-    const combined = Array.from(new Set([...fromSettings, ...fromMembers])).filter(Boolean);
-    return combined.length > 0 ? combined : ['Main Campus'];
-  }, [settings, members]);
+  const cities = useMemo(() => settingsOptions(settings, 'cities', members.map((m) => m && m.city)), [settings, members]);
+  const branches = useMemo(() => settingsOptions(settings, 'branches', members.map((m) => m && m.branch)), [settings, members]);
 
   const [activeDept, setActiveDept] = useState('All');
   const [selectedBranch, setSelectedBranch] = useState('All');

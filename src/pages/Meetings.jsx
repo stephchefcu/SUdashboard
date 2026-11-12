@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
-import { groupMeetingsByDay, clickable } from '../utils/helpers';
+import { groupMeetingsByDay, clickable, settingsOptions } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
 import Modal from '../components/Modal';
 import {
@@ -63,15 +63,9 @@ export default function Meetings() {
   const [attendeeSearch, setAttendeeSearch] = useState('');
   const [status, setStatus] = useState('upcoming');
 
-  const cityOptions = useMemo(() => {
-    const fromSettings = settings?.registration?.cities || settings?.cities || [];
-    return fromSettings.length ? fromSettings : ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
-  }, [settings]);
-
-  const branchOptions = useMemo(() => {
-    const fromSettings = settings?.registration?.branches || settings?.branches || [];
-    return fromSettings.length ? fromSettings : ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
-  }, [settings]);
+  // From Settings (plus the one this meeting already has), never a built-in list.
+  const cityOptions = useMemo(() => settingsOptions(settings, 'cities', [city]), [settings, city]);
+  const branchOptions = useMemo(() => settingsOptions(settings, 'branches', [branch]), [settings, branch]);
 
   // Attendees filtered by the picker search box (name / role / department).
   const attendeeOptions = useMemo(() => {

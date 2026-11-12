@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
-import { compressImage, snapToOption, socialLink } from '../utils/helpers';
+import { compressImage, snapToOption, socialLink, settingsOptions } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 
 export default function Register() {
@@ -33,17 +33,8 @@ export default function Register() {
     return combined.length > 0 ? combined : ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General'];
   }, [settings, departments]);
 
-  const availableCities = useMemo(() => {
-    const fromSettings = settings.registration?.cities || settings.cities || [];
-    const combined = Array.from(new Set([...fromSettings])).filter(Boolean);
-    return combined.length > 0 ? combined : ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
-  }, [settings]);
-
-  const availableBranches = useMemo(() => {
-    const fromSettings = settings.registration?.branches || settings.branches || [];
-    const combined = Array.from(new Set([...fromSettings])).filter(Boolean);
-    return combined.length > 0 ? combined : ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
-  }, [settings]);
+  const availableCities = useMemo(() => settingsOptions(settings, 'cities'), [settings]);
+  const availableBranches = useMemo(() => settingsOptions(settings, 'branches'), [settings]);
 
   const [form, setForm] = useState({
     name: '',
@@ -57,8 +48,8 @@ export default function Register() {
     department: 'Events',
     role: 'Member',
     reportsTo: null,
-    city: 'Tashkent',
-    branch: 'Main Campus',
+    city: '',
+    branch: '',
     currentSchool: '',
     dreamUniversity: '',
     major: '',
@@ -136,8 +127,9 @@ export default function Register() {
   useEffect(() => {
     setForm(prev => {
       const department = snapToOption(prev.department, availableDepartments);
-      const city = snapToOption(prev.city, availableCities);
-      const branch = snapToOption(prev.branch, availableBranches);
+      // City and branch are optional: an empty choice stays empty ("Not set").
+      const city = prev.city ? snapToOption(prev.city, availableCities) : '';
+      const branch = prev.branch ? snapToOption(prev.branch, availableBranches) : '';
       if (department === prev.department && city === prev.city && branch === prev.branch) return prev;
       return { ...prev, department, city, branch };
     });
@@ -184,8 +176,8 @@ export default function Register() {
         reportsTo: form.reportsTo || null,
         phone: form.phone.trim(),
         birthDate: form.birthDate,
-        city: form.city || availableCities[0] || 'Tashkent',
-        branch: form.branch || availableBranches[0] || 'Main Campus',
+        city: form.city || '',
+        branch: form.branch || '',
         currentSchool: form.currentSchool.trim(),
         dreamUniversity: form.dreamUniversity.trim(),
         major: form.major.trim(),
@@ -577,6 +569,7 @@ export default function Register() {
                     className={`form-select ${errors.city ? 'input-error' : ''}`}
                     style={{ margin: 0, width: '100%' }}
                   >
+                    <option value="">Not set</option>
                     {availableCities.map((c) => (
                       <option key={c} value={c}>{c}</option>
                     ))}
@@ -590,6 +583,7 @@ export default function Register() {
                     className={`form-select ${errors.branch ? 'input-error' : ''}`}
                     style={{ margin: 0, width: '100%' }}
                   >
+                    <option value="">Not set</option>
                     {availableBranches.map((b) => (
                       <option key={b} value={b}>{b}</option>
                     ))}

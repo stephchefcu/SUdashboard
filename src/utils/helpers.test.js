@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isArchivedMember, getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay, isValidEmail, getMissingFields, safeUrl, socialLink, photoFileProblem, MAX_PHOTO_BYTES } from './helpers';
+import { settingsOptions, isArchivedMember, getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay, isValidEmail, getMissingFields, safeUrl, socialLink, photoFileProblem, MAX_PHOTO_BYTES } from './helpers';
 
 describe('safeUrl', () => {
   it('passes through http and https URLs', () => {
@@ -158,11 +158,11 @@ describe('buildApprovedMemberData', () => {
     expect(out.branch).toBe('North Campus');
   });
 
-  it('falls back to defaults when the application lacks city/branch', () => {
+  it('leaves city/branch empty when the application lacks them (no invented defaults)', () => {
     const form = { name: 'A', email: 'a@a.co', username: 'a', department: 'Operations', role: 'x', skills: '' };
     const out = buildApprovedMemberData({ id: 'u2' }, form);
-    expect(out.city).toBe('Tashkent');
-    expect(out.branch).toBe('Main Campus');
+    expect(out.city).toBe('');
+    expect(out.branch).toBe('');
     expect(out.interests).toEqual([]);
   });
 
@@ -298,5 +298,19 @@ describe('isArchivedMember', () => {
     expect(isArchivedMember({ status: 'active' })).toBe(false);
     expect(isArchivedMember({})).toBe(false);
     expect(isArchivedMember(null)).toBe(false);
+  });
+});
+
+describe('settingsOptions', () => {
+  it('uses the Settings list plus values already in use, de-duplicated', () => {
+    const settings = { registration: { branches: ['Drujba', 'Chilanzar'] } };
+    expect(settingsOptions(settings, 'branches', ['Chilanzar', 'Yunusabad', '', null])).toEqual(['Drujba', 'Chilanzar', 'Yunusabad']);
+  });
+  it('reads a legacy top-level list', () => {
+    expect(settingsOptions({ cities: ['Tashkent'] }, 'cities')).toEqual(['Tashkent']);
+  });
+  it('never invents choices when Settings has none', () => {
+    expect(settingsOptions({}, 'branches')).toEqual([]);
+    expect(settingsOptions(undefined, 'cities')).toEqual([]);
   });
 });

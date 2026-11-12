@@ -17,7 +17,7 @@ import {
 import { useData } from '../context/DataContext';
 import { findMemberByRef } from '../utils/permissions';
 import { buildTree, descendantsOf } from '../utils/orgChart';
-import { getInitials, formatDate, toList, compressImage, getMissingFields, isValidEmail, clickable, safeUrl, socialLink } from '../utils/helpers';
+import { getInitials, formatDate, toList, settingsOptions, compressImage, getMissingFields, isValidEmail, clickable, safeUrl, socialLink } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 import ThankButton from '../components/ThankButton';
 import KudosList from '../components/KudosList';
@@ -138,19 +138,8 @@ export default function MemberProfile() {
     return combined.length > 0 ? combined : ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General'];
   }, [settings, departments, members]);
 
-  const availableCities = useMemo(() => {
-    const fromSettings = settings?.registration?.cities || settings?.cities || [];
-    const fromMembers = members.map(m => m && m.city).filter(Boolean);
-    const combined = Array.from(new Set([...fromSettings, ...fromMembers])).filter(Boolean);
-    return combined.length > 0 ? combined : ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'];
-  }, [settings, members]);
-
-  const availableBranches = useMemo(() => {
-    const fromSettings = settings?.registration?.branches || settings?.branches || [];
-    const fromMembers = members.map(m => m && m.branch).filter(Boolean);
-    const combined = Array.from(new Set([...fromSettings, ...fromMembers])).filter(Boolean);
-    return combined.length > 0 ? combined : ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'];
-  }, [settings, members]);
+  const availableCities = useMemo(() => settingsOptions(settings, 'cities', members.map((m) => m && m.city)), [settings, members]);
+  const availableBranches = useMemo(() => settingsOptions(settings, 'branches', members.map((m) => m && m.branch)), [settings, members]);
 
   // Edit State (Matching exact registration structure)
   const [isEditing, setIsEditing] = useState(false);
@@ -226,8 +215,9 @@ export default function MemberProfile() {
       department: dbMember.department || availableDepartments[0] || 'General',
       role: dbMember.role || '',
       reportsTo: dbMember.reportsTo || null,
-      city: dbMember.city || availableCities[0] || 'Tashkent',
-      branch: dbMember.branch || availableBranches[0] || 'Main Campus',
+      // Optional fields: an unset one stays unset ("Not set"), never a guess.
+      city: dbMember.city || '',
+      branch: dbMember.branch || '',
       currentSchool: dbMember.currentSchool || '',
       dreamUniversity: dbMember.dreamUniversity || '',
       major: dbMember.major || dbMember.faculty || '',
@@ -1197,6 +1187,7 @@ export default function MemberProfile() {
                         className="form-select"
                         style={{ margin: 0, width: '100%' }}
                       >
+                        <option value="">Not set</option>
                         {Array.from(new Set([editForm.city, ...availableCities].filter(Boolean))).map((c) => (
                           <option key={c} value={c}>{c}</option>
                         ))}
@@ -1211,6 +1202,7 @@ export default function MemberProfile() {
                         className="form-select"
                         style={{ margin: 0, width: '100%' }}
                       >
+                        <option value="">Not set</option>
                         {Array.from(new Set([editForm.branch, ...availableBranches].filter(Boolean))).map((b) => (
                           <option key={b} value={b}>{b}</option>
                         ))}

@@ -235,8 +235,9 @@ export function DataProvider({ children }) {
       role: data.role || 'Member',
       reportsTo: data.reportsTo || null,
       department: data.department || 'General',
-      branch: data.branch || 'Main Campus',
-      city: data.city || 'Tashkent',
+      // Optional: left empty when not chosen, never a made-up default.
+      branch: data.branch || '',
+      city: data.city || '',
       phone: data.phone || '',
       birthDate: data.birthDate || '',
       telegram: data.telegram || '',
@@ -366,15 +367,9 @@ export function DataProvider({ children }) {
 
     const unsubSettings = onSnapshot(collection(db, 'settings'), (snap) => {
       const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      // No built-in fallback: cities / branches / departments come only from
+      // Settings (settings/registration). Without it, the dropdowns are empty.
       const map = list.reduce((acc, curr) => ({ ...acc, [curr.id]: curr }), {});
-      
-      if (!map.registration) {
-        map.registration = {
-          cities: ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'],
-          branches: ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'],
-          departments: ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General']
-        };
-      }
       setSettings(map);
       setLocal('su-settings', map);
     }, (err) => {
