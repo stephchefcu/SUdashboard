@@ -23,6 +23,7 @@ export default function Team() {
     archiveMember: archiveMemberCtx,
     restoreMember: restoreMemberCtx,
     promoteToAdmin: promoteToAdminCtx,
+    isOwner,
     batchUpdateMembers,
     departments = [],
     saveDepartment,
@@ -196,13 +197,14 @@ export default function Team() {
   };
 
   // Promoting grants the `admin` claim — full access to every member's PII, the
-  // approval queue and the audit log — and there is no in-app demote, so confirm
-  // first rather than making it a one-click action next to Edit.
+  // approval queue and the audit log — so confirm first. Owner only (the button
+  // is hidden for other admins; the function refuses them anyway); removing is
+  // in Settings → Admins.
   const handlePromoteMember = async (m) => {
     if (memberBusy) return;
     const ok = await confirm({
       title: 'Promote to administrator?',
-      message: `${m.name || 'This member'} will be able to approve and remove members, read every profile, and manage all projects and events. This cannot be undone from the app.`,
+      message: `${m.name || 'This member'} will be able to approve and remove members, read every profile, and manage all projects and events. Only you can remove it again, in Settings → Admins.`,
       confirmText: 'Promote',
     });
     if (!ok) return;
@@ -519,7 +521,7 @@ export default function Team() {
           onRowClick={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
           onEdit={openEdit}
           onArchive={handleArchiveMember}
-          onPromote={handlePromoteMember}
+          onPromote={isOwner ? handlePromoteMember : undefined}
           onDelete={setDeleteConfirm}
         />
       ) : (

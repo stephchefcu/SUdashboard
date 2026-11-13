@@ -79,6 +79,16 @@ enforced in `firestore.rules` + `functions/index.js` and covered by
 9. **No PII in `localStorage`.** `setLocal()` is a deliberate no-op in cloud mode —
    member email/phone/birthDate/telegram must not be cached client-side.
 
+10. **Only the owner changes who is an admin** (since 2026-11-13). The owner is
+    `OWNER_UIDS` in `functions/.env` (the `FUNCTIONS_ENV` GitHub secret) — UIDs, not
+    emails, because admins can change a member's sign-in email. `requireOwner()` (after
+    `requireAdmin`) gates `promoteToAdmin`, `removeAdmin` and `approveMember` with role
+    Admin; the decision is `adminChangeDenial` in `functions/guards.js` (unit-tested).
+    No owner configured = nobody can add or remove admins (fail closed; existing admins
+    keep their rights). An owner can't remove themselves or another owner — owners
+    change only in config. Settings → Admins lists the real admins from Auth claims
+    (`adminRoster`); `isOwner` in `DataContext` only hides buttons.
+
 ### Offboarding model
 
 | Path | Access revoked | Reversible |
@@ -87,9 +97,11 @@ enforced in `firestore.rules` + `functions/index.js` and covered by
 | **Delete** (`deleteMember`) | Immediately — revoked *before* the doc is removed | ❌ Auth account deleted, email freed |
 
 `restoreMember` re-grants `approved` but **never** `admin` — re-promotion must go
-through `promoteToAdmin` explicitly. That's the shield button on a row in Team → DB
-List (admin-only, confirms first); it sets the claim server-side and audits it. There
-is deliberately no in-app demote, so it's one-way from the UI.
+through `promoteToAdmin` explicitly: Settings → Admins, or the shield button in Team →
+DB List, both **owner only** (invariant 10). `removeAdmin` (Settings → Admins, owner
+only) takes the claim away but keeps `approved`, revokes refresh tokens and resets the
+doc's `isAdmin` / role "Admin" mirrors; the rules see it when the ID token expires
+(≤ 1 h), every admin callable at once (`requireAdmin`).
 
 ---
 
@@ -284,7 +296,8 @@ script changes without the policy.
   `firestore.rules` when it changed in the push, Cloud Functions when anything under
   `functions/` changed. A manual run (Actions → CI → Run workflow, tick
   *deploy_backend*) deploys rules + functions regardless. Functions need the
-  `FUNCTIONS_ENV` secret (the contents of `functions/.env`: `MAIL_USER`, `MAIL_FROM`);
+  `FUNCTIONS_ENV` secret (the contents of `functions/.env`: `MAIL_USER`, `MAIL_FROM`,
+  `OWNER_UIDS`);
   the step **refuses** to deploy without it, because functions deployed without those
   break approval emails. The CI key (`firebase-adminsdk-fbsvc`) was granted the extra
   roles this needs (rules admin, functions admin, service-account user, Cloud Run admin,
@@ -321,17 +334,17 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 40 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 43 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
-views, engagement, repeating meetings, the Telegram
+views, engagement, repeating meetings, owner-only admins, the Telegram
 linking guard and the two-way bot (callable + webhook over HTTP), and every page in light + dark plus "nothing
 scrolls sideways at 390px". CI runs them in the `e2e` job and **deploy needs it**.
 - The app talks to the emulators only when built with `VITE_USE_EMULATORS=1`
   (`src/firebase/config.js`); `playwright.config.js` sets that plus demo `VITE_` values
   for its own Vite server, overriding CI's real ones. Production builds compile it away.
 - `e2e/emulator-env.mjs` writes **dummy** functions secrets (`functions/.secret.local`,
-  `functions/.env.demo-su-e2e`, both gitignored) and refuses to overwrite a real
+  `functions/.env.demo-su-e2e` with `OWNER_UIDS=boss`, both gitignored) and refuses to overwrite a real
   `.secret.local` — never point these tests at real secrets (the functions would mail
   and message real people). Outbound calls to Telegram just fail in the logs; that's fine.
 - Each spec file resets both emulators and seeds `seedStandard()` (`e2e/helpers.js`) in

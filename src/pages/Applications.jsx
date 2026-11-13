@@ -64,6 +64,7 @@ export default function Applications() {
     rejectApplication,
     departments = [],
     currentUser,
+    isOwner,
     subscribeApplicationDecisions
   } = useData();
 
@@ -665,7 +666,7 @@ export default function Applications() {
             </FieldRow>
             {String(approvalForm.role || '').trim().toLowerCase() === 'admin' && (
               <div className="ui-notice" role="alert" style={{ color: 'var(--danger)', background: 'var(--danger-bg)', borderColor: 'var(--danger-border)', display: 'flex', gap: '8px', alignItems: 'center', fontWeight: 600 }}>
-                <LuTriangleAlert style={{ flexShrink: 0 }} /> The role “Admin” grants full administrator access. Only set this for trusted executives.
+                <LuTriangleAlert style={{ flexShrink: 0 }} /> {isOwner ? 'The role “Admin” grants full administrator access. Only set this for trusted executives.' : 'Only the owner can approve someone as Admin. Choose another role.'}
               </div>
             )}
             <FieldRow>

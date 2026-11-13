@@ -19,5 +19,5 @@ if (fs.existsSync(secrets) && !fs.readFileSync(secrets, 'utf8').startsWith(MARK)
   process.exit(1);
 }
 fs.writeFileSync(secrets, dummy);
-fs.writeFileSync(path.join(dir, '.env.demo-su-e2e'), `${MARK}\nMAIL_USER=e2e@example.com\nMAIL_FROM=SU e2e\n`);
+fs.writeFileSync(path.join(dir, '.env.demo-su-e2e'), `${MARK}\nMAIL_USER=e2e@example.com\nMAIL_FROM=SU e2e\nOWNER_UIDS=boss\n`);
 console.log('e2e: dummy Functions secrets/config in place.');

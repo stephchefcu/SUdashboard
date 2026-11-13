@@ -10,6 +10,7 @@ import { CardHeader } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import EventTypesSettings from '../components/EventTypesSettings';
 import TelegramGroupSettings from '../components/TelegramGroupSettings';
+import AdminsSettings from '../components/AdminsSettings';
 
 export default function Settings() {
   const {
@@ -340,6 +341,8 @@ export default function Settings() {
             Admins never need approval. When approval is off, a member&apos;s new item goes live at once in their own name. Saved as soon as you tick or untick.
           </p>
         </div>
+
+        <AdminsSettings />
 
         <TelegramGroupSettings />
 

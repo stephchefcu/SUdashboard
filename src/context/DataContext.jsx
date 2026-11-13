@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
-import { registerAccount, loginAccount, loginWithGoogle as loginWithGoogleFn, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
+import { registerAccount, loginAccount, loginWithGoogle as loginWithGoogleFn, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, fetchAdminRoster, removeAdminRights, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
 import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos, announceAction } from '../firebase/telegram';
 import { useNotify } from './NotificationContext';
 import {
@@ -724,6 +724,23 @@ export function DataProvider({ children }) {
     saveItem('members', { ...m, isAdmin: true }, setMembers, { silent: true });
   }, [saveItem, notify]);
 
+  // Is the signed-in admin the OWNER (the one account that may add / remove
+  // admins — OWNER_UIDS on the server)? Asked once per session; only hides or
+  // shows buttons — the functions decide (requireOwner).
+  const [ownerInfo, setOwnerInfo] = useState({ isOwner: false, ownerConfigured: false });
+  useEffect(() => {
+    if (!isFirebaseConfigured || !authState?.isAdmin) { setOwnerInfo({ isOwner: false, ownerConfigured: false }); return; }
+    let live = true;
+    fetchAdminRoster(true).then((r) => { if (live) setOwnerInfo({ isOwner: !!r?.isOwner, ownerConfigured: !!r?.ownerConfigured }); }).catch(() => {});
+    return () => { live = false; };
+  }, [authState?.isAdmin, authState?.uid]);
+
+  /** Owner only: take someone's admin rights away (they stay a member). */
+  const removeAdmin = useCallback(async (m) => {
+    await removeAdminRights(String(m.uid || m.id));
+    notify(`${m.name || 'They'} ${m.name ? 'is' : 'are'} no longer an admin.`, 'success');
+  }, [notify]);
+
   const saveProject = useCallback((p, opts = {}) => {
     let updatedProject = p;
     if (p.status === 'done' && !p.completedAt) {
@@ -1434,6 +1451,10 @@ export function DataProvider({ children }) {
     archiveMember,
     restoreMember,
     promoteToAdmin,
+    removeAdmin,
+    fetchAdminRoster,
+    isOwner: ownerInfo.isOwner,
+    ownerConfigured: ownerInfo.ownerConfigured,
     saveProject,
     deleteProject,
     joinProject,
@@ -1526,6 +1547,7 @@ export function DataProvider({ children }) {
     batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
     checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, loginWithGoogle, adminTelegramLink,
+    removeAdmin, ownerInfo,
   ]);
 
   return (

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial } = require('./guards.js');
+const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, parseOwnerIds, adminChangeDenial } = require('./guards.js');
 
 describe('adminDenialReason', () => {
   const token = { admin: true };
@@ -105,5 +105,26 @@ describe('telegramLinkDenial', () => {
     expect(telegramLinkDenial(null, null)).toMatch(/approved/);
     expect(telegramLinkDenial({ approved: true }, null)).toMatch(/no member/);
     expect(telegramLinkDenial({ approved: true }, { status: 'archived' })).toMatch(/archived/);
+  });
+});
+
+describe('owner-only admin changes', () => {
+  const owners = parseOwnerIds(' ownerA, ownerB  bad/id ');
+  it('reads owner ids from config, ignoring junk', () => {
+    expect([...owners]).toEqual(['ownerA', 'ownerB']);
+    expect(parseOwnerIds('').size).toBe(0);
+    expect(parseOwnerIds(undefined).size).toBe(0);
+  });
+  it('only an owner may add or remove admins', () => {
+    expect(adminChangeDenial({ callerUid: 'ownerA', owners, action: 'add', targetUid: 'x' })).toBeNull();
+    expect(adminChangeDenial({ callerUid: 'ownerA', owners, action: 'remove', targetUid: 'x' })).toBeNull();
+    expect(adminChangeDenial({ callerUid: 'otherAdmin', owners, action: 'add', targetUid: 'x' })).toMatch(/Only the owner/);
+  });
+  it('fails closed with no owner configured', () => {
+    expect(adminChangeDenial({ callerUid: 'ownerA', owners: new Set(), action: 'add' })).toMatch(/No owner/);
+  });
+  it('an owner cannot remove themselves or another owner', () => {
+    expect(adminChangeDenial({ callerUid: 'ownerA', owners, action: 'remove', targetUid: 'ownerA' })).toMatch(/yourself/);
+    expect(adminChangeDenial({ callerUid: 'ownerA', owners, action: 'remove', targetUid: 'ownerB' })).toMatch(/Owners/);
   });
 });

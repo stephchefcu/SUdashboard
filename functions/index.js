@@ -7,7 +7,7 @@ const admin = require("firebase-admin");
 const { FieldValue } = require("firebase-admin/firestore");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
-const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial } = require("./guards");
+const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, parseOwnerIds, adminChangeDenial } = require("./guards");
 const { isLiveItem, isPastLiveEvent } = require("./scheduling");
 const tgActions = require("./telegramActions");
 const bot = require("./telegramBot");
@@ -53,6 +53,16 @@ async function requireAdmin(request, message) {
     console.warn(`requireAdmin: refused ${uid}: ${reason}`);
     throw new HttpsError("permission-denied", message);
   }
+}
+
+/**
+ * Who is an admin is the OWNER's decision alone (OWNER_UIDS in functions/.env,
+ * i.e. the FUNCTIONS_ENV secret — see guards.adminChangeDenial). Call after
+ * requireAdmin. Throws permission-denied with a plain reason.
+ */
+function requireOwner(request, action, targetUid) {
+  const reason = adminChangeDenial({ callerUid: request.auth.uid, owners: parseOwnerIds(process.env.OWNER_UIDS), action, targetUid });
+  if (reason) throw new HttpsError("permission-denied", reason);
 }
 
 // Gmail app password, stored in Secret Manager (not in the repo). The sender
@@ -601,6 +611,8 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] },
   const db = admin.firestore();
   const role = memberData.role || "Member";
   const isAdmin = role === "Admin";
+  // Approving straight in as an admin is making an admin: owner only.
+  if (isAdmin) requireOwner(request, "add", uid);
 
   // Strip any client-supplied privilege flags; privilege is derived from role.
   const { isAdmin: _ia, status: _s, ...safe } = memberData;
@@ -713,6 +725,7 @@ exports.promoteToAdmin = onCall(async (request) => {
   if (!targetUid) {
     throw new HttpsError("invalid-argument", "Target UID is required.");
   }
+  requireOwner(request, "add", targetUid);
 
   const db = admin.firestore();
 
@@ -739,6 +752,68 @@ exports.promoteToAdmin = onCall(async (request) => {
 
   await writeAudit(db, request, "member_promoted_to_admin", { uid: targetUid });
   return { success: true, message: `User ${targetUid} promoted to admin.` };
+});
+
+/**
+ * Take admin rights away (owner only). Keeps the person an approved member.
+ * Their refresh tokens are revoked so the app picks the change up at once; the
+ * database rules read the claim from the ID token they already hold, so there
+ * it takes effect when that token expires (within the hour). Every admin
+ * callable re-reads the claim (requireAdmin), so those stop immediately.
+ */
+exports.removeAdmin = onCall(async (request) => {
+  await requireAdmin(request, "Only administrators can do this.");
+  const targetUid = String((request.data || {}).targetUid || "");
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(targetUid)) throw new HttpsError("invalid-argument", "Target UID is required.");
+  requireOwner(request, "remove", targetUid);
+  const user = await admin.auth().getUser(targetUid).catch(() => null);
+  if (!user) throw new HttpsError("not-found", "That account no longer exists.");
+  const claims = user.customClaims || {};
+  if (claims.admin !== true) return { success: true, message: "They weren't an admin." };
+  await admin.auth().setCustomUserClaims(targetUid, { ...claims, admin: false, approved: claims.approved !== false });
+  await admin.auth().revokeRefreshTokens(targetUid).catch(() => {});
+  const db = admin.firestore();
+  const ref = db.collection("members").doc(targetUid);
+  const snap = await ref.get();
+  if (snap.exists) {
+    // The doc's isAdmin / role "Admin" are UI mirrors (and route admin-only
+    // Telegram notices), so keep them in step with the claim.
+    const patch = { isAdmin: false };
+    if (snap.data().role === "Admin") patch.role = "Member";
+    await ref.update(patch).catch((err) => console.warn("removeAdmin doc:", err));
+  }
+  await writeAudit(db, request, "admin_removed", { uid: targetUid, name: (snap.exists && snap.data().name) || user.displayName || null });
+  return { success: true };
+});
+
+/**
+ * Who the admins really are — read from the Auth accounts' claims, not the
+ * member docs' isAdmin mirror — for Settings → Admins. Admins only.
+ * { meOnly: true } skips the listing (the app asks once whether you're the owner).
+ */
+exports.adminRoster = onCall(async (request) => {
+  await requireAdmin(request, "Only administrators can see this.");
+  const owners = parseOwnerIds(process.env.OWNER_UIDS);
+  const me = { uid: request.auth.uid, isOwner: owners.has(request.auth.uid), ownerConfigured: owners.size > 0 };
+  if ((request.data || {}).meOnly) return me;
+  const users = [];
+  let pageToken;
+  do {
+    const page = await admin.auth().listUsers(1000, pageToken);
+    page.users.forEach((u) => { if ((u.customClaims || {}).admin === true) users.push(u); });
+    pageToken = page.pageToken;
+  } while (pageToken);
+  const db = admin.firestore();
+  const docs = users.length ? await db.getAll(...users.map((u) => db.collection("members").doc(u.uid))) : [];
+  const admins = users.map((u, i) => {
+    const m = docs[i] && docs[i].exists ? docs[i].data() : null;
+    return {
+      uid: u.uid, name: (m && m.name) || u.displayName || "", email: u.email || "", department: (m && m.department) || "",
+      avatar: (m && m.avatar) || "", isOwner: owners.has(u.uid), disabled: !!u.disabled,
+      archived: !!m && m.status === "archived", hasMemberDoc: !!m,
+    };
+  }).sort((a, b) => Number(b.isOwner) - Number(a.isOwner) || a.name.localeCompare(b.name));
+  return { ...me, admins };
 });
 
 /**

@@ -24,7 +24,7 @@ const ymd = (d) => d.toISOString().slice(0, 10);
 export default function TermHandover() {
   const {
     projects = [], events = [], meetings = [], members = [], kudos = [],
-    saveProject, saveEvent, saveMeeting, batchUpdateMembers, promoteToAdmin,
+    saveProject, saveEvent, saveMeeting, batchUpdateMembers, promoteToAdmin, isOwner,
   } = useData();
   const { notify, confirm } = useNotify();
 
@@ -179,7 +179,7 @@ export default function TermHandover() {
             <div><strong>{incoming.name}</strong> → {outgoing.role || 'role'}</div>
             {movedReports.length > 0 && <div>{movedReports.map((m) => m.name).join(', ')} → report to {incoming.name}</div>}
             {stepDown && <div><strong>{outgoing.name}</strong> → Member</div>}
-            {outgoing.isAdmin && !incoming.isAdmin && (
+            {isOwner && outgoing.isAdmin && !incoming.isAdmin && (
               <div style={{ marginTop: '8px' }}>
                 {outgoing.name} is an admin. Admin rights don&apos;t move with the role:{' '}
                 <button type="button" className="btn-manage-depts" style={{ padding: '3px 10px' }}
@@ -187,7 +187,7 @@ export default function TermHandover() {
                   Make {incoming.name} an admin
                 </button>
                 <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  To remove {outgoing.name}&apos;s admin rights, archive them (Team → DB list) or ask whoever set up Firebase — there&apos;s deliberately no &quot;remove admin&quot; button.
+                  To remove {outgoing.name}&apos;s admin rights: Settings → Admins → Remove.
                 </div>
               </div>
             )}

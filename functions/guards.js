@@ -86,4 +86,33 @@ function telegramLinkDenial(tokenClaims, memberData) {
   return null;
 }
 
-module.exports = { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial };
+
+/**
+ * The owner account ids from config (OWNER_UIDS in functions/.env — the
+ * FUNCTIONS_ENV secret in CI): comma / space separated. Pinned to UIDs, not
+ * emails, because an admin can change a member's sign-in email
+ * (changeMemberEmail) but nobody can change a UID.
+ * @returns {Set<string>}
+ */
+function parseOwnerIds(value) {
+  return new Set(String(value || "").split(/[\s,]+/).map((s) => s.trim()).filter((s) => /^[A-Za-z0-9_-]{1,128}$/.test(s)));
+}
+
+/**
+ * May this caller (already an admin, by requireAdmin) change who is an admin?
+ * Only an owner may — and with no owner configured, nobody may (fail closed:
+ * existing admins keep their rights, they just can't hand them out).
+ * An owner can't remove themselves or another owner here: owners change only
+ * in config.
+ * @param {{ callerUid: string, owners: Set<string>, action: 'add'|'remove', targetUid?: string }} p
+ * @returns {string|null} why not, or null when allowed
+ */
+function adminChangeDenial({ callerUid, owners, action, targetUid }) {
+  if (!owners || owners.size === 0) return "No owner is set up yet, so admins can't be added or removed.";
+  if (!owners.has(String(callerUid))) return "Only the owner can add or remove admins.";
+  if (action === "remove" && String(targetUid) === String(callerUid)) return "You can't remove yourself.";
+  if (action === "remove" && owners.has(String(targetUid))) return "Owners can't be removed here.";
+  return null;
+}
+
+module.exports = { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, parseOwnerIds, adminChangeDenial };

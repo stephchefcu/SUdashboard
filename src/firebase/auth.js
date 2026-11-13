@@ -436,3 +436,17 @@ export function subscribeToAuthState(callback) {
     }
   });
 }
+
+/** Settings → Admins: the real admins (from Auth claims), or with meOnly just { isOwner, ownerConfigured }. */
+export async function fetchAdminRoster(meOnly = false) {
+  if (!isFirebaseConfigured || !functions) throw new Error('Firebase is not configured.');
+  const { data } = await httpsCallable(functions, 'adminRoster')({ meOnly });
+  return data;
+}
+
+/** Take someone's admin rights away (owner only; they stay a member). */
+export async function removeAdminRights(targetUid) {
+  if (!isFirebaseConfigured || !functions) throw new Error('Firebase is not configured.');
+  const { data } = await httpsCallable(functions, 'removeAdmin')({ targetUid });
+  return data;
+}
