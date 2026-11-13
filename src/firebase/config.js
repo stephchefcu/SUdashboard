@@ -1,8 +1,8 @@
 import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
-import { initializeFirestore } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
-import { getFunctions } from 'firebase/functions';
+import { initializeFirestore, connectFirestoreEmulator } from 'firebase/firestore';
+import { getAuth, connectAuthEmulator } from 'firebase/auth';
+import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -15,6 +15,12 @@ const firebaseConfig = {
 
 export const isFirebaseConfigured =
   !!firebaseConfig.apiKey && firebaseConfig.apiKey !== 'YOUR_API_KEY';
+
+// Browser tests (npm run test:e2e) run the app against the local Firebase
+// emulators and a `demo-` project. Only that run sets VITE_USE_EMULATORS; in a
+// normal build it's undefined, so this branch (and the emulator imports) are
+// compiled away and production can never point at an emulator.
+const useEmulators = import.meta.env.VITE_USE_EMULATORS === '1';
 
 let app;
 let db = null;
@@ -29,7 +35,7 @@ if (isFirebaseConfigured) {
     // key is configured. Safe to run before enforcement is turned on: it just
     // starts attaching App Check tokens to requests.
     const appCheckKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
-    if (appCheckKey) {
+    if (appCheckKey && !useEmulators) {
       try {
         initializeAppCheck(app, {
           provider: new ReCaptchaV3Provider(appCheckKey),
@@ -48,6 +54,12 @@ if (isFirebaseConfigured) {
     db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
     auth = getAuth(app);
     functions = getFunctions(app);
+
+    if (useEmulators) {
+      connectFirestoreEmulator(db, '127.0.0.1', 8080);
+      connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+    }
   } catch (err) {
     console.error('Firebase initialization error:', err);
   }

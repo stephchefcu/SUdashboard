@@ -42,3 +42,8 @@ serviceAccountKey.json
 # into pre-approved commands. It was only ever protected by a personal global
 # gitignore — pin it here so it can't be committed from any clone.
 .claude/settings.local.json
+
+# Browser tests (npm run test:e2e)
+test-results/
+playwright-report/
+blob-report/

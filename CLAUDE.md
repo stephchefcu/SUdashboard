@@ -247,7 +247,29 @@ script changes without the policy.
 ```bash
 npm test            # unit (helpers, orgChart, permissions, functions guards/scheduling)
 npm run test:rules  # Firestore rules — needs JDK 21+, usually CI-only
+npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 21+
 ```
+
+**Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
+Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
+so the real rules and the real Cloud Functions run, with no credentials. 26 tests: the
+dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
+form, highlights / anniversaries / profile stats / approval switches, the Telegram
+linking guard (callable + webhook over HTTP), and every page in light + dark plus "nothing
+scrolls sideways at 390px". CI runs them in the `e2e` job and **deploy needs it**.
+- The app talks to the emulators only when built with `VITE_USE_EMULATORS=1`
+  (`src/firebase/config.js`); `playwright.config.js` sets that plus demo `VITE_` values
+  for its own Vite server, overriding CI's real ones. Production builds compile it away.
+- `e2e/emulator-env.mjs` writes **dummy** functions secrets (`functions/.secret.local`,
+  `functions/.env.demo-su-e2e`, both gitignored) and refuses to overwrite a real
+  `.secret.local` — never point these tests at real secrets (the functions would mail
+  and message real people). Outbound calls to Telegram just fail in the logs; that's fine.
+- Each spec file resets both emulators and seeds `seedStandard()` (`e2e/helpers.js`) in
+  `beforeAll`; dates are relative to today (Tashkent), so the tests hold on any day.
+  Tests in a file run in order (serial) and may build on each other.
+- Never wait for `networkidle` — the Firestore listeners keep a connection open. Wait
+  for an element. Phone tests use `PHONE` from helpers (iPhone 13 minus its browser type).
+- Failure screenshots land in `test-results/` (uploaded as the `e2e-results` artifact in CI).
 
 `npm run test:rules` fails locally on this machine (JDK < 21); CI runs it and the
 deploy job depends on it, so a rules regression blocks the release. Claude Code
