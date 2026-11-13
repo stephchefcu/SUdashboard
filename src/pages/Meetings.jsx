@@ -19,9 +19,12 @@ import {
   LuTrash2,
   LuFilter,
   LuUser,
+  LuRepeat,
 } from 'react-icons/lu';
 import PageHeader from '../components/PageHeader';
 import MeetingMinutes from '../components/MeetingMinutes';
+import { REPEATS, REPEAT_LABEL, MAX_REPEATS, repeatDates } from '../utils/recurrence';
+import { useRememberedView } from '../hooks/useRememberedView';
 
 // A label/value row for the meeting details modal; hidden when the value is empty.
 function Detail({ label, value }) {
@@ -45,9 +48,9 @@ export default function Meetings() {
   const { meetings = [], members = [], activeMembers = [], departments = [], settings = {}, currentUser, saveMeeting, deleteMeeting } = useData();
   // A member's new meeting needs approval unless switched off (Settings → Approvals).
   const mustPropose = !currentUser?.isAdmin && needsApproval(settings, 'meetings');
-  const { confirm } = useNotify();
-  const [filterSection, setFilterSection] = useState('ALL');
-  const [filterStatus, setFilterStatus] = useState('ALL');
+  const { confirm, notify } = useNotify();
+  const [filterSection, setFilterSection] = useRememberedView('meetings:section', 'ALL');
+  const [filterStatus, setFilterStatus] = useRememberedView('meetings:status', 'ALL');
   const [showModal, setShowModal] = useState(false);
   const [editingMeeting, setEditingMeeting] = useState(null);
 
@@ -63,6 +66,8 @@ export default function Meetings() {
   const [location, setLocation] = useState('');
   const [attendees, setAttendees] = useState([]);
   const [status, setStatus] = useState('upcoming');
+  const [repeat, setRepeat] = useState('none');
+  const [repeatCount, setRepeatCount] = useState(6);
 
   // From Settings (plus the one this meeting already has), never a built-in list.
   const cityOptions = useMemo(() => settingsOptions(settings, 'cities', [city]), [settings, city]);
@@ -85,6 +90,8 @@ export default function Meetings() {
     setLocation('');
     setAttendees(currentUser?.id ? [currentUser.id] : []);
     setStatus(currentUser?.isAdmin || !mustPropose ? 'upcoming' : 'proposed');
+    setRepeat('none');
+    setRepeatCount(6);
     setShowModal(true);
   };
 
@@ -103,6 +110,22 @@ export default function Meetings() {
     setAttendees(m.attendees || []);
     setStatus(m.status || 'upcoming');
     setShowModal(true);
+  };
+
+  // New, live meetings can repeat (a proposal would need each one approved).
+  const canRepeat = !editingMeeting && status !== 'proposed';
+
+  // Delete the later meetings of a series (from the details dialog).
+  const laterInSeries = (m) => (m?.seriesId ? meetings.filter((x) => x && x.seriesId === m.seriesId && x.date > m.date) : []);
+  const handleDeleteLater = async (m) => {
+    const later = laterInSeries(m);
+    if (!later.length || !(await confirm({
+      title: `Delete the ${later.length} later meeting${later.length === 1 ? '' : 's'}?`,
+      message: `Every “${m.title}” after ${fmtMeetingDate(m.date)} in this series is deleted. This one stays.`,
+      confirmText: 'Delete them', tone: 'danger',
+    }))) return;
+    later.forEach((x) => deleteMeeting(x));
+    notify(`Deleted ${later.length} later meeting${later.length === 1 ? '' : 's'}.`, 'success');
   };
 
   const handleSave = (e) => {
@@ -142,6 +165,20 @@ export default function Meetings() {
       // check-ins for the old time no longer mean anything.
       meetingData.checkInSentAt = undefined;
       meetingData.present = undefined;
+    }
+
+    // A repeating meeting: one meeting per date, sharing a seriesId. Only the
+    // first sends the Telegram notice (silent for the rest), so attendees get
+    // one message, not six. Proposals don't repeat — each would need approval.
+    const dates = canRepeat ? repeatDates(date, repeat, repeatCount) : [];
+    if (dates.length > 1) {
+      const seriesId = `series-${Date.now()}`;
+      dates.forEach((d, i) => {
+        saveMeeting({ ...meetingData, id: `${meetingData.id}-${i + 1}`, date: d, seriesId, repeat }, { silent: i > 0 });
+      });
+      notify(`${dates.length} meetings added — ${REPEAT_LABEL[repeat].toLowerCase()} until ${fmtMeetingDate(dates[dates.length - 1])}.`, 'success');
+      setShowModal(false);
+      return;
     }
 
     // base = the copy the form opened with (see SaveOptions in DataContext).
@@ -287,7 +324,10 @@ export default function Meetings() {
               <div key={m.id} className="glass-panel" style={{ padding: '20px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderTop: `4px solid ${toneStyle(toneOf(m.status || 'upcoming')).color}`, boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)' }}>
                 <div onClick={() => setDetailMeeting(m)} style={{ cursor: 'pointer' }} title="View meeting details">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                    {m.section ? <Badge>{m.section}</Badge> : <span />}
+                    <span style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      {m.section && <Badge>{m.section}</Badge>}
+                      {m.seriesId && <Badge tone="info" title={REPEAT_LABEL[m.repeat] || 'Repeats'}><LuRepeat aria-hidden="true" /> {REPEAT_LABEL[m.repeat] || 'Repeats'}</Badge>}
+                    </span>
                     <Badge status={m.status || 'upcoming'} />
                   </div>
 
@@ -419,6 +459,20 @@ export default function Meetings() {
                 <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="form-input" />
               </Field>
             </FieldRow>
+            {canRepeat && (
+              <FieldRow min={160}>
+                <Field label="Repeats">
+                  <select value={repeat} onChange={(e) => setRepeat(e.target.value)} className="form-select">
+                    {REPEATS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                  </select>
+                </Field>
+                {repeat !== 'none' && (
+                  <Field label="How many times" hint={(() => { const d = repeatDates(date, repeat, repeatCount); return d.length > 1 ? `Last one: ${fmtMeetingDate(d[d.length - 1])}` : undefined; })()}>
+                    <input type="number" min={2} max={MAX_REPEATS} value={repeatCount} onChange={(e) => setRepeatCount(e.target.value)} className="form-input" />
+                  </Field>
+                )}
+              </FieldRow>
+            )}
             <Field label="Agenda" optional>
               <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is this meeting about?" rows={2} className="form-textarea" />
             </Field>
@@ -491,6 +545,7 @@ export default function Meetings() {
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
               <Badge status={detailMeeting.status || 'upcoming'} />
               {detailMeeting.section && <Badge tone="accent">{detailMeeting.section}</Badge>}
+              {detailMeeting.seriesId && <Badge tone="info"><LuRepeat aria-hidden="true" /> {REPEAT_LABEL[detailMeeting.repeat] || 'Repeats'}</Badge>}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
@@ -534,8 +589,13 @@ export default function Meetings() {
               <MeetingMinutes meeting={meetings.find((m) => m.id === detailMeeting.id) || detailMeeting} />
             )}
 
-            <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
+            <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', flexWrap: 'wrap' }}>
               <button className="btn-secondary" onClick={() => setDetailMeeting(null)}>Close</button>
+              {laterInSeries(detailMeeting).length > 0 && (currentUser?.isAdmin || detailMeeting.organizer === currentUser?.id) && (
+                <button className="btn-secondary" onClick={() => handleDeleteLater(detailMeeting)}>
+                  Delete later repeats ({laterInSeries(detailMeeting).length})
+                </button>
+              )}
               {(currentUser?.isAdmin || detailMeeting.organizer === currentUser?.id || detailMeeting.proposedBy === currentUser?.id) && (
                 <button
                   className="btn-primary"

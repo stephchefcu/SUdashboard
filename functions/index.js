@@ -17,6 +17,7 @@ const chat = require("./chat");
 const social = require("./social");
 const { sendBirthdayGreetings } = require("./birthdayGreetings");
 const { sendMonthlyHighlights } = require("./monthlyHighlights");
+const morning = require("./morningBrief");
 
 // A member with status 'archived' is a FORMER member: no notifications, no
 // directory listing. (Access itself is revoked via claims in archiveMember.)
@@ -1041,6 +1042,15 @@ function settleButtons(cq, text, route) {
   });
 }
 
+/** Remove just the tapped button from its message (a brief has several). */
+function dropPressedButton(cq) {
+  const msg = cq.message;
+  if (!msg || !msg.chat) return null;
+  const rows = ((msg.reply_markup && msg.reply_markup.inline_keyboard) || [])
+    .map((row) => row.filter((b) => b.callback_data !== cq.data)).filter((row) => row.length);
+  return tgCall("editMessageReplyMarkup", { chat_id: msg.chat.id, message_id: msg.message_id, reply_markup: { inline_keyboard: rows } });
+}
+
 async function handleTelegramPress(db, cq) {
   const answer = (text) => tgCall("answerCallbackQuery", { callback_query_id: cq.id, text });
   const parsed = tgActions.parseCallbackData(cq.data) || bot.parseBotCallback(cq.data);
@@ -1057,6 +1067,11 @@ async function handleTelegramPress(db, cq) {
   if (parsed.action === "approve") return handleApprovalPress(db, cq, parsed, ctx, answer);
   if (parsed.action === "checkIn") return handleCheckInPress(db, cq, parsed, member, answer);
   if (parsed.action === "thanksPick") return handleThanksPick(db, cq, parsed, member, answer);
+  if (parsed.action === "briefOff") {
+    await db.collection("members").doc(member.id).update({ morningBrief: false });
+    await answer("🔕 OK — no more morning messages. Send /morning on to get them back.");
+    return dropPressedButton(cq);
+  }
 
   const ref = db.collection(parsed.action === "rsvp" ? "events" : "projects").doc(parsed.id);
   // Decide and write in one transaction, so a toggle reads the current list.
@@ -1110,9 +1125,7 @@ async function handleTaskDonePress(db, cq, parsed, member, answer) {
     return d;
   });
   await answer(decision.reply);
-  if (decision.done && cq.message && cq.message.chat) {
-    await tgCall("editMessageReplyMarkup", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
-  }
+  if (decision.done) await dropPressedButton(cq);
 }
 
 /**
@@ -1134,9 +1147,7 @@ async function handleActionDonePress(db, cq, parsed, member, answer) {
     return decision;
   });
   await answer(result.reply);
-  if (result.done && cq.message && cq.message.chat) {
-    await tgCall("editMessageReplyMarkup", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
-  }
+  if (result.done) await dropPressedButton(cq);
 }
 
 /* ---------------------------------------------------------------------------
@@ -1280,7 +1291,7 @@ async function handleChatReply(db, msg, ctx, reply) {
 }
 
 // setMyCommands once per bot-command version (the "/" menu in Telegram).
-const BOT_COMMANDS_VERSION = 1;
+const BOT_COMMANDS_VERSION = 2;
 let botCommandsChecked = false;
 async function ensureBotCommands(db) {
   if (botCommandsChecked) return;
@@ -1302,6 +1313,16 @@ async function handlePrivateMessage(db, msg) {
   if (ctx.refusal) return reply(tgActions.REFUSAL_REPLY[ctx.refusal]);
   if (cmd && cmd.cmd === "idea") return handleIdea(db, ctx.member, cmd.args, reply);
   if (cmd && cmd.cmd === "thanks") return handleThanks(db, ctx.member, cmd.args, reply);
+  if (cmd && cmd.cmd === "today") {
+    const today = tashkentToday();
+    const brief = morning.briefFor(ctx.member, await morning.loadToday(db, today), today, SITE_URL, { onDemand: true });
+    return brief ? reply(brief.text, brief.markup) : reply(morning.NOTHING_TODAY);
+  }
+  if (cmd && cmd.cmd === "morning") {
+    const on = !/^(off|stop|no)$/i.test(cmd.args);
+    await db.collection("members").doc(ctx.member.id).update({ morningBrief: on });
+    return reply(on ? "☀️ You'll get a short morning message at 8:00 whenever something is due or on. /morning off stops it." : "🔕 No more morning messages. /morning on brings them back.");
+  }
   if (cmd) return reply(bot.HELP_TEXT);
   return handleChatReply(db, msg, ctx, reply);
 }
@@ -2051,5 +2072,19 @@ exports.meetingCheckIns = onSchedule(
       }));
     }
     if (sent) console.log(`meetingCheckIns: sent ${sent} prompt(s).`);
+  },
+);
+
+/**
+ * Morning brief — every day 08:00 Tashkent: each linked member's day (due
+ * tasks and action items with ✔️ buttons, today's meetings and events), only
+ * when there's something, and not for members who turned it off
+ * (morningBrief === false). Once per day (botState marker). functions/morningBrief.js.
+ */
+exports.morningBrief = onSchedule(
+  { schedule: "0 8 * * *", timeZone: "Asia/Tashkent", secrets: [TELEGRAM_BOT_TOKEN] },
+  async () => {
+    const sent = await morning.sendMorningBriefs({ db: admin.firestore(), send: tgSend, siteUrl: SITE_URL });
+    console.log(`morningBrief: sent ${sent} message(s).`);
   },
 );

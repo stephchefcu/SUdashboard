@@ -22,10 +22,13 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
     currentUser, members = [], departments = [], projects = [], events = [], meetings = [], announcements = [], applications = [], unreadChats = {},
     saveTask, setActionDone, setGoing, saveProject, saveEvent, saveMeeting, saveAnnouncement,
   } = useData();
-  const { notify } = useNotify();
+  const { notify, undoable } = useNotify();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(null);
   const [showAll, setShowAll] = useState(false);
+  // Approvals wait out their Undo window before they're written; meanwhile the
+  // row is hidden here.
+  const [deferred, setDeferred] = useState(() => new Set());
 
   const dataToFix = useMemo(
     () => (currentUser?.isAdmin ? dataHealth({ members, departments, projects, events }).toFix : 0),
@@ -33,7 +36,7 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
   );
   const items = useMemo(() => needsYou({
     user: currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats, dataToFix,
-  }), [currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats, dataToFix]);
+  }).filter((it) => !deferred.has(it.key)), [currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats, dataToFix, deferred]);
 
   const SAVE = { projects: saveProject, events: saveEvent, meetings: saveMeeting, announcements: saveAnnouncement };
   const act = async (it) => {
@@ -42,17 +45,23 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
     try {
       if (it.kind === 'task') {
         const { projectId, ...task } = it.item;
-        await saveTask(projectId, { ...task, status: 'done' }, { base: task });
-        notify('Task done ✅', 'success');
+        const done = { ...task, status: 'done' };
+        await saveTask(projectId, done, { base: task });
+        undoable.done('Task done ✅', () => saveTask(projectId, task, { base: done }));
       } else if (it.kind === 'actionItem') {
         await setActionDone(it.item, true);
-        notify('Action item done ✅', 'success');
+        undoable.done('Action item done ✅', () => setActionDone(it.item, false));
       } else if (it.action === 'going') {
         await setGoing(it.item, true);
-        notify(`You're going to “${it.item.title || 'the event'}” 🎉`, 'success');
+        undoable.done(`You're going to “${it.item.title || 'the event'}” 🎉`, () => setGoing(it.item, false));
       } else if (it.action === 'approve') {
-        await SAVE[it.col]({ ...it.item, status: LIVE_STATUS[it.col] }, { base: it.item });
-        notify(`Approved “${it.item.title || 'the proposal'}”`, 'success');
+        // An approval can announce to everyone, which can't be taken back, so it
+        // is written only once the Undo window has passed.
+        setDeferred((s) => new Set(s).add(it.key));
+        const unhide = () => setDeferred((s) => { const n = new Set(s); n.delete(it.key); return n; });
+        undoable.later(`Approved “${it.item.title || 'the proposal'}”`,
+          async () => { try { await SAVE[it.col]({ ...it.item, status: LIVE_STATUS[it.col] }, { base: it.item }); } finally { unhide(); } },
+          { onUndo: unhide });
       }
     } catch (err) {
       notify(err?.message || 'That didn’t work — please try again.', 'error');

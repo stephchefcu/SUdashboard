@@ -178,6 +178,12 @@ Every press / command is re-authorised from the presser's **own linked chat id**
   `postAnnouncements`, missing = on) for the Settings card; `/unlinkgroup` or the card turns it
   off. New events (with "I'm going") and published announcements (once, `botState` marker, by
   their author or an admin) are posted there. The bot ignores all other group messages.
+- **Morning brief** (`morningBrief`, 08:00 Tashkent daily, `functions/morningBrief.js`): each linked
+  member's day — due/overdue tasks and action items (✔️ per item), today's meetings and events —
+  only when there's something, once a day (`botState/brief-YYYY-MM-DD`). Off: the message's
+  button (`q:off`), `/morning off`, or the profile's "Morning message" toggle → `members.morningBrief
+  = false` (missing = on). `/today` shows it on demand. A ✔️ tap removes only that button
+  (`dropPressedButton`).
 - `e2e/telegram.spec.js` drives all of this through the emulated webhook.
 
 ## Chat — who's in it is defined in three places, keep them in step
@@ -229,6 +235,25 @@ account id `uid || id` via a field-level `saveProject`/`saveEvent` patch; Copy l
 admin Telegram link). Admins also get one "N things to tidy" row in Needs you
 (`/app/team?health=1`). Never use `isAdmin` doc fields here for anything but hiding admins
 from "No manager" — it's a hint list, not authorization.
+
+## Comfort features — how they're meant to work
+
+- **Undo** (`undoable` in `NotificationContext`): `done(msg, undo)` after a write that can be reverted
+  (Done, I'm going); `later(msg, run)` for approvals — the write waits out the ~6 s Undo window,
+  because approving an event announces it to everyone and that can't be recalled. Pending ones
+  flush on `pagehide`. The Needs-you row hides while it waits.
+- **Remembered views** (`useRememberedView`): a page's tab / scope / filter in `localStorage`
+  (`su-view:*`) — UI preferences only, never personal data. Pass `allowed` so a stale value falls
+  back; detours (archive views) aren't remembered; a URL param (`?scope=all`) wins.
+- **Loading**: `AdminPortal` renders `PageSkeleton` (ui.jsx) instead of the routes until
+  `dataReady`, so pages never flash "No projects yet".
+- **Attendance & engagement** (Analytics, `src/utils/engagement.js`): meeting attendance only from
+  meetings with a Telegram check-in (`checkInSentAt` / `present`, since 2026-11-13) — "no data"
+  never counts as "absent"; events count "I'm going". Drifting = took part before, nothing in 30 days.
+- **Repeating meetings** (`src/utils/recurrence.js`): one meeting doc per date sharing a `seriesId`
+  (+ `repeat`), so rules, reminders, check-ins and minutes stay per meeting. Only for new, live
+  meetings (a proposal would need each approved); only the first sends the Telegram notice
+  (`silent`). The details dialog can delete the later repeats.
 
 ## Website usage — first-party, counted only while in use
 
@@ -296,9 +321,10 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 34 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 40 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
-form, highlights / anniversaries / profile stats / approval switches / data health, the Telegram
+form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
+views, engagement, repeating meetings, the Telegram
 linking guard and the two-way bot (callable + webhook over HTTP), and every page in light + dark plus "nothing
 scrolls sideways at 390px". CI runs them in the `e2e` job and **deploy needs it**.
 - The app talks to the emulators only when built with `VITE_USE_EMULATORS=1`

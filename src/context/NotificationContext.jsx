@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { LuCircleCheck, LuCircleX, LuInfo, LuTriangleAlert } from 'react-icons/lu';
 
 // App-wide notifications: replaces native alert/confirm/prompt with styled,
@@ -34,13 +34,54 @@ export function NotificationProvider({ children }) {
     setToasts((list) => list.filter((t) => t.id !== id));
   }, []);
 
+  // opts.action: { label, onClick } — a button in the toast (e.g. Undo); a toast
+  // with an action stays a little longer.
   const notify = useCallback((message, type = 'info', opts = {}) => {
     const id = ++toastSeq;
-    const duration = opts.duration ?? 4500;
-    setToasts((list) => [...list, { id, message, type }]);
+    const duration = opts.duration ?? (opts.action ? 6000 : 4500);
+    setToasts((list) => [...list, { id, message, type, action: opts.action }]);
     if (duration > 0) setTimeout(() => dismiss(id), duration);
     return id;
   }, [dismiss]);
+
+  // Deferred one-tap actions (see `later` below): run on timeout, or at once
+  // when the page is being left, so closing the tab doesn't lose them.
+  const pendingRef = useRef(new Map());
+  useEffect(() => {
+    const flush = () => { pendingRef.current.forEach((p) => p.fire()); };
+    window.addEventListener('pagehide', flush);
+    return () => window.removeEventListener('pagehide', flush);
+  }, []);
+
+  /**
+   * One-tap actions with Undo.
+   *  - done(message, undo): the action already happened; Undo calls `undo()`.
+   *  - later(message, run, { onUndo }): for actions whose effects can't be taken
+   *    back (an approval announces an event to everyone), `run()` waits until
+   *    the toast's Undo window has passed; Undo cancels it and calls onUndo.
+   */
+  const undoable = useMemo(() => ({
+    done: (message, undo) => notify(message, 'success', {
+      action: { label: 'Undo', onClick: async () => { try { await undo(); } catch { notify('Could not undo that.', 'error'); } } },
+    }),
+    later: (message, run, { onUndo, delay = 6000 } = {}) => {
+      const key = ++toastSeq;
+      let settled = false;
+      const fire = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        pendingRef.current.delete(key);
+        Promise.resolve().then(run).catch((err) => notify(err?.message || 'That didn’t work — please try again.', 'error'));
+      };
+      const timer = setTimeout(fire, delay);
+      pendingRef.current.set(key, { fire });
+      notify(message, 'success', {
+        duration: delay,
+        action: { label: 'Undo', onClick: () => { if (settled) return; settled = true; clearTimeout(timer); pendingRef.current.delete(key); onUndo?.(); } },
+      });
+    },
+  }), [notify]);
 
   const confirm = useCallback((opts = {}) => new Promise((resolve) => {
     setDialog({ kind: 'confirm', resolve, ...opts });
@@ -70,12 +111,12 @@ export function NotificationProvider({ children }) {
   const danger = dialog?.tone === 'danger';
 
   return (
-    <NotificationContext.Provider value={{ notify, dismiss, confirm, promptText }}>
+    <NotificationContext.Provider value={{ notify, dismiss, confirm, promptText, undoable }}>
       {children}
 
       {/* Toast stack */}
       <div style={{ position: 'fixed', top: '20px', right: '20px', zIndex: 3000, display: 'flex', flexDirection: 'column', gap: '10px', pointerEvents: 'none', maxWidth: 'min(92vw, 380px)' }}>
-        {toasts.map(({ id, message, type }) => {
+        {toasts.map(({ id, message, type, action }) => {
           const { color, Icon } = TYPE_STYLES[type] || TYPE_STYLES.info;
           return (
             <div
@@ -97,6 +138,11 @@ export function NotificationProvider({ children }) {
             >
               <span style={{ color, flexShrink: 0, display: 'inline-flex', marginTop: '1px' }}><Icon size={18} /></span>
               <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: 500, lineHeight: 1.4, flex: 1 }}>{message}</span>
+              {action && (
+                <button type="button" className="ui-toast-action" onClick={() => { dismiss(id); action.onClick(); }}>
+                  {action.label}
+                </button>
+              )}
               <button
                 onClick={() => dismiss(id)}
                 aria-label="Dismiss"

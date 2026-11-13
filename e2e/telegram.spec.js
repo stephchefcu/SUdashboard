@@ -97,6 +97,14 @@ test('linking the SU group: admins only, from inside the group', async () => {
   expect((await read('settings/telegramGroup')).linked).toBe(false);
 });
 
+test('morning message: off from its button, back on with /morning on', async () => {
+  await press(2, 'q:off');
+  expect((await read('members/b')).morningBrief).toBe(false);
+  await say(2, '/morning on');
+  expect((await read('members/b')).morningBrief).toBe(true);
+  await say(2, '/today'); // answers in Telegram only; must not fail
+});
+
 test('Settings shows the group card; the meeting shows who checked in', async ({ page }) => {
   await signIn(page, 'boss');
   await go(page, '/app/settings');

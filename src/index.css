@@ -3271,3 +3271,21 @@ button.ui-row-main { background: none; border: none; padding: 0; text-align: lef
 .ui-pill-btn:not(:disabled):hover { border-color: var(--border-hover); }
 /* The sign-in page is always light. */
 .landing-form .form-label { color: #334155; font-size: 0.85rem; }
+
+/* Toast action (Undo). */
+.ui-toast-action {
+  flex-shrink: 0; align-self: center; background: none; border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full); padding: 4px 12px; font: inherit; font-size: 0.8rem; font-weight: 700;
+  color: var(--accent-start); cursor: pointer; min-height: 30px;
+}
+.ui-toast-action:hover { border-color: var(--accent-start); }
+
+/* Loading placeholders (Skeleton / PageSkeleton in ui.jsx). */
+.ui-skeleton {
+  display: block; max-width: 100%; border-radius: 6px;
+  background: linear-gradient(90deg, var(--bg-tertiary) 0%, var(--bg-secondary) 50%, var(--bg-tertiary) 100%);
+  background-size: 200% 100%; animation: ui-shimmer 1.3s ease-in-out infinite;
+}
+@keyframes ui-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .ui-skeleton { animation: none; } }
+.ui-page-skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px; margin-top: 28px; }

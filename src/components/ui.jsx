@@ -184,3 +184,33 @@ export function MemberPicker({ members = [], value = [], onChange, myDepartment,
     </Field>
   );
 }
+
+/* ------------------------------------------------------------- loading */
+
+/** A grey placeholder block that shimmers while content loads. */
+export function Skeleton({ w = '100%', h = 14, r, style }) {
+  return <span className="ui-skeleton" aria-hidden="true" style={{ width: w, height: h, borderRadius: r, ...style }} />;
+}
+
+/** A page-shaped placeholder: title, subtitle and a few cards of lines. */
+export function PageSkeleton({ cards = 3 }) {
+  return (
+    <div role="status" aria-label="Loading" className="ui-page-skeleton">
+      <Skeleton w="38%" h={28} r={8} style={{ maxWidth: 280 }} />
+      <Skeleton w="58%" h={14} style={{ maxWidth: 420, marginTop: 10 }} />
+      <div className="ui-page-skeleton-grid">
+        {Array.from({ length: cards }, (_, i) => (
+          <div key={i} className="ui-card">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+              <Skeleton w={30} h={30} r="50%" />
+              <Skeleton w="45%" h={16} />
+            </div>
+            <Skeleton w="92%" />
+            <Skeleton w="78%" style={{ marginTop: 10 }} />
+            <Skeleton w="64%" style={{ marginTop: 10 }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

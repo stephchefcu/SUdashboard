@@ -4,6 +4,7 @@ import { LuPlus, LuTriangleAlert } from 'react-icons/lu';
 import EventCard from '../components/EventCard';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
+import { useNotify } from '../context/NotificationContext';
 import { generateId, settingsOptions } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
 import MoreDetails from '../components/MoreDetails';
@@ -12,6 +13,7 @@ import PageHeader from '../components/PageHeader';
 import ChatPanel from '../components/ChatPanel';
 import ThankButton from '../components/ThankButton';
 import { chatKey } from '../utils/chat';
+import { useRememberedView } from '../hooks/useRememberedView';
 
 // A single label/value row in the event details modal. Renders nothing when the
 // value is empty, so the grid only shows what the event actually has.
@@ -43,12 +45,14 @@ export default function Events() {
     currentUser,
     unreadChats = {},
   } = useData();
+  const { notify, undoable } = useNotify();
 
   // 'all' | 'mine' | 'archived'. Defaults to ALL: events are for everyone to
   // attend, and "mine" (events you organize / are assigned to) left a regular
   // member looking at an empty page with nothing to say "I'm going" to.
-  const [scope, setScope] = useState('all');
-  const [filterBranch, setFilterBranch] = useState('All'); // 'All' | a branch name
+  // Remembered per browser; 'archived' is a detour, so it isn't.
+  const [scope, setScope] = useRememberedView('events:scope', 'all', ['all', 'mine']);
+  const [filterBranch, setFilterBranch] = useRememberedView('events:branch', 'All'); // 'All' | a branch name
   const [detailEvent, setDetailEvent] = useState(null); // event shown in the details modal
   // The open event as it is NOW (e.g. after tapping "I'm going" inside it).
   const liveDetail = detailEvent ? ((events || []).find((e) => e && e.id === detailEvent.id) || detailEvent) : null;
@@ -232,7 +236,12 @@ export default function Events() {
   const canRsvp = (e) => !!myUid
     && !['proposed', 'denied', 'cancelled', 'archived', 'completed'].includes((e.status || 'upcoming').toLowerCase())
     && (!e.date || e.date >= todayStr);
-  const handleToggleGoing = (e, going) => { setGoing(e, going); };
+  const handleToggleGoing = async (e, going) => {
+    try {
+      await setGoing(e, going);
+      undoable.done(going ? `You're going to “${e.title || 'the event'}” 🎉` : `You're no longer going to “${e.title || 'the event'}”`, () => setGoing(e, !going));
+    } catch { notify('Could not update your RSVP.', 'error'); }
+  };
   const canApproveEvent = (e) => canApproveProposal(e, currentUser);
   const handleApproveEvent = (e) => saveEventCtx({ ...e, status: 'upcoming' });
   const handleDenyEvent = (e) => saveEventCtx({ ...e, status: 'denied' });

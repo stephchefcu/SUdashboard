@@ -32,6 +32,8 @@ const HELP_TEXT = [
   "",
   "/idea <i>your idea</i> — send a suggestion to the admins",
   "/thanks @username <i>message</i> — thank a teammate (or use their name)",
+  "/today — what's due and on today",
+  "/morning off · /morning on — the 8:00 morning message",
   "",
   "💬 <b>Reply</b> to a chat notification to answer in that chat.",
   "✅ Buttons under my messages work straight from here: I'm going, Join, Done, Approve…",
@@ -41,6 +43,8 @@ const HELP_TEXT = [
 const BOT_COMMANDS = [
   { command: "idea", description: "Send a suggestion to the admins" },
   { command: "thanks", description: "Thank a teammate: /thanks @username message" },
+  { command: "today", description: "What's due and on today" },
+  { command: "morning", description: "Morning message: /morning on or /morning off" },
   { command: "help", description: "What this bot can do" },
   { command: "stop", description: "Stop notifications" },
 ];
@@ -307,6 +311,7 @@ function parseBotCallback(data) {
   if (m) return ID_RE.test(m[3]) ? { action: "approve", approve: m[1] === "y", col: CODE_COL[m[2]], id: m[3] } : null;
   m = /^h:(.+)$/.exec(s);
   if (m) return ID_RE.test(m[1]) ? { action: "checkIn", id: m[1] } : null;
+  if (s === "q:off") return { action: "briefOff" };
   m = /^t:(.+)$/.exec(s);
   if (m) return ID_RE.test(m[1]) ? { action: "thanksPick", id: m[1] } : null;
   return null;

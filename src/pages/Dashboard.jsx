@@ -18,7 +18,7 @@ import { receivedBy } from '../utils/kudos';
 
 export default function Dashboard() {
   const { members = [], projects = [], events = [], currentUser, meetings: meetingsList = [], subscribeMyTasks, joinProject, kudos = [], subscribeMyActions, setActionDone } = useData();
-  const { notify } = useNotify();
+  const { notify, undoable } = useNotify();
   const navigate = useNavigate();
 
   // ----- "Join a project": running projects this member isn't on yet -----
@@ -153,7 +153,7 @@ export default function Dashboard() {
             {/* Action items from meetings — tick them off right here. */}
             {myOpenActions.map((a) => (
               <div key={a.id} className="ui-row">
-                <input type="checkbox" aria-label={`Mark “${a.text}” done`} onChange={() => setActionDone(a, true)} style={{ width: '18px', height: '18px', accentColor: 'var(--accent-start)', flexShrink: 0 }} />
+                <input type="checkbox" aria-label={`Mark “${a.text}” done`} onChange={async () => { await setActionDone(a, true); undoable.done('Action item done ✅', () => setActionDone(a, false)); }} style={{ width: '18px', height: '18px', accentColor: 'var(--accent-start)', flexShrink: 0 }} />
                 <button type="button" className="ui-row-main" onClick={() => navigate(a.meetingId ? `/app/meetings?open=${a.meetingId}` : '/app/meetings')}>
                   <span className="ui-row-title">{a.text}</span>
                   <span className="ui-row-sub">From “{a.meetingTitle || 'a meeting'}”{a.dueDate ? ` · due ${formatDate(a.dueDate)}` : ''}</span>

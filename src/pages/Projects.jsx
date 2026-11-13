@@ -11,6 +11,7 @@ import { canAccess, isMine as isPartyMine, canApproveProposal as canApprovePropo
 import MoreDetails from '../components/MoreDetails';
 import { FormSection, Field, FieldRow, MemberPicker } from '../components/ui';
 import PageHeader from '../components/PageHeader';
+import { useRememberedView } from '../hooks/useRememberedView';
 
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
 
@@ -19,13 +20,14 @@ export default function Projects() {
   const { notify } = useNotify();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [filterPriority, setFilterPriority] = useState('All');
-  const [filterStatus, setFilterStatus] = useState('All');
+  const [filterPriority, setFilterPriority] = useRememberedView('projects:priority', 'All');
+  const [filterStatus, setFilterStatus] = useRememberedView('projects:status', 'All');
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState('active');
   // 'all' | 'mine' — default to the user's own projects; ?scope=all (used by
   // Telegram links to open projects) starts on All Projects instead.
-  const [scope, setScope] = useState(() => (searchParams.get('scope') === 'all' ? 'all' : 'mine'));
+  // The last choice is remembered (useRememberedView); the URL still wins.
+  const [scope, setScope] = useRememberedView('projects:scope', 'mine', ['mine', 'all'], searchParams.get('scope') === 'all' ? 'all' : undefined);
 
   // Modals & Form State
   const [modalOpen, setModalOpen] = useState(false);

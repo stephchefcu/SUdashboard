@@ -13,6 +13,7 @@ import { canReassign } from '../utils/orgChart';
 import PageHeader from '../components/PageHeader';
 import BirthdaysByMonth from '../components/BirthdaysByMonth';
 import DataHealth from '../components/DataHealth';
+import { useRememberedView } from '../hooks/useRememberedView';
 
 export default function Team() {
   const {
@@ -46,11 +47,11 @@ export default function Team() {
   const cities = useMemo(() => settingsOptions(settings, 'cities', members.map((m) => m && m.city)), [settings, members]);
   const branches = useMemo(() => settingsOptions(settings, 'branches', members.map((m) => m && m.branch)), [settings, members]);
 
-  const [activeDept, setActiveDept] = useState('All');
-  const [selectedBranch, setSelectedBranch] = useState('All');
-  const [selectedCity, setSelectedCity] = useState('All');
+  const [activeDept, setActiveDept] = useRememberedView('team:dept', 'All');
+  const [selectedBranch, setSelectedBranch] = useRememberedView('team:branch', 'All');
+  const [selectedCity, setSelectedCity] = useRememberedView('team:city', 'All');
   const [search, setSearch] = useState('');
-  const [view, setView] = useState('grid'); // 'list' | 'grid'
+  const [view, setView] = useRememberedView('team:view', 'grid', ['grid', 'org', 'list', 'birthdays']); // archive isn't remembered
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -58,7 +59,7 @@ export default function Team() {
     if (!currentUser?.isAdmin && view === 'list') {
       setView('grid');
     }
-  }, [currentUser, view]);
+  }, [currentUser, view, setView]);
 
   // Member Modals & Form State
   const [modalOpen, setModalOpen] = useState(false);

@@ -8,6 +8,7 @@ import { generateId, toList, buildApprovedMemberData, safeUrl } from '../utils/h
 import { Badge, FormSection, Field, FieldRow, Avatar } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import { findPossibleDuplicates, isNameOnly, decisionsByApplication, managerOptionGroups } from '../utils/applicationReview';
+import { useRememberedView } from '../hooks/useRememberedView';
 
 // A single label/value row in the applicant detail grid. Renders nothing when
 // the value is empty so the modal only shows what the applicant actually filled.
@@ -68,7 +69,7 @@ export default function Applications() {
 
   const { notify, dismiss, promptText } = useNotify();
   const isAdmin = currentUser?.isAdmin === true;
-  const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'approved' | 'rejected'
+  const [activeTab, setActiveTab] = useRememberedView('applications:tab', 'pending', ['pending', 'approved', 'rejected']);
   const [search, setSearch] = useState('');
   const [selectedApp, setSelectedApp] = useState(null);
 

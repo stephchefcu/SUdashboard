@@ -10,6 +10,7 @@ import WelcomeOverlay, { takeWelcomeSlot } from '../components/WelcomeOverlay';
 import { useData } from '../context/DataContext';
 import SectionTabs from '../components/SectionTabs';
 import OrphanAlert from '../components/OrphanAlert';
+import { PageSkeleton } from '../components/ui';
 
 // Lazy-load route pages so they are code-split out of the initial bundle.
 const Dashboard = lazy(() => import('./Dashboard'));
@@ -258,8 +259,8 @@ export default function AdminPortal() {
 
   if (authLoading) {
     return (
-      <div className="admin-login-wrapper">
-        <div style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Loading Session...</div>
+      <div className="main-content" style={{ marginLeft: 0 }}>
+        <PageSkeleton />
       </div>
     );
   }
@@ -490,7 +491,10 @@ export default function AdminPortal() {
         {/* Admin-only; renders nothing unless syncDirectory flagged an account. */}
         <OrphanAlert />
 
-        <Suspense fallback={<div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: 600 }}>Loading…</div>}>
+        {/* Until the workspace's data has arrived, a page-shaped placeholder —
+            not the pages themselves, which would flash "No projects yet". */}
+        {!dataReady ? <PageSkeleton /> : (
+        <Suspense fallback={<PageSkeleton />}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="profile" element={<MemberProfile />} />
@@ -516,6 +520,7 @@ export default function AdminPortal() {
             <Route path="*" element={<Navigate to="" replace />} />
           </Routes>
         </Suspense>
+        )}
       </main>
     </div>
   );

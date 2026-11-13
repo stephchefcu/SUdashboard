@@ -5,6 +5,7 @@ import { useData } from '../context/DataContext';
 import PageHeader from '../components/PageHeader';
 import MemberActivityPanel from '../components/MemberActivityPanel';
 import WebsiteUsagePanel from '../components/WebsiteUsagePanel';
+import EngagementPanel from '../components/EngagementPanel';
 import { departmentStaffing, recentActivity } from '../utils/teamStats';
 
 // Analytics is about how the dashboard itself is used: website usage (time,
@@ -114,6 +115,11 @@ export default function Analytics() {
             </div>
           )}
         </Panel>
+      </div>
+
+      {/* Who comes to meetings and events */}
+      <div style={{ marginTop: '20px' }}>
+        <EngagementPanel />
       </div>
 
       {/* Who uses the dashboard, and a way to bring people back */}
