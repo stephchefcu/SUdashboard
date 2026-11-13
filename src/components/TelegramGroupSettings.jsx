@@ -5,6 +5,9 @@ import { useNotify } from '../context/NotificationContext';
 import { CardHeader, Badge } from './ui';
 
 const BOT = import.meta.env.VITE_TELEGRAM_BOT_USERNAME || '';
+// The full form: in a group, Telegram may not pass a bare /linkgroup to the
+// bot (privacy mode), but a command addressed to it always arrives.
+const LINK_CMD = `/linkgroup${BOT ? `@${BOT}` : ''}`;
 
 const TOGGLES = [
   { key: 'postEvents', label: 'New events', hint: 'With an “I’m going” button members can tap in the group.' },
@@ -29,7 +32,7 @@ export default function TelegramGroupSettings() {
     try { await saveSetting('telegramGroup', patch); if (message) notify(message, 'success'); } catch { notify('Could not save the setting.', 'error'); } finally { setBusy(''); }
   };
   const unlink = async () => {
-    if (!(await confirm({ title: 'Stop posting to the group?', message: 'The bot stops posting there. An admin can link it again by sending /linkgroup in the group.', confirmText: 'Stop posting' }))) return;
+    if (!(await confirm({ title: 'Stop posting to the group?', message: `The bot stops posting there. An admin can link it again by sending ${LINK_CMD} in the group.`, confirmText: 'Stop posting' }))) return;
     save('unlink', { linked: false }, 'The bot will stop posting to the group.');
   };
 
@@ -62,7 +65,7 @@ export default function TelegramGroupSettings() {
         <ol style={{ margin: 0, paddingLeft: '20px', fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
           <li>Connect your own Telegram first (your profile → Connect Telegram).</li>
           <li>Add {BOT ? <strong>@{BOT}</strong> : 'the bot'} to the SU group.</li>
-          <li>In the group, send <code>/linkgroup</code>.</li>
+          <li>In the group, send <code style={{ overflowWrap: 'anywhere' }}>{LINK_CMD}</code>. If you are an anonymous admin there, turn that off first.</li>
         </ol>
       )}
       <p style={{ margin: '12px 0 0', fontSize: '0.76rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
