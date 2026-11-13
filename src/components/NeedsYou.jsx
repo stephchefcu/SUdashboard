@@ -3,11 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { needsYou } from '../utils/needsYou';
+import { dataHealth } from '../utils/dataHealth';
 import { LIVE_STATUS } from '../utils/permissions';
-import { LuListChecks, LuNotebookPen, LuKanban, LuCalendarDays, LuClock, LuMegaphone, LuMessageCircle, LuTicket, LuUserPlus, LuCheck, LuBellRing } from 'react-icons/lu';
+import { LuListChecks, LuNotebookPen, LuKanban, LuCalendarDays, LuClock, LuMegaphone, LuMessageCircle, LuTicket, LuUserPlus, LuCheck, LuBellRing, LuStethoscope } from 'react-icons/lu';
 import { Card, SectionTitle } from './ui';
 
-const ICON = { task: LuListChecks, actionItem: LuNotebookPen, chat: LuMessageCircle, event: LuTicket, applications: LuUserPlus };
+const ICON = { task: LuListChecks, actionItem: LuNotebookPen, chat: LuMessageCircle, event: LuTicket, applications: LuUserPlus, dataHealth: LuStethoscope };
 const APPROVAL_ICON = { projects: LuKanban, events: LuCalendarDays, meetings: LuClock, announcements: LuMegaphone };
 
 const MAX = 6;
@@ -18,7 +19,7 @@ const MAX = 6;
  */
 export default function NeedsYou({ tasks = [], actions = [] }) {
   const {
-    currentUser, projects = [], events = [], meetings = [], announcements = [], applications = [], unreadChats = {},
+    currentUser, members = [], departments = [], projects = [], events = [], meetings = [], announcements = [], applications = [], unreadChats = {},
     saveTask, setActionDone, setGoing, saveProject, saveEvent, saveMeeting, saveAnnouncement,
   } = useData();
   const { notify } = useNotify();
@@ -26,9 +27,13 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
   const [busy, setBusy] = useState(null);
   const [showAll, setShowAll] = useState(false);
 
+  const dataToFix = useMemo(
+    () => (currentUser?.isAdmin ? dataHealth({ members, departments, projects, events }).toFix : 0),
+    [currentUser?.isAdmin, members, departments, projects, events],
+  );
   const items = useMemo(() => needsYou({
-    user: currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats,
-  }), [currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats]);
+    user: currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats, dataToFix,
+  }), [currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats, dataToFix]);
 
   const SAVE = { projects: saveProject, events: saveEvent, meetings: saveMeeting, announcements: saveAnnouncement };
   const act = async (it) => {

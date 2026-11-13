@@ -82,9 +82,10 @@ export function Badge({ status, tone, children, className, ...rest }) {
  * A card whose body folds away; the open/closed choice is remembered per
  * browser under `id` (a UI preference — no personal data).
  */
-export function Collapsible({ id, icon: Icon, title, count, defaultOpen = true, variant = 'quiet', children }) {
+export function Collapsible({ id, icon: Icon, title, count, defaultOpen = true, forceOpen = false, variant = 'quiet', children }) {
   const key = `ui-collapse:${id}`;
   const [open, setOpen] = useState(() => {
+    if (forceOpen) return true;
     try { const v = localStorage.getItem(key); return v == null ? defaultOpen : v === '1'; } catch { return defaultOpen; }
   });
   const toggle = () => setOpen((o) => {
@@ -92,7 +93,7 @@ export function Collapsible({ id, icon: Icon, title, count, defaultOpen = true, 
     return !o;
   });
   return (
-    <Card variant={variant}>
+    <Card variant={variant} id={id}>
       <button type="button" className="ui-collapse-head" aria-expanded={open} onClick={toggle}>
         {Icon && <Icon aria-hidden="true" />}
         <span>{title}</span>

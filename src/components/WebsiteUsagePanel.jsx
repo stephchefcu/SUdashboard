@@ -122,8 +122,8 @@ export default function WebsiteUsagePanel() {
   return (
     <div className="ui-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
-        <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <LuMonitorSmartphone style={{ color: ACCENT }} /> Website usage
+        <h3 className="ui-section-title" style={{ margin: 0 }}>
+          <LuMonitorSmartphone aria-hidden="true" /> Website usage
         </h3>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
           <div className="view-toggle" style={{ display: 'inline-flex' }}>

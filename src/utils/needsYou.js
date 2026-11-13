@@ -36,11 +36,12 @@ const dayLabel = (date, today) => {
  * - approvals: proposals routed to me (admins: all); announcements admins only;
  * - chats: unread project / event chats;
  * - events: live events in the next 7 days I haven't said I'm going to (max 3);
- * - applications (admins): one row with the count.
+ * - applications (admins): one row with the count;
+ * - data health (admins): one row with the count of records to fix (last).
  */
 export function needsYou({
   user, tasks = [], actions = [], projects = [], events = [], meetings = [], announcements = [],
-  applications = [], unreadChats = {}, now = Date.now(), dueDays = 3,
+  applications = [], unreadChats = {}, dataToFix = 0, now = Date.now(), dueDays = 3,
 } = {}) {
   if (!user?.id) return [];
   const today = tkDay(now);
@@ -115,6 +116,14 @@ export function needsYou({
       key: 'applications', kind: 'applications', tone: 'accent', rank: 2, sort: '',
       title: `${pending} new application${pending === 1 ? '' : 's'}`, detail: 'People waiting to join the SU',
       action: 'open', to: '/app/applications',
+    });
+  }
+
+  if (user.isAdmin && dataToFix > 0) {
+    out.push({
+      key: 'data-health', kind: 'dataHealth', tone: 'neutral', rank: 5, sort: '',
+      title: `${dataToFix} thing${dataToFix === 1 ? '' : 's'} to tidy in the team’s records`, detail: 'Data health on the Team page',
+      action: 'open', to: '/app/team?health=1',
     });
   }
 

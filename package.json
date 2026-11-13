@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:rules": "npx --yes firebase-tools emulators:exec --only firestore --project=demo-su-rules \"vitest run --config vitest.rules.config.js\"",
     "preview": "vite preview",
-    "test:e2e": "node e2e/emulator-env.mjs && npx --yes firebase-tools@15.34.2 emulators:exec --config firebase.e2e.json --only auth,firestore,functions --project=demo-su-e2e \"npx playwright test\""
+    "test:e2e": "node e2e/emulator-env.mjs && npx --yes firebase-tools@15.34.2 emulators:exec --config firebase.e2e.json --only auth,firestore,functions --project=demo-su-e2e \"npx playwright test $E2E_ARGS\""
   },
   "dependencies": {
     "@sentry/react": "^10.63.0",

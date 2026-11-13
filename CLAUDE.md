@@ -186,6 +186,19 @@ an older local Node still works). Keep it free of Node/browser-only APIs.
   the poll in the rules.
 - **Archiving keeps `completedAt`** (`saveProject`): only re-opening a project clears it.
 
+## Data health — what admins should tidy (Team page)
+
+`src/utils/dataHealth.js` (pure, unit-tested) finds, from data the app already loads: members
+with no / a deleted department, managers who left (their proposals then need an admin),
+people on live projects/events listed **by name or an old id** (the UI shows them the item but
+the rules — uid/email only — refuse it), proposals routed to a former member, two records with
+one email; and, informational only, no manager / not on Telegram. `DataHealth` renders it on
+Team for admins (Edit opens the member editor; Fix rewrites the reference to the member's
+account id `uid || id` via a field-level `saveProject`/`saveEvent` patch; Copy link is the
+admin Telegram link). Admins also get one "N things to tidy" row in Needs you
+(`/app/team?health=1`). Never use `isAdmin` doc fields here for anything but hiding admins
+from "No manager" — it's a hint list, not authorization.
+
 ## Website usage — first-party, counted only while in use
 
 `usage/{uid}_{YYYY-MM-DD}` (Tashkent date) is incremented by `useUsageTracking`:
@@ -252,9 +265,9 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 26 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 27 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
-form, highlights / anniversaries / profile stats / approval switches, the Telegram
+form, highlights / anniversaries / profile stats / approval switches / data health, the Telegram
 linking guard (callable + webhook over HTTP), and every page in light + dark plus "nothing
 scrolls sideways at 390px". CI runs them in the `e2e` job and **deploy needs it**.
 - The app talks to the emulators only when built with `VITE_USE_EMULATORS=1`
@@ -359,6 +372,12 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   …) share the same `--radius-card`. Also `CardHeader` (icon chip + title + subtitle,
   Settings), `.ui-list-item` (editable list rows) and `.form-label` (labels outside
   `.form-group`). The old `--color-urgent` / `--color-done` … names are aliases of the tones.
+- **Headings by role, not by hand-set size**: page → `PageHeader` (`.page-title`); card /
+  section → `SectionTitle` or `.ui-section-title` (`.is-lg` for a page's main sections, e.g.
+  Tasks / Events on a project); the title inside a detail dialog or a big card →
+  `.ui-detail-title`; a list item's or small card's name → `.ui-item-title`. Removable tags are
+  `.ui-tag`, small round actions `.ui-pill-btn`. Only the sign-in hero, the profile banner and
+  the crash screen (`ErrorBoundary`, which can't rely on the app's styles) size by hand.
 - **Forms** use `FormSection` / `Field` / `FieldRow` / `MemberPicker` (ui.jsx) inside the
   shared `Modal` (`size="lg"` for long forms, `subtitle` for the one-line note; on phones it
   is a bottom sheet with the form's `.ui-form-actions` pinned). Sections run in the order

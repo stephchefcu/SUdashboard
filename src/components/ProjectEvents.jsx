@@ -62,7 +62,7 @@ export default function ProjectEvents({ project }) {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '16px' }}>
-        <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Events</h2>
+        <h2 className="ui-section-title is-lg" style={{ margin: 0 }}>Events</h2>
         <button className="btn-primary" onClick={() => navigate(`/app/events?new=1&project=${encodeURIComponent(project.id)}`)}>
           <LuPlus /> {addLabel}
         </button>

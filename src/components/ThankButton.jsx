@@ -36,16 +36,9 @@ export default function ThankButton({ member, kind, itemId, itemTitle = '', comp
     }
   };
 
-  const pill = {
-    display: 'inline-flex', alignItems: 'center', gap: '4px', borderRadius: '999px', cursor: done ? 'default' : 'pointer',
-    fontWeight: 650, fontSize: compact ? '0.72rem' : '0.8rem', padding: compact ? '3px 9px' : '6px 12px',
-    border: '1px solid var(--border-subtle)', background: done ? 'var(--bg-tertiary)' : 'var(--bg-card)',
-    color: done ? 'var(--text-muted)' : 'var(--text-primary)',
-  };
-
   return (
     <>
-      <button type="button" style={pill} disabled={done}
+      <button type="button" className={`ui-pill-btn${compact ? ' is-compact' : ''}`} disabled={done}
         onClick={(e) => { e.stopPropagation(); setOpen(true); }}
         title={done ? `You thanked ${first}` : `Thank ${first}${itemTitle ? ` for ${itemTitle}` : ''}`}>
         {done ? 'Thanked ✓' : (label || '🙏 Thank')}

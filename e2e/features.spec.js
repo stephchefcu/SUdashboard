@@ -69,3 +69,26 @@ test('switching project approval off approves what is waiting; members then add 
   expect((await findOne('projects', 'title', 'Direct by Bek')).proposedTo ?? null).toBeNull();
   await member.context().close();
 });
+
+test('data health: admins see what to tidy, and fix a by-name assignment in one tap', async ({ page }) => {
+  await db.doc('members/x').set({ id: 'x', uid: 'x', email: 'x@x.com', name: 'Xurshid Lost', department: 'Old Dept', reportsTo: 'g', status: 'active', telegramChatId: '9' });
+  await db.doc('projects/p8').set({ id: 'p8', title: 'Name-only project', status: 'todo', assignedMembers: ['Cia Rahimova', 'boss'], createdBy: 'boss' });
+  await signIn(page, 'boss');
+  const pointer = page.locator('[aria-label="Needs you"] .ui-row', { hasText: 'to tidy' });
+  await expect(pointer).toContainText('3 things'); // department + manager + the project
+  await pointer.locator('button.ui-row-main').click();
+  await expect(page).toHaveURL(/\/app\/team\?health=1/);
+
+  const card = page.locator('#data-health');
+  await expect(card).toContainText('Data health · 3 to fix');
+  await expect(card.locator('section', { hasText: 'Reports to someone who has left' })).toContainText('Gulnoza Old, a former member');
+  const proj = card.locator('.ui-row', { hasText: 'Name-only project' });
+  await expect(proj).toContainText('Cia Rahimova is listed by name');
+  await proj.getByRole('button', { name: /Fix/ }).click();
+  await expect.poll(async () => (await read('projects/p8'))?.assignedMembers).toEqual(['c', 'boss']);
+  await expect(proj).toHaveCount(0);
+  await expect(card).toContainText('Data health · 2 to fix');
+
+  await card.locator('section', { hasText: 'No valid department' }).getByRole('button', { name: /Edit/ }).click();
+  await expect.poll(() => page.locator('.modal-content input').evaluateAll((els) => els.some((e) => e.value === 'Xurshid Lost'))).toBe(true);
+});

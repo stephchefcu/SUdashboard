@@ -483,7 +483,7 @@ export default function Events() {
         <div className="modal-body" style={{ minWidth: '320px', maxWidth: '440px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', textAlign: 'center', padding: '10px 0' }}>
             <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--accent-soft)', color: 'var(--accent-start)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', fontSize: '1.5rem', fontWeight: 700 }}><LuTriangleAlert aria-hidden="true" /></div>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Overlapping Event Detected</h3>
+            <h3 className="ui-detail-title" style={{ margin: 0 }}>Overlapping Event Detected</h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
               The selected time overlaps with one or more existing events on <strong>{eventForm.date}</strong>.
             </p>
@@ -507,7 +507,7 @@ export default function Events() {
       <Modal isOpen={!!detailEvent} onClose={() => setDetailEvent(null)} title="Event Details">
         {detailEvent && (
           <div className="modal-body" style={{ minWidth: '300px', maxWidth: '520px' }}>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 8px', color: 'var(--text-primary)' }}>
+            <h3 className="ui-detail-title">
               {detailEvent.title || 'Untitled Event'}
             </h3>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>

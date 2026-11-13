@@ -217,13 +217,13 @@ export default function Suggestions() {
                 <LuMessageSquare size={20} />
               </div>
               <div>
-                <h3 style={{ fontSize: '1.05rem', margin: 0, fontWeight: 650, color: 'var(--text-primary)' }}>{selectedSuggestion.name}</h3>
+                <h3 className="ui-item-title">{selectedSuggestion.name}</h3>
                 <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{selectedSuggestion.email}</p>
               </div>
             </div>
 
             {selectedSuggestion.title && (
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 750, color: 'var(--text-primary)', margin: '0 0 14px' }}>{selectedSuggestion.title}</h2>
+              <h2 className="ui-detail-title" style={{ marginBottom: '14px' }}>{selectedSuggestion.title}</h2>
             )}
 
             <div style={{ display: 'flex', gap: '16px', background: 'var(--bg-secondary)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '18px', fontSize: '0.8rem', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>

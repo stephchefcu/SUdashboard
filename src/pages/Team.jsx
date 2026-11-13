@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { LuSearch, LuPlus, LuTriangleAlert, LuPencil, LuTrash2, LuArchive, LuCake } from 'react-icons/lu';
 import TeamCard from '../components/TeamCard';
 import OrgChart from '../components/OrgChart';
@@ -12,6 +12,7 @@ import { generateId, getMissingFields, isValidEmail, settingsOptions } from '../
 import { canReassign } from '../utils/orgChart';
 import PageHeader from '../components/PageHeader';
 import BirthdaysByMonth from '../components/BirthdaysByMonth';
+import DataHealth from '../components/DataHealth';
 
 export default function Team() {
   const {
@@ -51,6 +52,7 @@ export default function Team() {
   const [search, setSearch] = useState('');
   const [view, setView] = useState('grid'); // 'list' | 'grid'
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   useEffect(() => {
     if (!currentUser?.isAdmin && view === 'list') {
@@ -336,6 +338,12 @@ export default function Team() {
         )}
       />
 
+      {currentUser?.isAdmin && (
+        <div style={{ marginBottom: 'var(--space-lg)' }}>
+          <DataHealth onEdit={openEdit} forceOpen={searchParams.get('health') === '1'} />
+        </div>
+      )}
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
         {view !== 'org' && (
         <>
@@ -494,7 +502,7 @@ export default function Team() {
         />
       ) : sortedFiltered.length === 0 ? (
         <div style={{ padding: '48px 24px', textAlign: 'center', background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px solid var(--border-subtle)', margin: '24px 0' }}>
-          <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px', letterSpacing: '-0.01em' }}>
+          <h3 className="ui-item-title" style={{ marginBottom: '6px' }}>
             {view === 'archive' ? 'No former members' : 'No team members found'}
           </h3>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>

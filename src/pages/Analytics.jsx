@@ -36,7 +36,7 @@ function Panel({ title, children, right }) {
   return (
     <div className="ui-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-        <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>{title}</h3>
+        <h3 className="ui-section-title" style={{ margin: 0 }}>{title}</h3>
         {right}
       </div>
       {children}

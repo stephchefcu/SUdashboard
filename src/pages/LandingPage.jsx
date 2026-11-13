@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
+import { Field } from '../components/ui';
 
 export default function LandingPage() {
   const navigate = useNavigate();
@@ -162,10 +163,10 @@ export default function LandingPage() {
             {/* Sign-in only. There is deliberately no signed-in branch here:
                 App.jsx redirects '/' to '/app' whenever currentUser exists, so
                 an authenticated visitor never reaches this page. */}
-            <form onSubmit={handleLandingLogin} style={{ display: 'flex', flexDirection: 'column', gap: '20px', textAlign: 'left' }}>
-              <div className="form-group" style={{ margin: 0 }}>
-                <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '6px', display: 'block' }}>Email Address</label>
+            <form className="landing-form" onSubmit={handleLandingLogin} style={{ display: 'flex', flexDirection: 'column', gap: '20px', textAlign: 'left' }}>
+              <Field label="Email Address" htmlFor="login-email">
                 <input
+                  id="login-email"
                   type="email"
                   className="form-input"
                   value={loginEmail}
@@ -174,11 +175,11 @@ export default function LandingPage() {
                   required
                   style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '0.95rem', background: '#f8fafc', outline: 'none' }}
                 />
-              </div>
+              </Field>
 
-              <div className="form-group" style={{ margin: 0 }}>
-                <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '6px', display: 'block' }}>Password</label>
+              <Field label="Password" htmlFor="login-password">
                 <input
+                  id="login-password"
                   type="password"
                   className="form-input"
                   value={loginPassword}
@@ -187,7 +188,7 @@ export default function LandingPage() {
                   required
                   style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '0.95rem', background: '#f8fafc', outline: 'none' }}
                 />
-              </div>
+              </Field>
 
               {loginError && (
                 <div style={{ padding: '12px 16px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', borderRadius: '10px', fontSize: '0.85rem', fontWeight: 600 }}>

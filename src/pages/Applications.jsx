@@ -529,7 +529,7 @@ export default function Applications() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
               <Avatar member={selectedApp} size={48} />
               <div>
-                <h3 style={{ fontSize: '1.1rem', margin: 0, fontWeight: 650 }}>{selectedApp.name || '—'}</h3>
+                <h3 className="ui-detail-title" style={{ margin: 0 }}>{selectedApp.name || '—'}</h3>
                 <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                   {[selectedApp.role, selectedApp.department].filter(Boolean).join(' · ') || selectedApp.email}
                 </p>

@@ -64,3 +64,15 @@ describe('needsYou', () => {
     expect(dueLabel('', '2026-11-11')).toBe('');
   });
 });
+
+describe('needsYou — data health', () => {
+  const admin = { id: 'boss', isAdmin: true };
+  it('admins get one row, last, linking to the Team page card', () => {
+    const items = needsYou({ user: admin, dataToFix: 3, applications: [{ status: 'pending' }] });
+    expect(items.at(-1)).toMatchObject({ key: 'data-health', title: '3 things to tidy in the team’s records', to: '/app/team?health=1' });
+  });
+  it('members never see it, and nothing to fix means no row', () => {
+    expect(needsYou({ user: { id: 'b' }, dataToFix: 3 })).toEqual([]);
+    expect(needsYou({ user: admin, dataToFix: 0 })).toEqual([]);
+  });
+});

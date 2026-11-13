@@ -132,7 +132,7 @@ export default function ProjectDetail() {
           <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'var(--danger-bg)', color: 'var(--danger)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: '28px' }}>
             <LuLock aria-hidden="true" />
           </div>
-          <h2 style={{ margin: '0 0 12px', color: 'var(--text-primary)', fontSize: '1.5rem', fontWeight: 700 }}>Access Denied</h2>
+          <h2 className="ui-detail-title" style={{ marginBottom: '12px' }}>Access Denied</h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: 1.6, margin: '0 0 24px' }}>
             You do not have permission to view this project because you are not assigned to it.
           </p>
@@ -444,7 +444,7 @@ export default function ProjectDetail() {
       {/* Kanban Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h2 className="ui-section-title" style={{ fontSize: '1.15rem', margin: 0 }}>Tasks</h2>
+          <h2 className="ui-section-title is-lg" style={{ margin: 0 }}>Tasks</h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '4px 0 0' }}>
             Drag a task between columns to change its status; progress updates itself.
           </p>
@@ -516,7 +516,7 @@ export default function ProjectDetail() {
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
-                        <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.4 }}>{t.title}</h4>
+                        <h4 className="ui-item-title">{t.title}</h4>
                         {canEdit && (
                           <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
                             <button

@@ -83,20 +83,7 @@ export default function TagInput({
           {tags.map((tag, idx) => (
             <span
               key={`${tag}-${idx}`}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '5px 8px 5px 12px',
-                borderRadius: '999px',
-                background: 'var(--accent-soft)',
-                color: 'var(--accent-start)',
-                border: '1px solid var(--accent-soft-border)',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                maxWidth: '100%',
-                overflowWrap: 'anywhere',
-              }}
+              className="ui-tag"
             >
               {tag}
               <button

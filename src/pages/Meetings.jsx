@@ -270,9 +270,9 @@ export default function Meetings() {
               {/* Day header */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px', paddingBottom: '10px', borderBottom: '1px solid var(--border-subtle)' }}>
                 {group.relative && (
-                  <span style={{ fontSize: '0.7rem', fontWeight: 800, letterSpacing: '0.5px', textTransform: 'uppercase', padding: '4px 10px', borderRadius: '999px', background: group.relative === 'Today' ? 'var(--accent-start)' : 'var(--bg-secondary)', color: group.relative === 'Today' ? '#fff' : 'var(--text-secondary)' }}>{group.relative}</span>
+                  <Badge tone={group.relative === 'Today' ? 'accent' : 'neutral'}>{group.relative}</Badge>
                 )}
-                <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: group.isPast ? 'var(--text-secondary)' : 'var(--text-primary)' }}>{group.label}</h2>
+                <h2 className="ui-section-title" style={{ margin: 0, color: group.isPast ? 'var(--text-secondary)' : undefined }}>{group.label}</h2>
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>{group.list.length} meeting{group.list.length !== 1 ? 's' : ''}</span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 360px), 1fr))', gap: '20px' }}>
@@ -287,7 +287,7 @@ export default function Meetings() {
                     <Badge status={m.status || 'upcoming'} />
                   </div>
 
-                  <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 12px' }}>{m.title}</h3>
+                  <h3 className="ui-detail-title" style={{ marginBottom: '12px' }}>{m.title}</h3>
 
                   {m.description && (
                     <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0 0 12px', lineHeight: 1.5 }}>{m.description}</p>
@@ -481,7 +481,7 @@ export default function Meetings() {
       <Modal isOpen={!!detailMeeting} onClose={() => setDetailMeeting(null)} title="Meeting Details">
         {detailMeeting && (
           <div className="modal-body" style={{ minWidth: '300px', maxWidth: '540px' }}>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 8px', color: 'var(--text-primary)' }}>
+            <h3 className="ui-detail-title">
               {detailMeeting.title || 'Untitled Meeting'}
             </h3>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>

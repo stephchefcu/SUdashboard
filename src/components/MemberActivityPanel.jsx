@@ -91,8 +91,8 @@ export default function MemberActivityPanel() {
   return (
     <div className="ui-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
-        <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <LuActivity style={{ color: 'var(--accent-start)' }} /> Member activity
+        <h3 className="ui-section-title" style={{ margin: 0 }}>
+          <LuActivity aria-hidden="true" /> Member activity
         </h3>
         <button type="button" onClick={load} disabled={loading} className="btn-manage-depts" style={{ padding: '6px 12px' }}>
           <LuRefreshCw size={14} /> {loading ? 'Loading…' : 'Refresh'}
