@@ -31,7 +31,8 @@ test('the owner sees every admin, adds one and removes them again', async ({ pag
   await page.locator('.modal-content button:has-text("Remove admin")').click();
   await expect.poll(async () => (await claims('b')).admin).toBe(false);
   expect((await claims('b')).approved).toBe(true); // still a member
-  expect((await read('members/b')).isAdmin).toBe(false);
+  // The function changes the claim first, then the profile's mirror: wait for both.
+  await expect.poll(async () => (await read('members/b'))?.isAdmin).toBe(false);
   await expect(card.locator('.ui-row', { hasText: 'Bek Tursunov' })).toHaveCount(0);
   // no Remove on yourself (the owner)
   await expect(card.locator('.ui-row', { hasText: 'Aziza Karimova' }).locator('button:has-text("Remove")')).toHaveCount(0);
