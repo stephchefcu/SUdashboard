@@ -105,6 +105,16 @@ test('morning message: off from its button, back on with /morning on', async () 
   await say(2, '/today'); // answers in Telegram only; must not fail
 });
 
+test('the user guide: from the menu, and /guide answers anyone', async ({ page, request }) => {
+  await say(4, '/guide'); // not linked: still answered (the guide is public)
+  await signIn(page, 'b');
+  const link = page.locator('a.sidebar-foot-btn', { hasText: 'User guide' });
+  await expect(link).toHaveAttribute('href', '/SU-Dashboard-Guide.pdf');
+  const pdf = await request.get('/SU-Dashboard-Guide.pdf');
+  expect(pdf.ok()).toBe(true);
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+});
+
 test('Settings shows the group card; the meeting shows who checked in', async ({ page }) => {
   await signIn(page, 'boss');
   await go(page, '/app/settings');

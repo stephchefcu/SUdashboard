@@ -161,3 +161,12 @@ describe('the SU group', () => {
     expect(bot.isGroupChat({ type: 'private' })).toBe(false);
   });
 });
+
+describe('/guide', () => {
+  it('is a command, listed in /help and the bot menu', () => {
+    expect(bot.parseCommand('/guide')).toEqual({ cmd: 'guide', args: '' });
+    expect(bot.HELP_TEXT).toContain('/guide');
+    expect(bot.BOT_COMMANDS.map((c) => c.command)).toContain('guide');
+    expect(bot.GUIDE_PATH).toBe('/SU-Dashboard-Guide.pdf');
+  });
+});

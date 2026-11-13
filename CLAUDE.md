@@ -267,6 +267,15 @@ from "No manager" — it's a hint list, not authorization.
   meetings (a proposal would need each approved); only the first sends the Telegram notice
   (`silent`). The details dialog can delete the later repeats.
 
+## User guide (PDF) — website menu + bot `/guide`
+
+`public/SU-Dashboard-Guide.pdf` is served by Hosting (public: anyone with the link — it holds only
+made-up test data and instructions) and linked from the sidebar ("User guide"); the bot's `/guide`
+sends it with `sendDocument` (Telegram fetches the URL) and answers anyone, linked or not.
+**Rebuild it after UI changes:** `npm run guide` = fresh screenshots (`e2e/guide.spec.js`, skipped
+unless `GUIDE=1`, on the emulators with the seed data — never production) + `docs/guide/guide.html`
+rendered by `docs/guide/build-pdf.cjs`. Keep its text short; a red box marks the thing to tap.
+
 ## Website usage — first-party, counted only while in use
 
 `usage/{uid}_{YYYY-MM-DD}` (Tashkent date) is incremented by `useUsageTracking`:

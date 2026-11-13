@@ -1366,7 +1366,7 @@ async function handleChatReply(db, msg, ctx, reply) {
 }
 
 // setMyCommands once per bot-command version (the "/" menu in Telegram).
-const BOT_COMMANDS_VERSION = 2;
+const BOT_COMMANDS_VERSION = 3;
 let botCommandsChecked = false;
 async function ensureBotCommands(db) {
   if (botCommandsChecked) return;
@@ -1376,12 +1376,21 @@ async function ensureBotCommands(db) {
   if (await tgCall("setMyCommands", { commands: bot.BOT_COMMANDS })) await ref.set({ version: BOT_COMMANDS_VERSION });
 }
 
+/** The user guide as a document (Telegram fetches it from the website), or its link. */
+async function sendGuide(chatId) {
+  const url = `${SITE_URL}${bot.GUIDE_PATH}`;
+  const ok = await tgCall("sendDocument", { chat_id: chatId, document: url, caption: "📘 SU Dashboard Guide: every screen, step by step." });
+  if (!ok) await tgSend(chatId, `📘 <b>SU Dashboard Guide</b>\n${url}`);
+}
+
 /** Everything a member sends the bot privately, other than /start and /stop. */
 async function handlePrivateMessage(db, msg) {
   const reply = (t, markup) => tgSend(msg.chat.id, t, markup);
   await ensureBotCommands(db).catch(() => {});
   const cmd = bot.parseCommand(msg.text);
   if (cmd && cmd.cmd === "help") return reply(bot.HELP_TEXT);
+  // The guide is the public PDF the website serves: anyone may ask for it.
+  if (cmd && cmd.cmd === "guide") return sendGuide(msg.chat.id);
   const replyTo = msg.reply_to_message && msg.reply_to_message.message_id;
   if (!cmd && !replyTo) return reply("👋 To answer in a chat, <b>reply</b> to one of my chat notifications. Send /help for everything I can do.");
   const ctx = await linkedMember(db, (msg.from && msg.from.id) || msg.chat.id);
@@ -1688,13 +1697,13 @@ exports.telegramWebhook = onRequest(
             } else {
               const name = escapeHtml(memberSnap.data().name || "there");
               await memberRef.update({ telegramChatId: String(chatId), telegramLinkedAt: new Date().toISOString() });
-              await tgSend(chatId, `✅ Connected, <b>${name}</b>! You'll now receive Student Union notifications here. Send /stop to unsubscribe.`);
+              await tgSend(chatId, `✅ Connected, <b>${name}</b>! You'll now receive Student Union notifications here. Send /guide for the user guide, /help for commands, /stop to unsubscribe.`);
             }
           } else {
             await tgSend(chatId, "This link has expired. Open the Student Union dashboard → your profile → <b>Connect Telegram</b> to get a fresh link.");
           }
         } else {
-          await tgSend(chatId, "👋 Welcome to the Student Union bot. To receive notifications, open the dashboard → your profile → <b>Connect Telegram</b>.");
+          await tgSend(chatId, "👋 Welcome to the Student Union bot. To receive notifications, open the dashboard → your profile → <b>Connect Telegram</b>. Send /guide for the user guide.");
         }
       } else if (text.startsWith("/stop")) {
         const found = await db.collection("members").where("telegramChatId", "==", String(chatId)).get();

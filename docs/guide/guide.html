@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SU Dashboard Guide</title>
+<style>
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  :root { --red: #9c1b2f; --ink: #1f2430; --muted: #5b6270; --line: #e6e3de; --soft: #faf7f5; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Inter, Roboto, Arial, sans-serif; color: var(--ink); font-size: 11pt; line-height: 1.45; margin: 0; }
+  h1 { font-size: 30pt; margin: 0 0 6mm; line-height: 1.1; }
+  h2 { font-size: 16pt; margin: 0 0 3mm; display: flex; align-items: center; gap: 3mm; }
+  h2 .n { display: inline-flex; width: 9mm; height: 9mm; border-radius: 50%; background: var(--red); color: #fff; font-size: 11pt; align-items: center; justify-content: center; flex-shrink: 0; }
+  .part { color: var(--red); font-weight: 700; font-size: 10pt; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 2mm; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .topic { margin-bottom: 8mm; break-inside: avoid; }
+  .side { display: flex; gap: 6mm; align-items: flex-start; }
+  .side img.shot { flex: 0 0 auto; margin: 0; }
+  .side ul, .side ol { flex: 1; margin-top: 1mm; }
+  img.shot { width: 100%; border: 1px solid var(--line); border-radius: 3mm; display: block; margin: 0 0 3mm; }
+  img.half { width: 62%; }
+  .row { display: flex; gap: 6mm; align-items: flex-start; }
+  .row > img { flex: 0 0 auto; }
+  ol, ul { margin: 0; padding-left: 5.5mm; }
+  li { margin: 0 0 1.2mm; }
+  b { color: var(--ink); }
+  .note { background: var(--soft); border-left: 3px solid var(--red); padding: 2.5mm 4mm; border-radius: 1.5mm; font-size: 10pt; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+  td, th { text-align: left; padding: 2mm 3mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 9.5pt; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10pt; background: #f1eeea; padding: .3mm 1.5mm; border-radius: 1mm; }
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .tag { color: var(--red); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 10pt; margin-bottom: 4mm; }
+  .cover p { font-size: 13pt; color: var(--muted); max-width: 140mm; margin: 0 0 8mm; }
+  .facts td { font-size: 11pt; padding: 3mm 0; }
+  .facts td:first-child { color: var(--muted); width: 45mm; }
+  .legend { font-size: 9.5pt; color: var(--muted); }
+  .why { color: var(--muted); margin: -1mm 0 3mm; font-size: 10.5pt; }
+  .legend span { display: inline-block; width: 10mm; height: 3.5mm; border: 2px solid #e11d48; border-radius: 1mm; vertical-align: middle; margin-right: 2mm; }
+</style></head><body>
+<section class="page cover">
+  <div class="tag">Student Union</div>
+  <h1>SU Dashboard<br>Guide</h1>
+  <p>The SU Dashboard is where the Student Union team plans its projects, events and meetings. The Telegram bot brings the same work to your phone, so you can act without opening the website. This guide shows each screen and what to tap.</p>
+  <table class="facts">
+    <tr><td>Website</td><td><b>su-dashboard-e7250.web.app</b></td></tr>
+    <tr><td>Telegram bot</td><td><b>@student_union_team_bot</b></td></tr>
+    <tr><td>Steps 1 to 10</td><td>Every member</td></tr>
+    <tr><td>Step 11</td><td>Managers</td></tr>
+    <tr><td>Steps 12 to 14</td><td>Admins</td></tr>
+  </table>
+  <p class="legend" style="margin-top:10mm"><span></span>Red box = the part to tap</p>
+</section>
+
+<section class="page">
+  <div class="part">Every member</div>
+  <div class="topic">
+    <h2><span class="n">1</span>Join and sign in</h2>
+    <p class="why">Only approved members can open the dashboard. This keeps members' details private.</p>
+    <div class="side">
+      <img class="shot" src="shots/01-signin.png" style="width:100mm">
+      <ol>
+        <li>New? Tap <b>Join the team</b> and fill in the form.</li>
+        <li>An admin approves you. You get an email.</li>
+        <li>Sign in with email and password, or <b>Continue with Google</b>.</li>
+        <li>Forgot it? Tap <b>Forgot password?</b></li>
+      </ol>
+    </div>
+  </div>
+  <div class="topic">
+    <h2><span class="n">2</span>Your dashboard</h2>
+    <p class="why">The first page you see. It collects everything that needs you today, so you don't have to search for it.</p>
+    <img class="shot" src="shots/02-dashboard.png">
+    <ul>
+      <li><b>Needs you</b> = what to do now. Tap <b>Done</b> or <b>I'm going</b>.</li>
+      <li>Wrong tap? Tap <b>Undo</b> in the message that appears.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="page">
+  <div class="topic">
+    <h2><span class="n">3</span>Projects</h2>
+    <p class="why">A project is a piece of work with a team, a deadline and a task list. You can join any open project.</p>
+    <img class="shot" src="shots/03-projects.png">
+    <ul>
+      <li><b>Join this project</b> to join. <b>Propose Project</b> to start one.</li>
+      <li>Switch between <b>All projects</b> and <b>My projects</b>.</li>
+    </ul>
+  </div>
+  <div class="topic">
+    <h2><span class="n">4</span>Inside a project</h2>
+    <p class="why">Each project has its own task board and chat. Only the project's team can open them.</p>
+    <img class="shot" src="shots/04-project-board.png">
+    <ul>
+      <li><b>Tasks</b>: drag a card to To Do, In Progress or Done.</li>
+      <li><b>Chat</b>: talk with the team. <b>Resources</b>: shared links.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="page">
+  <div class="topic">
+    <h2><span class="n">5</span>Events</h2>
+    <p class="why">Events are for every member. Your reply tells the organisers how many people to expect.</p>
+    <img class="shot" src="shots/05-events.png">
+    <ul>
+      <li>Tap <b>I'm going</b> so the organisers know you are coming.</li>
+      <li><b>Propose Event</b> to add one. A title and a date are enough.</li>
+    </ul>
+  </div>
+  <div class="topic">
+    <h2><span class="n">6</span>Meetings</h2>
+    <p class="why">Only invited people see a meeting. Attendees get a reminder the day before.</p>
+    <div class="side">
+      <img class="shot" src="shots/06-meeting-form.png" style="width:78mm">
+      <ul>
+        <li>Tap <b>Schedule Meeting</b>.</li>
+        <li>Add a title, date, <b>start time</b> and attendees.</li>
+        <li><b>Repeats</b>: every week, every 2 weeks or every month.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="topic">
+    <h2><span class="n">7</span>Check in at a meeting</h2>
+    <p class="why">Check-ins record who came, so the team knows attendance without a paper list.</p>
+    <div class="side">
+      <img class="shot" src="shots/07-meeting-checkin.png" style="width:62mm">
+      <ul>
+        <li>15 minutes before the start, the bot sends <b>✅ I'm here</b>.</li>
+        <li>Tap it when you arrive.</li>
+        <li>The meeting shows who checked in.</li>
+        <li>Notes and action items go here too. Each owner gets their item on Telegram.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="topic">
+    <h2><span class="n">8</span>Your profile and Telegram</h2>
+    <p class="why">Your profile is what teammates see. Connecting Telegram lets the bot send you reminders and news.</p>
+    <img class="shot" src="shots/08-profile.png">
+    <ul>
+      <li>Tap your name (top right). Then <b>Connect Telegram</b> and <b>Start</b> in the bot.</li>
+      <li><b>Morning message</b>: your day at 08:00. Tap it to turn it on or off.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="page">
+  <div class="topic">
+    <h2><span class="n">9</span>On your phone</h2>
+    <p class="why">The dashboard works in your phone's browser. No app to install.</p>
+    <div class="side">
+      <img class="shot" src="shots/15-phone.png" style="width:56mm">
+      <ul>
+        <li>Bottom bar: <b>Home</b>, <b>Projects</b>, <b>Meetings</b>, <b>Team</b>.</li>
+        <li><b>More</b> opens the full menu.</li>
+        <li>Everything works the same as on a computer.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="topic">
+    <h2><span class="n">10</span>The Telegram bot</h2>
+    <p class="why">The bot is @student_union_team_bot. It sends you what concerns you, and you can answer from Telegram.</p>
+    <table>
+      <tr><th>Type this</th><th>It does this</th></tr>
+      <tr><td><code>/today</code></td><td>What is due and on today</td></tr>
+      <tr><td><code>/idea your idea</code></td><td>Sends your idea to the admins</td></tr>
+      <tr><td><code>/thanks @username message</code></td><td>Thanks a teammate</td></tr>
+      <tr><td><code>/morning off</code> · <code>/morning on</code></td><td>Stops or starts the 08:00 message</td></tr>
+      <tr><td><code>/help</code></td><td>All commands</td></tr>
+    </table>
+    <p class="note" style="margin-top:4mm">Buttons in bot messages work: <b>I'm going</b>, <b>Join</b>, <b>Done</b>, <b>I'm here</b>, <b>Approve</b>.<br>To answer a chat, <b>reply</b> to the bot's chat message.</p>
+  </div>
+</section>
+
+<section class="page">
+  <div class="part">Managers</div>
+  <div class="topic">
+    <h2><span class="n">11</span>Approve proposals</h2>
+    <p class="why">When a member of your team proposes a project, event or meeting, it waits for your decision before it goes live.</p>
+    <img class="shot" src="shots/09-approve.png">
+    <ul>
+      <li>Your team's proposals appear in <b>Needs you</b>. Tap <b>Approve</b>.</li>
+      <li>Or tap <b>✅ Approve</b> / <b>❌ Deny</b> in Telegram. The proposer is told.</li>
+    </ul>
+  </div>
+  <div class="part">Admins</div>
+  <div class="topic">
+    <h2><span class="n">12</span>New members</h2>
+    <p class="why">New people register on the website. They can sign in only after an admin approves them.</p>
+    <img class="shot" src="shots/10-applications.png">
+    <ul>
+      <li><b>Team → Applications</b> → <b>Approve</b>. Set department and manager, then confirm.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="page">
+  <div class="topic">
+    <h2><span class="n">13</span>Data health</h2>
+    <p class="why">A checklist of records that need fixing, such as a member with no department or a manager who left.</p>
+    <img class="shot" src="shots/11-data-health.png" style="width:150mm">
+    <ul>
+      <li>Top of the <b>Team</b> page. Fix what it lists.</li>
+      <li><b>Edit</b> fixes a member. <b>Copy link</b> sends a Telegram invite.</li>
+    </ul>
+  </div>
+  <div class="topic">
+    <h2><span class="n">14</span>Settings</h2>
+    <p class="why">Settings control the lists on forms, the approval rules, the admins and the Telegram group.</p>
+    <div class="side">
+      <img class="shot" src="shots/12-settings-approvals.png" style="width:72mm">
+      <img class="shot" src="shots/13-settings-admins.png" style="width:72mm">
+    </div>
+    <ul style="margin-top:3mm">
+      <li><b>Approvals</b>: untick a type, and members publish it without approval.</li>
+      <li><b>Admins</b>: only the owner adds or removes admins.</li>
+      <li><b>Telegram group</b>: add the bot to the SU group, then send <code>/linkgroup@student_union_team_bot</code> there.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="page">
+  <div class="part">Help</div>
+  <div class="topic">
+    <h2><span class="n">?</span>Problems and fixes</h2>
+    <p class="why">The most common questions, with what to do.</p>
+    <table>
+      <tr><th>Problem</th><th>Fix</th></tr>
+      <tr><td>Can't sign in after registering</td><td>Wait for approval. You get an email.</td></tr>
+      <tr><td>The bot sends me nothing</td><td>Profile → <b>Connect Telegram</b> → <b>Start</b> in the bot.</td></tr>
+      <tr><td>No morning message</td><td>It comes only on days you have something. Check the profile toggle.</td></tr>
+      <tr><td>Can't open a project</td><td>Only its team can. Tap <b>Join</b> or ask to be added.</td></tr>
+      <tr><td>No <b>Repeats</b> option</td><td>It appears only when your meeting needs no approval.</td></tr>
+      <tr><td><code>/thanks @name</code> finds no one</td><td>Use their full name.</td></tr>
+    </table>
+    <p class="note" style="margin-top:5mm">Still stuck? Send <code>/idea</code> with the problem, or ask an admin.</p>
+  </div>
+</section>
+</body></html>

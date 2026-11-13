@@ -3284,6 +3284,7 @@ button.ui-row-main { background: none; border: none; padding: 0; text-align: lef
   font: inherit; font-size: 0.78rem; font-weight: 500; cursor: pointer; white-space: nowrap; overflow: hidden;
   transition: all 0.25s ease;
 }
+a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 .sidebar-foot-btn:hover { border-color: var(--border-hover); color: var(--text-primary); }
 .sidebar-foot-btn.is-danger:hover { background: var(--danger-solid); border-color: var(--danger); color: #ffffff; }
 .sidebar-foot-btn.is-collapsed { justify-content: center; gap: 0; padding: 8px 0; }

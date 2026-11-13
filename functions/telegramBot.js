@@ -12,6 +12,9 @@ const { isLiveItem } = require("./scheduling");
 const chat = require("./chat");
 
 const ID_RE = /^[A-Za-z0-9_-]{1,60}$/;
+
+/** Where the user guide lives (public/SU-Dashboard-Guide.pdf on the website). */
+const GUIDE_PATH = "/SU-Dashboard-Guide.pdf";
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const clip = (s, n) => {
   const t = String(s || "").replace(/\s+/g, " ").trim();
@@ -33,6 +36,7 @@ const HELP_TEXT = [
   "/idea <i>your idea</i> — send a suggestion to the admins",
   "/thanks @username <i>message</i> — thank a teammate (or use their name)",
   "/today — what's due and on today",
+  "/guide — the user guide (PDF)",
   "/morning off · /morning on — the 8:00 morning message",
   "",
   "💬 <b>Reply</b> to a chat notification to answer in that chat.",
@@ -45,6 +49,7 @@ const BOT_COMMANDS = [
   { command: "thanks", description: "Thank a teammate: /thanks @username message" },
   { command: "today", description: "What's due and on today" },
   { command: "morning", description: "Morning message: /morning on or /morning off" },
+  { command: "guide", description: "The user guide (PDF)" },
   { command: "help", description: "What this bot can do" },
   { command: "stop", description: "Stop notifications" },
 ];
@@ -318,7 +323,7 @@ function parseBotCallback(data) {
 }
 
 module.exports = {
-  ID_RE, parseCommand, HELP_TEXT, BOT_COMMANDS,
+  ID_RE, GUIDE_PATH, parseCommand, HELP_TEXT, BOT_COMMANDS,
   COL_CODE, LIVE_STATUS, DENY_STATUS, approvalButtons, showApprovalButtons, decideApproval, approvalResultText,
   REPLY_MAP_TTL_MS, chatReplyDenial, CHAT_REPLY_REFUSAL, chatReplyMessage,
   ideaSuggestion, handleOf, findThanksTarget, thanksKudos, thanksPickButtons,

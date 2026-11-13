@@ -47,3 +47,4 @@ serviceAccountKey.json
 test-results/
 playwright-report/
 blob-report/
+docs/guide/shots/

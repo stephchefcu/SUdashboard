@@ -13,8 +13,7 @@ import {
   LuSettings,
   LuChartColumn,
   LuSun,
-  LuMoon,
-} from 'react-icons/lu';
+  LuMoon, LuBookOpen } from 'react-icons/lu';
 import { useData } from '../context/DataContext';
 
 const navItems = [
@@ -241,6 +240,19 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
       {/* Bottom Section */}
       <div style={{ marginTop: 'auto', padding: collapsed ? '0 8px' : '0 16px' }}>
         <div style={{ height: '1px', background: 'var(--border-subtle)', marginBottom: '16px' }} />
+
+        {/* The user guide (public/SU-Dashboard-Guide.pdf, built by npm run guide). */}
+        <a
+          href="/SU-Dashboard-Guide.pdf"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`sidebar-foot-btn${collapsed ? ' is-collapsed' : ''}`}
+          title={collapsed ? 'User guide (PDF)' : undefined}
+          aria-label="User guide (PDF, opens in a new tab)"
+        >
+          <span className="sidebar-foot-icon"><LuBookOpen /></span>
+          <span className="sidebar-foot-label">User guide</span>
+        </a>
 
         {/* Theme toggle and sign out: same footer button (.sidebar-foot-btn). */}
         <button
