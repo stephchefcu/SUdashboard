@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { registerAccount, loginAccount, loginWithGoogle as loginWithGoogleFn, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
-import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos } from '../firebase/telegram';
+import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos, announceAction } from '../firebase/telegram';
 import { useNotify } from './NotificationContext';
 import {
   collection,
@@ -1065,6 +1065,7 @@ export function DataProvider({ children }) {
     if (isFirebaseConfigured && db) {
       if (isNew) {
         await setDoc(doc(db, 'actions', id), { ...fields, createdBy: String(currentUser?.id || ''), createdAt: new Date().toISOString() });
+        if (fields.assignee && fields.assignee !== String(currentUser?.id || '')) announceAction(id);
       } else {
         const prev = action.prev || {};
         const reset = prev.dueDate !== fields.dueDate || prev.assignee !== fields.assignee;

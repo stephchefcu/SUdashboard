@@ -2,16 +2,10 @@
 // member record (see CLAUDE.md, "Telegram linking"). Runs the real Cloud
 // Functions in the emulator.
 import { test, expect } from '@playwright/test';
-import { resetEmulators, account, db, FUNCTIONS, PASSWORD } from './helpers.js';
+import { resetEmulators, account, db, FUNCTIONS, idToken } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
-async function idToken(email) {
-  const r = await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PASSWORD, returnSecureToken: true }),
-  });
-  return (await r.json()).idToken;
-}
 async function linkCode(email) {
   const r = await fetch(`${FUNCTIONS}/telegramLinkCode`, {
     method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${await idToken(email)}` }, body: JSON.stringify({ data: {} }),

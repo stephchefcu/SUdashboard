@@ -138,6 +138,10 @@ export default function Meetings() {
     // about — otherwise the stale stamp suppresses the reminder forever.
     if (editingMeeting && (editingMeeting.date !== date || editingMeeting.startTime !== startTime)) {
       meetingData.reminder24hSentAt = undefined; // explicit undefined = delete the field
+      // Same for the Telegram check-in: a new time gets a new prompt, and
+      // check-ins for the old time no longer mean anything.
+      meetingData.checkInSentAt = undefined;
+      meetingData.present = undefined;
     }
 
     // base = the copy the form opened with (see SaveOptions in DataContext).
@@ -505,20 +509,25 @@ export default function Meetings() {
               </div>
             )}
 
-            {Array.isArray(detailMeeting.attendees) && detailMeeting.attendees.length > 0 && (
-              <div style={{ marginBottom: '16px' }}>
-                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>
-                  Attendees ({detailMeeting.attendees.length})
+            {Array.isArray(detailMeeting.attendees) && detailMeeting.attendees.length > 0 && (() => {
+              // Live copy: check-ins arrive from Telegram while the dialog is open.
+              const present = new Set((meetings.find((m) => m.id === detailMeeting.id) || detailMeeting).present || []);
+              return (
+                <div style={{ marginBottom: '16px' }}>
+                  <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>
+                    Attendees ({detailMeeting.attendees.length}){present.size > 0 && ` · ${present.size} checked in`}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    {detailMeeting.attendees.map((id) => (
+                      <span key={id} className="ui-chip" style={{ cursor: 'default' }} title={present.has(id) ? 'Checked in' : undefined}>
+                        <Avatar member={members.find((x) => x && x.id === id) || { name: getMemberName(id) }} size={22} /> {getMemberName(id)}
+                        {present.has(id) && <LuCircleCheck aria-label="checked in" style={{ color: 'var(--success)' }} />}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {detailMeeting.attendees.map((id) => (
-                    <span key={id} className="ui-chip" style={{ cursor: 'default' }}>
-                      <Avatar member={members.find((x) => x && x.id === id) || { name: getMemberName(id) }} size={22} /> {getMemberName(id)}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Minutes: notes + action items (live copy, so saves reflect at once). */}
             {(detailMeeting.status || '') !== 'proposed' && (

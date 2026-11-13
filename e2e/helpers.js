@@ -121,3 +121,25 @@ export function failOnPageErrors(page) {
 // inside a describe group). We always run Chromium.
 // eslint-disable-next-line no-unused-vars
 export const PHONE = (({ defaultBrowserType, ...rest }) => rest)(devices['iPhone 13']);
+
+/** An Auth-emulator ID token for a seeded account (password PASSWORD). */
+export async function idToken(email) {
+  const r = await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PASSWORD, returnSecureToken: true }),
+  });
+  return (await r.json()).idToken;
+}
+/** Call a callable Cloud Function as `email`; returns its JSON ({ result } or { error }). */
+export async function callFn(name, email, data = {}) {
+  const r = await fetch(`${FUNCTIONS}/${name}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${await idToken(email)}` }, body: JSON.stringify({ data }),
+  });
+  return r.json();
+}
+/** Deliver a Telegram update to the webhook, as Telegram would (secret header). */
+export async function telegram(update) {
+  const r = await fetch(`${FUNCTIONS}/telegramWebhook`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': 'e2e-webhook-secret' }, body: JSON.stringify({ update_id: 1, ...update }),
+  });
+  if (!r.ok) throw new Error(`webhook ${r.status}`);
+}

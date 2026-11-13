@@ -222,6 +222,7 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0 4px 3px' }}>
                     {!mine && <strong style={{ color: 'var(--text-secondary)' }}>{m.authorName || 'Member'} · </strong>}
                     {formatMessageTime(m.createdAt)}
+                    {m.via === 'telegram' && <span title="Sent as a reply from Telegram"> · via Telegram</span>}
                   </div>
                 )}
                 <div style={{ position: 'relative', background: mine ? 'var(--accent-start)' : 'var(--bg-card)', color: mine ? '#fff' : 'var(--text-primary)', border: mine ? 'none' : '1px solid var(--border-subtle)', borderRadius: '14px', padding: (m.text || m.poll) ? '8px 12px' : '4px', fontSize: '0.88rem', lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', opacity: m.pending ? 0.7 : 1 }}>

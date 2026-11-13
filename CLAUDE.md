@@ -149,6 +149,37 @@ client pass a `reply_markup` through `notifyTelegram`. The all-members "New even
 announcement is server-built text, gated by `mayAnnounce` and stamped once with
 `announcedAt` in a transaction.
 
+## Telegram — two-way bot (since 2026-11-13)
+
+Decisions live in `functions/telegramBot.js` (pure, unit-tested); `index.js` does the I/O.
+Every press / command is re-authorised from the presser's **own linked chat id**
+(`linkedMember`: active member + approved/admin claim), never from the payload.
+- **Approve / Deny** (`y|n:<p|e|m|n>:<id>`): proposal notices carry the buttons for the
+  routed manager and admins (`showApprovalButtons`, display only); `decideApproval` mirrors
+  `canApproveProposal` with the presser's **claims** (announcements: admins only, never your own
+  proposal) and sets the app's statuses (`LIVE_STATUS` / deny: `denied`, meetings `cancelled`).
+  Then: event announcement, announcement group post, a note to the proposer.
+- **Chat replies:** each chat notification's Telegram message id is stored in `tgReplies/{chatId}_{msgId}`
+  (server-only, 30 days). A reply there becomes a message in that chat — only by that
+  recipient, only while they're still in the chat (`chatReplyDenial` uses `chat.chatMemberIds`,
+  i.e. the same set as `canUseChat`) — marked `via: 'telegram'`, then `notifyChatMessage`
+  (shared with the `chatMessageSent` callable) tells the others. Text only.
+- **/idea** → a `suggestions` doc by the member (one a minute; admins pinged). **/thanks
+  @username|name message** → a general kudos with the app's once-a-day id (`create()`, so a
+  repeat is refused); several matches → "Which one?" buttons (`t:<id>`, pending in `botState`).
+- **Check-in:** `meetingCheckIns` (every 15 min) sends "✅ I'm here" (`h:<id>`) to attendees +
+  organiser ~15–20 min before a live meeting, once (`checkInSentAt`); presses fill the
+  meeting's `present` list (open from 30 min before to 3 h after). Rescheduling clears both.
+- **New action items:** the app calls `actionAssigned` after creating one for someone else; the
+  assignee gets it with ✔️ Done. Once per action via a `botState` marker — **don't add server
+  fields to `actions` docs**, the rules' `isValidAction` lists their keys and client edits would fail.
+- **SU group:** an admin (by claim, Telegram linked) sends `/linkgroup` in the group → chat id in
+  `botState/telegramGroup` (server-only), `settings/telegramGroup.linked` (+ `postEvents` /
+  `postAnnouncements`, missing = on) for the Settings card; `/unlinkgroup` or the card turns it
+  off. New events (with "I'm going") and published announcements (once, `botState` marker, by
+  their author or an admin) are posted there. The bot ignores all other group messages.
+- `e2e/telegram.spec.js` drives all of this through the emulated webhook.
+
 ## Chat — who's in it is defined in three places, keep them in step
 
 A project's chat is its parties (`isPartyTo`); an event's is its parties plus
@@ -265,10 +296,10 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 27 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 34 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, the Telegram
-linking guard (callable + webhook over HTTP), and every page in light + dark plus "nothing
+linking guard and the two-way bot (callable + webhook over HTTP), and every page in light + dark plus "nothing
 scrolls sideways at 390px". CI runs them in the `e2e` job and **deploy needs it**.
 - The app talks to the emulators only when built with `VITE_USE_EMULATORS=1`
   (`src/firebase/config.js`); `playwright.config.js` sets that plus demo `VITE_` values

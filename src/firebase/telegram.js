@@ -95,3 +95,13 @@ export function announceKudos(id) {
   httpsCallable(functions, 'kudosSent')({ id })
     .catch((err) => console.warn('kudosSent failed:', err?.message || err));
 }
+
+/**
+ * Tell a new action item's assignee on Telegram (with a Done button). Fire-and-
+ * forget; the function acts only on the caller's own fresh action, once.
+ */
+export function announceAction(id) {
+  if (!isFirebaseConfigured || !functions) return;
+  httpsCallable(functions, 'actionAssigned')({ id })
+    .catch((err) => console.warn('actionAssigned failed:', err?.message || err));
+}
