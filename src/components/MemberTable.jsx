@@ -90,7 +90,7 @@ export default function MemberTable({ members, currentUser, onRowClick, onEdit, 
                         onClick={() => onEdit?.(member)}
                         className="btn-icon"
                         title="Edit member"
-                        style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                        style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', padding: '6px', borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--text-secondary)' }}
                       >
                         <LuPencil />
                       </button>
@@ -99,7 +99,7 @@ export default function MemberTable({ members, currentUser, onRowClick, onEdit, 
                           onClick={() => onArchive(member)}
                           className="btn-icon"
                           title="Archive member (move to former members)"
-                          style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                          style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', padding: '6px', borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--text-secondary)' }}
                         >
                           <LuArchive />
                         </button>
@@ -112,7 +112,7 @@ export default function MemberTable({ members, currentUser, onRowClick, onEdit, 
                           onClick={() => onPromote(member)}
                           className="btn-icon"
                           title="Promote to administrator"
-                          style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                          style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', padding: '6px', borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--text-secondary)' }}
                         >
                           <LuShieldCheck />
                         </button>
@@ -122,7 +122,7 @@ export default function MemberTable({ members, currentUser, onRowClick, onEdit, 
                           onClick={() => onDelete?.(member)}
                           className="btn-icon delete"
                           title="Delete member"
-                          style={{ background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', padding: '6px', borderRadius: '6px', cursor: 'pointer', color: 'var(--danger)' }}
+                          style={{ background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', padding: '6px', borderRadius: 'var(--radius-sm)', cursor: 'pointer', color: 'var(--danger)' }}
                         >
                           <LuTrash2 />
                         </button>

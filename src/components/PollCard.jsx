@@ -44,7 +44,7 @@ export default function PollCard({ kind, chatId, message, mine = false }) {
               title={n ? counts[i].map((v) => nameOf(v.uid)).join(', ') : 'No votes yet'}
               aria-pressed={chosen}
               style={{
-                position: 'relative', overflow: 'hidden', textAlign: 'left', cursor: 'pointer', borderRadius: '8px', padding: '7px 10px',
+                position: 'relative', overflow: 'hidden', textAlign: 'left', cursor: 'pointer', borderRadius: 'var(--radius-md)', padding: '7px 10px',
                 border: chosen ? `2px solid ${mine ? '#fff' : 'var(--accent-start)'}` : `1px solid ${mine ? 'rgba(255,255,255,0.45)' : 'var(--border-subtle)'}`,
                 background: mine ? 'rgba(255,255,255,0.12)' : 'var(--bg-secondary)', color: fg, fontSize: '0.84rem',
               }}>

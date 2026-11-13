@@ -128,7 +128,7 @@ export default function MeetingMinutes({ meeting }) {
             const mayTick = canManage || a.assignee === currentUser?.id;
             const linked = a.projectId && projects.find((p) => p.id === a.projectId);
             return (
-              <div key={a.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '8px 10px', border: '1px solid var(--border-subtle)', borderRadius: '8px', background: 'var(--bg-secondary)' }}>
+              <div key={a.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '8px 10px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', background: 'var(--bg-secondary)' }}>
                 <input type="checkbox" checked={!!a.done} disabled={!mayTick} onChange={() => toggle(a)} aria-label={a.done ? 'Mark not done' : 'Mark done'} style={{ marginTop: '3px' }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: '0.86rem', color: a.done ? 'var(--text-muted)' : 'var(--text-primary)', textDecoration: a.done ? 'line-through' : 'none', overflowWrap: 'anywhere' }}>{a.text}</div>

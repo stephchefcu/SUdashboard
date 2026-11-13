@@ -216,12 +216,12 @@ export default function Projects() {
                 onClick={isUserAssigned(project) ? () => navigate(`/app/projects/${project.id}`) : undefined}
                 locked={!isUserAssigned(project)}
               />
-              <div style={{ padding: '10px 16px', background: 'var(--bg-secondary)', borderTop: '1px solid var(--border-subtle)', borderBottomLeftRadius: '10px', borderBottomRightRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '-8px' }}>
+              <div style={{ padding: '10px 16px', background: 'var(--bg-secondary)', borderTop: '1px solid var(--border-subtle)', borderBottomLeftRadius: 'var(--radius-md)', borderBottomRightRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '-8px' }}>
                 <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>Archived</span>
                 {(currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id)) && (
                   <button
                     onClick={() => saveProjectCtx({ ...project, status: 'todo' })}
-                    style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: '6px', padding: '6px 12px', fontSize: '0.78rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-primary)' }}
+                    style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', padding: '6px 12px', fontSize: '0.78rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-primary)' }}
                   >
                     <LuRotateCcw size={14} /> Restore Project
                   </button>

@@ -115,7 +115,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
             margin: '14px 0 10px',
             background: 'var(--bg-secondary)', 
             padding: '5px', 
-            borderRadius: '8px',
+            borderRadius: 'var(--radius-md)',
             border: '1px solid var(--border-subtle)'
           }}
         >
@@ -132,7 +132,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
                 }}
                 style={{
                   padding: '6px 4px',
-                  borderRadius: '6px',
+                  borderRadius: 'var(--radius-sm)',
                   border: 'none',
                   fontSize: '0.72rem',
                   fontWeight: 650,

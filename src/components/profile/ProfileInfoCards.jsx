@@ -140,7 +140,7 @@ export function BackgroundCard({ member, canEdit, onEdit }) {
           <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>Interests &amp; Hobbies</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             {interestsList.map((interest, idx) => (
-              <span key={idx} style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-subtle)', padding: '5px 12px', borderRadius: '16px', fontSize: '0.8rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+              <span key={idx} style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-subtle)', padding: '5px 12px', borderRadius: 'var(--radius-lg)', fontSize: '0.8rem', color: 'var(--text-primary)', fontWeight: 600 }}>
                 {interest}
               </span>
             ))}
@@ -161,7 +161,7 @@ export function BackgroundCard({ member, canEdit, onEdit }) {
             )
           )}
           {skillsList.map((skill) => (
-            <span key={skill} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent-start)', border: '1px solid var(--accent-soft-border)', fontSize: '0.82rem', fontWeight: 700 }}>
+            <span key={skill} style={{ padding: '6px 14px', borderRadius: 'var(--radius-md)', background: 'var(--accent-soft)', color: 'var(--accent-start)', border: '1px solid var(--accent-soft-border)', fontSize: '0.82rem', fontWeight: 700 }}>
               {skill}
             </span>
           ))}

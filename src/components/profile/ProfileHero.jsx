@@ -55,7 +55,7 @@ export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onCh
   return (
     <div style={{
       position: 'relative',
-      borderRadius: '20px',
+      borderRadius: 'var(--radius-xl)',
       overflow: 'hidden',
       background: 'linear-gradient(135deg, #9c1b2f 0%, #63101e 50%, #1e293b 100%)',
       border: '1px solid var(--border-subtle)',
@@ -123,33 +123,22 @@ export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onCh
         {/* Actions */}
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
           {canEdit && (
-            <button
-              onClick={onEdit}
-              className="btn-primary"
-              style={{ /* theme-allow: white button on the fixed dark-gradient profile hero */ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', borderRadius: '12px', background: '#ffffff', color: '#9c1b2f', border: 'none', fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.2)' }}
-            >
-              <LuPencil /> Edit Profile
+            <button type="button" onClick={onEdit} className="ui-hero-btn is-light">
+              <LuPencil /> Edit profile
             </button>
           )}
           {!isMyProfile && (
             <ThankButton member={member} kind="general" itemId={tashkentDayKey()} label="🙏 Say thanks" />
           )}
           {isMyProfile && (
-            <button
-              onClick={onChangePassword}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: 'rgba(255,255,255,0.15)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.4)', fontWeight: 700, cursor: 'pointer' }}
-            >
-              Change Password
+            <button type="button" onClick={onChangePassword} className="ui-hero-btn">
+              Change password
             </button>
           )}
           {isMyProfile && (
-            <button
-              onClick={handleConnectTelegram}
-              disabled={tgBusy}
-              title="Receive Student Union notifications on Telegram"
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: member.telegramChatId ? 'var(--telegram)' : 'rgba(34,158,217,0.14)', color: '#ffffff', border: '1.5px solid var(--telegram)', fontWeight: 700, cursor: tgBusy ? 'not-allowed' : 'pointer' }}
-            >
-              {member.telegramChatId ? '✓ Telegram Connected' : (tgBusy ? 'Connecting…' : 'Connect Telegram')}
+            <button type="button" onClick={handleConnectTelegram} disabled={tgBusy} title="Receive Student Union notifications on Telegram"
+              className={`ui-hero-btn is-telegram${member.telegramChatId ? ' is-on' : ''}`}>
+              {member.telegramChatId ? '✓ Telegram connected' : (tgBusy ? 'Connecting…' : 'Connect Telegram')}
             </button>
           )}
           {/* The 8:00 morning message (functions/morningBrief.js); missing = on. */}
@@ -159,7 +148,7 @@ export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onCh
               onClick={() => saveMember({ ...member, morningBrief: member.morningBrief === false })}
               aria-pressed={member.morningBrief !== false}
               title="A short Telegram message at 8:00 with what's due and on today — only when there is something"
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: 'rgba(255,255,255,0.15)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.4)', fontWeight: 700, cursor: 'pointer' }}
+              className="ui-hero-btn"
             >
               {member.morningBrief === false ? <><LuBellOff aria-hidden="true" /> Morning message: off</> : <><LuSun aria-hidden="true" /> Morning message: on</>}
             </button>
@@ -167,33 +156,28 @@ export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onCh
           {/* Admin viewing someone else who isn't reachable on Telegram yet.
               They can't link themselves without signing in — so hand them a link. */}
           {!isMyProfile && currentUser?.isAdmin && !member.telegramChatId && (
-            <button
-              onClick={handleGenerateInvite}
-              disabled={inviteBusy}
-              title="Generate a Telegram link to send this member directly"
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: 'rgba(34,158,217,0.14)', color: '#ffffff', border: '1.5px solid var(--telegram)', fontWeight: 700, cursor: inviteBusy ? 'not-allowed' : 'pointer' }}
-            >
+            <button type="button" onClick={handleGenerateInvite} disabled={inviteBusy} title="Generate a Telegram link to send this member directly" className="ui-hero-btn is-telegram">
               {inviteBusy ? 'Generating…' : 'Get Telegram invite link'}
             </button>
           )}
           {!isMyProfile && currentUser?.isAdmin && member.telegramChatId && (
-            <span style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', background: 'rgba(34,158,217,0.9)', color: '#ffffff', border: '1.5px solid var(--telegram)', fontWeight: 700 }}>
-              ✓ Telegram Connected
+            <span className="ui-hero-btn is-telegram is-on">
+              ✓ Telegram connected
             </span>
           )}
         </div>
         {isMyProfile && tgMsg && (
-          <div style={{ marginTop: '10px', fontSize: '0.82rem', color: '#ffffff', background: 'rgba(0,0,0,0.18)', padding: '8px 12px', borderRadius: '8px', display: 'inline-block' }}>
+          <div style={{ marginTop: '10px', fontSize: '0.82rem', color: '#ffffff', background: 'rgba(0,0,0,0.18)', padding: '8px 12px', borderRadius: 'var(--radius-md)', display: 'inline-block' }}>
             {tgMsg}
           </div>
         )}
         {!isMyProfile && inviteErr && (
-          <div style={{ marginTop: '10px', fontSize: '0.82rem', color: '#ffffff', background: 'rgba(0,0,0,0.28)', padding: '8px 12px', borderRadius: '8px', display: 'inline-block' }}>
+          <div style={{ marginTop: '10px', fontSize: '0.82rem', color: '#ffffff', background: 'rgba(0,0,0,0.28)', padding: '8px 12px', borderRadius: 'var(--radius-md)', display: 'inline-block' }}>
             {inviteErr}
           </div>
         )}
         {!isMyProfile && inviteLink && (
-          <div style={{ marginTop: '10px', fontSize: '0.8rem', color: '#ffffff', background: 'rgba(0,0,0,0.28)', padding: '10px 12px', borderRadius: '8px', maxWidth: '520px' }}>
+          <div style={{ marginTop: '10px', fontSize: '0.8rem', color: '#ffffff', background: 'rgba(0,0,0,0.28)', padding: '10px 12px', borderRadius: 'var(--radius-md)', maxWidth: '520px' }}>
             <div style={{ fontWeight: 700, marginBottom: '4px' }}>Copied — send this to {member.name?.split(' ')[0] || 'them'} (valid 7 days, single use):</div>
             <code style={{ wordBreak: 'break-all', fontSize: '0.75rem', opacity: 0.95 }}>{inviteLink}</code>
             <div style={{ marginTop: '6px', opacity: 0.8 }}>They tap it and press <strong>Start</strong> — no sign-in needed. Make sure it goes to the right person.</div>

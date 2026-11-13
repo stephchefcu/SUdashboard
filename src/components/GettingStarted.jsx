@@ -55,13 +55,13 @@ export default function GettingStarted() {
 
   return (
     <Card variant="quiet" role="region" aria-label="Getting started" style={{ position: 'relative' }}>
-      <button type="button" onClick={hide} aria-label="Hide getting started" title="Hide"
-        style={{ position: 'absolute', top: '12px', right: '12px', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px', display: 'flex' }}>
+      <button type="button" onClick={hide} aria-label="Hide getting started" title="Hide" className="modal-close"
+        style={{ position: 'absolute', top: '12px', right: '12px' }}>
         <LuX />
       </button>
       <SectionTitle icon={LuRocket} count={`${done} of ${steps.length}`} style={{ paddingRight: '32px' }}>Getting started</SectionTitle>
-      <div style={{ height: '6px', background: 'var(--bg-tertiary)', borderRadius: '999px', margin: '0 0 6px', overflow: 'hidden' }}>
-        <div style={{ width: `${(done / steps.length) * 100}%`, height: '100%', background: 'var(--accent-start)', borderRadius: '999px', transition: 'width 0.3s' }} />
+      <div style={{ height: '6px', background: 'var(--bg-tertiary)', borderRadius: 'var(--radius-full)', margin: '0 0 6px', overflow: 'hidden' }}>
+        <div style={{ width: `${(done / steps.length) * 100}%`, height: '100%', background: 'var(--accent-start)', borderRadius: 'var(--radius-full)', transition: 'width 0.3s' }} />
       </div>
       {steps.map((s) => (
         <div key={s.key} className="ui-row">

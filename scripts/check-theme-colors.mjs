@@ -38,6 +38,9 @@ const CHECKS = [
   // Status colours come from the semantic tokens (var(--success), var(--warning),
   // var(--danger), var(--info), var(--accent-start) — see src/utils/tones.js), so
   // a status looks the same everywhere and follows the theme.
+  // Corner sizes come from the radius tokens (--radius-xs/sm/md/card/lg/xl/full),
+  // so the same kind of thing has the same corners on every page.
+  { label: 'hand-set corner size', re: /border(?:Top|Bottom)?(?:Left|Right)?Radius:\s*'[^']*\d+px/ },
   { label: 'raw status colour', re: /'#(?:10b981|059669|16a34a|ef4444|dc2626|b91c1c|f59e0b|d97706|b45309|92400e|3b82f6|2563eb|9c1b2f)'|'rgba\((?:16, ?185, ?129|239, ?68, ?68|245, ?158, ?11|59, ?130, ?246|156, ?27, ?47), ?0?\.[0-9]+\)'/i },
 ];
 
@@ -67,10 +70,10 @@ for (const file of walk(SRC)) {
 }
 
 if (violations.length) {
-  console.error(`\n✖ theme-colours: ${violations.length} hard-coded colour(s) in inline styles (these break dark mode / colour consistency):\n`);
+  console.error(`\n✖ theme-colours: ${violations.length} hard-coded colour(s) or corner size(s) in inline styles (these break dark mode / consistency):\n`);
   for (const v of violations) console.error(`  ${v.file}:${v.line}  [${v.label}]\n     ${v.text}`);
-  console.error('\n  Fix: use a CSS variable (var(--bg-card), var(--text-primary), var(--border-subtle), var(--success), var(--danger), …).');
+  console.error('\n  Fix: use a CSS variable (var(--bg-card), var(--text-primary), var(--border-subtle), var(--success), var(--danger), var(--radius-md), …).');
   console.error('  Intentional (e.g. on a coloured hero)? Add a  theme-allow  comment on that line.\n');
   process.exit(1);
 }
-console.log('✓ theme-colours: no hard-coded light or status colours in inline styles.');
+console.log('✓ theme-colours: no hard-coded light or status colours or corner sizes in inline styles.');

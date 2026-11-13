@@ -83,7 +83,7 @@ export default function MemberProfile() {
       {isEditing && <ProfileEditModal member={member} onClose={() => setIsEditing(false)} onSaved={handleSaved} />}
 
       {profileSaved && (
-        <div style={{ position: 'fixed', top: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 2000, background: 'var(--success-solid)', color: '#ffffff', padding: '13px 26px', borderRadius: '12px', boxShadow: 'var(--shadow-lg)', display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 700, fontSize: '0.92rem', animation: 'fadeIn 0.3s ease' }}>
+        <div style={{ position: 'fixed', top: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 2000, background: 'var(--success-solid)', color: '#ffffff', padding: '13px 26px', borderRadius: 'var(--radius-card)', boxShadow: 'var(--shadow-lg)', display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 700, fontSize: '0.92rem', animation: 'fadeIn 0.3s ease' }}>
           <LuCheck size={18} /> Profile changes saved successfully!
         </div>
       )}

@@ -128,7 +128,7 @@ export function NotificationProvider({ children }) {
                 alignItems: 'flex-start',
                 gap: '10px',
                 background: 'var(--bg-card)',
-                borderRadius: '12px',
+                borderRadius: 'var(--radius-card)',
                 border: '1px solid var(--border-subtle)',
                 borderLeft: `4px solid ${color}`,
                 padding: '12px 14px',

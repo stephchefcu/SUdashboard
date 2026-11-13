@@ -62,7 +62,7 @@ export default function OrphanAlert() {
   };
 
   return (
-    <div role="alert" style={{ border: '1px solid var(--color-urgent)', background: 'var(--bg-card)', borderRadius: '12px', padding: '14px 16px', marginBottom: '20px' }}>
+    <div role="alert" style={{ border: '1px solid var(--color-urgent)', background: 'var(--bg-card)', borderRadius: 'var(--radius-card)', padding: '14px 16px', marginBottom: '20px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-urgent)', fontWeight: 700, fontSize: '0.9rem', marginBottom: '6px' }}>
         <LuTriangleAlert style={{ flexShrink: 0 }} />
         {alerts.length === 1 ? 'An approved account has no member profile' : `${alerts.length} approved accounts have no member profile`}
@@ -74,7 +74,7 @@ export default function OrphanAlert() {
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
         {alerts.map((a) => (
-          <div key={a.uid} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', padding: '8px 10px', background: 'var(--bg-secondary)', borderRadius: '8px' }}>
+          <div key={a.uid} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', padding: '8px 10px', background: 'var(--bg-secondary)', borderRadius: 'var(--radius-md)' }}>
             <div style={{ minWidth: 0 }}>
               <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{a.name || 'Unknown name'}</span>
               {a.details?.includes('(ADMIN)') && (
@@ -87,7 +87,7 @@ export default function OrphanAlert() {
               onClick={() => revoke(a)}
               disabled={busyUid === a.uid || a.uid === currentUser?.id}
               title={a.uid === currentUser?.id ? 'You cannot revoke your own account' : 'Revoke access and delete the account'}
-              style={{ background: 'var(--danger-solid)', color: '#fff', border: 'none', borderRadius: '6px', padding: '6px 12px', fontWeight: 600, fontSize: '0.78rem', cursor: busyUid === a.uid ? 'not-allowed' : 'pointer', opacity: busyUid === a.uid ? 0.6 : 1 }}
+              style={{ background: 'var(--danger-solid)', color: '#fff', border: 'none', borderRadius: 'var(--radius-sm)', padding: '6px 12px', fontWeight: 600, fontSize: '0.78rem', cursor: busyUid === a.uid ? 'not-allowed' : 'pointer', opacity: busyUid === a.uid ? 0.6 : 1 }}
             >
               {busyUid === a.uid ? 'Revoking…' : 'Revoke access'}
             </button>

@@ -171,7 +171,7 @@ export default function Settings() {
       />
 
       {!isCloudConnected && (
-        <div style={{ background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', color: 'var(--warning)', padding: '14px 18px', borderRadius: '12px', fontSize: '0.9rem', fontWeight: 600, marginBottom: '24px' }}>
+        <div style={{ background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', color: 'var(--warning)', padding: '14px 18px', borderRadius: 'var(--radius-card)', fontSize: '0.9rem', fontWeight: 600, marginBottom: '24px' }}>
           Cloud Database not connected. Changes will be saved to browser storage until Firebase keys are configured.
         </div>
       )}
@@ -324,7 +324,7 @@ export default function Settings() {
             {APPROVAL_TYPES.map((t) => {
               const required = needsApproval(settings, t.key);
               return (
-                <label key={t.key} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)', cursor: 'pointer' }}>
+                <label key={t.key} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', cursor: 'pointer' }}>
                   <input type="checkbox" checked={required} disabled={approvalBusy === t.key} onChange={(e) => setApproval(t, e.target.checked)}
                     aria-label={`${t.label} need approval`} style={{ width: '18px', height: '18px', accentColor: 'var(--accent-start)' }} />
                   <span style={{ minWidth: 0 }}>
@@ -351,7 +351,7 @@ export default function Settings() {
           <CardHeader icon={LuLayoutTemplate} subtitle={<>To add one: open a project → “Save as template”</>}>Project templates</CardHeader>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
             {templates.map((t) => (
-              <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+              <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>{t.name}</div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{templateSummary(t)}</div>

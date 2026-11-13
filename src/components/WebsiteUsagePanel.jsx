@@ -18,7 +18,7 @@ const shortDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-G
 
 function Section({ title, sub, children }) {
   return (
-    <div style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '16px' }}>
+    <div style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-card)', padding: '16px' }}>
       <div style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>{title}</div>
       {sub && <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '2px' }}>{sub}</div>}
       <div style={{ marginTop: '12px' }}>{children}</div>
@@ -47,15 +47,15 @@ function Columns({ items, height = 140, ariaLabel, every = 1 }) {
             <div key={it.key}
               onMouseEnter={() => setHover(i)} onClick={() => setHover(i)}
               style={{ position: 'absolute', left: `${i * W}%`, width: `${W}%`, top: 0, bottom: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', cursor: 'default',
-                background: hover === i ? 'var(--bg-tertiary)' : 'transparent', borderRadius: '4px 4px 0 0' }}>
+                background: hover === i ? 'var(--bg-tertiary)' : 'transparent', borderRadius: 'var(--radius-xs) var(--radius-xs) 0 0' }}>
               {it.value > 0 && (
-                <div style={{ width: barW, maxWidth: 'calc(100% - 2px)', height: `${Math.max(2, pct)}%`, background: ACCENT, borderRadius: '4px 4px 0 0' }} />
+                <div style={{ width: barW, maxWidth: 'calc(100% - 2px)', height: `${Math.max(2, pct)}%`, background: ACCENT, borderRadius: 'var(--radius-xs) var(--radius-xs) 0 0' }} />
               )}
             </div>
           );
         })}
         {h && (
-          <div style={{ position: 'absolute', bottom: 'calc(100% + 6px)', left: `${Math.min(80, Math.max(0, hover * W - 10))}%`, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '6px 10px', fontSize: '0.76rem', color: 'var(--text-primary)', boxShadow: 'var(--shadow-sm)', whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 2 }}>
+          <div style={{ position: 'absolute', bottom: 'calc(100% + 6px)', left: `${Math.min(80, Math.max(0, hover * W - 10))}%`, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '6px 10px', fontSize: '0.76rem', color: 'var(--text-primary)', boxShadow: 'var(--shadow-sm)', whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 2 }}>
             <div style={{ fontWeight: 700 }}>{h.label}</div>
             <div style={{ color: 'var(--text-secondary)' }}>{h.tip}</div>
           </div>
@@ -80,7 +80,7 @@ function Bar({ label, value, max, right, color = ACCENT, to }) {
         {to ? <Link to={to} style={{ color: 'var(--text-primary)', fontWeight: 600, textDecoration: 'none' }}>{label}</Link> : label}
       </span>
       <div style={{ flex: 1, height: '10px', display: 'flex', alignItems: 'center' }}>
-        <div style={{ width: `${max > 0 ? Math.max(value > 0 ? 1.5 : 0, (value / max) * 100) : 0}%`, height: '10px', background: color, borderRadius: '0 4px 4px 0' }} />
+        <div style={{ width: `${max > 0 ? Math.max(value > 0 ? 1.5 : 0, (value / max) * 100) : 0}%`, height: '10px', background: color, borderRadius: '0 var(--radius-xs) var(--radius-xs) 0' }} />
       </div>
       <span style={{ minWidth: '92px', textAlign: 'right', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', flexShrink: 0 }}>{right}</span>
     </div>
@@ -210,8 +210,8 @@ export default function WebsiteUsagePanel() {
                       {mobilePct < 100 && <div style={{ width: `${100 - mobilePct}%`, background: SECOND, borderRadius: mobilePct === 0 ? '4px' : '0 4px 4px 0' }} />}
                     </div>
                     <div style={{ display: 'flex', gap: '18px', marginTop: '10px', fontSize: '0.8rem', color: 'var(--text-primary)', flexWrap: 'wrap' }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><span style={{ width: '10px', height: '10px', borderRadius: '3px', background: ACCENT }} /> Phone <strong>{mobilePct}%</strong> <span style={{ color: 'var(--text-muted)' }}>({formatDuration(s.devices.mobile)})</span></span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><span style={{ width: '10px', height: '10px', borderRadius: '3px', background: SECOND }} /> Computer <strong>{100 - mobilePct}%</strong> <span style={{ color: 'var(--text-muted)' }}>({formatDuration(s.devices.desktop)})</span></span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><span style={{ width: '10px', height: '10px', borderRadius: 'var(--radius-xs)', background: ACCENT }} /> Phone <strong>{mobilePct}%</strong> <span style={{ color: 'var(--text-muted)' }}>({formatDuration(s.devices.mobile)})</span></span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><span style={{ width: '10px', height: '10px', borderRadius: 'var(--radius-xs)', background: SECOND }} /> Computer <strong>{100 - mobilePct}%</strong> <span style={{ color: 'var(--text-muted)' }}>({formatDuration(s.devices.desktop)})</span></span>
                     </div>
                   </>
                 )}

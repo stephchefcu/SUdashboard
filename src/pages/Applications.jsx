@@ -31,7 +31,7 @@ function DuplicateWarning({ dupes }) {
   const soft = isNameOnly(dupes);
   const tone = soft ? 'var(--color-medium)' : 'var(--color-urgent)';
   return (
-    <div role="alert" style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '8px', border: '1px solid var(--border-subtle)', borderLeft: `3px solid ${tone}`, background: 'var(--bg-secondary)' }}>
+    <div role="alert" style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', borderLeft: `3px solid ${tone}`, background: 'var(--bg-secondary)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', fontWeight: 700, color: tone, marginBottom: '6px' }}>
         <LuTriangleAlert style={{ flexShrink: 0 }} />
         {soft ? 'Same name as someone already on record' : 'This may be someone already on record'}
@@ -324,16 +324,11 @@ export default function Applications() {
       </Toolbar>
 
       {activeTab === 'pending' && checkedCount > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: 'var(--space-md)', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: 'var(--space-md)', padding: '10px 14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)' }}>
           <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{checkedCount} selected</span>
           <div style={{ display: 'flex', gap: '8px' }}>
             <button type="button" className="btn-secondary" onClick={() => setCheckedIds(new Set())} disabled={bulkRejecting}>Clear</button>
-            <button
-              type="button"
-              onClick={handleBulkReject}
-              disabled={bulkRejecting}
-              style={{ background: 'var(--danger-solid)', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 14px', fontWeight: 600, fontSize: '0.82rem', cursor: bulkRejecting ? 'not-allowed' : 'pointer', opacity: bulkRejecting ? 0.6 : 1, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            >
+            <button type="button" className="btn-danger" onClick={handleBulkReject} disabled={bulkRejecting}>
               <LuX size={14} /> {bulkRejecting ? 'Rejecting…' : `Reject ${checkedCount}`}
             </button>
           </div>
@@ -422,7 +417,7 @@ export default function Applications() {
                     fontSize: '0.72rem',
                     background: 'var(--bg-tertiary)',
                     padding: '2px 8px',
-                    borderRadius: '4px',
+                    borderRadius: 'var(--radius-xs)',
                     fontWeight: 500
                   }}>
                     {app.department || '—'}
@@ -446,7 +441,7 @@ export default function Applications() {
                             color: '#ffffff',
                             border: 'none',
                             padding: '6px 12px',
-                            borderRadius: '6px',
+                            borderRadius: 'var(--radius-sm)',
                             fontWeight: 600,
                             fontSize: '0.78rem',
                             cursor: 'pointer',
@@ -467,7 +462,7 @@ export default function Applications() {
                             color: 'var(--text-secondary)',
                             border: '1px solid var(--border-subtle)',
                             padding: '6px 12px',
-                            borderRadius: '6px',
+                            borderRadius: 'var(--radius-sm)',
                             fontWeight: 600,
                             fontSize: '0.78rem',
                             cursor: rejectingId === app.id ? 'not-allowed' : 'pointer',
@@ -521,7 +516,7 @@ export default function Applications() {
             </div>
 
             {/* Everything the applicant filled in */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
               <Detail label="Email" value={selectedApp.email} />
               <Detail label="Username" value={selectedApp.username ? `@${String(selectedApp.username).replace(/^@/, '')}` : ''} />
               <Detail label="Telegram" value={selectedApp.telegram ? `@${String(selectedApp.telegram).replace(/^@/, '')}` : ''} />
@@ -549,7 +544,7 @@ export default function Applications() {
             )}
 
             {selectedApp.status === 'rejected' && (
-              <div style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '8px', border: '1px solid var(--border-subtle)', borderLeft: '3px solid var(--color-urgent)', background: 'var(--bg-secondary)' }}>
+              <div style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', borderLeft: '3px solid var(--color-urgent)', background: 'var(--bg-secondary)' }}>
                 <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '4px' }}>Rejection reason</div>
                 <div style={{ fontSize: '0.85rem', color: selectedApp.rejectionReason ? 'var(--text-primary)' : 'var(--text-muted)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                   {selectedApp.rejectionReason || 'No reason recorded.'}
@@ -567,7 +562,7 @@ export default function Applications() {
                       <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>{label}</div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         {items.map((it, i) => (
-                          <span key={i} style={{ fontSize: '0.75rem', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', padding: '3px 10px', borderRadius: '999px', fontWeight: 500 }}>{it}</span>
+                          <span key={i} style={{ fontSize: '0.75rem', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', padding: '3px 10px', borderRadius: 'var(--radius-full)', fontWeight: 500 }}>{it}</span>
                         ))}
                       </div>
                     </div>
@@ -599,7 +594,7 @@ export default function Applications() {
                       color: 'var(--color-urgent)',
                       border: '1px solid var(--border-subtle)',
                       padding: '8px 16px',
-                      borderRadius: '6px',
+                      borderRadius: 'var(--radius-sm)',
                       fontWeight: 600,
                       fontSize: '0.85rem',
                       cursor: rejectingId === selectedApp.id ? 'not-allowed' : 'pointer',
@@ -615,7 +610,7 @@ export default function Applications() {
                       color: 'white',
                       border: 'none',
                       padding: '8px 16px',
-                      borderRadius: '6px',
+                      borderRadius: 'var(--radius-sm)',
                       fontWeight: 600,
                       fontSize: '0.85rem',
                       cursor: 'pointer'

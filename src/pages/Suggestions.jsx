@@ -116,7 +116,7 @@ export default function Suggestions() {
                 <div style={{
                   width: '32px',
                   height: '32px',
-                  borderRadius: '8px',
+                  borderRadius: 'var(--radius-md)',
                   background: 'var(--accent-soft)',
                   color: 'var(--accent-start)',
                   display: 'flex',
@@ -159,7 +159,7 @@ export default function Suggestions() {
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               {sug.photo && (
-                <img src={sug.photo} alt="" style={{ width: '44px', height: '44px', borderRadius: '8px', objectFit: 'cover', border: '1px solid var(--border-subtle)', flexShrink: 0 }} />
+                <img src={sug.photo} alt="" style={{ width: '44px', height: '44px', borderRadius: 'var(--radius-md)', objectFit: 'cover', border: '1px solid var(--border-subtle)', flexShrink: 0 }} />
               )}
               <div style={{ minWidth: 0, flex: 1 }}>
                 {sug.title && (
@@ -176,7 +176,7 @@ export default function Suggestions() {
         ))}
 
         {filtered.length === 0 && (
-          <div style={{ padding: '48px', textAlign: 'center', background: 'var(--bg-card)', border: '1px dashed var(--border-subtle)', borderRadius: '12px' }}>
+          <div style={{ padding: '48px', textAlign: 'center', background: 'var(--bg-card)', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--radius-card)' }}>
             <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '0.88rem' }}>No suggestions found in this queue.</p>
           </div>
         )}
@@ -194,7 +194,7 @@ export default function Suggestions() {
               <div style={{
                 width: '40px',
                 height: '40px',
-                borderRadius: '10px',
+                borderRadius: 'var(--radius-md)',
                 background: 'var(--accent-soft)',
                 color: 'var(--accent-start)',
                 display: 'flex',
@@ -213,7 +213,7 @@ export default function Suggestions() {
               <h2 className="ui-detail-title" style={{ marginBottom: '14px' }}>{selectedSuggestion.title}</h2>
             )}
 
-            <div style={{ display: 'flex', gap: '16px', background: 'var(--bg-secondary)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '18px', fontSize: '0.8rem', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '16px', background: 'var(--bg-secondary)', padding: '12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', marginBottom: '18px', fontSize: '0.8rem', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
               <div><strong>Submitted:</strong> {formatDateTime(selectedSuggestion.date)}</div>
               {selectedSuggestion.ip && (
                 <div><strong>IP:</strong> <span style={{ fontFamily: 'monospace' }}>{selectedSuggestion.ip}</span></div>
@@ -229,7 +229,7 @@ export default function Suggestions() {
                 color: 'var(--text-secondary)',
                 background: 'var(--bg-primary)',
                 border: '1px solid var(--border-subtle)',
-                borderRadius: '6px',
+                borderRadius: 'var(--radius-sm)',
                 padding: '16px',
                 lineHeight: '1.6',
                 minHeight: '120px',
@@ -244,7 +244,7 @@ export default function Suggestions() {
                 <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px', letterSpacing: '0.5px' }}>
                   Attached Photo
                 </label>
-                <img src={selectedSuggestion.photo} alt="Suggestion attachment" style={{ width: '100%', borderRadius: '10px', border: '1px solid var(--border-subtle)', display: 'block' }} />
+                <img src={selectedSuggestion.photo} alt="Suggestion attachment" style={{ width: '100%', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', display: 'block' }} />
               </div>
             )}
 
@@ -312,7 +312,7 @@ export default function Suggestions() {
               </label>
               {sugForm.photo && (
                 <>
-                  <img src={sugForm.photo} alt="Preview" style={{ width: '52px', height: '52px', borderRadius: '8px', objectFit: 'cover', border: '1px solid var(--border-subtle)' }} />
+                  <img src={sugForm.photo} alt="Preview" style={{ width: '52px', height: '52px', borderRadius: 'var(--radius-md)', objectFit: 'cover', border: '1px solid var(--border-subtle)' }} />
                   <button type="button" className="ui-link" style={{ color: 'var(--danger)' }} onClick={() => setSugForm((prev) => ({ ...prev, photo: '' }))}>Remove</button>
                 </>
               )}

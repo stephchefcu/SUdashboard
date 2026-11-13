@@ -104,7 +104,7 @@ export default function ProjectDetail() {
   if (!project) {
     return (
       <div className="admin-page animate-fade-in" style={{ padding: '48px', textAlign: 'center', maxWidth: '800px', margin: '0 auto' }}>
-        <div className="glass-panel" style={{ padding: '48px', borderRadius: '16px' }}>
+        <div className="glass-panel" style={{ padding: '48px', borderRadius: 'var(--radius-lg)' }}>
           <LuCircleAlert style={{ fontSize: '3rem', color: 'var(--color-urgent)', marginBottom: '16px' }} />
           <h2 style={{ margin: '0 0 12px', color: 'var(--text-primary)' }}>Project Not Found</h2>
           <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>
@@ -113,7 +113,7 @@ export default function ProjectDetail() {
           <button
             onClick={() => navigate('/app/projects')}
             className="btn-primary"
-            style={{ padding: '10px 20px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+            style={{ padding: '10px 20px', borderRadius: 'var(--radius-md)', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
           >
             <LuArrowLeft /> Back to Projects
           </button>
@@ -128,7 +128,7 @@ export default function ProjectDetail() {
   if (!isAssignedToUser) {
     return (
       <div style={{ padding: '48px 24px', textAlign: 'center', minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ background: 'var(--bg-card)', padding: '40px', borderRadius: '16px', boxShadow: 'var(--shadow-md)', maxWidth: '440px', border: '1px solid var(--border-subtle)' }}>
+        <div style={{ background: 'var(--bg-card)', padding: '40px', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-md)', maxWidth: '440px', border: '1px solid var(--border-subtle)' }}>
           <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'var(--danger-bg)', color: 'var(--danger)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: '28px' }}>
             <LuLock aria-hidden="true" />
           </div>
@@ -139,7 +139,7 @@ export default function ProjectDetail() {
           <button
             onClick={() => navigate('/app/projects')}
             className="btn-primary"
-            style={{ padding: '10px 20px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+            style={{ padding: '10px 20px', borderRadius: 'var(--radius-md)', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
           >
             <LuArrowLeft /> Back to Projects
           </button>
@@ -262,7 +262,7 @@ export default function ProjectDetail() {
       <Breadcrumb items={[{ label: 'Projects & Events', to: '/app/projects' }]} current={project.title || 'Project'} />
 
       {/* Project Banner Card */}
-      <div className="glass-panel" style={{ padding: '28px', borderRadius: '16px', marginBottom: '28px', position: 'relative', overflow: 'hidden' }}>
+      <div className="glass-panel" style={{ padding: '28px', borderRadius: 'var(--radius-lg)', marginBottom: '28px', position: 'relative', overflow: 'hidden' }}>
         {/* Gradient accent strip */}
         <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '5px', background: 'var(--accent-start)' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '16px', marginTop: '6px' }}>
@@ -310,7 +310,7 @@ export default function ProjectDetail() {
           </div>
 
           {/* Progress Section */}
-          <div style={{ minWidth: '240px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+          <div style={{ minWidth: '240px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: 'var(--radius-card)', border: '1px solid var(--border-subtle)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Overall Progress</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -335,32 +335,25 @@ export default function ProjectDetail() {
                   max="100"
                   value={manualProgress}
                   onChange={(e) => setManualProgress(e.target.value)}
-                  style={{ width: '70px', padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+                  style={{ width: '70px', padding: '4px 8px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
                 />
-                <button
-                  onClick={handleSaveManualProgress}
-                  style={{ padding: '4px 10px', borderRadius: '6px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
-                >
+                <button type="button" className="ui-pill-btn is-primary" onClick={handleSaveManualProgress}>
                   Save
                 </button>
                 {project.progressManual && (
-                  <button
-                    onClick={handleUseAutoProgress}
-                    title="Resume task-based auto progress"
-                    style={{ padding: '4px 8px', borderRadius: '6px', background: 'var(--bg-primary)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)', fontSize: '0.75rem', cursor: 'pointer' }}
-                  >
+                  <button type="button" className="ui-pill-btn" onClick={handleUseAutoProgress} title="Resume task-based auto progress">
                     Auto
                   </button>
                 )}
                 <button
                   onClick={() => setEditingProgress(false)}
-                  style={{ padding: '4px 8px', borderRadius: '6px', background: 'var(--bg-primary)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)', fontSize: '0.75rem', cursor: 'pointer' }}
+                  style={{ padding: '4px 8px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-primary)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)', fontSize: '0.75rem', cursor: 'pointer' }}
                 >
                   X
                 </button>
               </div>
             ) : (
-              <div style={{ width: '100%', height: '8px', background: 'rgba(0,0,0,0.1)', borderRadius: '4px', overflow: 'hidden' }}>
+              <div style={{ width: '100%', height: '8px', background: 'rgba(0,0,0,0.1)', borderRadius: 'var(--radius-xs)', overflow: 'hidden' }}>
                 <div style={{ width: `${project.progress || 0}%`, height: '100%', background: 'var(--accent-start)', transition: 'width 0.3s ease' }} />
               </div>
             )}
@@ -436,7 +429,7 @@ export default function ProjectDetail() {
           <button
             onClick={() => handleOpenNewTask('todo')}
             className="btn-primary"
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '8px', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)' }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: 'var(--radius-md)', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)' }}
           >
             <LuPlus /> Add Task
           </button>
@@ -459,7 +452,7 @@ export default function ProjectDetail() {
               className="glass-panel"
               style={{
                 padding: '16px',
-                borderRadius: '16px',
+                borderRadius: 'var(--radius-lg)',
                 minHeight: '480px',
                 background: isOver ? 'var(--accent-soft)' : 'var(--bg-secondary)',
                 border: isOver ? '2px dashed var(--accent-start)' : '1px solid var(--border-subtle)',
@@ -490,7 +483,7 @@ export default function ProjectDetail() {
                       className="glass-panel"
                       style={{
                         padding: '16px',
-                        borderRadius: '12px',
+                        borderRadius: 'var(--radius-card)',
                         background: 'var(--bg-primary)',
                         cursor: 'grab',
                         borderLeft: `4px solid ${col.color}`,
@@ -546,7 +539,7 @@ export default function ProjectDetail() {
                 })}
 
                 {colTasks.length === 0 && (
-                  <div style={{ padding: '32px 16px', textAlign: 'center', border: '1px dashed var(--border-subtle)', borderRadius: '12px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                  <div style={{ padding: '32px 16px', textAlign: 'center', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--radius-card)', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
                     Drop tasks here
                   </div>
                 )}

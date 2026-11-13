@@ -90,8 +90,8 @@ export default function Analytics() {
                     <span>{d.name}</span>
                     <span style={{ fontWeight: 650, color: 'var(--text-primary)' }}>{d.count}</span>
                   </div>
-                  <div style={{ height: '6px', background: 'var(--bg-tertiary)', borderRadius: '3px', overflow: 'hidden' }}>
-                    <div style={{ height: '100%', width: `${(d.count / maxStaff) * 100}%`, background: 'var(--gradient-primary)', borderRadius: '3px' }} />
+                  <div style={{ height: '6px', background: 'var(--bg-tertiary)', borderRadius: 'var(--radius-xs)', overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${(d.count / maxStaff) * 100}%`, background: 'var(--gradient-primary)', borderRadius: 'var(--radius-xs)' }} />
                   </div>
                 </div>
               ))}

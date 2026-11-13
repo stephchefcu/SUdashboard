@@ -83,7 +83,7 @@ export default function Department() {
               <div key={p.id} className="ui-row">
                 <button type="button" className="ui-row-main" onClick={() => navigate(`/app/projects/${p.id}`)}>
                   <span className="ui-row-title">{p.title}</span>
-                  <span style={{ display: 'block', height: '6px', background: 'var(--bg-tertiary)', borderRadius: '999px', margin: '6px 0 4px', overflow: 'hidden' }}>
+                  <span style={{ display: 'block', height: '6px', background: 'var(--bg-tertiary)', borderRadius: 'var(--radius-full)', margin: '6px 0 4px', overflow: 'hidden' }}>
                     <span style={{ display: 'block', width: `${Math.min(100, p.progress || 0)}%`, height: '100%', background: 'var(--accent-start)' }} />
                   </span>
                   <span className="ui-row-sub">{p.progress || 0}% done{p.dueDate ? ` · due ${formatDate(p.dueDate)}` : ''}</span>

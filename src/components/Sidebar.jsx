@@ -140,7 +140,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
           onClick={collapsed ? onToggle : () => go('/app')}
           title={collapsed ? 'Click logo to expand sidebar' : undefined}
         >
-          <img src="/logo.png" alt="Logo" style={{ width: '32px', height: '32px', minWidth: '32px', borderRadius: '6px', flexShrink: 0 }} />
+          <img src="/logo.png" alt="Logo" style={{ width: '32px', height: '32px', minWidth: '32px', borderRadius: 'var(--radius-sm)', flexShrink: 0 }} />
           <span className="sidebar-brand-text" style={{
             fontSize: '1.05rem',
             fontWeight: 600,
@@ -174,7 +174,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
               color: 'var(--text-secondary)',
               fontSize: '1.25rem',
               padding: '6px',
-              borderRadius: '6px',
+              borderRadius: 'var(--radius-sm)',
               transition: 'all 0.25s ease',
               margin: 0,
               flexShrink: 0
@@ -220,7 +220,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
               <span className="sidebar-badge" style={{
                 background: 'var(--accent-start)',
                 color: 'white',
-                borderRadius: '12px',
+                borderRadius: 'var(--radius-card)',
                 padding: '2px 8px',
                 fontSize: '0.72rem',
                 fontWeight: 700,
@@ -242,85 +242,26 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
       <div style={{ marginTop: 'auto', padding: collapsed ? '0 8px' : '0 16px' }}>
         <div style={{ height: '1px', background: 'var(--border-subtle)', marginBottom: '16px' }} />
 
-        {/* Theme Toggle */}
+        {/* Theme toggle and sign out: same footer button (.sidebar-foot-btn). */}
         <button
+          type="button"
           onClick={toggleTheme}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            gap: collapsed ? '0px' : '8px',
-            width: '100%',
-            padding: collapsed ? '8px 0' : '6px 12px',
-            borderRadius: '8px',
-            border: '1px solid var(--border-subtle)',
-            background: 'var(--bg-primary)',
-            color: 'var(--text-secondary)',
-            fontSize: '0.78rem',
-            fontWeight: 500,
-            cursor: 'pointer',
-            transition: 'all 0.25s ease',
-            marginBottom: '10px',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-          }}
-          onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--border-hover)'; e.currentTarget.style.color = 'var(--text-primary)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border-subtle)'; e.currentTarget.style.color = 'var(--text-secondary)'; }}
+          className={`sidebar-foot-btn${collapsed ? ' is-collapsed' : ''}`}
           title={collapsed ? (isDark ? 'Switch to light mode' : 'Switch to dark mode') : undefined}
           aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
         >
-          <span style={{ minWidth: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.05rem' }}>
-            {isDark ? <LuSun /> : <LuMoon />}
-          </span>
-          <span style={{
-            opacity: collapsed ? 0 : 1,
-            width: collapsed ? 0 : 'auto',
-            overflow: 'hidden',
-            transition: 'opacity 0.2s ease',
-          }}>{isDark ? 'Light mode' : 'Dark mode'}</span>
+          <span className="sidebar-foot-icon">{isDark ? <LuSun /> : <LuMoon />}</span>
+          <span className="sidebar-foot-label">{isDark ? 'Light mode' : 'Dark mode'}</span>
         </button>
 
-        {/* Sign Out Button */}
         <button
+          type="button"
           onClick={onSignOut}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            gap: collapsed ? '0px' : '8px',
-            width: '100%',
-            padding: collapsed ? '8px 0' : '6px 12px',
-            borderRadius: '8px',
-            border: '1px solid var(--border-subtle)',
-            background: 'var(--bg-primary)',
-            color: 'var(--text-secondary)',
-            fontSize: '0.78rem',
-            fontWeight: 500,
-            cursor: 'pointer',
-            transition: 'all 0.25s ease',
-            marginBottom: '10px',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = '#f87171';
-            e.currentTarget.style.color = '#ffffff';
-            e.currentTarget.style.borderColor = 'var(--danger)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'var(--bg-primary)';
-            e.currentTarget.style.color = 'var(--text-secondary)';
-            e.currentTarget.style.borderColor = 'var(--border-subtle)';
-          }}
-          title={collapsed ? 'Sign Out' : undefined}
+          className={`sidebar-foot-btn is-danger${collapsed ? ' is-collapsed' : ''}`}
+          title={collapsed ? 'Sign out' : undefined}
         >
-          <span style={{ minWidth: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.05rem' }}><LuLogOut /></span>
-          <span style={{ 
-            opacity: collapsed ? 0 : 1,
-            width: collapsed ? 0 : 'auto',
-            overflow: 'hidden',
-            transition: 'opacity 0.2s ease'
-          }}>Sign Out</span>
+          <span className="sidebar-foot-icon"><LuLogOut /></span>
+          <span className="sidebar-foot-label">Sign out</span>
         </button>
       </div>
 

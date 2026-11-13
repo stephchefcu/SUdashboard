@@ -34,7 +34,7 @@ export default function EventTypesSettings() {
     if (editing?.id === et.id) reset();
   };
 
-  const iconBtn = { background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '6px', padding: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' };
+  const iconBtn = { background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' };
 
   return (
     <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>

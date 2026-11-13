@@ -175,7 +175,7 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
 
   if (!canChat) {
     return (
-      <div style={{ border: '1px dashed var(--border-subtle)', borderRadius: '12px', padding: '22px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+      <div style={{ border: '1px dashed var(--border-subtle)', borderRadius: 'var(--radius-card)', padding: '22px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
         <LuMessageCircle size={22} style={{ color: 'var(--text-muted)', marginBottom: '6px' }} />
         <div>{notMemberHint || 'Only the people in this can see its chat.'}</div>
         {notMemberAction && (
@@ -191,7 +191,7 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
     .map((uid) => members.find((x) => x.id === uid)?.name).filter(Boolean);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', border: '1px solid var(--border-subtle)', borderRadius: '12px', background: 'var(--bg-card)', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-card)', background: 'var(--bg-card)', overflow: 'hidden' }}>
       <div ref={listRef} onScroll={onScroll} aria-live="polite"
         style={{ height, overflowY: 'auto', padding: '14px', display: 'flex', flexDirection: 'column', gap: '2px', background: 'var(--bg-secondary)' }}>
         {messages == null ? (
@@ -225,10 +225,10 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
                     {m.via === 'telegram' && <span title="Sent as a reply from Telegram"> · via Telegram</span>}
                   </div>
                 )}
-                <div style={{ position: 'relative', background: mine ? 'var(--accent-start)' : 'var(--bg-card)', color: mine ? '#fff' : 'var(--text-primary)', border: mine ? 'none' : '1px solid var(--border-subtle)', borderRadius: '14px', padding: (m.text || m.poll) ? '8px 12px' : '4px', fontSize: '0.88rem', lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', opacity: m.pending ? 0.7 : 1 }}>
+                <div style={{ position: 'relative', background: mine ? 'var(--accent-start)' : 'var(--bg-card)', color: mine ? '#fff' : 'var(--text-primary)', border: mine ? 'none' : '1px solid var(--border-subtle)', borderRadius: 'var(--radius-card)', padding: (m.text || m.poll) ? '8px 12px' : '4px', fontSize: '0.88rem', lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', opacity: m.pending ? 0.7 : 1 }}>
                   {m.photo && (
                     <button type="button" onClick={() => setLightbox(m.photo)} style={{ display: 'block', padding: 0, border: 'none', background: 'none', cursor: 'zoom-in', marginBottom: m.text ? '6px' : 0 }}>
-                      <img src={m.photo} alt="Shared photo" style={{ display: 'block', maxWidth: '240px', maxHeight: '240px', borderRadius: '10px', objectFit: 'cover' }} />
+                      <img src={m.photo} alt="Shared photo" style={{ display: 'block', maxWidth: '240px', maxHeight: '240px', borderRadius: 'var(--radius-md)', objectFit: 'cover' }} />
                     </button>
                   )}
                   {m.poll && <PollCard kind={kind} chatId={id} message={m} mine={mine} />}
@@ -248,7 +248,7 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
 
       <div style={{ borderTop: '1px solid var(--border-subtle)', padding: '10px', position: 'relative' }}>
         {mentionOptions.length > 0 && (
-          <div role="listbox" style={{ position: 'absolute', bottom: '100%', left: '10px', right: '10px', marginBottom: '4px', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '10px', boxShadow: 'var(--shadow-md)', overflow: 'hidden', zIndex: 5 }}>
+          <div role="listbox" style={{ position: 'absolute', bottom: '100%', left: '10px', right: '10px', marginBottom: '4px', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-md)', overflow: 'hidden', zIndex: 5 }}>
             {mentionOptions.map((p) => (
               <button key={p.id} type="button" role="option" onMouseDown={(e) => { e.preventDefault(); insertMention(p); }}
                 style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', background: 'none', border: 'none', color: 'var(--text-primary)', fontSize: '0.85rem', cursor: 'pointer' }}>
@@ -258,7 +258,7 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
           </div>
         )}
         {pollDraft && (
-          <div style={{ border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '10px', marginBottom: '8px', background: 'var(--bg-secondary)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div style={{ border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '10px', marginBottom: '8px', background: 'var(--bg-secondary)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <input className="form-input" autoFocus maxLength={200} placeholder="Ask a question — e.g. Which day works for the meeting?"
               value={pollDraft.question} onChange={(e) => setPollDraft((d) => ({ ...d, question: e.target.value }))} style={{ margin: 0 }} />
             {pollDraft.options.map((o, i) => (
@@ -286,7 +286,7 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
         )}
         {photo && (
           <div style={{ display: 'inline-flex', position: 'relative', marginBottom: '8px' }}>
-            <img src={photo} alt="Photo to send" style={{ height: '64px', borderRadius: '8px' }} />
+            <img src={photo} alt="Photo to send" style={{ height: '64px', borderRadius: 'var(--radius-md)' }} />
             <button type="button" onClick={() => setPhoto('')} aria-label="Remove photo"
               style={{ position: 'absolute', top: '-6px', right: '-6px', width: '20px', height: '20px', borderRadius: '50%', border: 'none', background: 'var(--text-primary)', color: 'var(--bg-card)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>
               <LuX size={12} />
@@ -295,10 +295,10 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
         )}
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
           <button type="button" title="Create a poll" aria-label="Create a poll" onClick={() => setPollDraft((d) => (d ? null : { question: '', options: ['', ''] }))}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: pollDraft ? 'var(--accent-start)' : 'var(--text-secondary)', padding: '8px', display: 'flex', borderRadius: '8px' }}>
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: pollDraft ? 'var(--accent-start)' : 'var(--text-secondary)', padding: '8px', display: 'flex', borderRadius: 'var(--radius-md)' }}>
             <LuChartBar size={18} />
           </button>
-          <label title="Add a photo" style={{ cursor: 'pointer', color: 'var(--text-secondary)', padding: '8px', display: 'flex', borderRadius: '8px' }}>
+          <label title="Add a photo" style={{ cursor: 'pointer', color: 'var(--text-secondary)', padding: '8px', display: 'flex', borderRadius: 'var(--radius-md)' }}>
             <LuImage size={18} />
             <input type="file" accept="image/*" onChange={handlePhoto} style={{ display: 'none' }} />
           </label>
@@ -324,7 +324,7 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
       {lightbox && (
         <div role="dialog" aria-label="Photo" onClick={() => setLightbox('')}
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', cursor: 'zoom-out' }}>
-          <img src={lightbox} alt="Shared photo, full size" style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: '8px' }} />
+          <img src={lightbox} alt="Shared photo, full size" style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 'var(--radius-md)' }} />
         </div>
       )}
     </div>

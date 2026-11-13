@@ -438,7 +438,7 @@ export default function Meetings() {
               {detailMeeting.seriesId && <Badge tone="info"><LuRepeat aria-hidden="true" /> {REPEAT_LABEL[detailMeeting.repeat] || 'Repeats'}</Badge>}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', marginBottom: '16px' }}>
               <Detail label="Date" value={fmtMeetingDate(detailMeeting.date)} />
               <Detail label="Time" value={[detailMeeting.startTime, detailMeeting.endTime].filter(Boolean).join(' – ')} />
               <Detail label="City" value={detailMeeting.city} />

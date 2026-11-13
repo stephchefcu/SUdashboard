@@ -175,7 +175,7 @@ export default function TermHandover() {
           <input type="checkbox" checked={stepDown} onChange={(e) => setStepDown(e.target.checked)} /> Make the outgoing person a Member
         </label>
         {outgoing && incoming && (
-          <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '10px 12px', marginBottom: '12px' }}>
+          <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '10px 12px', marginBottom: '12px' }}>
             <div><strong>{incoming.name}</strong> → {outgoing.role || 'role'}</div>
             {movedReports.length > 0 && <div>{movedReports.map((m) => m.name).join(', ')} → report to {incoming.name}</div>}
             {stepDown && <div><strong>{outgoing.name}</strong> → Member</div>}

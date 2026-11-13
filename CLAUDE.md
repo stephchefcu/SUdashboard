@@ -472,6 +472,13 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   people as an avatar stack, and a footer with the main action (pill button) left and edit /
   delete icons right; Approve / Deny take the action's place on a proposal. Project cards
   put Join / Approve / Deny on the same footer. Both pages group by day (`groupMeetingsByDay`).
+- **Corners and buttons by token / class, not by hand:** inline `borderRadius` uses the
+  radius tokens (`--radius-xs` 4 · `-sm` 6 · `-md` 10 · `-card` 14 · `-lg` 16 · `-xl` 20 ·
+  `-full`; `npm run lint` fails on a raw `px` value). Buttons take a class: `btn-primary`,
+  `btn-secondary`, `btn-danger`, `ui-pill-btn` (+ `is-primary` / `is-success` / `is-danger`),
+  `card-action-btn`, `ui-link`, `modal-close`; on the profile banner `ui-hero-btn`
+  (`is-light`, `is-telegram`, `is-on`); the sidebar footer `sidebar-foot-btn`. Only the
+  sign-in page and the crash screen style their own.
 - **One "primary" card per page** (`<Card variant="primary">` — the dashboard's *Needs you*);
   supporting content is `variant="quiet"`, and background reading goes in a `Collapsible`
   (open/closed is remembered in `localStorage` — a UI preference, not PII).

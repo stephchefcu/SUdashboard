@@ -95,7 +95,7 @@ export default function GlobalSearch() {
       </div>
 
       {open && q.trim() && (
-        <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '12px', boxShadow: '0 10px 30px rgba(0,0,0,0.12)', zIndex: 1000, overflow: 'hidden', maxHeight: '340px', overflowY: 'auto' }}>
+        <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-card)', boxShadow: '0 10px 30px rgba(0,0,0,0.12)', zIndex: 1000, overflow: 'hidden', maxHeight: '340px', overflowY: 'auto' }}>
           {results.length === 0 ? (
             <div style={{ padding: '14px 16px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>No matches for “{q.trim()}”.</div>
           ) : (

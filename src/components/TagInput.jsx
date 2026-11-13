@@ -56,24 +56,7 @@ export default function TagInput({
           className={`${inputClassName} ${error ? 'input-error' : ''}`}
           style={{ margin: 0, flex: 1, minWidth: 0 }}
         />
-        <button
-          type="button"
-          onClick={addTag}
-          disabled={!draft.trim()}
-          style={{
-            flexShrink: 0,
-            padding: '0 16px',
-            borderRadius: '10px',
-            border: 'none',
-            background: draft.trim() ? 'var(--accent-start)' : 'var(--border-subtle)',
-            color: draft.trim() ? '#ffffff' : 'var(--text-muted)',
-            fontWeight: 700,
-            fontSize: '0.85rem',
-            cursor: draft.trim() ? 'pointer' : 'not-allowed',
-            transition: 'background 0.15s',
-            whiteSpace: 'nowrap',
-          }}
-        >
+        <button type="button" onClick={addTag} disabled={!draft.trim()} className="btn-primary" style={{ flexShrink: 0, padding: '0 16px', whiteSpace: 'nowrap' }}>
           + Add
         </button>
       </div>

@@ -484,32 +484,14 @@ export default function Team() {
               placeholder={editingDept ? "Update name" : "New department name"}
               style={{ margin: 0 }}
             />
-            <button
-              onClick={handleSaveDept}
-              style={{
-                background: 'var(--accent-start)',
-                color: '#ffffff',
-                padding: '0 16px',
-                borderRadius: '6px',
-                fontWeight: 500,
-                fontSize: '0.85rem',
-                border: 'none',
-                cursor: 'pointer'
-              }}
-            >
+            <button type="button" className="btn-primary" onClick={handleSaveDept} style={{ padding: '0 16px' }}>
               {editingDept ? 'Update' : 'Add'}
             </button>
             {editingDept && (
               <button
                 onClick={() => { setEditingDept(null); setDeptNameForm(''); }}
-                style={{
-                  background: 'var(--bg-tertiary)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--border-subtle)',
-                  padding: '0 12px',
-                  borderRadius: '6px',
-                  cursor: 'pointer'
-                }}
+                className="btn-secondary"
+                style={{ padding: '0 12px' }}
               >
                 Cancel
               </button>
@@ -518,19 +500,19 @@ export default function Team() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '250px', overflowY: 'auto', paddingRight: '4px' }}>
             {departments.map((d) => (
-              <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', border: '1px solid var(--border-subtle)', borderRadius: '6px', background: 'var(--bg-secondary)' }}>
+              <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', background: 'var(--bg-secondary)' }}>
                 <span style={{ fontSize: '0.9rem', fontWeight: 500, color: 'var(--text-primary)' }}>{d.name}</span>
                 <div style={{ display: 'flex', gap: '4px' }}>
                   <button
                     onClick={() => handleEditDept(d)}
-                    style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}
+                    style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-xs)', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}
                     title="Edit"
                   >
                     <LuPencil style={{ fontSize: '0.72rem' }} />
                   </button>
                   <button
                     onClick={() => handleDeleteDept(d.id)}
-                    style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '4px', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}
+                    style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-xs)', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}
                     title="Delete"
                   >
                     <LuTrash2 style={{ fontSize: '0.72rem' }} />

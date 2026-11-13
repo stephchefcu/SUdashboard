@@ -300,7 +300,7 @@ export default function AdminPortal() {
               className="mobile-only"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open navigation menu"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-primary)', padding: '4px', borderRadius: '8px', alignItems: 'center', justifyContent: 'center' }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-primary)', padding: '4px', borderRadius: 'var(--radius-md)', alignItems: 'center', justifyContent: 'center' }}
             >
               <LuMenu size={24} />
             </button>
@@ -369,7 +369,7 @@ export default function AdminPortal() {
                 width: '320px',
                 background: 'var(--bg-card)',
                 border: '1px solid var(--border-subtle)',
-                borderRadius: '12px',
+                borderRadius: 'var(--radius-card)',
                 boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
                 zIndex: 1000,
                 padding: '12px 0',
@@ -455,7 +455,7 @@ export default function AdminPortal() {
                 padding: '4px 12px 4px 4px',
                 background: 'var(--bg-secondary)',
                 border: '1px solid var(--border-subtle)',
-                borderRadius: '24px',
+                borderRadius: 'var(--radius-xl)',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
               }}
