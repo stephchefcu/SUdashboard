@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { LuSearch, LuPlus, LuTriangleAlert, LuArchive, LuRotateCcw } from 'react-icons/lu';
+import { LuPlus, LuTriangleAlert, LuRotateCcw } from 'react-icons/lu';
 import ProjectCard from '../components/ProjectCard';
 import { chatKey } from '../utils/chat';
 import { tasksFromTemplate, templateSummary } from '../utils/templates';
@@ -9,7 +9,7 @@ import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { canAccess, isMine as isPartyMine, canApproveProposal as canApproveProposalOf, needsApproval } from '../utils/permissions';
 import MoreDetails from '../components/MoreDetails';
-import { FormSection, Field, FieldRow, MemberPicker } from '../components/ui';
+import { FormSection, Field, FieldRow, MemberPicker, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import { useRememberedView } from '../hooks/useRememberedView';
 
@@ -24,10 +24,11 @@ export default function Projects() {
   const [filterStatus, setFilterStatus] = useRememberedView('projects:status', 'All');
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState('active');
-  // 'all' | 'mine' — default to the user's own projects; ?scope=all (used by
-  // Telegram links to open projects) starts on All Projects instead.
-  // The last choice is remembered (useRememberedView); the URL still wins.
-  const [scope, setScope] = useRememberedView('projects:scope', 'mine', ['mine', 'all'], searchParams.get('scope') === 'all' ? 'all' : undefined);
+  // 'all' | 'mine' — All first and by default, like every list page (Overview's
+  // "My work" already shows your own); ?scope=all (Telegram links, "Join a
+  // project") always opens on All. The last choice is remembered
+  // (useRememberedView); the URL still wins.
+  const [scope, setScope] = useRememberedView('projects:scope', 'all', ['all', 'mine'], searchParams.get('scope') === 'all' ? 'all' : undefined);
 
   // Modals & Form State
   const [modalOpen, setModalOpen] = useState(false);
@@ -188,82 +189,17 @@ export default function Projects() {
         )}
       />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
-          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
-            <div className="team-filters">
-              {priorities.map((p) => (
-                <button
-                  key={p}
-                  className={`filter-btn ${filterPriority === p ? 'active' : ''}`}
-                  onClick={() => setFilterPriority(p)}
-                >
-                  {p === 'All' ? 'All Priorities' : p.charAt(0).toUpperCase() + p.slice(1)}
-                </button>
-              ))}
-            </div>
-
-            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: '0.82rem', fontWeight: 600 }}
-              >
-                <option value="All">All Statuses</option>
-                <option value="todo">To Do</option>
-                <option value="in-progress">In Progress</option>
-                <option value="done">Done</option>
-              </select>
-            </div>
-          </div>
-
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-md)', flexWrap: 'wrap' }}>
-            {/* My / All Projects scope (personal view first) */}
-            <div className="view-toggle" style={{ margin: 0 }}>
-              <button className={`view-toggle-btn ${scope === 'mine' ? 'active' : ''}`} onClick={() => setScope('mine')}>My Projects</button>
-              <button className={`view-toggle-btn ${scope === 'all' ? 'active' : ''}`} onClick={() => setScope('all')}>All Projects</button>
-            </div>
-
-            <button
-              onClick={() => setViewMode(viewMode === 'active' ? 'archived' : 'active')}
-              className="btn-secondary"
-              style={{
-                padding: '8px 16px',
-                borderRadius: '6px',
-                fontWeight: 500,
-                fontSize: '0.85rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                cursor: 'pointer',
-                border: '1px solid var(--border-color)',
-                background: 'var(--bg-secondary)',
-                color: 'var(--text-primary)'
-              }}
-            >
-              {viewMode === 'active' ? (
-                <><LuArchive /> Archive ({archivedCount})</>
-              ) : (
-                <><LuRotateCcw /> Active Board</>
-              )}
-            </button>
-          </div>
-
-          <div className="search-input" style={{ flexGrow: 1, maxWidth: '400px' }}>
-            <LuSearch />
-            <input
-              type="text"
-              placeholder="Search projects..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ width: '100%' }}
-            />
-          </div>
-        </div>
-      </div>
+      <Toolbar search={<SearchBox value={search} onChange={setSearch} placeholder="Search projects…" />}>
+        {viewMode === 'archived'
+          ? <BackToList onClick={() => setViewMode('active')}>Back to projects</BackToList>
+          : <Segmented label="Which projects" value={scope} onChange={setScope} options={[{ value: 'all', label: 'All projects' }, { value: 'mine', label: 'My projects' }]} />}
+        <FilterSelect label="Priority" value={filterPriority} onChange={setFilterPriority} allLabel="All priorities"
+          options={priorities.filter((p) => p !== 'All').map((p) => ({ value: p, label: p.charAt(0).toUpperCase() + p.slice(1) }))} />
+        {viewMode !== 'archived' && (
+          <FilterSelect label="Status" value={filterStatus} onChange={setFilterStatus} allLabel="All statuses"
+            options={[{ value: 'todo', label: 'To do' }, { value: 'in-progress', label: 'In progress' }, { value: 'done', label: 'Done' }]} />
+        )}
+      </Toolbar>
 
       {viewMode === 'archived' ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: 'var(--space-md)' }}>
@@ -294,8 +230,9 @@ export default function Projects() {
             </div>
           ))}
           {filtered.length === 0 && (
-            <div className="empty-state" style={{ gridColumn: '1 / -1', padding: 'var(--space-xl) 0', textAlign: 'center' }}>
-              <p style={{ color: 'var(--text-secondary)' }}>No archived projects found.</p>
+            <div className="empty-state" style={{ gridColumn: '1 / -1' }}>
+              <h3>No archived projects</h3>
+              <p>Finished projects move here on their own.</p>
             </div>
           )}
         </div>
@@ -331,19 +268,20 @@ export default function Projects() {
             );
           })}
           {filtered.length === 0 && (
-            <div className="empty-state" style={{ gridColumn: '1 / -1', padding: '64px 0', textAlign: 'center', background: 'var(--bg-secondary)', borderRadius: '12px' }}>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-                {scope === 'mine' ? "You're not on any projects yet." : 'No active projects match your filters.'}
-              </p>
+            <div className="empty-state" style={{ gridColumn: '1 / -1' }}>
+              <h3>{scope === 'mine' ? "You're not on any projects yet" : 'No projects match'}</h3>
+              <p>{scope === 'mine' ? 'Join one that could use a hand.' : 'Try another filter.'}</p>
               {scope === 'mine' && (
                 <button className="btn-primary" style={{ marginTop: '12px' }} onClick={() => setScope('all')}>
-                  Browse all projects to join one
+                  Browse all projects
                 </button>
               )}
             </div>
           )}
         </div>
       )}
+
+      {viewMode !== 'archived' && <PastLink onClick={() => setViewMode('archived')} count={archivedCount}>See archived projects</PastLink>}
 
       {/* Add / Edit Project Modal */}
       <Modal

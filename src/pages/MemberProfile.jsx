@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
-import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
-import { LuChevronRight, LuCheck } from 'react-icons/lu';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { LuCheck } from 'react-icons/lu';
+import { Breadcrumb } from '../components/ui';
 import { useData } from '../context/DataContext';
 import { findMemberByRef } from '../utils/permissions';
 import ProfileHero from '../components/profile/ProfileHero';
@@ -67,13 +68,7 @@ export default function MemberProfile() {
 
   return (
     <div className="profile-page" style={{ paddingBottom: '40px' }}>
-      <div className="profile-breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-        <Link to={backTo.path} style={{ color: 'var(--text-secondary)', textDecoration: 'none', transition: 'color 0.2s' }} className="hover-accent">
-          {backTo.label}
-        </Link>
-        <LuChevronRight style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }} />
-        <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{member.name}</span>
-      </div>
+      <Breadcrumb items={[{ label: backTo.label, to: backTo.path }]} current={member.name} />
 
       <ProfileHero member={member} isMyProfile={isMyProfile} canEdit={canEdit} onEdit={openEdit} onChangePassword={() => setShowPwModal(true)} />
 

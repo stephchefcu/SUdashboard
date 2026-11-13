@@ -4,20 +4,14 @@ import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { groupMeetingsByDay, clickable, settingsOptions } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
-import { toneOf, toneStyle } from '../utils/tones';
-import { Avatar, Badge, FormSection, Field, FieldRow, MemberPicker } from '../components/ui';
+import { Avatar, Badge, FormSection, Field, FieldRow, MemberPicker, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList } from '../components/ui';
+import ItemCard from '../components/ItemCard';
 import Modal from '../components/Modal';
 import {
   LuPlus,
-  LuCalendar,
   LuClock,
   LuMapPin,
-  LuUsers,
   LuCircleCheck,
-  LuCircleX,
-  LuPencil,
-  LuTrash2,
-  LuFilter,
   LuUser,
   LuRepeat,
 } from 'react-icons/lu';
@@ -50,7 +44,11 @@ export default function Meetings() {
   const mustPropose = !currentUser?.isAdmin && needsApproval(settings, 'meetings');
   const { confirm, notify } = useNotify();
   const [filterSection, setFilterSection] = useRememberedView('meetings:section', 'ALL');
-  const [filterStatus, setFilterStatus] = useRememberedView('meetings:status', 'ALL');
+  // Same toolbar as every list: All | Mine, department, search. Finished,
+  // cancelled and past meetings sit behind "See past meetings" (not remembered).
+  const [scope, setScope] = useRememberedView('meetings:scope', 'all', ['all', 'mine']);
+  const [showPast, setShowPast] = useState(false);
+  const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editingMeeting, setEditingMeeting] = useState(null);
 
@@ -209,6 +207,13 @@ export default function Meetings() {
     setSearchParams({}, { replace: true });
   }, [openParam, meetings, setSearchParams]);
 
+  // "Mine": I organise it, proposed it, or I'm invited.
+  const isMyMeeting = (m) => m.organizer === currentUser?.id || m.proposedBy === currentUser?.id
+    || (Array.isArray(m.attendees) && m.attendees.includes(currentUser?.id));
+  // Over: completed, cancelled, or its day has passed.
+  const todayStr = new Date().toLocaleDateString('en-CA');
+  const isPastMeeting = (m) => ['completed', 'cancelled'].includes(m.status) || (!!m.date && m.date < todayStr);
+
   // Filter meetings based on user permissions and selected filters
   const visibleMeetings = meetings.filter((m) => {
     if (!m) return false;
@@ -233,10 +238,12 @@ export default function Meetings() {
     }
 
     if (filterSection !== 'ALL' && m.section !== filterSection) return false;
-    if (filterStatus !== 'ALL' && m.status !== filterStatus) return false;
-
-    return true;
+    if (scope === 'mine' && !isMyMeeting(m)) return false;
+    const q = search.trim().toLowerCase();
+    if (q && ![m.title, m.description, m.location, m.section].some((x) => String(x || '').toLowerCase().includes(q))) return false;
+    return isPastMeeting(m) === showPast;
   }).sort((a, b) => new Date(b.date) - new Date(a.date));
+  const pastCount = meetings.filter((m) => m && isPastMeeting(m) && (currentUser?.isAdmin || isMyMeeting(m))).length;
 
   // Group visible meetings by day for the agenda-style, date-grouped view.
   const meetingGroups = groupMeetingsByDay(visibleMeetings);
@@ -255,185 +262,68 @@ export default function Meetings() {
         actions={<button onClick={handleOpenNew} className="btn-primary"><LuPlus /> {mustPropose ? 'Propose Meeting' : 'Schedule Meeting'}</button>}
       />
 
-      {/* Filter Bar */}
-      <div className="glass-panel" style={{ padding: '16px 20px', borderRadius: '12px', marginBottom: '24px', display: 'flex', gap: '16px', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-          {['ALL', 'upcoming', 'proposed', 'completed', 'cancelled'].map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setFilterStatus(tab)}
-              className={`filter-btn ${filterStatus === tab ? 'active' : ''}`}
-              style={{
-                padding: '6px 14px',
-                borderRadius: '8px',
-                border: filterStatus === tab ? 'none' : '1px solid var(--border-subtle)',
-                background: filterStatus === tab ? 'var(--accent-start)' : 'var(--bg-secondary)',
-                color: filterStatus === tab ? '#fff' : 'var(--text-primary)',
-                fontWeight: 600,
-                fontSize: '0.85rem',
-                cursor: 'pointer',
-                textTransform: 'capitalize'
-              }}
-            >
-              {tab === 'ALL' ? 'All Meetings' : tab === 'completed' ? 'Completed / Past' : tab === 'proposed' ? 'Proposed' : tab}
-            </button>
-          ))}
-        </div>
+      <Toolbar search={<SearchBox value={search} onChange={setSearch} placeholder="Search meetings…" />}>
+        {showPast
+          ? <BackToList onClick={() => setShowPast(false)}>Back to meetings</BackToList>
+          : <Segmented label="Which meetings" value={scope} onChange={setScope} options={[{ value: 'all', label: 'All meetings' }, { value: 'mine', label: 'My meetings' }]} />}
+        <FilterSelect label="Department" value={filterSection} onChange={setFilterSection} allValue="ALL" allLabel="All departments"
+          options={['General', ...departments.map((dep) => (typeof dep === 'object' ? (dep.name || dep.title || String(dep.id)) : dep))]} />
+      </Toolbar>
 
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <LuFilter style={{ color: 'var(--text-secondary)', fontSize: '1rem' }} />
-          <select
-            value={filterSection}
-            onChange={(e) => setFilterSection(e.target.value)}
-            style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 600 }}
-          >
-            <option value="ALL">All Departments</option>
-            <option value="General">General</option>
-            {departments.map((dep) => {
-              const depName = typeof dep === 'object' ? (dep.name || dep.title || String(dep.id)) : dep;
-              return <option key={depName} value={depName}>{depName}</option>;
-            })}
-          </select>
-        </div>
-      </div>
-
-      {/* Meetings List */}
+      {/* Meetings, by day */}
       {visibleMeetings.length === 0 ? (
-        <div className="glass-panel" style={{ padding: '48px', textAlign: 'center', borderRadius: '12px', color: 'var(--text-secondary)' }}>
-          <LuCalendar style={{ fontSize: '3rem', opacity: 0.4, marginBottom: '12px' }} />
-          <h3 style={{ margin: '0 0 8px', color: 'var(--text-primary)' }}>No Meetings Found</h3>
-          <p style={{ margin: 0, fontSize: '0.9rem' }}>No meetings match your selected filters or department access.</p>
+        <div className="empty-state">
+          <h3>{showPast ? 'No past meetings' : 'No meetings coming up'}</h3>
+          <p>{showPast ? 'Finished and cancelled meetings show up here.' : 'Nothing matches this view yet.'}</p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
-          {meetingGroups.map((group) => (
-            <div key={group.key}>
-              {/* Day header */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px', paddingBottom: '10px', borderBottom: '1px solid var(--border-subtle)' }}>
-                {group.relative && (
-                  <Badge tone={group.relative === 'Today' ? 'accent' : 'neutral'}>{group.relative}</Badge>
-                )}
-                <h2 className="ui-section-title" style={{ margin: 0, color: group.isPast ? 'var(--text-secondary)' : undefined }}>{group.label}</h2>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>{group.list.length} meeting{group.list.length !== 1 ? 's' : ''}</span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 360px), 1fr))', gap: '20px' }}>
-                {group.list.map((m) => {
-            const isOrganizer = m.organizer === currentUser?.id || m.proposedBy === currentUser?.id || currentUser?.isAdmin;
-            const canApproveDeny = canApproveProposal(m, currentUser);
-            return (
-              <div key={m.id} className="glass-panel" style={{ padding: '20px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderTop: `4px solid ${toneStyle(toneOf(m.status || 'upcoming')).color}`, boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)' }}>
-                <div onClick={() => setDetailMeeting(m)} style={{ cursor: 'pointer' }} title="View meeting details">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                    <span style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      {m.section && <Badge>{m.section}</Badge>}
-                      {m.seriesId && <Badge tone="info" title={REPEAT_LABEL[m.repeat] || 'Repeats'}><LuRepeat aria-hidden="true" /> {REPEAT_LABEL[m.repeat] || 'Repeats'}</Badge>}
-                    </span>
-                    <Badge status={m.status || 'upcoming'} />
-                  </div>
-
-                  <h3 className="ui-detail-title" style={{ marginBottom: '12px' }}>{m.title}</h3>
-
-                  {m.description && (
-                    <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0 0 12px', lineHeight: 1.5 }}>{m.description}</p>
-                  )}
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <LuClock style={{ color: 'var(--accent-start)' }} />
-                      <span>{m.startTime} - {m.endTime}</span>
-                    </div>
-                    {(m.city || m.branch || m.location) && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <LuMapPin style={{ color: 'var(--accent-start)' }} />
-                        <span>{[[m.city, m.branch].filter(Boolean).join(' · '), m.location].filter(Boolean).join(' — ')}</span>
-                      </div>
-                    )}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <LuUser style={{ color: 'var(--accent-start)' }} />
-                      <span>
-                        Organizer:{' '}
-                        <strong
-                          {...clickable((e) => { e?.stopPropagation?.(); navigate(`/app/profile/${m.organizer}`, { state: { from: { label: 'Meetings', path: '/app/meetings' } } }); })}
-                          style={{ color: 'var(--accent-start)', cursor: 'pointer', textDecoration: 'underline' }}
-                          title="View Organizer Profile"
-                        >
-                          {getMemberName(m.organizer)}
-                        </strong>
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Attendees */}
-                  <div style={{ marginBottom: '16px' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <LuUsers /> Attendees ({m.attendees?.length || 0})
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                      {(m.attendees || []).map((id) => (
-                        <span key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', padding: '3px 9px 3px 3px', borderRadius: '999px', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
-                          <Avatar member={members.find((x) => x && x.id === id) || { name: getMemberName(id) }} size={20} />
-                          {getMemberName(id)}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                {m.status === 'proposed' && canApproveDeny && (
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)', marginBottom: '8px', background: 'var(--warning-bg)', padding: '12px', borderRadius: '8px' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--warning)', marginRight: 'auto', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      Needs approval
-                    </span>
-                    <button
-                      onClick={() => saveMeeting({ ...m, status: 'upcoming' })}
-                      style={{ padding: '6px 14px', borderRadius: '6px', background: 'var(--success-solid)', color: '#fff', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                    >
-                      <LuCircleCheck /> Approve
-                    </button>
-                    <button
-                      onClick={() => saveMeeting({ ...m, status: 'cancelled' })}
-                      style={{ padding: '6px 14px', borderRadius: '6px', background: 'var(--danger-solid)', color: '#fff', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                    >
-                      <LuCircleX /> Deny
-                    </button>
-                  </div>
-                )}
-                {isOrganizer && (
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
-                    {m.status !== 'completed' && m.status !== 'proposed' && (
-                      <button
-                        onClick={() => saveMeeting({ ...m, status: 'completed' })}
-                        title="Mark this meeting completed"
-                        style={{ padding: '6px 12px', borderRadius: '6px', background: 'var(--success-bg)', color: 'var(--success)', border: 'none', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                      >
-                        <LuCircleCheck /> Complete
+        meetingGroups.map((group) => (
+          <section key={group.key} className={`ui-day-group${group.isPast ? ' is-past' : ''}`}>
+            <div className="ui-day-head">
+              {group.relative && <Badge tone={group.relative === 'Today' ? 'accent' : 'neutral'}>{group.relative}</Badge>}
+              <h2 className="ui-section-title">{group.label}</h2>
+              <span className="ui-day-count">{group.list.length} meeting{group.list.length !== 1 ? 's' : ''}</span>
+            </div>
+            <div className="ui-card-grid">
+              {group.list.map((m) => {
+                const isOrganizer = m.organizer === currentUser?.id || m.proposedBy === currentUser?.id || currentUser?.isAdmin;
+                const canApproveDeny = m.status === 'proposed' && canApproveProposal(m, currentUser);
+                return (
+                  <ItemCard
+                    key={m.id}
+                    status={m.status || 'upcoming'}
+                    tags={[
+                      m.section && <Badge key="dept">{m.section}</Badge>,
+                      m.seriesId && <Badge key="rep" tone="info" title={REPEAT_LABEL[m.repeat] || 'Repeats'}><LuRepeat aria-hidden="true" /> {REPEAT_LABEL[m.repeat] || 'Repeats'}</Badge>,
+                    ]}
+                    title={m.title}
+                    description={m.description}
+                    meta={[
+                      { icon: LuClock, text: [m.startTime, m.endTime].filter(Boolean).join(' – ') },
+                      { icon: LuMapPin, text: [[m.city, m.branch].filter(Boolean).join(' · '), m.location].filter(Boolean).join(' — ') },
+                      { icon: LuUser, text: m.organizer && <>Organiser: <strong {...clickable((e) => { e?.stopPropagation?.(); navigate(`/app/profile/${m.organizer}`, { state: { from: { label: 'Meetings', path: '/app/meetings' } } }); })} className="ui-inline-link" title="View organiser's profile">{getMemberName(m.organizer)}</strong></> },
+                    ]}
+                    people={(m.attendees || []).map((id) => members.find((x) => x && x.id === id) || { id, name: getMemberName(id) })}
+                    peopleLabel="Attendees"
+                    action={isOrganizer && !['completed', 'cancelled', 'proposed'].includes(m.status) && (
+                      <button type="button" className="ui-pill-btn is-success" title="Mark this meeting completed" onClick={(e) => { e.stopPropagation(); saveMeeting({ ...m, status: 'completed' }); }}>
+                        <LuCircleCheck aria-hidden="true" /> Complete
                       </button>
                     )}
-                    <button
-                      onClick={() => handleEdit(m)}
-                      title="Edit Meeting"
-                      style={{ padding: '6px 12px', borderRadius: '6px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                    >
-                      <LuPencil /> Edit
-                    </button>
-                    <button
-                      onClick={() => handleDelete(m)}
-                      title="Delete Meeting"
-                      style={{ padding: '6px 10px', borderRadius: '6px', background: 'var(--danger-bg)', color: 'var(--danger)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-                    >
-                      <LuTrash2 />
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-                })}
-              </div>
+                    onEdit={isOrganizer ? () => handleEdit(m) : undefined}
+                    onDelete={isOrganizer ? () => handleDelete(m) : undefined}
+                    onApprove={canApproveDeny ? () => saveMeeting({ ...m, status: 'upcoming' }) : undefined}
+                    onDeny={canApproveDeny ? () => saveMeeting({ ...m, status: 'cancelled' }) : undefined}
+                    onClick={() => setDetailMeeting(m)}
+                  />
+                );
+              })}
             </div>
-          ))}
-        </div>
+          </section>
+        ))
       )}
+
+      {!showPast && <PastLink onClick={() => setShowPast(true)} count={pastCount}>See past meetings</PastLink>}
 
       {/* Create / edit */}
       <Modal

@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
-import { LuTrash2, LuSearch, LuCalendarDays, LuMessageSquare, LuImage, LuPlus } from 'react-icons/lu';
-import { Field } from '../components/ui';
+import { LuTrash2, LuCalendarDays, LuMessageSquare, LuImage, LuPlus } from 'react-icons/lu';
+import { Field, Toolbar, SearchBox } from '../components/ui';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { compressImage } from '../utils/helpers';
@@ -101,20 +101,7 @@ export default function Suggestions() {
         actions={<button onClick={() => setSubmitModalOpen(true)} className="btn-primary"><LuPlus /> Make a suggestion</button>}
       />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
-          {/* Search bar */}
-          <div className="search-input">
-            <LuSearch />
-            <input
-              type="text"
-              placeholder="Search suggestions..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-        </div>
-      </div>
+      <Toolbar search={<SearchBox value={search} onChange={setSearch} placeholder="Search suggestions…" />} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         {filtered.map((sug) => (

@@ -455,6 +455,23 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   `MemberPicker` is the one people picker (projects, events, meetings) — don't fork it.
   The profile page is split into `src/components/profile/`; its edit form uses these same
   pieces (`profileUi.jsx` keeps only the read-only info-card blocks).
+- **List pages share one pattern** (Team, Projects, Events, Meetings, Applications,
+  Suggestions): a `Toolbar` (ui.jsx) with a `Segmented` "All … | My …" first — All first
+  and the default — then `FilterSelect` dropdowns (only when they can change something,
+  e.g. branches when there is more than one), then a `SearchBox` on the right. No filter
+  chips, no boxed filter bars. Finished / archived / decided items are never a tab or a
+  filter: they sit behind one `PastLink` ("See past events (n)") under the list, and while
+  they're shown a `BackToList` takes the Segmented's place.
+- **Tabs vs switches:** underlined `Tabs` for the sections of one place (Projects | Events,
+  Members | Applications via `SectionTabs`; Tasks / Events / Chat / Resources on a project);
+  the pill `Segmented` for views or filters of one list (All | Mine, Grid / Org chart).
+- **Detail pages start with a `Breadcrumb`** ("Projects & Events › Freshers Week", "Team ›
+  IT department", a profile's entry point › name) — no "← Back to …" buttons.
+- **Events and meetings use `ItemCard`** (`src/components/ItemCard.jsx`, via `EventCard`
+  and the Meetings page): status-tone stripe, tags + status badge, title, icon meta lines,
+  people as an avatar stack, and a footer with the main action (pill button) left and edit /
+  delete icons right; Approve / Deny take the action's place on a proposal. Project cards
+  put Join / Approve / Deny on the same footer. Both pages group by day (`groupMeetingsByDay`).
 - **One "primary" card per page** (`<Card variant="primary">` — the dashboard's *Needs you*);
   supporting content is `variant="quiet"`, and background reading goes in a `Collapsible`
   (open/closed is remembered in `localStorage` — a UI preference, not PII).

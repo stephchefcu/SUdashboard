@@ -49,12 +49,13 @@ test('an approval waits out its Undo window; Undo cancels it', async ({ page }) 
 test('pages open the way you left them', async ({ page }) => {
   await signIn(page, 'boss');
   await go(page, '/app/team');
-  await page.click('button.view-toggle-btn:has-text("Org Chart")');
+  const views = page.locator('[role="group"][aria-label="Team view"]');
+  await views.locator('button:has-text("Org chart")').click();
   await go(page, '/app');
   await go(page, '/app/team');
-  await expect(page.locator('button.view-toggle-btn.active')).toHaveText('Org Chart');
+  await expect(views.locator('button.active')).toHaveText('Org chart');
   await page.reload();
-  await expect(page.locator('button.view-toggle-btn.active')).toHaveText('Org Chart');
+  await expect(views.locator('button.active')).toHaveText('Org chart');
 });
 
 test('Analytics: meeting attendance from check-ins, by department', async ({ page }) => {

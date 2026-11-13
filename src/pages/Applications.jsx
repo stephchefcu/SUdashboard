@@ -1,14 +1,13 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
-import { LuCheck, LuX, LuSearch, LuUserCheck, LuMapPin, LuCalendarDays, LuTriangleAlert } from 'react-icons/lu';
+import { LuCheck, LuX, LuUserCheck, LuMapPin, LuCalendarDays, LuTriangleAlert } from 'react-icons/lu';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { generateId, toList, buildApprovedMemberData, safeUrl } from '../utils/helpers';
-import { Badge, FormSection, Field, FieldRow, Avatar } from '../components/ui';
+import { Badge, FormSection, Field, FieldRow, Avatar, Toolbar, FilterSelect, SearchBox, PastLink, BackToList } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import { findPossibleDuplicates, isNameOnly, decisionsByApplication, managerOptionGroups } from '../utils/applicationReview';
-import { useRememberedView } from '../hooks/useRememberedView';
 
 // A single label/value row in the applicant detail grid. Renders nothing when
 // the value is empty so the modal only shows what the applicant actually filled.
@@ -70,7 +69,10 @@ export default function Applications() {
 
   const { notify, dismiss, promptText } = useNotify();
   const isAdmin = currentUser?.isAdmin === true;
-  const [activeTab, setActiveTab] = useRememberedView('applications:tab', 'pending', ['pending', 'approved', 'rejected']);
+  // Pending ones are the list; decided ones (approved / rejected) sit behind
+  // "See decided applications" under it, like past items on every list page.
+  const [activeTab, setActiveTab] = useState('pending'); // 'pending' | 'decided'
+  const [decision, setDecision] = useState('All'); // in 'decided': 'All' | 'approved' | 'rejected'
   const [search, setSearch] = useState('');
   const [selectedApp, setSelectedApp] = useState(null);
 
@@ -254,14 +256,17 @@ export default function Applications() {
     const list = Array.isArray(applications) ? applications : [];
     return list.filter((app) => {
       if (!app) return false;
-      const matchesTab = app.status === activeTab;
+      const matchesTab = activeTab === 'pending'
+        ? app.status === 'pending'
+        : ['approved', 'rejected'].includes(app.status) && (decision === 'All' || app.status === decision);
       const matchesSearch =
         (app.name || '').toLowerCase().includes(search.toLowerCase()) ||
         (app.email || '').toLowerCase().includes(search.toLowerCase()) ||
         (app.department || '').toLowerCase().includes(search.toLowerCase());
       return matchesTab && matchesSearch;
     }).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-  }, [applications, activeTab, search]);
+  }, [applications, activeTab, decision, search]);
+  const decidedCount = (Array.isArray(applications) ? applications : []).filter((a) => ['approved', 'rejected'].includes(a?.status)).length;
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
@@ -306,42 +311,17 @@ export default function Applications() {
     <div style={{ animation: 'fadeIn 0.3s ease' }}>
       <PageHeader title="Applications" subtitle="New member sign-ups waiting for review. Approving gives them access to the dashboard." />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
-          {/* Tabs */}
-          <div className="view-toggle" style={{ margin: 0 }}>
-            <button
-              className={`view-toggle-btn ${activeTab === 'pending' ? 'active' : ''}`}
-              onClick={() => switchTab('pending')}
-            >
-              Pending ({applications.filter(a => a?.status === 'pending').length})
-            </button>
-            <button
-              className={`view-toggle-btn ${activeTab === 'approved' ? 'active' : ''}`}
-              onClick={() => switchTab('approved')}
-            >
-              Approved ({applications.filter(a => a?.status === 'approved').length})
-            </button>
-            <button
-              className={`view-toggle-btn ${activeTab === 'rejected' ? 'active' : ''}`}
-              onClick={() => switchTab('rejected')}
-            >
-              Rejected ({applications.filter(a => a?.status === 'rejected').length})
-            </button>
-          </div>
-
-          {/* Search */}
-          <div className="search-input">
-            <LuSearch />
-            <input
-              type="text"
-              placeholder="Search applications..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-        </div>
-      </div>
+      <Toolbar search={<SearchBox value={search} onChange={setSearch} placeholder="Search applications…" />}>
+        {activeTab === 'decided' ? (
+          <>
+            <BackToList onClick={() => switchTab('pending')}>Back to pending</BackToList>
+            <FilterSelect label="Decision" value={decision} onChange={setDecision} allLabel="Approved and rejected"
+              options={[{ value: 'approved', label: 'Approved' }, { value: 'rejected', label: 'Rejected' }]} />
+          </>
+        ) : (
+          <span className="ui-toolbar-label">Pending ({applications.filter((a) => a?.status === 'pending').length})</span>
+        )}
+      </Toolbar>
 
       {activeTab === 'pending' && checkedCount > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: 'var(--space-md)', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)' }}>
@@ -512,13 +492,15 @@ export default function Applications() {
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={activeTab === 'pending' ? 7 : 6} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
-                  No applications found in this queue.
+                  {activeTab === 'pending' ? 'No one is waiting — all caught up.' : 'No decided applications match.'}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+
+      {activeTab === 'pending' && <PastLink onClick={() => switchTab('decided')} count={decidedCount}>See decided applications</PastLink>}
 
       {/* Inspect Application Modal (hidden while the approval modal is open) */}
       <Modal

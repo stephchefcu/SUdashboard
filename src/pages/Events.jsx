@@ -5,10 +5,10 @@ import EventCard from '../components/EventCard';
 import Modal from '../components/Modal';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
-import { generateId, settingsOptions } from '../utils/helpers';
+import { generateId, settingsOptions, groupMeetingsByDay } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
 import MoreDetails from '../components/MoreDetails';
-import { FormSection, Field, FieldRow, MemberPicker, Badge, Avatar } from '../components/ui';
+import { FormSection, Field, FieldRow, MemberPicker, Badge, Avatar, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import ChatPanel from '../components/ChatPanel';
 import ThankButton from '../components/ThankButton';
@@ -53,6 +53,7 @@ export default function Events() {
   // Remembered per browser; 'archived' is a detour, so it isn't.
   const [scope, setScope] = useRememberedView('events:scope', 'all', ['all', 'mine']);
   const [filterBranch, setFilterBranch] = useRememberedView('events:branch', 'All'); // 'All' | a branch name
+  const [search, setSearch] = useState('');
   const [detailEvent, setDetailEvent] = useState(null); // event shown in the details modal
   // The open event as it is NOW (e.g. after tapping "I'm going" inside it).
   const liveDetail = detailEvent ? ((events || []).find((e) => e && e.id === detailEvent.id) || detailEvent) : null;
@@ -277,11 +278,19 @@ export default function Events() {
           if (scope === 'mine' && !isMine(e)) return false;
         }
         if (filterBranch !== 'All' && (e.branch || '') !== filterBranch) return false;
+        const q = search.trim().toLowerCase();
+        if (q && ![e.title, e.location, e.category, e.linkedProjectTitle].some((x) => String(x || '').toLowerCase().includes(q))) return false;
         return true;
       })
       .sort((a, b) => new Date(a.date) - new Date(b.date));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, filterBranch, scope, currentUser]);
+  }, [events, filterBranch, scope, search, currentUser]);
+  // By day, like Meetings: coming up first, then (in past events) newest first.
+  const eventGroups = useMemo(() => groupMeetingsByDay(filtered.map((e) => ({ ...e, startTime: e.time }))), [filtered]);
+  const pastCount = useMemo(() => (Array.isArray(events) ? events : [])
+    .filter((e) => e && canSee(e) && (e.status || '').toLowerCase() === 'archived').length,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [events, currentUser]);
 
   // The branch filter only appears when events actually span more than one
   // branch — otherwise it's a control that can't change anything.
@@ -298,6 +307,7 @@ export default function Events() {
     // Dated events finish on their own the night after (finishPastEvents);
     // only an undated one needs the button.
     onFinished: canManageEvent(event) && !event.date ? handleFinishEvent : undefined,
+    onRestore: scope === 'archived' && canManageEvent(event) ? handleRestoreEvent : undefined,
     // "I'm going": anyone, on an event that's on and not in the past.
     isGoing: Array.isArray(event.going) && event.going.includes(myUid),
     onToggleGoing: canRsvp(event) ? handleToggleGoing : undefined,
@@ -328,54 +338,35 @@ export default function Events() {
         )}
       />
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-md)', flexWrap: 'wrap', marginBottom: 'var(--space-lg)' }}>
-        {scope === 'archived' ? (
-          <button type="button" className="btn-secondary" onClick={() => setScope('all')}>← Back to events</button>
-        ) : (
-          <div className="view-toggle" style={{ margin: 0 }}>
-            <button className={`view-toggle-btn ${scope === 'all' ? 'active' : ''}`} onClick={() => setScope('all')}>All Events</button>
-            <button className={`view-toggle-btn ${scope === 'mine' ? 'active' : ''}`} onClick={() => setScope('mine')}>My Events</button>
-          </div>
-        )}
+      <Toolbar search={<SearchBox value={search} onChange={setSearch} placeholder="Search events…" />}>
+        {scope === 'archived'
+          ? <BackToList onClick={() => setScope('all')}>Back to events</BackToList>
+          : <Segmented label="Which events" value={scope} onChange={setScope} options={[{ value: 'all', label: 'All events' }, { value: 'mine', label: 'My events' }]} />}
+        {/* Only when events actually span more than one branch. */}
         {eventBranches.length > 1 && (
-          <select
-            className="form-select"
-            value={filterBranch}
-            onChange={(e) => setFilterBranch(e.target.value)}
-            aria-label="Filter events by branch"
-            style={{ margin: 0, maxWidth: '220px', fontSize: '0.8rem', padding: '7px 32px 7px 14px' }}
-          >
-            <option value="All">All branches</option>
-            {eventBranches.map((b) => <option key={b} value={b}>{b}</option>)}
-          </select>
+          <FilterSelect label="Branch" value={filterBranch} onChange={setFilterBranch} allLabel="All branches" options={eventBranches} />
         )}
-      </div>
+      </Toolbar>
 
-      <div className="events-list">
-        {filtered.map((event, i) => (
-          <div key={event.id} style={{ position: 'relative' }}>
-            <EventCard event={event} members={members} {...cardHandlers(event)} style={{ animationDelay: `${i * 60}ms` }} />
-            {scope === 'archived' && canManageEvent(event) && (
-              <button onClick={() => handleRestoreEvent(event)} style={{ marginTop: '6px', width: '100%', padding: '7px', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer' }}>Restore Event</button>
-            )}
-          </div>
-        ))}
-        {filtered.length === 0 && (
-          <div className="empty-state">
-            <h3>{scope === 'archived' ? 'No past events' : 'No events yet'}</h3>
-            <p>{scope === 'archived' ? 'Finished events show up here.' : 'Nothing here for this view yet.'}</p>
-          </div>
-        )}
-      </div>
-
-      {/* Finished events: out of the way, one tap to open. */}
-      {scope !== 'archived' && (
-        <div style={{ marginTop: 'var(--space-lg)', textAlign: 'center' }}>
-          <button type="button" onClick={() => setScope('archived')} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', textDecoration: 'underline' }}>
-            See past events
-          </button>
+      {filtered.length === 0 ? (
+        <div className="empty-state">
+          <h3>{scope === 'archived' ? 'No past events' : 'No events coming up'}</h3>
+          <p>{scope === 'archived' ? 'Finished events show up here.' : 'Nothing matches this view yet.'}</p>
         </div>
-      )}
+      ) : eventGroups.map((group) => (
+        <section key={group.key} className={`ui-day-group${group.isPast ? ' is-past' : ''}`}>
+          <div className="ui-day-head">
+            {group.relative && <Badge tone={group.relative === 'Today' ? 'accent' : 'neutral'}>{group.relative}</Badge>}
+            <h2 className="ui-section-title">{group.label}</h2>
+            <span className="ui-day-count">{group.list.length} event{group.list.length !== 1 ? 's' : ''}</span>
+          </div>
+          <div className="ui-card-grid">
+            {group.list.map((event) => <EventCard key={event.id} event={event} members={members} {...cardHandlers(event)} />)}
+          </div>
+        </section>
+      ))}
+
+      {scope !== 'archived' && <PastLink onClick={() => setScope('archived')} count={pastCount}>See past events</PastLink>}
 
       {/* Add / Edit Event Modal */}
       <Modal

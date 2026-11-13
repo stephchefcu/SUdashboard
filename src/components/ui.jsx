@@ -2,7 +2,8 @@
 // BLOCKS"; these are thin wrappers so pages stop hand-rolling cards, titles,
 // tiles, avatars and badges with inline styles.
 import { useState } from 'react';
-import { LuChevronDown, LuUser } from 'react-icons/lu';
+import { Link, NavLink } from 'react-router-dom';
+import { LuChevronDown, LuChevronRight, LuUser, LuSearch, LuArrowLeft, LuHistory } from 'react-icons/lu';
 import { getInitials } from '../utils/helpers';
 import { toneOf, statusLabel } from '../utils/tones';
 
@@ -182,6 +183,121 @@ export function MemberPicker({ members = [], value = [], onChange, myDepartment,
         })}
       </div>
     </Field>
+  );
+}
+
+/* --------------------------------------------------------- list pages */
+// Every list page (Team, Projects, Events, Meetings, Applications) has the same
+// toolbar: a Segmented "All | Mine" first, then FilterSelects, then a SearchBox
+// on the right. Finished / archived items sit behind one PastLink at the bottom
+// of the list; while they're shown, BackToList takes the Segmented's place.
+
+/** The filter row above a list. Children go left; `search` (a SearchBox) right. */
+export function Toolbar({ children, search }) {
+  return (
+    <div className="ui-toolbar">
+      <div className="ui-toolbar-filters">{children}</div>
+      {search}
+    </div>
+  );
+}
+
+/**
+ * A pill switch between a few views of the same list ("All | Mine",
+ * "Grid | Org chart"). `options` = [{ value, label, icon? }].
+ */
+export function Segmented({ value, onChange, options, label }) {
+  return (
+    <div className="view-toggle" role="group" aria-label={label}>
+      {options.map(({ value: v, label: l, icon: Icon }) => (
+        <button key={v} type="button" className={cx('view-toggle-btn', value === v && 'active')} aria-pressed={value === v} onClick={() => onChange(v)}>
+          {Icon && <Icon aria-hidden="true" />}{l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A compact dropdown filter. `allValue` (default 'All') is the "no filter"
+ * choice, shown as `allLabel`; `options` are strings or { value, label }.
+ */
+export function FilterSelect({ value, onChange, allLabel, allValue = 'All', options, label }) {
+  return (
+    <select className="form-select ui-filter-select" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label || allLabel}>
+      <option value={allValue}>{allLabel}</option>
+      {options.map((o) => {
+        const v = typeof o === 'string' ? o : o.value;
+        return <option key={v} value={v}>{typeof o === 'string' ? o : o.label}</option>;
+      })}
+    </select>
+  );
+}
+
+/** The list's search box (right-hand end of the Toolbar). */
+export function SearchBox({ value, onChange, placeholder = 'Search…' }) {
+  return (
+    <div className="search-input ui-toolbar-search">
+      <LuSearch aria-hidden="true" />
+      <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+    </div>
+  );
+}
+
+/** "See past events (12)" — the one way into finished / archived items, under the list. */
+export function PastLink({ onClick, children, count }) {
+  return (
+    <div className="ui-past-link">
+      <button type="button" className="ui-link" onClick={onClick}>
+        <LuHistory aria-hidden="true" /> {children}{count != null ? ` (${count})` : ''}
+      </button>
+    </div>
+  );
+}
+
+/** "← Back to events" — replaces the Segmented while past items are shown. */
+export function BackToList({ onClick, children }) {
+  return (
+    <button type="button" className="ui-pill-btn" onClick={onClick}>
+      <LuArrowLeft aria-hidden="true" /> {children}
+    </button>
+  );
+}
+
+/* ---------------------------------------------------- tabs and crumbs */
+
+/**
+ * Underlined tabs between the sections of one place (Projects | Events,
+ * Tasks / Events / Chat / Resources). Each tab is a route (`to`) or a local
+ * choice (`value` + `onChange`). Views and filters of one list use Segmented.
+ */
+export function Tabs({ label, tabs, value, onChange }) {
+  return (
+    <nav className="ui-tabs" aria-label={label} role={onChange ? 'tablist' : undefined}>
+      {tabs.map((t) => {
+        const inner = (<>{t.icon}{t.label}{t.badge > 0 && <span className="ui-tab-badge">{t.badge}</span>}{t.dot && <span className="ui-tab-dot" aria-label="new messages" />}</>);
+        return t.to ? (
+          <NavLink key={t.to} to={t.to} end className={({ isActive }) => cx('ui-tab', isActive && 'is-active')}>{inner}</NavLink>
+        ) : (
+          <button key={t.value} type="button" role="tab" aria-selected={value === t.value} className={cx('ui-tab', value === t.value && 'is-active')} onClick={() => onChange(t.value)}>{inner}</button>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** "Projects & Events › Freshers Week" above a detail page. `items` = [{ label, to }]. */
+export function Breadcrumb({ items = [], current }) {
+  return (
+    <nav className="ui-breadcrumb" aria-label="Breadcrumb">
+      {items.map((it) => (
+        <span key={it.to} className="ui-breadcrumb-item">
+          <Link to={it.to}>{it.label}</Link>
+          <LuChevronRight aria-hidden="true" />
+        </span>
+      ))}
+      <span className="ui-breadcrumb-current" aria-current="page">{current}</span>
+    </nav>
   );
 }
 

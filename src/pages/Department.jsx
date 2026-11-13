@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import PageHeader from '../components/PageHeader';
 import KudosList from '../components/KudosList';
 import { birthdayOn } from '../utils/birthdays';
 import { formatDate } from '../utils/helpers';
 import { LuUsers, LuKanban, LuCalendarDays, LuHeartHandshake } from 'react-icons/lu';
-import { Card, SectionTitle, Avatar, Badge } from '../components/ui';
+import { Card, SectionTitle, Avatar, Badge, Breadcrumb } from '../components/ui';
 
 /**
  * A department's own page: its people, the projects and events they're
@@ -45,8 +45,8 @@ export default function Department() {
   if (!known) {
     return (
       <div>
+        <Breadcrumb items={[{ label: 'Team', to: '/app/team' }]} current={name} />
         <PageHeader title="Department not found" subtitle={`There's no department called “${name}”.`} />
-        <Link to="/app/team" style={{ color: 'var(--accent-start)', fontWeight: 600 }}>← Back to Team</Link>
       </div>
     );
   }
@@ -55,10 +55,10 @@ export default function Department() {
   const mine = currentUser?.department === name;
   return (
     <div style={{ animation: 'fadeIn 0.3s ease' }}>
+      <Breadcrumb items={[{ label: 'Team', to: '/app/team' }]} current={/department$/i.test(name) ? name : `${name} department`} />
       <PageHeader
         title={/department$/i.test(name) ? name : `${name} department`}
         subtitle={`${people.length} member${people.length === 1 ? '' : 's'} · ${running.length} running project${running.length === 1 ? '' : 's'}${mine ? ' · your department' : ''}${description && description !== 'Added via Settings' ? ` — ${description}` : ''}`}
-        actions={<Link to="/app/team" className="btn-secondary" style={{ textDecoration: 'none' }}>← All of Team</Link>}
       />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 'var(--space-lg)', alignItems: 'start' }}>

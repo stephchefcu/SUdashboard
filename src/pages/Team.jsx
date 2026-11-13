@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
-import { LuSearch, LuPlus, LuTriangleAlert, LuPencil, LuTrash2, LuArchive, LuCake } from 'react-icons/lu';
+import { LuPlus, LuTriangleAlert, LuPencil, LuTrash2, LuCake } from 'react-icons/lu';
 import TeamCard from '../components/TeamCard';
 import OrgChart from '../components/OrgChart';
 import Modal from '../components/Modal';
@@ -14,6 +14,7 @@ import PageHeader from '../components/PageHeader';
 import BirthdaysByMonth from '../components/BirthdaysByMonth';
 import DataHealth from '../components/DataHealth';
 import { useRememberedView } from '../hooks/useRememberedView';
+import { Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList } from '../components/ui';
 
 export default function Team() {
   const {
@@ -264,15 +265,12 @@ export default function Team() {
     deleteDepartment(deptId);
   };
 
-  const deptFilters = useMemo(() => {
-    const list = Array.isArray(departments) ? departments.map(d => d.name) : [];
-    const uniqueDepts = Array.from(new Set(list));
-    const filters = ['All'];
-    if (currentUser?.department) {
-      filters.push('My Department');
-    }
-    return [...filters, ...uniqueDepts];
-  }, [departments, currentUser]);
+  const departmentNames = useMemo(
+    () => Array.from(new Set((Array.isArray(departments) ? departments : []).map((d) => d?.name).filter(Boolean))),
+    [departments]
+  );
+  const filtersOn = selectedBranch !== 'All' || selectedCity !== 'All' || activeDept !== 'All' || !!search;
+  const clearFilters = () => { setSelectedBranch('All'); setSelectedCity('All'); setActiveDept('All'); setSearch(''); };
 
   const filtered = useMemo(() => {
     const base = view === 'archive' ? archivedMembers : activeMembers;
@@ -347,152 +345,38 @@ export default function Team() {
         </div>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
-        {view !== 'org' && (
-        <>
-        <div className="team-filters" style={{ margin: 0 }}>
-          {deptFilters.map((dept) => (
-            <button
-              key={dept}
-              className={`filter-btn ${activeDept === dept ? 'active' : ''}`}
-              onClick={() => setActiveDept(dept)}
-              style={dept === 'My Department' ? { border: '1px solid var(--accent-start)', fontWeight: 600 } : {}}
-            >
-              {dept}
-            </button>
-          ))}
-          {/* A real department is selected: link to its own page. */}
-          {activeDept !== 'All' && (
-            <Link to={`/app/departments/${encodeURIComponent(activeDept === 'My Department' ? currentUser?.department || '' : activeDept)}`}
-              style={{ alignSelf: 'center', fontSize: '0.82rem', fontWeight: 650, color: 'var(--accent-start)', textDecoration: 'none', whiteSpace: 'nowrap' }}>
-              Department page →
-            </Link>
-          )}
-        </div>
-
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', padding: '10px 16px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
-          <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Sort & Filter:</span>
-          <select
-            value={selectedBranch}
-            onChange={(e) => setSelectedBranch(e.target.value)}
-            style={{
-              padding: '6px 10px',
-              borderRadius: '6px',
-              border: '1px solid var(--border-subtle)',
-              background: 'var(--bg-tertiary)',
-              color: 'var(--text-primary)',
-              fontSize: '0.82rem',
-              fontWeight: 500,
-              outline: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <option value="All">All Branches ({branches.length})</option>
-            {branches.map(b => (
-              <option key={b} value={b}>{b}</option>
-            ))}
-          </select>
-
-          <select
-            value={selectedCity}
-            onChange={(e) => setSelectedCity(e.target.value)}
-            style={{
-              padding: '6px 10px',
-              borderRadius: '6px',
-              border: '1px solid var(--border-subtle)',
-              background: 'var(--bg-tertiary)',
-              color: 'var(--text-primary)',
-              fontSize: '0.82rem',
-              fontWeight: 500,
-              outline: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <option value="All">All Cities ({cities.length})</option>
-            {cities.map(c => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
-
-          {(selectedBranch !== 'All' || selectedCity !== 'All' || activeDept !== 'All' || search) && (
-            <button
-              onClick={() => {
-                setSelectedBranch('All');
-                setSelectedCity('All');
-                setActiveDept('All');
-                setSearch('');
-              }}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--accent-start)',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                padding: '4px 8px'
-              }}
-            >
-              Reset Filters
-            </button>
-          )}
-        </div>
-        </>
+      {/* Views of the team (former members are behind the link under the list). */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: 'var(--space-md)' }}>
+        {view === 'archive' ? (
+          <BackToList onClick={() => setView('grid')}>Back to the team</BackToList>
+        ) : (
+          <Segmented label="Team view" value={view} onChange={setView} options={[
+            { value: 'grid', label: 'Grid' },
+            { value: 'org', label: 'Org chart' },
+            ...(currentUser?.isAdmin ? [{ value: 'list', label: 'List' }] : []),
+            { value: 'birthdays', label: 'Birthdays', icon: LuCake },
+          ]} />
         )}
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-md)' }}>
-          <div style={{ display: 'flex', gap: 'var(--space-md)', alignItems: 'center', flexWrap: 'wrap', minWidth: 0, maxWidth: '100%' }}>
-            <div className="view-toggle">
-              <button
-                className={`view-toggle-btn ${view === 'grid' ? 'active' : ''}`}
-                onClick={() => setView('grid')}
-              >
-                Grid
-              </button>
-              <button
-                className={`view-toggle-btn ${view === 'org' ? 'active' : ''}`}
-                onClick={() => setView('org')}
-              >
-                Org Chart
-              </button>
-              {currentUser?.isAdmin && (
-                <button
-                  className={`view-toggle-btn ${view === 'list' ? 'active' : ''}`}
-                  onClick={() => setView('list')}
-                >
-                  DB List
-                </button>
-              )}
-              <button
-                className={`view-toggle-btn ${view === 'birthdays' ? 'active' : ''}`}
-                onClick={() => setView('birthdays')}
-                title="Birthdays by month"
-              >
-                <LuCake aria-hidden="true" /> Birthdays
-              </button>
-              <button
-                className={`view-toggle-btn ${view === 'archive' ? 'active' : ''}`}
-                onClick={() => setView('archive')}
-                title="Former members"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-              >
-                <LuArchive style={{ fontSize: '0.85rem' }} /> Archive ({archivedMembers.length})
-              </button>
-            </div>
-          </div>
-
-          {view !== 'org' && (
-            <div className="search-input">
-              <LuSearch />
-              <input
-                type="text"
-                placeholder="Search members..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-          )}
-        </div>
+        {/* A real department is selected: link to its own page. */}
+        {view !== 'org' && activeDept !== 'All' && (
+          <Link to={`/app/departments/${encodeURIComponent(activeDept === 'My Department' ? currentUser?.department || '' : activeDept)}`} className="ui-link" style={{ fontSize: '0.85rem', textDecoration: 'none' }}>
+            {activeDept === 'My Department' ? 'My department' : activeDept} page →
+          </Link>
+        )}
       </div>
+
+      {view !== 'org' && (
+        <Toolbar search={<SearchBox value={search} onChange={setSearch} placeholder="Search members…" />}>
+          {view !== 'archive' && currentUser?.department && (
+            <Segmented label="Whose team" value={activeDept === 'My Department' ? 'mine' : 'all'} onChange={(v) => setActiveDept(v === 'mine' ? 'My Department' : 'All')}
+              options={[{ value: 'all', label: 'All members' }, { value: 'mine', label: 'My department' }]} />
+          )}
+          <FilterSelect label="Department" value={activeDept === 'My Department' ? 'All' : activeDept} onChange={setActiveDept} allLabel="All departments" options={departmentNames} />
+          {branches.length > 1 && <FilterSelect label="Branch" value={selectedBranch} onChange={setSelectedBranch} allLabel="All branches" options={branches} />}
+          {cities.length > 1 && <FilterSelect label="City" value={selectedCity} onChange={setSelectedCity} allLabel="All cities" options={cities} />}
+          {filtersOn && <button type="button" className="ui-link" onClick={clearFilters}>Clear filters</button>}
+        </Toolbar>
+      )}
 
       {view === 'birthdays' ? (
         <BirthdaysByMonth members={sortedFiltered} />
@@ -504,15 +388,9 @@ export default function Team() {
           onReassign={currentUser?.isAdmin ? handleReassignManager : undefined}
         />
       ) : sortedFiltered.length === 0 ? (
-        <div style={{ padding: '48px 24px', textAlign: 'center', background: 'var(--bg-secondary)', borderRadius: '12px', border: '1px solid var(--border-subtle)', margin: '24px 0' }}>
-          <h3 className="ui-item-title" style={{ marginBottom: '6px' }}>
-            {view === 'archive' ? 'No former members' : 'No team members found'}
-          </h3>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>
-            {view === 'archive'
-              ? 'Archived members appear here. Use the archive action on a member to move them into this directory.'
-              : 'No members match your selected department, branch, city, or search query.'}
-          </p>
+        <div className="empty-state">
+          <h3>{view === 'archive' ? 'No former members' : 'No members match'}</h3>
+          <p>{view === 'archive' ? 'Archived members show up here.' : 'Try another department, branch, city or search.'}</p>
         </div>
       ) : view === 'list' && currentUser?.isAdmin ? (
         <MemberTable
@@ -543,6 +421,10 @@ export default function Team() {
             );
           })}
         </div>
+      )}
+
+      {view !== 'archive' && view !== 'org' && (
+        <PastLink onClick={() => setView('archive')} count={archivedMembers.length}>See former members</PastLink>
       )}
 
       {/* Add / Edit Member Modal */}

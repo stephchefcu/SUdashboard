@@ -74,7 +74,8 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
         </div>
       )}
 
-      <div className="project-card-header" style={{ paddingRight: (onEdit || onDelete) ? '55px' : '0px' }}>
+      {/* Room for however many action icons sit in the corner (always shown on phones). */}
+      <div className="project-card-header" style={{ paddingRight: `${[onEdit, onArchive, onDelete].filter(Boolean).length * 32}px` }}>
         <h3>{project?.title || 'Untitled'}</h3>
         <Badge tone={priorityTone(project.priority || 'medium')}>{statusLabel(project.priority || 'medium')}</Badge>
       </div>
@@ -150,30 +151,6 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
         </div>
       )}
 
-      {isProposed && (onApprove || onDeny) && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          style={{ display: 'flex', gap: '8px', margin: '14px 0 10px' }}
-        >
-          {onApprove && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onApprove(project); }}
-              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'var(--success-solid)', color: '#fff', border: 'none', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
-            >
-              <LuCircleCheck size={14} /> Approve
-            </button>
-          )}
-          {onDeny && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onDeny(project); }}
-              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'var(--danger-bg)', color: 'var(--danger)', border: '1px solid var(--danger-border)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
-            >
-              <LuCircleX size={14} /> Deny
-            </button>
-          )}
-        </div>
-      )}
-
       <div className="project-card-footer">
         <div className="project-card-avatars">
           {visibleMembers.map((m) => <span key={m.id} title={m.name}><Avatar member={m} size={28} /></span>)}
@@ -188,21 +165,30 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
         )}
       </div>
 
-      {/* Self-service Join — the parent passes onJoin only for a running project
-          the user isn't on yet. */}
-      {onJoin && (
-        <div style={{ marginTop: '12px' }} onClick={(e) => e.stopPropagation()}>
-          <button
-            className="btn-primary"
-            onClick={(e) => { e.stopPropagation(); onJoin(project); }}
-            style={{ width: '100%', padding: '8px 10px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-          >
-            <LuUserPlus size={15} /> Join this project
-          </button>
+      {/* Actions, on the same footer as the event and meeting cards: Approve /
+          Deny on a proposal (for its approver), else Join — passed only for a
+          running project the user isn't on yet. */}
+      {((isProposed && (onApprove || onDeny)) || onJoin) && (
+        <div className="ui-item-card-footer" onClick={(e) => e.stopPropagation()}>
+          <span className="ui-item-card-action">
+            {isProposed && onApprove && (
+              <button type="button" className="ui-pill-btn is-success" onClick={(e) => { e.stopPropagation(); onApprove(project); }}>
+                <LuCircleCheck aria-hidden="true" /> Approve
+              </button>
+            )}
+            {isProposed && onDeny && (
+              <button type="button" className="ui-pill-btn is-danger" onClick={(e) => { e.stopPropagation(); onDeny(project); }}>
+                <LuCircleX aria-hidden="true" /> Deny
+              </button>
+            )}
+            {onJoin && (
+              <button type="button" className="ui-pill-btn is-primary" onClick={(e) => { e.stopPropagation(); onJoin(project); }}>
+                <LuUserPlus aria-hidden="true" /> Join this project
+              </button>
+            )}
+          </span>
         </div>
       )}
-
-
     </div>
   );
 }

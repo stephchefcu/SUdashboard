@@ -1,158 +1,75 @@
-import { LuMapPin, LuPencil, LuTrash2, LuUsers, LuCircleCheck, LuCircleX, LuArchive, LuMessageCircle } from 'react-icons/lu';
+import { LuCalendarDays, LuMapPin, LuMessageCircle, LuCircleCheck, LuArchive, LuKanban, LuUsers, LuRotateCcw } from 'react-icons/lu';
 import { categoryColors } from '../utils/helpers';
-import { Avatar, Badge } from './ui';
+import { Badge } from './ui';
+import ItemCard from './ItemCard';
 
-const statusMap = {
-  proposed: { bg: 'var(--warning-bg)', color: 'var(--warning)', label: 'Proposed' },
-  upcoming: { bg: 'var(--info-bg)', color: 'var(--info)', label: 'Upcoming' },
-  archived: { bg: 'var(--neutral-bg)', color: 'var(--neutral)', label: 'Archived' },
-  denied: { bg: 'var(--danger-bg)', color: 'var(--danger)', label: 'Denied' },
-  cancelled: { bg: 'var(--danger-bg)', color: 'var(--danger)', label: 'Cancelled' },
-};
+const when = (e) => [
+  e.date && new Date(e.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
+  [e.time, e.endTime].filter(Boolean).join(' – '),
+].filter(Boolean).join(' · ');
 
-const MAX_AVATARS = 4;
-
-export default function EventCard({ event, members = [], onEdit, onDelete, onApprove, onDeny, onFinished, isGoing = false, onToggleGoing, unreadChat = false, style, onClick }) {
-  const catColor = categoryColors[event.category] || '#6366f1';
+/**
+ * An event on the shared calendar card (ItemCard) — the same layout as a
+ * meeting. The main action is "I'm going" (or "Mark finished" for an undated
+ * event's organiser); handlers the viewer may not use are simply not passed.
+ */
+export default function EventCard({ event, members = [], onEdit, onDelete, onApprove, onDeny, onFinished, onRestore, isGoing = false, onToggleGoing, unreadChat = false, style, onClick }) {
   const status = (event.status || 'upcoming').toLowerCase();
-  const st = statusMap[status] || statusMap.upcoming;
   const isProposed = status === 'proposed';
-  const isArchived = status === 'archived';
-
-  const assigned = Array.isArray(event.assignedMembers) ? event.assignedMembers : [];
-  const assignedPeople = assigned
-    .map((id) => members.find((m) => m && m.id === id))
-    .filter(Boolean);
-  const proposer = members.find((m) => m && m.id === (event.proposedBy || event.organizer));
-  const place = [event.city, event.branch].filter(Boolean).join(' · ') || event.location;
+  const byId = (id) => members.find((m) => m && m.id === id);
+  const organisers = (Array.isArray(event.assignedMembers) ? event.assignedMembers : []).map(byId).filter(Boolean);
+  const proposer = byId(event.proposedBy || event.organizer);
+  const place = [[event.city, event.branch].filter(Boolean).join(' · '), event.location].filter(Boolean).join(' — ');
   const goingCount = Array.isArray(event.going) ? event.going.length : 0;
+  const category = event.category || 'General';
+
+  const action = (
+    <>
+      {onToggleGoing && (
+        <button type="button" aria-pressed={isGoing} className={`ui-pill-btn ${isGoing ? 'is-success' : 'is-primary'}`} onClick={(e) => { e.stopPropagation(); onToggleGoing(event, !isGoing); }}>
+          <LuCircleCheck aria-hidden="true" /> {isGoing ? "You're going" : "I'm going"}
+        </button>
+      )}
+      {!isProposed && status !== 'archived' && onFinished && (
+        <button type="button" className="ui-pill-btn" onClick={(e) => { e.stopPropagation(); onFinished(event); }}>
+          <LuArchive aria-hidden="true" /> Mark finished
+        </button>
+      )}
+      {status === 'archived' && onRestore && (
+        <button type="button" className="ui-pill-btn" onClick={(e) => { e.stopPropagation(); onRestore(event); }}>
+          <LuRotateCcw aria-hidden="true" /> Restore
+        </button>
+      )}
+    </>
+  );
 
   return (
-    <div
-      className="event-card"
-      data-category={event.category}
+    <ItemCard
+      status={status}
+      tags={[
+        <Badge key="cat"><span className="ui-cat-dot" style={{ background: categoryColors[category] || categoryColors.General }} />{category}</Badge>,
+      ]}
+      title={event.title || 'Untitled event'}
+      notes={[
+        isProposed && proposer && `Proposed by ${proposer.name}`,
+        unreadChat && <span key="chat" className="chat-new-chip"><LuMessageCircle aria-hidden="true" /> New messages</span>,
+      ]}
+      description={event.description}
+      meta={[
+        { icon: LuCalendarDays, text: when(event) },
+        { icon: LuMapPin, text: place },
+        { icon: LuKanban, text: event.linkedProjectTitle && `Project: ${event.linkedProjectTitle}` },
+        { icon: LuUsers, text: goingCount > 0 && `${goingCount} going` },
+      ]}
+      people={organisers}
+      peopleLabel="Organisers"
+      action={(onToggleGoing || onFinished || onRestore) ? action : null}
+      onEdit={onEdit && (() => onEdit(event))}
+      onDelete={onDelete && (() => onDelete(event))}
+      onApprove={onApprove && (() => onApprove(event))}
+      onDeny={onDeny && (() => onDeny(event))}
       onClick={onClick}
-      title={onClick ? 'View event details' : undefined}
-      style={{ position: 'relative', cursor: onClick ? 'pointer' : 'default', ...style }}
-    >
-      {(onEdit || onDelete) && (
-        <div className="card-actions" style={{ position: 'absolute', top: '8px', right: '8px', display: 'flex', gap: '4px', zIndex: 10 }}>
-          {onEdit && (
-            <button onClick={(e) => { e.stopPropagation(); onEdit(event); }} className="card-action-btn" title="Edit">
-              <LuPencil style={{ fontSize: '0.8rem' }} />
-            </button>
-          )}
-          {onDelete && (
-            <button onClick={(e) => { e.stopPropagation(); onDelete(event); }} className="card-action-btn hover-danger" title="Delete">
-              <LuTrash2 style={{ fontSize: '0.8rem' }} />
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="event-card-top" style={{ paddingRight: (onEdit || onDelete) ? '55px' : '0px' }}>
-        <div className="event-card-date">
-          {event.date && new Date(event.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
-          {event.time && ` · ${event.time}`}
-          {event.endTime && ` – ${event.endTime}`}
-        </div>
-        <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <Badge status={status}>{st.label}</Badge>
-          <span className="event-card-category" style={{ background: catColor }}>
-            {event.category || 'General'}
-          </span>
-        </div>
-      </div>
-
-      <h3 className="event-card-title">{event.title || 'Untitled Event'}</h3>
-      {unreadChat && <span className="chat-new-chip"><LuMessageCircle aria-hidden="true" /> New messages</span>}
-
-      {isProposed && proposer && (
-        <div style={{ fontSize: '0.75rem', color: 'var(--warning)', fontWeight: 600, marginBottom: '6px' }}>
-          Proposed by {proposer.name}
-        </div>
-      )}
-      {event.linkedProjectTitle && (
-        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '6px' }}>
-          From project: {event.linkedProjectTitle}
-        </div>
-      )}
-
-      {place && (
-        <div className="event-card-location">
-          <LuMapPin />
-          <span>{place}</span>
-        </div>
-      )}
-
-      {event.description && (
-        <p className="event-card-desc">{event.description}</p>
-      )}
-
-      <div className="event-card-attendees" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-          <LuUsers size={14} /> {assignedPeople.length} assigned
-        </span>
-        <div style={{ display: 'flex' }}>
-          {assignedPeople.slice(0, MAX_AVATARS).map((m) => <span key={m.id} title={m.name} className="ui-avatar-stack"><Avatar member={m} size={26} /></span>)}
-          {assignedPeople.length > MAX_AVATARS && (
-            <span style={{ marginLeft: '-8px', width: '26px', height: '26px', borderRadius: '50%', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontSize: '0.62rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '2px solid var(--bg-card)' }}>
-              +{assignedPeople.length - MAX_AVATARS}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Proposal approve/deny (manager / admin) */}
-      {isProposed && (onApprove || onDeny) && (
-        <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }} onClick={(e) => e.stopPropagation()}>
-          {onApprove && (
-            <button onClick={(e) => { e.stopPropagation(); onApprove(event); }}
-              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'var(--success-solid)', color: '#fff', border: 'none', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
-              <LuCircleCheck size={14} /> Approve
-            </button>
-          )}
-          {onDeny && (
-            <button onClick={(e) => { e.stopPropagation(); onDeny(event); }}
-              style={{ flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'var(--danger-bg)', color: 'var(--danger)', border: '1px solid var(--danger-border)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
-              <LuCircleX size={14} /> Deny
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* "I'm going" — the parent passes onToggleGoing only for an event that's on
-          and not over yet. The count shows whenever anyone has said yes. */}
-      {(onToggleGoing || goingCount > 0) && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '12px' }} onClick={(e) => e.stopPropagation()}>
-          {onToggleGoing && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onToggleGoing(event, !isGoing); }}
-              aria-pressed={isGoing}
-              className={isGoing ? undefined : 'btn-primary'}
-              style={isGoing
-                ? { flex: 1, padding: '7px 10px', borderRadius: '6px', background: 'var(--success-bg)', color: 'var(--success)', border: '1px solid var(--success-border)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }
-                : { flex: 1, padding: '7px 10px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
-            >
-              <LuCircleCheck size={14} /> {isGoing ? "You're going" : "I'm going"}
-            </button>
-          )}
-          {goingCount > 0 && (
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{goingCount} going</span>
-          )}
-        </div>
-      )}
-
-      {/* Finished -> archive (organizer / admin) */}
-      {!isProposed && !isArchived && onFinished && (
-        <div style={{ marginTop: '12px' }} onClick={(e) => e.stopPropagation()}>
-          <button onClick={(e) => { e.stopPropagation(); onFinished(event); }}
-            style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', fontWeight: 650, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
-            <LuArchive size={14} /> Mark Finished
-          </button>
-        </div>
-      )}
-
-    </div>
+      style={style}
+    />
   );
 }

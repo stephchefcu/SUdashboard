@@ -7,7 +7,7 @@ import { clickable, formatDate } from '../utils/helpers';
 import { canAccess } from '../utils/permissions';
 import ChatPanel from '../components/ChatPanel';
 import Modal from '../components/Modal';
-import { Field, FieldRow, Badge, Avatar } from '../components/ui';
+import { Field, FieldRow, Badge, Avatar, Tabs, Breadcrumb } from '../components/ui';
 import ProjectResources from '../components/ProjectResources';
 import ProjectEvents from '../components/ProjectEvents';
 import ThankButton from '../components/ThankButton';
@@ -259,13 +259,7 @@ export default function ProjectDetail() {
 
   return (
     <div className="admin-page animate-fade-in">
-      {/* Top Nav */}
-      <button
-        onClick={() => navigate('/app/projects')}
-        style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem', padding: 0 }}
-      >
-        <LuArrowLeft /> Back to Projects Board
-      </button>
+      <Breadcrumb items={[{ label: 'Projects & Events', to: '/app/projects' }]} current={project.title || 'Project'} />
 
       {/* Project Banner Card */}
       <div className="glass-panel" style={{ padding: '28px', borderRadius: '16px', marginBottom: '28px', position: 'relative', overflow: 'hidden' }}>
@@ -415,23 +409,12 @@ export default function ProjectDetail() {
       </div>
 
       {/* Tasks | Events | Chat | Resources */}
-      <div className="view-toggle" role="tablist" style={{ display: 'inline-flex', marginBottom: '20px' }}>
-        <button role="tab" aria-selected={tab === 'tasks'} className={`view-toggle-btn ${tab === 'tasks' ? 'active' : ''}`} onClick={() => setTab('tasks')}>
-          <LuKanban size={14} /> Tasks
-        </button>
-        <button role="tab" aria-selected={tab === 'events'} className={`view-toggle-btn ${tab === 'events' ? 'active' : ''}`} onClick={() => setTab('events')}>
-          <LuCalendarDays size={14} /> Events
-        </button>
-        <button role="tab" aria-selected={tab === 'chat'} className={`view-toggle-btn ${tab === 'chat' ? 'active' : ''}`} onClick={() => setTab('chat')}>
-          <LuMessageCircle size={14} /> Chat
-          {unreadChats[chatKey('projects', project.id)] && tab !== 'chat' && (
-            <span aria-label="new messages" style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-start)', marginLeft: '2px' }} />
-          )}
-        </button>
-        <button role="tab" aria-selected={tab === 'resources'} className={`view-toggle-btn ${tab === 'resources' ? 'active' : ''}`} onClick={() => setTab('resources')}>
-          <LuLink size={14} /> Resources{Array.isArray(project.resources) && project.resources.length > 0 ? ` (${project.resources.length})` : ''}
-        </button>
-      </div>
+      <Tabs label="Project sections" value={tab} onChange={setTab} tabs={[
+        { value: 'tasks', label: 'Tasks', icon: <LuKanban size={14} /> },
+        { value: 'events', label: 'Events', icon: <LuCalendarDays size={14} /> },
+        { value: 'chat', label: 'Chat', icon: <LuMessageCircle size={14} />, dot: !!unreadChats[chatKey('projects', project.id)] && tab !== 'chat' },
+        { value: 'resources', label: `Resources${Array.isArray(project.resources) && project.resources.length > 0 ? ` (${project.resources.length})` : ''}`, icon: <LuLink size={14} /> },
+      ]} />
 
       {tab === 'events' ? (
         <ProjectEvents project={project} />
