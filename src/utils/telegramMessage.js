@@ -53,6 +53,41 @@ export function itemRoute(colName, id) {
 export const dashboardFooter = (colName, id = null) =>
   `\n\n🔗 <b>Open in dashboard</b>\n${SU_SITE_URL}${itemRoute(colName, id)}`;
 
+// What counts as news when an item is edited (the server's CHANGE_FIELDS in
+// functions/notices.js — keep them in step). Descriptions, notes, progress and
+// RSVPs aren't news: editing only those sends nothing.
+const CHANGE_FIELDS = {
+  projects: ['title', 'status', 'priority', 'dueDate'],
+  events: ['title', 'status', 'date', 'time', 'endTime', 'location', 'city', 'branch'],
+  meetings: ['title', 'status', 'date', 'startTime', 'endTime', 'location'],
+  announcements: ['title', 'status'],
+};
+const PEOPLE_FIELD = { projects: 'assignedMembers', events: 'assignedMembers', meetings: 'attendees' };
+
+/**
+ * What changed between the stored item and the saved one, for the bot to say
+ * ("Due date: 16 Nov → 18 Nov"). Raw values; the server formats them for each
+ * reader. People are ids: [{ field: 'people', added, removed }].
+ */
+export function describeChanges(colName, before = {}, after = {}) {
+  const fields = CHANGE_FIELDS[colName];
+  if (!fields) return [];
+  const norm = (v) => (v == null ? '' : String(v).trim());
+  const out = fields
+    .filter((f) => norm(before?.[f]) !== norm(after?.[f]))
+    .map((f) => ({ field: f, from: norm(before?.[f]).slice(0, 200), to: norm(after?.[f]).slice(0, 200) }));
+  const pf = PEOPLE_FIELD[colName];
+  if (pf) {
+    const list = (v) => (Array.isArray(v) ? v.filter(Boolean).map(String) : []);
+    const a = list(before?.[pf]);
+    const b = list(after?.[pf]);
+    const added = b.filter((x) => !a.includes(x)).slice(0, 30);
+    const removed = a.filter((x) => !b.includes(x)).slice(0, 30);
+    if (added.length || removed.length) out.push({ field: 'people', added, removed });
+  }
+  return out;
+}
+
 /**
  * Build a targeted Telegram notice for a CRUD action, or null for collections
  * we don't announce.

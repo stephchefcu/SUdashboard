@@ -12,6 +12,9 @@ const { isLiveItem, isPastLiveEvent } = require("./scheduling");
 const tgActions = require("./telegramActions");
 const bot = require("./telegramBot");
 const tgAuth = require("./telegramAuth");
+const i18n = require("./i18n");
+const notices = require("./notices");
+const delivery = require("./delivery");
 const { sendTaskReminders, sendActionReminders } = require("./taskReminders");
 const { summarizeActivity } = require("./activity");
 const chat = require("./chat");
@@ -93,13 +96,15 @@ function sanitizeTgHtml(text) {
  * `replyMarkup` (optional) is an inline keyboard built SERVER-SIDE by
  * telegramActions.js — never pass one through from a client.
  */
-async function tgSend(chatId, text, replyMarkup) {
-  return (await tgSendMsg(chatId, text, replyMarkup)) !== null;
+async function tgSend(chatId, text, replyMarkup, lang) {
+  return (await tgSendMsg(chatId, text, replyMarkup, lang)) !== null;
 }
 
 /** tgSend, returning the sent message's id (0 if Telegram didn't say), or null on failure. */
-async function tgSendMsg(chatId, text, replyMarkup) {
+async function tgSendMsg(chatId, text, replyMarkup, lang = "en") {
   if (!chatId) return null;
+  // The "🔗 Open in dashboard <link>" ending becomes an "📱 Open" button.
+  ({ text, markup: replyMarkup } = delivery.footerToButton(text, replyMarkup, chatId, SITE_URL, lang));
   const token = TELEGRAM_BOT_TOKEN.value();
   if (!token) {
     console.warn("TELEGRAM_BOT_TOKEN not set; skipping Telegram message.");
@@ -1106,6 +1111,73 @@ exports.adminTelegramLinkCode = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async 
  * allow the same member in the app (isSelfRsvp / isSelfJoin).
  */
 /* ---------------------------------------------------------------------------
+   Delivery to a member: now, or — in quiet hours (22:00–08:00 Tashkent) —
+   held in tgHeld/{memberId} (server-only) and sent at 08:00 (flushHeld).
+   ------------------------------------------------------------------------- */
+
+/**
+ * Send `text` to a member, or hold it overnight. `key` names what it's about
+ * (a newer held message with the same key replaces the older one; `merge`
+ * combines them instead); `record` is a tgMessages key to remember the sent id
+ * under (approval buttons, event announcements). Returns the message id (0 if
+ * unknown), "held", or null when it couldn't be sent.
+ */
+async function deliver(db, memberId, member, text, markup, { key = null, record = null, merge = null, hold = true, now = Date.now() } = {}) {
+  const chatId = member && member.telegramChatId;
+  if (!chatId) return null;
+  const lang = i18n.langOf(member);
+  if (hold && delivery.isQuiet(now)) {
+    const ref = db.collection("tgHeld").doc(String(memberId));
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const items = (snap.exists && snap.data().items) || [];
+      const prev = key && merge ? items.find((x) => x.key === key) : null;
+      const item = { key, text: prev ? merge(prev.text, text) : text, markup: markup ? JSON.stringify(markup) : null, record, at: now };
+      tx.set(ref, { items: delivery.holdItem(items, item) });
+    });
+    return "held";
+  }
+  const id = await tgSendMsg(chatId, text, markup, lang);
+  if (id && record) await recordMsgs(db, record, [{ c: String(chatId), m: id, l: lang }]);
+  return id;
+}
+
+/** 08:00: everyone's held messages — the ones with buttons as they were, the rest as one summary. */
+async function flushHeld(db, now = Date.now()) {
+  if (delivery.isQuiet(now)) return 0;
+  const snap = await db.collection("tgHeld").get();
+  let sent = 0;
+  for (const d of snap.docs) {
+    // Claim it first (read + delete in one transaction), so two runs never send twice.
+    // eslint-disable-next-line no-await-in-loop
+    const items = await db.runTransaction(async (tx) => {
+      const cur = await tx.get(d.ref);
+      if (!cur.exists) return null;
+      tx.delete(d.ref);
+      return cur.data().items || [];
+    });
+    if (!items || !items.length) continue;
+    // eslint-disable-next-line no-await-in-loop
+    const ms = await db.collection("members").doc(d.id).get();
+    const member = ms.exists ? ms.data() : null;
+    if (!member || !member.telegramChatId || isArchivedMember(member)) continue;
+    const lang = i18n.langOf(member);
+    const parsed = items.map((x) => ({ ...x, markup: x.markup ? JSON.parse(x.markup) : undefined }));
+    const { single, summary } = delivery.overnight(lang, parsed, SITE_URL, member.telegramChatId);
+    for (const x of single) {
+      // eslint-disable-next-line no-await-in-loop
+      const id = await tgSendMsg(member.telegramChatId, x.text, x.markup, lang);
+      if (id !== null) sent += 1;
+      // eslint-disable-next-line no-await-in-loop
+      if (id && x.record) await recordMsgs(db, x.record, [{ c: String(member.telegramChatId), m: id, l: lang }]);
+    }
+    // eslint-disable-next-line no-await-in-loop
+    if (summary && await tgSend(member.telegramChatId, summary.text, summary.markup, lang)) sent += 1;
+  }
+  return sent;
+}
+
+/* ---------------------------------------------------------------------------
    Messages that update themselves. Sent message ids are kept in tgMessages
    (server-only; rules deny all) under a key per thing they're about:
    approval_<col>_<id> (Approve / Deny notices), event_<id> (the announcement
@@ -1121,14 +1193,19 @@ async function recordMsgs(db, key, msgs, extra = {}) {
 }
 
 /** Swap the buttons on every stored message for one link button, then forget them. */
-async function settleMsgs(db, key, text, route) {
+async function settleMsgs(db, key, label, route) {
   const ref = db.collection("tgMessages").doc(key);
   const snap = await ref.get();
   if (!snap.exists) return 0;
   const msgs = snap.data().msgs || [];
-  await Promise.all(msgs.map((x) => tgCall("editMessageReplyMarkup", {
-    chat_id: x.c, message_id: x.m, reply_markup: text ? bot.linkKeyboard(text, `${SITE_URL}${route}`) : { inline_keyboard: [] },
-  })));
+  // label: a string, or (lang) => string for each person's own language.
+  await Promise.all(msgs.map((x) => {
+    const text = typeof label === "function" ? label(x.l || "en") : label;
+    return tgCall("editMessageReplyMarkup", {
+      chat_id: x.c, message_id: x.m,
+      reply_markup: text ? { inline_keyboard: [[{ ...delivery.openButton(x.l || "en", SITE_URL, route, x.c), text }]] } : { inline_keyboard: [] },
+    });
+  }));
   await ref.delete().catch(() => {});
   return msgs.length;
 }
@@ -1150,10 +1227,12 @@ async function markEventCancelled(db, event) {
   const snap = await ref.get();
   if (!snap.exists) return;
   const { msgs = [], group } = snap.data();
-  const text = sanitizeTgHtml(bot.eventCancelledText(event, SITE_URL));
-  await Promise.all([...msgs, ...(group ? [group] : [])].map((x) => tgCall("editMessageText", {
-    chat_id: x.c, message_id: x.m, text, parse_mode: "HTML", disable_web_page_preview: true, reply_markup: { inline_keyboard: [] },
-  })));
+  await Promise.all([...msgs, ...(group ? [group] : [])].map((x) => {
+    const { text, markup } = delivery.footerToButton(bot.eventCancelledText(event, SITE_URL, x.l || "en"), null, x.c, SITE_URL, x.l || "en");
+    return tgCall("editMessageText", {
+      chat_id: x.c, message_id: x.m, text: sanitizeTgHtml(text), parse_mode: "HTML", disable_web_page_preview: true, reply_markup: markup,
+    });
+  }));
   await ref.delete().catch(() => {});
 }
 
@@ -1176,11 +1255,12 @@ async function linkedMember(db, telegramUserId) {
 const itemRoute = (col, id) => (col === "projects" ? `/app/projects/${encodeURIComponent(id)}` : `/app/${col}?open=${encodeURIComponent(id)}`);
 
 /** Swap a message's buttons for one link button (or none), so a decided button can't be re-tapped. */
-function settleButtons(cq, text, route) {
+function settleButtons(cq, text, route, lang = "en") {
   if (!cq.message || !cq.message.chat) return null;
+  const chatId = cq.message.chat.id;
   return tgCall("editMessageReplyMarkup", {
-    chat_id: cq.message.chat.id, message_id: cq.message.message_id,
-    reply_markup: { inline_keyboard: text ? [[{ text, url: `${SITE_URL}${route}` }]] : [] },
+    chat_id: chatId, message_id: cq.message.message_id,
+    reply_markup: { inline_keyboard: text ? [[{ ...delivery.openButton(lang, SITE_URL, route, chatId), text }]] : [] },
   });
 }
 
@@ -1210,6 +1290,9 @@ async function handleTelegramPress(db, cq) {
   if (parsed.action === "checkIn") return handleCheckInPress(db, cq, parsed, member, answer);
   if (parsed.action === "thanksPick") return handleThanksPick(db, cq, parsed, member, answer);
   if (parsed.action === "setting") return handleSettingPress(db, cq, parsed, member, answer);
+  if (parsed.action === "language") return handleLanguagePress(db, cq, parsed, member, answer);
+  if (parsed.action === "snooze") return handleSnoozePress(db, cq, parsed, member, answer);
+  if (parsed.action === "cantCome") return handleCantComePress(db, cq, parsed, member, answer);
   if (parsed.action === "application") return handleApplicationPress(db, cq, parsed, ctx, answer);
   if (parsed.action === "briefOff") {
     await db.collection("members").doc(member.id).update({ morningBrief: false });
@@ -1239,7 +1322,7 @@ async function handleTelegramPress(db, cq) {
       + tgDashboardFooter(`/app/projects/${encodeURIComponent(parsed.id)}`);
     await Promise.all([...ids].map(async (id) => {
       const ms = await db.collection("members").doc(String(id)).get();
-      if (ms.exists && !isArchivedMember(ms.data()) && ms.data().telegramChatId) await tgSend(ms.data().telegramChatId, text);
+      if (ms.exists && !isArchivedMember(ms.data()) && ms.data().telegramChatId) await deliver(db, String(id), ms.data(), text, null, { key: `join_${parsed.id}_${member.id}` });
     }));
   }
 }
@@ -1306,10 +1389,72 @@ async function handleSettingPress(db, cq, parsed, member, answer) {
   const next = parsed.key === "morning"
     ? { ...member, morningBrief: patch.morningBrief }
     : { ...member, notify: { ...(member.notify || {}), [parsed.key]: patch[`notify.${parsed.key}`] } };
-  await answer(bot.wants(next, parsed.key) ? "🔔 On" : "🔕 Off");
+  await answer(i18n.t(i18n.langOf(member), bot.wants(next, parsed.key) ? "rep.on" : "rep.off"));
   if (cq.message && cq.message.chat) {
     await tgCall("editMessageReplyMarkup", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: bot.settingsKeyboard(next) });
   }
+}
+
+/** 🌐 English / O‘zbekcha / Русский in /settings: the language of everything the bot sends this member. */
+async function handleLanguagePress(db, cq, parsed, member, answer) {
+  await db.collection("members").doc(member.id).update({ lang: parsed.lang });
+  const next = { ...member, lang: parsed.lang };
+  await answer(i18n.LANG_NAME[parsed.lang]);
+  if (cq.message && cq.message.chat) {
+    await tgCall("editMessageText", {
+      chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: bot.settingsText(next),
+      parse_mode: "HTML", reply_markup: bot.settingsKeyboard(next),
+    });
+  }
+}
+
+/**
+ * ⏰ Remind me tomorrow on a task or action-item reminder. Only for the
+ * presser's own open item; one pending snooze per person and item
+ * (tgSnoozes/{memberId}_{t|a}_{id}, server-only). sendSnoozed re-sends it.
+ */
+async function handleSnoozePress(db, cq, parsed, member, answer) {
+  const lang = i18n.langOf(member);
+  const mine = (v) => v != null && [member.id, member.uid].filter(Boolean).includes(String(v));
+  let ok = false;
+  if (parsed.kind === "task") {
+    const ts = await db.collection("projects").doc(parsed.projectId).collection("tasks").doc(parsed.id).get();
+    const task = ts.exists ? ts.data() : null;
+    ok = !!task && mine(task.assignedTo) && String(task.status || "").toLowerCase() !== "done";
+  } else {
+    const as = await db.collection("actions").doc(parsed.id).get();
+    const action = as.exists ? as.data() : null;
+    ok = !!action && mine(action.assignee) && !action.done;
+  }
+  if (!ok) return answer(i18n.t(lang, "rep.gone"));
+  await db.collection("tgSnoozes").doc(`${member.id}_${parsed.kind === "task" ? "t" : "a"}_${parsed.id}`).set({
+    memberId: member.id, kind: parsed.kind, projectId: parsed.projectId || null, id: parsed.id, dueAt: Date.now() + 24 * 3600e3,
+  });
+  await answer(i18n.t(lang, "rep.snoozed"));
+  return dropPressedButton(cq);
+}
+
+/** 🙅 Can't come on a meeting reminder: tells the organiser, once per person and meeting. */
+async function handleCantComePress(db, cq, parsed, member, answer) {
+  const lang = i18n.langOf(member);
+  const ms = await db.collection("meetings").doc(parsed.id).get();
+  const meeting = ms.exists ? { id: ms.id, ...ms.data() } : null;
+  const ids = [member.id, member.uid].filter(Boolean);
+  const d = bot.decideCantCome({ meeting, memberId: ids.find((x) => meeting && (meeting.attendees || []).includes(x)) || member.id, nowMs: Date.now() });
+  if (!d.ok) return answer(i18n.t(lang, d.reply));
+  try {
+    await db.collection("botState").doc(`cantcome-${parsed.id}-${member.id}`).create({ at: new Date().toISOString() });
+  } catch (err) {
+    if (err && (err.code === 6 || /already exists/i.test(String(err.message)))) { await answer(i18n.t(lang, "rep.alreadyTold")); return dropPressedButton(cq); }
+    throw err;
+  }
+  const os = await db.collection("members").doc(String(meeting.organizer)).get();
+  const org = os.exists ? os.data() : null;
+  if (org && !isArchivedMember(org)) {
+    await deliver(db, os.id, org, bot.cantComeNote(i18n.langOf(org), member.name, meeting, SITE_URL), null, { key: `cantcome_${parsed.id}_${member.id}` });
+  }
+  await answer(i18n.t(lang, "rep.toldOrganiser"));
+  return dropPressedButton(cq);
 }
 
 /**
@@ -1388,16 +1533,18 @@ async function handleApprovalPress(db, cq, parsed, ctx, answer) {
     if (item && String(item.status || "").toLowerCase() !== "proposed") await settleButtons(cq, "Already decided · Open", route);
     return;
   }
-  await settleButtons(cq, parsed.approve ? "✅ Approved · Open" : "❌ Declined · Open", route);
+  const myLang = i18n.langOf(member);
+  await settleButtons(cq, i18n.t(myLang, parsed.approve ? "set.approved" : "set.declined"), route, myLang);
   // Everyone else who got this proposal with buttons sees the decision too.
-  await settleMsgs(db, `approval_${parsed.col}_${parsed.id}`, parsed.approve ? `✅ Approved by ${member.name || "a manager"} · Open` : `❌ Declined by ${member.name || "a manager"} · Open`, route).catch(() => {});
+  const by = String(member.name || "").split(/\s+/)[0] || "—";
+  await settleMsgs(db, `approval_${parsed.col}_${parsed.id}`, (l) => i18n.t(l, parsed.approve ? "set.approvedBy" : "set.declinedBy", { name: by }), route).catch(() => {});
   if (parsed.approve && parsed.col === "events") await announceEventOnce(db, parsed.id, member.id, isAdmin).catch((e) => console.warn("announce:", e));
   if (parsed.approve && parsed.col === "announcements") await postAnnouncementToGroupOnce(db, parsed.id, member.id, isAdmin).catch((e) => console.warn("group post:", e));
   if (item.proposedBy && item.proposedBy !== member.id) {
     const ps = await db.collection("members").doc(String(item.proposedBy)).get();
     const p = ps.exists ? ps.data() : null;
     if (p && !isArchivedMember(p) && p.telegramChatId) {
-      await tgSend(p.telegramChatId, bot.approvalResultText({ col: parsed.col, item, approved: parsed.approve, deciderName: member.name, siteUrl: SITE_URL, route }));
+      await deliver(db, String(item.proposedBy), p, bot.approvalResultText({ col: parsed.col, item, approved: parsed.approve, deciderName: member.name, siteUrl: SITE_URL, route }), null, { key: `${parsed.col}_${parsed.id}:decided` });
     }
   }
 }
@@ -1413,7 +1560,7 @@ async function handleCheckInPress(db, cq, parsed, member, answer) {
     return d;
   });
   await answer(decision.reply);
-  if (decision.add) await settleButtons(cq, "✅ You're checked in · Open", itemRoute("meetings", parsed.id));
+  if (decision.add) await settleButtons(cq, i18n.t(i18n.langOf(member), "set.checkedIn"), itemRoute("meetings", parsed.id), i18n.langOf(member));
 }
 
 /** Thank `to` from `from` (a general, once-a-day thanks — the app's kudos id). Returns the reply text. */
@@ -1427,7 +1574,7 @@ async function createThanks(db, from, to, message) {
     throw err;
   }
   if (to.telegramChatId && !isArchivedMember(to) && bot.wants(to, "social")) {
-    await tgSend(to.telegramChatId, social.kudosText(k.data), { inline_keyboard: [[{ text: "Open your profile", url: `${SITE_URL}/app/profile` }]] });
+    await deliver(db, to.id, to, social.kudosText(k.data, i18n.langOf(to)) + tgDashboardFooter("/app/profile"), null, { key: `kudos_${k.id}` });
   }
   return `🙏 Thanks sent to <b>${escapeHtml(to.name || "your teammate")}</b>!`;
 }
@@ -1524,14 +1671,16 @@ async function handlePrivateMessage(db, msg) {
   if (!cmd && !replyTo) return reply("👋 To answer in a chat, <b>reply</b> to one of my chat notifications. Send /help for everything I can do.");
   const ctx = await linkedMember(db, (msg.from && msg.from.id) || msg.chat.id);
   if (ctx.refusal) return reply(tgActions.REFUSAL_REPLY[ctx.refusal]);
+  const lang = i18n.langOf(ctx.member);
+  const replyL = (t, markup) => tgSend(msg.chat.id, t, markup, lang);
   if (cmd && cmd.cmd === "idea") return handleIdea(db, ctx.member, cmd.args, reply);
   if (cmd && cmd.cmd === "thanks") return handleThanks(db, ctx.member, cmd.args, reply);
   if (cmd && cmd.cmd === "today") {
     const today = tashkentToday();
     const brief = morning.briefFor(ctx.member, await morning.loadToday(db, today), today, SITE_URL, { onDemand: true });
-    return brief ? reply(brief.text, brief.markup) : reply(morning.NOTHING_TODAY);
+    return brief ? replyL(brief.text, brief.markup) : replyL(morning.nothingToday(ctx.member));
   }
-  if (cmd && cmd.cmd === "settings") return reply(bot.SETTINGS_TEXT, bot.settingsKeyboard(ctx.member));
+  if (cmd && cmd.cmd === "settings") return replyL(bot.settingsText(ctx.member), bot.settingsKeyboard(ctx.member));
   if (cmd && cmd.cmd === "morning") {
     const on = !/^(off|stop|no)$/i.test(cmd.args);
     await db.collection("members").doc(ctx.member.id).update({ morningBrief: on });
@@ -1706,18 +1855,21 @@ async function notifyChatMessage(db, kind, id, msgId, uid) {
   });
   if (recipients.length === 0) return { notified: 0 };
 
-  const button = { inline_keyboard: [[{ text: "💬 Open chat", url: `${SITE_URL}${chat.chatRoute(kind, id)}` }]] };
   let sent = 0;
   const stamp = {};
   const replyMap = db.batch();
   await Promise.all(recipients.map(async ({ rid, member, mentioned }) => {
+    const lang = i18n.langOf(member);
     const text = chat.chatNotifyText({
       kind, itemTitle: item.title || item.name, authorName: message.authorName,
-      text: message.text, hasPhoto: !!message.photo, mentioned,
+      text: message.text, hasPhoto: !!message.photo, mentioned, lang,
       pollQuestion: message.poll && message.poll.question,
-    }) + "\n\n<i>↩️ Reply to this message to answer in the chat.</i>";
-    const tgMsgId = await tgSendMsg(member.telegramChatId, text, button);
+    }) + `\n\n${i18n.t(lang, "c.reply")}` + tgDashboardFooter(chat.chatRoute(kind, id));
+    // Overnight, the newest message of each chat waits for the morning (a reply
+    // to that one can't reach the chat, so the hint is dropped).
+    const tgMsgId = await deliver(db, rid, member, delivery.isQuiet(now) ? text.replace(`\n\n${i18n.t(lang, "c.reply")}`, "") : text, null, { key: `chat_${kind}_${id}`, now });
     if (tgMsgId === null) return;
+    if (tgMsgId === "held") { sent += 1; stamp[rid] = now; return; }
     sent += 1;
     stamp[rid] = now;
     if (tgMsgId) replyMap.set(db.collection("tgReplies").doc(`${member.telegramChatId}_${tgMsgId}`), { kind, id, member: rid, at: now });
@@ -1782,10 +1934,8 @@ exports.kudosSent = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) =>
   const toSnap = await db.collection("members").doc(String(kudos.to)).get();
   const to = toSnap.exists ? toSnap.data() : null;
   if (!to || isArchivedMember(to) || !to.telegramChatId || !bot.wants(to, "social")) return { notified: false };
-  const ok = await tgSend(to.telegramChatId, social.kudosText(kudos), {
-    inline_keyboard: [[{ text: "Open your profile", url: `${SITE_URL}/app/profile` }]],
-  });
-  return { notified: !!ok };
+  const res = await deliver(db, String(kudos.to), to, social.kudosText(kudos, i18n.langOf(to)) + tgDashboardFooter("/app/profile"), null, { key: `kudos_${id}` });
+  return { notified: res !== null };
 });
 
 /**
@@ -1956,21 +2106,21 @@ async function announceEventOnce(db, eventId, callerUid, isAdmin) {
   });
   if (!event) return null;
 
-  const text = tgActions.eventAnnouncementText(event, SITE_URL);
-  const markup = tgActions.keyboard([tgActions.rsvpButton(event)]);
   const members = await db.collection("members").get();
   let sent = 0;
-  const msgs = [];
   await Promise.all(members.docs.map(async (d) => {
     const m = d.data() || {};
     if (d.id === callerUid || isArchivedMember(m) || isStubMember(m) || !m.telegramChatId || !bot.wants(m, "events")) return;
-    const id = await tgSendMsg(m.telegramChatId, text, markup);
-    if (id !== null) { sent += 1; if (id) msgs.push({ c: String(m.telegramChatId), m: id }); }
+    const lang = i18n.langOf(m);
+    const text = notices.addWhy(tgActions.eventAnnouncementText(event, SITE_URL, lang), lang, notices.whyKey("events", event, [d.id, m.uid, m.email], { broadcast: true }));
+    const id = await deliver(db, d.id, m, text, tgActions.keyboard([tgActions.rsvpButton(event, { lang })]), { key: `events_${event.id}`, record: `event_${event.id}` });
+    if (id !== null) sent += 1;
   }));
+  // The group isn't held: it has its own mute settings, and its post shows "N going".
   const target = await groupTargetFor(db, "postEvents");
-  const groupId = target ? await tgSendMsg(target, text, bot.rsvpCountKeyboard(event, (event.going || []).length)) : null;
+  const groupId = target ? await tgSendMsg(target, tgActions.eventAnnouncementText(event, SITE_URL), bot.rsvpCountKeyboard(event, (event.going || []).length)) : null;
   if (groupId !== null && target) sent += 1;
-  await recordMsgs(db, `event_${event.id}`, msgs, groupId ? { group: { c: target, m: groupId } } : {});
+  if (groupId) await recordMsgs(db, `event_${event.id}`, [], { group: { c: target, m: groupId } });
   console.log(`announceEventOnce: "${event.title}" sent to ${sent} chat(s).`);
   return sent;
 }
@@ -1981,6 +2131,9 @@ async function announceEventOnce(db, eventId, callerUid, isAdmin) {
  * and the actor themselves are skipped.
  *   data: { text, recipientIds?: string[], audience?: 'admins' | 'all' }
  */
+// Edits to one item within this window update the message already sent.
+const BUNDLE_MS = 10 * 60e3;
+
 exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
   // Must be an approved member (a bare Firebase Auth account isn't enough) —
   // otherwise an unapproved registrant could spam members directly.
@@ -2025,19 +2178,30 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
     if (item && st && st !== "proposed") {
       const route = itemRoute(context.col, item.id);
       const ok = !["denied", "cancelled"].includes(st);
-      await settleMsgs(db, `approval_${context.col}_${item.id}`, ok ? "✅ Approved · Open" : "❌ Declined · Open", route).catch(() => {});
+      await settleMsgs(db, `approval_${context.col}_${item.id}`, (l) => i18n.t(l, ok ? "set.approved" : "set.declined"), route).catch(() => {});
     }
     if (item && context.col === "events" && ["cancelled", "denied"].includes(st)) await markEventCancelled(db, item).catch(() => {});
     if (item && context.col === "meetings" && st === "completed") await sendMinutesOnce(db, item.id).catch((e) => console.warn("minutes:", e));
   }
-  const approvalMarkup = proposal ? tgActions.keyboard([bot.approvalButtons(context.col, proposal)]) : undefined;
-  // Other notices about an event that's still open carry the same button.
-  let replyMarkup;
-  if (context && context.col === "events" && tgActions.ID_RE.test(String(context.id || ""))) {
-    const evSnap = await db.collection("events").doc(String(context.id)).get();
-    const ev = evSnap.exists ? { id: evSnap.id, ...evSnap.data() } : null;
-    if (tgActions.isRsvpOpen(ev, tashkentToday())) replyMarkup = tgActions.keyboard([tgActions.rsvpButton(ev)]);
+  // Other notices about an event that's still open carry "I'm going".
+  const rsvpOpen = context && context.col === "events" && tgActions.isRsvpOpen(item, tashkentToday());
+
+  // The notice is built here, for each person: in their language, saying what
+  // changed and why they got it. The client's `text` is only the fallback.
+  const col = context && context.col;
+  const changes = notices.cleanChanges(col, context && context.changes);
+  // Only for the app's create / edit / approve / delete notices (a join notice, for one, is its own text).
+  const NOTICE_ACTIONS = ["created", "updated", "published", "deleted"];
+  const canBuild = !!col && notices.NOTICE_COLS.has(col) && NOTICE_ACTIONS.includes(context.action)
+    && (!!item || (context.action === "deleted" && typeof context.title === "string"));
+  const kind = canBuild ? notices.noticeKind(col, item || {}, context.action, changes) : null;
+  const peopleIds = [...new Set(changes.flatMap((c) => (c.field === "people" ? [...c.added, ...c.removed] : [])))].slice(0, 20);
+  const names = {};
+  if (peopleIds.length) {
+    const snaps = await db.getAll(...peopleIds.map((x) => db.collection("members").doc(x)));
+    snaps.forEach((sn) => { if (sn.exists) names[sn.id] = sn.data().name || ""; });
   }
+  const route = col && notices.NOTICE_COLS.has(col) ? (item ? itemRoute(col, item.id) : `/app/${col}`) : null;
 
   // A non-admin may only DM people actually involved in the item they touched —
   // not arbitrary members — and only if they are involved in it themselves.
@@ -2059,7 +2223,8 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
   // request is downgraded to admins-only (needed for normal CRUD notices).
   const effectiveAudience = (audience === "all" && !isAdmin) ? "admins" : audience;
 
-  if (effectiveAudience === "all" || effectiveAudience === "admins") {
+  // A plain change is news for the people on the item, not for every admin.
+  if (kind !== "changed" && (effectiveAudience === "all" || effectiveAudience === "admins")) {
     const snap = await db.collection("members").get();
     snap.forEach((d) => {
       const m = d.data() || {};
@@ -2077,19 +2242,46 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
   // member's notification settings; notices about their own items always go.
   const isBroadcast = context && context.col === "announcements" && effectiveAudience === "all";
   let sent = 0;
-  const approvalMsgs = [];
+  const now = Date.now();
   await Promise.all([...uids].map(async (uid) => {
     const snap = await db.collection("members").doc(uid).get();
     if (!snap.exists || isArchivedMember(snap.data())) return;
-    if (isBroadcast && !requested.includes(uid) && !bot.wants(snap.data(), "announcements")) return;
-    const chatId = snap.data().telegramChatId;
-    if (chatId) {
-      const withApproval = proposal && bot.showApprovalButtons(context.col, proposal, uid, snap.data());
-      const id = await tgSendMsg(chatId, text, withApproval ? approvalMarkup : replyMarkup);
-      if (id !== null) { sent += 1; if (withApproval && id) approvalMsgs.push({ c: String(chatId), m: id }); }
+    const m = snap.data();
+    if (isBroadcast && !requested.includes(uid) && !bot.wants(m, "announcements")) return;
+    if (!m.telegramChatId) return;
+    const lang = i18n.langOf(m);
+    const withApproval = proposal && bot.showApprovalButtons(context.col, proposal, uid, m);
+    let msg = text;
+    if (canBuild) {
+      msg = notices.buildNotice({ lang, col, item, action: context.action, changes, names, title: context.title, nowMs: now }).text
+        + notices.whyLine(lang, notices.whyKey(col, item, [uid, m.uid, m.email], { isAdmin: m.isAdmin === true, broadcast: isBroadcast }))
+        + tgDashboardFooter(route);
+    }
+    const markup = withApproval
+      ? tgActions.keyboard([bot.approvalButtons(context.col, proposal, lang)])
+      : (rsvpOpen ? tgActions.keyboard([tgActions.rsvpButton(item, { lang })]) : undefined);
+    const key = item ? `${col}_${item.id}${kind === "changed" ? ":changed" : ""}` : null;
+    // Several quick edits to one item: the message sent a few minutes ago is
+    // updated in place (no new ping) instead of a new one each time.
+    if (kind === "changed" && !withApproval && key && !delivery.isQuiet(now)) {
+      const recentRef = db.collection("tgRecent").doc(`${uid}_${col}_${item.id}`);
+      const recent = (await recentRef.get()).data();
+      if (recent && now - recent.at < BUNDLE_MS && recent.c === String(m.telegramChatId)) {
+        const merged = notices.mergeNotices(recent.text, msg);
+        const out = delivery.footerToButton(merged, markup, m.telegramChatId, SITE_URL, lang);
+        const ok = await tgCall("editMessageText", { chat_id: recent.c, message_id: recent.m, text: sanitizeTgHtml(out.text), parse_mode: "HTML", disable_web_page_preview: true, reply_markup: out.markup });
+        if (ok) { await recentRef.set({ ...recent, text: merged, at: now }); sent += 1; return; }
+      }
+    }
+    const id = await deliver(db, uid, m, msg, markup, {
+      key, record: withApproval ? `approval_${context.col}_${proposal.id}` : null,
+      merge: kind === "changed" ? notices.mergeNotices : null, now,
+    });
+    if (id !== null) sent += 1;
+    if (kind === "changed" && id && key) {
+      await db.collection("tgRecent").doc(`${uid}_${col}_${item.id}`).set({ c: String(m.telegramChatId), m: id, text: msg, at: now }).catch(() => {});
     }
   }));
-  if (proposal) await recordMsgs(db, `approval_${context.col}_${proposal.id}`, approvalMsgs);
 
   return { sent };
 });
@@ -2225,9 +2417,12 @@ exports.sendReminders = onSchedule(
     const snap = await db.collection("meetings").get();
 
     let sent = 0;
+    // 08:00 — or the first run after it: last night's held messages.
+    sent += await flushHeld(db, now).catch((err) => { console.warn("flushHeld failed:", err); return 0; });
+    const quiet = delivery.isQuiet(now);
     for (const docSnap of snap.docs) {
       const m = docSnap.data() || {};
-      if (m.reminder24hSentAt) continue;
+      if (m.reminder24hSentAt || quiet) continue; // quiet hours: the 08:00 run sends it (not stamped)
       // Skip anything not actually on — completed, cancelled (what "Deny"
       // sets), or still a proposal. Not stamped, so a proposal approved later
       // still gets its reminder on a subsequent run.
@@ -2236,17 +2431,19 @@ exports.sendReminders = onSchedule(
       if (isNaN(t) || t < now || t > in24h) continue;
 
       const recipientIds = new Set([...(Array.isArray(m.attendees) ? m.attendees : []), m.organizer].filter(Boolean));
-      const text = `⏰ <b>Reminder — meeting tomorrow</b>\n🕒 ${escapeHtml(m.title)}`
-        + `\n🗓 ${escapeHtml(m.date)}${m.startTime ? " at " + escapeHtml(m.startTime) : ""}`
-        + `${m.location ? "\n📍 " + escapeHtml(m.location) : ""}`
-        + tgDashboardFooter(`/app/meetings?open=${encodeURIComponent(docSnap.id)}`);
+      const meeting = { ...m, id: docSnap.id };
 
       await Promise.all([...recipientIds].map(async (id) => {
         const ms = await db.collection("members").doc(String(id)).get();
         if (!ms.exists || isArchivedMember(ms.data()) || !bot.wants(ms.data(), "reminders")) return;
         const chatId = ms.data().telegramChatId;
+        const lang = i18n.langOf(ms.data());
+        const isOrganiser = String(m.organizer) === String(id);
+        // The organiser doesn't get "Can't come" — they run it.
+        const text = isOrganiser ? bot.meetingReminderText(meeting, SITE_URL, lang).replace(`\n\n${i18n.t(lang, "cantComeHint")}`, "") : bot.meetingReminderText(meeting, SITE_URL, lang);
         if (chatId) {
-          const ok = await tgSend(chatId, text);
+          const ok = await tgSend(chatId, notices.addWhy(text, lang, isOrganiser ? "why.organiser" : "why.invited"),
+            tgActions.keyboard([isOrganiser ? null : bot.cantComeButton(meeting, lang)]), lang);
           if (ok) sent += 1;
         }
       }));
@@ -2255,10 +2452,15 @@ exports.sendReminders = onSchedule(
       await docSnap.ref.set({ reminder24hSentAt: new Date().toISOString() }, { merge: true }).catch(() => {});
     }
     // Minutes of meetings that ended 2 h – 3 days ago and weren't marked completed.
-    for (const docSnap of snap.docs) {
+    for (const docSnap of quiet ? [] : snap.docs) {
       if (!bot.shouldSendMinutes({ id: docSnap.id, ...docSnap.data() }, now)) continue;
       sent += await sendMinutesOnce(db, docSnap.id).catch((err) => { console.warn("minutes failed:", err); return 0; });
     }
+    // "Remind me tomorrow" presses whose day has come.
+    if (!quiet) sent += await sendSnoozed(db, now).catch((err) => { console.warn("snoozes failed:", err); return 0; });
+    // Bundling memory older than a day isn't needed any more.
+    await db.collection("tgRecent").where("at", "<", now - 864e5).limit(300).get()
+      .then((old) => Promise.all(old.docs.map((d) => d.ref.delete()))).catch(() => {});
     // Tasks due tomorrow → the assignee, once, with a "✔️ Done" button.
     sent += await sendTaskReminders({ db, send: tgSend, siteUrl: SITE_URL });
     // Meeting action items due tomorrow, with a Done button.
@@ -2279,6 +2481,44 @@ exports.sendReminders = onSchedule(
     console.log(`sendReminders: sent ${sent} reminder DM(s).`);
   },
 );
+
+/** Re-send snoozed reminders whose day has come (still open, still theirs). */
+async function sendSnoozed(db, now) {
+  const due = await db.collection("tgSnoozes").where("dueAt", "<=", now).limit(200).get();
+  let sent = 0;
+  for (const d of due.docs) {
+    const z = d.data();
+    // eslint-disable-next-line no-await-in-loop
+    await d.ref.delete();
+    // eslint-disable-next-line no-await-in-loop
+    const ms = await db.collection("members").doc(String(z.memberId)).get();
+    const m = ms.exists ? ms.data() : null;
+    if (!m || isArchivedMember(m) || !m.telegramChatId) continue;
+    const lang = i18n.langOf(m);
+    const mine = (v) => v != null && [ms.id, m.uid].filter(Boolean).includes(String(v));
+    let text = null;
+    let rows = [];
+    if (z.kind === "task" && z.projectId) {
+      // eslint-disable-next-line no-await-in-loop
+      const [ps, ts] = await Promise.all([db.collection("projects").doc(z.projectId).get(), db.collection("projects").doc(z.projectId).collection("tasks").doc(z.id).get()]);
+      const task = ts.exists ? { id: ts.id, ...ts.data() } : null;
+      if (!ps.exists || !task || !mine(task.assignedTo) || String(task.status || "").toLowerCase() === "done") continue;
+      const project = { id: ps.id, ...ps.data() };
+      text = tgActions.taskReminderText(task, project, SITE_URL, lang, { snoozed: true });
+      rows = [[...(tgActions.taskDoneButton(project.id, task, lang) || []), ...(tgActions.snoozeButton({ projectId: project.id, task }, lang) || [])]];
+    } else if (z.kind === "action") {
+      // eslint-disable-next-line no-await-in-loop
+      const as = await db.collection("actions").doc(z.id).get();
+      const action = as.exists ? { id: as.id, ...as.data() } : null;
+      if (!action || !mine(action.assignee) || action.done) continue;
+      text = tgActions.actionReminderText(action, SITE_URL, lang, { snoozed: true });
+      rows = [[...(tgActions.actionDoneButton(action, lang) || []), ...(tgActions.snoozeButton({ action }, lang) || [])]];
+    }
+    // eslint-disable-next-line no-await-in-loop
+    if (text && await tgSend(m.telegramChatId, text, tgActions.keyboard(rows), lang)) sent += 1;
+  }
+  return sent;
+}
 
 /**
  * A new meeting action item → its assignee on Telegram, with a ✔️ Done button.
@@ -2308,7 +2548,9 @@ exports.actionAssigned = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
   const to = toSnap.exists ? toSnap.data() : null;
   if (!to || isArchivedMember(to) || !to.telegramChatId) return { notified: false };
   const creator = callerSnap.exists ? callerSnap.data().name : "";
-  const ok = await tgSend(to.telegramChatId, bot.actionAssignedText(action, creator, SITE_URL), tgActions.keyboard([tgActions.actionDoneButton(action)]));
+  const lang = i18n.langOf(to);
+  const res = await deliver(db, String(action.assignee), to, bot.actionAssignedText(action, creator, SITE_URL, lang), tgActions.keyboard([tgActions.actionDoneButton(action, lang)]), { key: `action_${action.id}` });
+  const ok = res !== null;
   return { notified: !!ok };
 });
 
@@ -2339,9 +2581,10 @@ async function sendMinutesOnce(db, meetingId) {
     const m = ms.exists ? ms.data() : null;
     if (!m || isArchivedMember(m) || !m.telegramChatId || !bot.wants(m, "reminders")) return;
     const mine = open.filter((a) => String(a.assignee) === String(pid) || (m.uid && String(a.assignee) === String(m.uid)));
-    const rows = mine.filter((a) => !a.taskId).map((a) => tgActions.actionDoneButton(a)).filter(Boolean).slice(0, 8);
-    const text = bot.minutesText(meeting, mine, open.length - mine.length, SITE_URL);
-    if (await tgSend(m.telegramChatId, text, tgActions.keyboard(rows))) sent += 1;
+    const lang = i18n.langOf(m);
+    const rows = mine.filter((a) => !a.taskId).map((a) => tgActions.actionDoneButton(a, lang)).filter(Boolean).slice(0, 8);
+    const text = notices.addWhy(bot.minutesText(meeting, mine, open.length - mine.length, SITE_URL, lang), lang, String(meeting.organizer) === String(pid) ? "why.organiser" : "why.attended");
+    if (await deliver(db, String(pid), m, text, tgActions.keyboard(rows), { key: `minutes_${meeting.id}` }) !== null) sent += 1;
   }));
   return sent;
 }
@@ -2356,6 +2599,8 @@ async function sendEventReminders(db, now) {
   for (const docSnap of snap.docs) {
     const e = { id: docSnap.id, ...docSnap.data() };
     if (!bot.shouldRemindEvent(e, now)) continue;
+    // In quiet hours, wait for 08:00 unless the event itself is before then.
+    if (delivery.waitForMorning(now, bot.tashkentTime(e.date, e.time))) continue;
     const fresh = await db.runTransaction(async (tx) => {
       const cur = await tx.get(docSnap.ref);
       if (!cur.exists || cur.data().reminder2hSentAt) return false;
@@ -2364,12 +2609,13 @@ async function sendEventReminders(db, now) {
     });
     if (!fresh) continue;
     const ids = new Set([...(Array.isArray(e.going) ? e.going : []), e.organizer].filter(Boolean).map(String));
-    const text = bot.eventReminderText(e, SITE_URL);
     await Promise.all([...ids].filter((x) => tgActions.ID_RE.test(x)).map(async (pid) => {
       const ms = await db.collection("members").doc(pid).get();
       const m = ms.exists ? ms.data() : null;
       if (!m || isArchivedMember(m) || !m.telegramChatId || !bot.wants(m, "reminders")) return;
-      if (await tgSend(m.telegramChatId, text)) sent += 1;
+      const lang = i18n.langOf(m);
+      const text = notices.addWhy(bot.eventReminderText(e, SITE_URL, lang), lang, String(e.organizer) === pid ? "why.organiser" : "why.going");
+      if (await tgSend(m.telegramChatId, text, tgActions.keyboard([bot.mapButton(e, lang)]), lang)) sent += 1;
     }));
   }
   return sent;
@@ -2390,6 +2636,7 @@ exports.meetingCheckIns = onSchedule(
     for (const docSnap of snap.docs) {
       const m = { id: docSnap.id, ...docSnap.data() };
       if (!bot.shouldSendCheckIn(m, now)) continue;
+      if (delivery.waitForMorning(now, bot.tashkentTime(m.date, m.startTime))) continue;
       const fresh = await db.runTransaction(async (tx) => {
         const cur = await tx.get(docSnap.ref);
         if (!cur.exists || cur.data().checkInSentAt) return false;
@@ -2397,12 +2644,12 @@ exports.meetingCheckIns = onSchedule(
         return true;
       });
       if (!fresh) continue;
-      const text = bot.checkInText(m, SITE_URL);
-      const markup = tgActions.keyboard([bot.checkInButton(m)]);
       await Promise.all(bot.meetingPeople(m).map(async (pid) => {
         const ms = await db.collection("members").doc(String(pid)).get();
         if (!ms.exists || isArchivedMember(ms.data()) || !ms.data().telegramChatId) return;
-        if (await tgSend(ms.data().telegramChatId, text, markup)) sent += 1;
+        const lang = i18n.langOf(ms.data());
+        const rows = [bot.checkInButton(m, lang), String(m.organizer) === String(pid) ? null : bot.cantComeButton(m, lang)];
+        if (await tgSend(ms.data().telegramChatId, bot.checkInText(m, SITE_URL, lang), tgActions.keyboard(rows), lang)) sent += 1;
       }));
     }
     sent += await sendEventReminders(db, now).catch((err) => { console.warn("event reminders failed:", err); return 0; });
@@ -2419,7 +2666,10 @@ exports.meetingCheckIns = onSchedule(
 exports.morningBrief = onSchedule(
   { schedule: "0 8 * * *", timeZone: "Asia/Tashkent", secrets: [TELEGRAM_BOT_TOKEN] },
   async () => {
-    const sent = await morning.sendMorningBriefs({ db: admin.firestore(), send: tgSend, siteUrl: SITE_URL });
+    const db = admin.firestore();
+    // Last night's held messages first, then the day's brief.
+    const held = await flushHeld(db).catch((err) => { console.warn("flushHeld failed:", err); return 0; });
+    const sent = held + await morning.sendMorningBriefs({ db, send: tgSend, siteUrl: SITE_URL });
     console.log(`morningBrief: sent ${sent} message(s).`);
   },
 );

@@ -19,3 +19,11 @@ describe('notification settings', () => {
     expect(NOTIFY_KINDS.map((k) => k.key)).toEqual([...bot.NOTIFY_KINDS.map((k) => k.key), 'morning']);
   });
 });
+
+describe('bot languages', () => {
+  it('the same three as the bot', async () => {
+    const { BOT_LANGS } = await import('./notifySettings');
+    const i18n = (await import('../../functions/i18n.js')).default;
+    expect(BOT_LANGS.map((l) => l.value)).toEqual(i18n.LANGS);
+  });
+});

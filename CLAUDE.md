@@ -228,6 +228,36 @@ Every press / command is re-authorised from the presser's **own linked chat id**
 - `e2e/telegram.spec.js` and `e2e/telegram-links.spec.js` drive all of this through the emulated
   webhook and callables.
 
+## Telegram — how messages look and arrive (since 2026-11-14)
+
+- **Built on the server, per reader.** Item notices (`notifyTelegram`) come from `functions/notices.js`
+  (`buildNotice` + `whyKey`), in the reader's language, from the stored item plus the client's
+  `context.changes` (`describeChanges` in `src/utils/telegramMessage.js`; fields in `CHANGE_FIELDS`, kept in
+  step on both sides). `changes` is untrusted: `cleanChanges` keeps known fields and short values. The
+  client's `text` is only a fallback (other collections, custom notices). An edit of nothing that
+  matters (description, notes, progress) sends nothing; a plain change goes only to the item's people,
+  not every admin.
+- **Language:** `members.lang` (`en` | `uz` | `ru`, missing = English): `/settings` buttons (`l:<lang>`) or
+  the profile card. All words live in `functions/i18n.js` (`t()`, `heading()`, `fmtDate()` "Mon 16 Nov");
+  Uzbek and Russian were machine-written — a native speaker should read them. Still English: `/help`,
+  command replies, the weekly digest, monthly highlights, admin-only messages (applications, group).
+- **The link is a button.** Texts still end in `🔗 Open in dashboard <url>`; `tgSendMsg` turns that into
+  "📱 Open" (`delivery.footerToButton`): the Mini App in a private chat, a plain link in a group. Put
+  anything that must come after the text *before* that footer (`notices.addWhy`).
+- **Quiet hours 22:00–08:00 Tashkent** (`functions/delivery.js`). `deliver()` holds member messages in
+  `tgHeld/{memberId}` (server-only; keyboards stored as JSON — Firestore has no nested arrays); `flushHeld`
+  (08:00 `morningBrief`, and hourly `sendReminders` as a backstop) sends ones with action buttons as they
+  were and the rest as one "While you were away". Timed reminders (meeting check-in, event in 2 h)
+  wait for 08:00 unless the thing itself is before then (`waitForMorning`); the 24 h meeting reminder,
+  minutes fallback, task/action reminders and snoozes don't run at night. The SU group isn't held.
+- **Bundling:** a "changed" notice within 10 min of the last one about the same item edits that message
+  (`tgRecent/{uid}_{col}_{id}`, `mergeNotices`: "A → B" + "B → C" = "A → C") — no new ping.
+- **Buttons:** ⏰ Remind me tomorrow on task (`z:<project>:<task>`) and action (`x:<id>`) reminders →
+  `tgSnoozes/{member}_{t|a}_{id}` (server-only, own open items only), re-sent by `sendSnoozed`.
+  🙅 Can't come (`k:<meetingId>`) on meeting reminders and check-ins: invited attendees only, once
+  (`botState/cantcome-…`), a note to the organiser. 🗺 Map on the 2 h event reminder.
+- `e2e/telegram-messages.spec.js`; pure parts in `notices.test.js`, `delivery.test.js`.
+
 ## Chat — who's in it is defined in three places, keep them in step
 
 A project's chat is its parties (`isPartyTo`); an event's is its parties plus
@@ -373,7 +403,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 50 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 55 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, the Telegram

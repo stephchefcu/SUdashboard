@@ -9,6 +9,7 @@
 // account (looked up by their Telegram id, never by anything in the payload).
 
 const { isLiveItem } = require("./scheduling");
+const { t: tr, langOf, LANGS, LANG_NAME, fmtDate, fmtWhen } = require("./i18n");
 const chat = require("./chat");
 
 const ID_RE = /^[A-Za-z0-9_-]{1,60}$/;
@@ -66,12 +67,12 @@ const DENY_STATUS = { projects: "denied", events: "denied", meetings: "cancelled
 const NOUN = { projects: "project", events: "event", meetings: "meeting", announcements: "announcement" };
 
 /** "✅ Approve" / "❌ Deny" row for a proposal, or null. */
-function approvalButtons(col, item) {
+function approvalButtons(col, item, lang = "en") {
   const c = COL_CODE[col];
   if (!c || !item || !ID_RE.test(String(item.id || ""))) return null;
   return [
-    { text: "✅ Approve", callback_data: `y:${c}:${item.id}` },
-    { text: "❌ Deny", callback_data: `n:${c}:${item.id}` },
+    { text: tr(lang, "btn.approve"), callback_data: `y:${c}:${item.id}` },
+    { text: tr(lang, "btn.deny"), callback_data: `n:${c}:${item.id}` },
   ];
 }
 
@@ -232,16 +233,56 @@ function shouldSendCheckIn(meeting, nowMs) {
 
 const meetingPeople = (m) => [...new Set([...(Array.isArray(m.attendees) ? m.attendees : []), m.organizer].filter((x) => typeof x === "string" && x))];
 
-function checkInButton(meeting) {
-  return meeting && ID_RE.test(String(meeting.id || "")) ? [{ text: "✅ I'm here", callback_data: `h:${meeting.id}` }] : null;
+function checkInButton(meeting, lang = "en") {
+  return meeting && ID_RE.test(String(meeting.id || "")) ? [{ text: tr(lang, "btn.here"), callback_data: `h:${meeting.id}` }] : null;
 }
 
-function checkInText(meeting, siteUrl) {
+/** "🙅 Can't come" on a meeting reminder / check-in ("k:<meetingId>"), or null. */
+function cantComeButton(meeting, lang = "en") {
+  return meeting && ID_RE.test(String(meeting.id || "")) ? [{ text: tr(lang, "btn.cantCome"), callback_data: `k:${meeting.id}` }] : null;
+}
+
+/**
+ * Decide a "Can't come" press: an attendee (the organiser runs it) of a live
+ * meeting that hasn't ended. The only effect is a note to the organiser.
+ */
+function decideCantCome({ meeting, memberId, nowMs }) {
+  if (!meeting || !isLiveItem(meeting)) return { ok: false, reply: "rep.gone" };
+  if (!(Array.isArray(meeting.attendees) && meeting.attendees.includes(memberId)) || meeting.organizer === memberId) {
+    return { ok: false, reply: "rep.notInvited" };
+  }
+  const end = tashkentTime(meeting.date, meeting.endTime || meeting.startTime || "23:59");
+  if (!isNaN(end) && nowMs > end) return { ok: false, reply: "rep.gone" };
+  return { ok: true, reply: "rep.toldOrganiser" };
+}
+
+/** The note the organiser gets. */
+function cantComeNote(lang, memberName, meeting, siteUrl) {
+  return tr(lang, "cantComeNote", {
+    name: esc(clip(memberName || "A member", 40)), title: esc(clip(meeting.title || "Meeting", 80)),
+    when: esc(fmtWhen(lang, meeting.date, meeting.startTime)),
+  }) + `\n\n🔗 <b>Open in dashboard</b>\n${siteUrl}/app/meetings?open=${encodeURIComponent(meeting.id)}`;
+}
+
+/** "Meeting tomorrow" (the 24 h reminder). */
+function meetingReminderText(m, siteUrl, lang = "en") {
   return [
-    `🕒 <b>Starting at ${esc(meeting.startTime)}:</b> ${esc(clip(meeting.title || "Meeting", 80))}`,
+    tr(lang, "meetingTomorrow", { title: esc(clip(m.title || "Meeting", 80)) }),
+    `🗓 ${esc(fmtWhen(lang, m.date, m.startTime, m.endTime))}`,
+    m.location ? `📍 ${esc(clip(m.location, 80))}` : "",
+    "",
+    tr(lang, "cantComeHint"),
+    "",
+    `🔗 <b>Open in dashboard</b>\n${siteUrl}/app/meetings?open=${encodeURIComponent(m.id)}`,
+  ].filter((l, i, a) => l !== "" || (i > 0 && a[i - 1] !== "")).join("\n");
+}
+
+function checkInText(meeting, siteUrl, lang = "en") {
+  return [
+    tr(lang, "checkIn", { time: esc(meeting.startTime), title: esc(clip(meeting.title || "Meeting", 80)) }),
     meeting.location ? `📍 ${esc(clip(meeting.location, 80))}` : "",
     "",
-    "Tap when you're there, so the organiser knows who came 👇",
+    tr(lang, "checkInTap"),
     "",
     `🔗 <b>Open in dashboard</b>\n${siteUrl}/app/meetings?open=${encodeURIComponent(meeting.id)}`,
   ].filter((l, i, a) => l !== "" || (i > 0 && a[i - 1] !== "")).join("\n");
@@ -270,14 +311,14 @@ function shouldNotifyAssignment({ action, callerId, nowMs }) {
   return !isNaN(at) && nowMs - at >= -60e3 && nowMs - at <= 10 * 60e3;
 }
 
-function actionAssignedText(action, creatorName, siteUrl) {
+function actionAssignedText(action, creatorName, siteUrl, lang = "en") {
   return [
-    `📝 <b>New action item for you:</b> ${esc(clip(action.text, 200))}`,
-    `🗓 From the meeting: ${esc(clip(action.meetingTitle || "a meeting", 80))}`,
-    action.dueDate ? `⏳ Due ${esc(action.dueDate)}` : "",
-    creatorName ? `✍️ Added by ${esc(clip(creatorName, 40))}` : "",
+    tr(lang, "newAction", { text: esc(clip(action.text, 200)) }),
+    tr(lang, "fromMeeting", { title: esc(clip(action.meetingTitle || "a meeting", 80)) }),
+    action.dueDate ? esc(tr(lang, "due", { date: fmtDate(lang, action.dueDate) })) : "",
+    creatorName ? tr(lang, "addedBy", { name: esc(clip(creatorName, 40)) }) : "",
     "",
-    "Done already? Tap below 👇",
+    tr(lang, "tapDone"),
     "",
     `🔗 <b>Open in dashboard</b>\n${siteUrl}/app/meetings${action.meetingId ? `?open=${encodeURIComponent(action.meetingId)}` : ""}`,
   ].filter((l, i, a) => l !== "" || (i > 0 && a[i - 1] !== "")).join("\n");
@@ -334,14 +375,18 @@ function wants(member, kind) {
   return !(member.notify && member.notify[kind] === false);
 }
 
-const SETTINGS_TEXT = "🔔 <b>What should I send you?</b>\nTap a line to switch it on or off. Approvals and things assigned to you always come.";
+const SETTINGS_TEXT = tr("en", "s.text");
+const settingsText = (member) => tr(langOf(member), "s.text");
 
+/** One row per kind (tap = on/off), then the language: three buttons, ✓ on the current one. */
 function settingsKeyboard(member) {
-  const row = (key, label) => {
+  const lang = langOf(member);
+  const row = (key) => {
     const on = wants(member, key);
-    return [{ text: `${on ? "🔔" : "🔕"} ${label}: ${on ? "on" : "off"}`, callback_data: `s:${key}` }];
+    return [{ text: `${on ? "🔔" : "🔕"} ${tr(lang, `s.${key}`)}: ${tr(lang, on ? "s.on" : "s.off")}`, callback_data: `s:${key}` }];
   };
-  return { inline_keyboard: [...NOTIFY_KINDS.map((k) => row(k.key, k.label)), row("morning", "Morning message at 8:00")] };
+  const langs = LANGS.map((l) => ({ text: `${l === lang ? "✓ " : ""}${LANG_NAME[l]}`, callback_data: `l:${l}` }));
+  return { inline_keyboard: [...NOTIFY_KINDS.map((k) => row(k.key)), row("morning"), langs] };
 }
 
 /** The patch that flips one setting. */
@@ -397,12 +442,19 @@ function shouldRemindEvent(event, nowMs) {
   return !isNaN(t) && t > nowMs && t - nowMs <= 2 * 3600e3;
 }
 
-function eventReminderText(event, siteUrl) {
-  const place = [event.location, event.branch, event.city].filter(Boolean).join(", ");
+const placeOf = (event) => [event.location, event.branch, event.city].filter(Boolean).join(", ");
+
+/** "🗺 Map" (a Google Maps search for the place), or null. */
+function mapButton(event, lang = "en") {
+  const place = placeOf(event || {});
+  return place ? [{ text: tr(lang, "btn.map"), url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` }] : null;
+}
+
+function eventReminderText(event, siteUrl, lang = "en") {
+  const place = placeOf(event);
   return [
-    `⏰ <b>Today at ${esc(event.time)}:</b> ${esc(clip(event.title || "Event", 80))}`,
+    tr(lang, "eventSoon", { time: esc(event.time), title: esc(clip(event.title || "Event", 80)) }),
     place ? `📍 ${esc(clip(place, 120))}` : "",
-    place ? `🗺 https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : "",
     "",
     `🔗 <b>Open in dashboard</b>\n${siteUrl}/app/events?open=${encodeURIComponent(event.id)}`,
   ].filter((l, i, arr) => l !== "" || (i > 0 && arr[i - 1] !== "")).join("\n");
@@ -425,13 +477,13 @@ function shouldSendMinutes(meeting, nowMs) {
   return st === "completed" || nowMs - end >= 2 * 3600e3;
 }
 
-function minutesText(meeting, mine, otherCount, siteUrl) {
+function minutesText(meeting, mine, otherCount, siteUrl, lang = "en") {
   const notes = clip(meeting.notes, 1200);
   return [
-    `📝 <b>Minutes:</b> ${esc(clip(meeting.title || "Meeting", 80))} (${esc(meeting.date || "")})`,
+    tr(lang, "minutes", { title: esc(clip(meeting.title || "Meeting", 80)), date: esc(fmtDate(lang, meeting.date || "")) }),
     notes ? `\n${esc(notes)}` : "",
-    mine.length ? `\n<b>Your action items</b>\n${mine.map((a) => `• ${esc(clip(a.text, 120))}${a.dueDate ? ` (due ${esc(a.dueDate)})` : ""}`).join("\n")}` : "",
-    otherCount ? `\n${otherCount} other action item${otherCount === 1 ? "" : "s"} for the rest of the team.` : "",
+    mine.length ? `\n${tr(lang, "yourActions")}\n${mine.map((a) => `• ${esc(clip(a.text, 120))}${a.dueDate ? ` (${esc(tr(lang, "due", { date: fmtDate(lang, a.dueDate) }).replace(/^⏳ /, ""))})` : ""}`).join("\n")}` : "",
+    otherCount ? `\n${tr(lang, "otherActions", { n: otherCount })}` : "",
     `\n🔗 <b>Open in dashboard</b>\n${siteUrl}/app/meetings?open=${encodeURIComponent(meeting.id)}`,
   ].filter(Boolean).join("\n");
 }
@@ -441,13 +493,13 @@ function minutesText(meeting, mine, otherCount, siteUrl) {
 const linkKeyboard = (text, url) => ({ inline_keyboard: [[{ text, url }]] });
 
 /** The group post's button, with how many are going. */
-function rsvpCountKeyboard(event, going) {
+function rsvpCountKeyboard(event, going, lang = "en") {
   if (!event || !ID_RE.test(String(event.id || ""))) return { inline_keyboard: [] };
-  return { inline_keyboard: [[{ text: `✅ I'm going${going ? ` · ${going} going` : ""}`, callback_data: `g:${event.id}` }]] };
+  return { inline_keyboard: [[{ text: going ? tr(lang, "btn.goingCount", { n: going }) : tr(lang, "btn.going"), callback_data: `g:${event.id}` }]] };
 }
 
-function eventCancelledText(event, siteUrl) {
-  return `❌ <b>Cancelled:</b> ${esc(clip(event.title || "Event", 80))}${event.date ? ` (${esc(event.date)})` : ""}`
+function eventCancelledText(event, siteUrl, lang = "en") {
+  return tr(lang, "cancelled", { title: esc(clip(event.title || "Event", 80)) }) + (event.date ? ` (${esc(fmtDate(lang, event.date))})` : "")
     + `\n\n🔗 <b>Open in dashboard</b>\n${siteUrl}/app/events?open=${encodeURIComponent(event.id)}`;
 }
 
@@ -464,6 +516,10 @@ function parseBotCallback(data) {
   m = /^h:(.+)$/.exec(s);
   if (m) return ID_RE.test(m[1]) ? { action: "checkIn", id: m[1] } : null;
   if (s === "q:off") return { action: "briefOff" };
+  m = /^k:(.+)$/.exec(s);
+  if (m) return ID_RE.test(m[1]) ? { action: "cantCome", id: m[1] } : null;
+  m = /^l:([a-z]{2})$/.exec(s);
+  if (m) return LANGS.includes(m[1]) ? { action: "language", lang: m[1] } : null;
   m = /^s:([a-z]+)$/.exec(s);
   if (m) return NOTIFY_KEYS.has(m[1]) ? { action: "setting", key: m[1] } : null;
   m = /^([A-E]):(.+)$/.exec(s);
@@ -479,6 +535,7 @@ module.exports = {
   REPLY_MAP_TTL_MS, chatReplyDenial, CHAT_REPLY_REFUSAL, chatReplyMessage,
   ideaSuggestion, handleOf, findThanksTarget, thanksKudos, thanksPickButtons,
   tashkentTime, shouldSendCheckIn, meetingPeople, checkInButton, checkInText, decideCheckIn,
+  cantComeButton, decideCantCome, cantComeNote, meetingReminderText, mapButton, settingsText,
   shouldNotifyAssignment, actionAssignedText,
   isGroupChat, groupTarget, groupAnnouncementText, mayPostAnnouncement,
   NOTIFY_KINDS, wants, SETTINGS_TEXT, settingsKeyboard, toggleSetting,

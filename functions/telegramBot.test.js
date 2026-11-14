@@ -221,7 +221,9 @@ describe('event reminder, 2 hours before', () => {
   it('with the place and a map link', () => {
     const t = bot.eventReminderText(e, 'https://s');
     expect(t).toContain('Today at 16:30');
-    expect(t).toContain('maps/search/?api=1&query=Main%20Hall%2C%20Tashkent');
+    expect(bot.mapButton(e)[0].url).toContain('maps/search/?api=1&query=Main%20Hall%2C%20Tashkent');
+    expect(bot.mapButton({ id: 'x' })).toBeNull(); // no place, no map
+    expect(bot.eventReminderText(e, 'https://s', 'ru')).toContain('Сегодня в 16:30');
   });
 });
 
@@ -241,8 +243,9 @@ describe('meeting minutes', () => {
   it('the notes and your own action items, escaped', () => {
     const t = bot.minutesText(m, [{ text: 'Book hall', dueDate: '2026-11-20' }], 2, 'https://s');
     expect(t).toContain('Budget &lt;ok&gt;');
-    expect(t).toContain('• Book hall (due 2026-11-20)');
-    expect(t).toContain('2 other action items');
+    expect(t).toContain('• Book hall (Due Fri 20 Nov');
+    expect(t).toContain('Other action items for the team: 2');
+    expect(bot.minutesText(m, [], 0, 'https://s', 'uz')).toContain('Uchrashuv natijalari');
   });
 });
 
@@ -254,5 +257,32 @@ describe('messages that update themselves', () => {
   it('the dashboard button opens the Mini App, at a page if given', () => {
     expect(bot.dashboardButton('https://s')).toEqual({ text: '📱 Open dashboard', web_app: { url: 'https://s/tg' } });
     expect(bot.dashboardButton('https://s', '/app/meetings').web_app.url).toBe('https://s/tg?to=%2Fapp%2Fmeetings');
+  });
+});
+
+describe("can't come, language, meeting reminder", () => {
+  const m = { id: 'm1', title: 'Sync', date: '2099-11-16', startTime: '15:00', status: 'upcoming', organizer: 'boss', attendees: ['b', 'boss'] };
+  it("only an invited attendee of a live, not-ended meeting; never the organiser", () => {
+    expect(bot.parseBotCallback('k:m1')).toEqual({ action: 'cantCome', id: 'm1' });
+    expect(bot.decideCantCome({ meeting: m, memberId: 'b', nowMs: Date.now() }).ok).toBe(true);
+    expect(bot.decideCantCome({ meeting: m, memberId: 'boss', nowMs: Date.now() }).ok).toBe(false);
+    expect(bot.decideCantCome({ meeting: m, memberId: 'c', nowMs: Date.now() }).ok).toBe(false);
+    expect(bot.decideCantCome({ meeting: { ...m, status: 'cancelled' }, memberId: 'b', nowMs: Date.now() }).ok).toBe(false);
+    expect(bot.decideCantCome({ meeting: { ...m, date: '2020-01-01' }, memberId: 'b', nowMs: Date.now() }).ok).toBe(false);
+    expect(bot.cantComeNote('en', 'Bek <b>', m, 'https://s')).toContain('🙅 <b>Bek &lt;b&gt;</b> can');
+  });
+  it('language buttons: only the three languages', () => {
+    expect(bot.parseBotCallback('l:uz')).toEqual({ action: 'language', lang: 'uz' });
+    expect(bot.parseBotCallback('l:de')).toBeNull();
+    const rows = bot.settingsKeyboard({ lang: 'uz' }).inline_keyboard;
+    expect(rows[rows.length - 1].map((b) => b.text)).toEqual(['English', '✓ O‘zbekcha', 'Русский']);
+    expect(rows[0][0].text).toBe('🔔 Yangi tadbirlar: yoqilgan');
+    expect(bot.settingsText({ lang: 'ru' })).toContain('Что вам присылать');
+  });
+  it('the meeting reminder names the day and invites a "Can\'t come"', () => {
+    const t = bot.meetingReminderText(m, 'https://s');
+    expect(t).toContain('⏰ <b>Meeting tomorrow:</b> Sync');
+    expect(t).toMatch(/🗓 Mon 16 Nov 2099, 15:00/);
+    expect(bot.cantComeButton(m, 'ru')[0]).toEqual({ text: '🙅 Не смогу прийти', callback_data: 'k:m1' });
   });
 });

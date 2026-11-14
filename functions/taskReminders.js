@@ -4,6 +4,7 @@
 
 const tgActions = require("./telegramActions");
 const { wants } = require("./telegramBot");
+const { langOf } = require("./i18n");
 
 const isArchived = (m) => ((m && m.status) || "") === "archived";
 
@@ -18,14 +19,14 @@ const isArchived = (m) => ((m && m.status) || "") === "archived";
  *
  * @param {object} deps
  * @param {FirebaseFirestore.Firestore} deps.db
- * @param {(chatId, text, replyMarkup) => Promise<boolean>} deps.send
+ * @param {(chatId, text, replyMarkup, lang) => Promise<boolean>} deps.send
  * @param {string} deps.siteUrl
  * @param {Date} [deps.now]
  * @returns {Promise<number>} reminders delivered
  */
 async function sendTaskReminders({ db, send, siteUrl, now = new Date() }) {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tashkent", hour: "numeric", hourCycle: "h23" }).format(now));
-  if (hour < 9) return 0;
+  if (hour < 9 || hour >= 22) return 0; // never in quiet hours (22:00–08:00)
   const tomorrow = new Date(now.getTime() + 24 * 3600 * 1000).toLocaleDateString("en-CA", { timeZone: "Asia/Tashkent" });
 
   let sent = 0;
@@ -39,8 +40,9 @@ async function sendTaskReminders({ db, send, siteUrl, now = new Date() }) {
       const ms = await db.collection("members").doc(String(task.assignedTo)).get();
       const m = ms.exists ? ms.data() : null;
       if (m && !isArchived(m) && m.telegramChatId && wants(m, "reminders")) {
-        const ok = await send(m.telegramChatId, tgActions.taskReminderText(task, project, siteUrl),
-          tgActions.keyboard([tgActions.taskDoneButton(project.id, task)]));
+        const lang = langOf(m);
+        const ok = await send(m.telegramChatId, tgActions.taskReminderText(task, project, siteUrl, lang),
+          tgActions.keyboard([[...(tgActions.taskDoneButton(project.id, task, lang) || []), ...(tgActions.snoozeButton({ projectId: project.id, task }, lang) || [])]]), lang);
         if (ok) sent += 1;
       }
       await tDoc.ref.update({ dueReminderSentAt: now.toISOString() }).catch(() => {});
@@ -56,7 +58,7 @@ async function sendTaskReminders({ db, send, siteUrl, now = new Date() }) {
  */
 async function sendActionReminders({ db, send, siteUrl, now = new Date() }) {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tashkent", hour: "numeric", hourCycle: "h23" }).format(now));
-  if (hour < 9) return 0;
+  if (hour < 9 || hour >= 22) return 0; // never in quiet hours (22:00–08:00)
   const tomorrow = new Date(now.getTime() + 24 * 3600 * 1000).toLocaleDateString("en-CA", { timeZone: "Asia/Tashkent" });
   let sent = 0;
   const due = await db.collection("actions").where("dueDate", "==", tomorrow).get();
@@ -66,8 +68,9 @@ async function sendActionReminders({ db, send, siteUrl, now = new Date() }) {
     const ms = await db.collection("members").doc(String(action.assignee)).get();
     const m = ms.exists ? ms.data() : null;
     if (m && !isArchived(m) && m.telegramChatId && wants(m, "reminders")) {
-      const ok = await send(m.telegramChatId, tgActions.actionReminderText(action, siteUrl),
-        tgActions.keyboard([tgActions.actionDoneButton(action)]));
+      const lang = langOf(m);
+      const ok = await send(m.telegramChatId, tgActions.actionReminderText(action, siteUrl, lang),
+        tgActions.keyboard([[...(tgActions.actionDoneButton(action, lang) || []), ...(tgActions.snoozeButton({ action }, lang) || [])]]), lang);
       if (ok) sent += 1;
     }
     await aDoc.ref.update({ dueReminderSentAt: now.toISOString() }).catch(() => {});

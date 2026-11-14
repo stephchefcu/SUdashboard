@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTelegramNotice, buildJoinNotice, buildNudgeText, escTg, dashboardFooter, SU_SITE_URL } from './telegramMessage';
+import { buildTelegramNotice, buildJoinNotice, buildNudgeText, escTg, dashboardFooter, SU_SITE_URL, describeChanges } from './telegramMessage';
 
 describe('escTg', () => {
   it('escapes the three parse-mode-breaking characters', () => {
@@ -179,5 +179,21 @@ describe('deep links to the exact item', () => {
     const { buildTelegramNotice, SU_SITE_URL: url } = await import('./telegramMessage');
     expect(buildTelegramNotice('events', { id: 'e1', title: 'Gala' }, 'created').text).toContain(`${url}/app/events?open=e1`);
     expect(buildTelegramNotice('events', { id: 'e1', title: 'Gala' }, 'deleted').text).not.toContain('?open=');
+  });
+});
+
+describe('describeChanges (what an edit changed, for the bot)', () => {
+  it('lists the fields that are news, with raw values', () => {
+    expect(describeChanges('projects', { title: 'A', dueDate: '2026-11-16', description: 'x', progress: 10 }, { title: 'A', dueDate: '2026-11-18', description: 'y', progress: 50 }))
+      .toEqual([{ field: 'dueDate', from: '2026-11-16', to: '2026-11-18' }]);
+  });
+  it('a description, notes or progress edit is not news', () => {
+    expect(describeChanges('meetings', { notes: 'a' }, { notes: 'b' })).toEqual([]);
+    expect(describeChanges('announcements', { content: 'typo' }, { content: 'fixed' })).toEqual([]);
+  });
+  it('people added and removed, by id', () => {
+    expect(describeChanges('meetings', { attendees: ['a', 'b'] }, { attendees: ['b', 'c'] }))
+      .toEqual([{ field: 'people', added: ['c'], removed: ['a'] }]);
+    expect(describeChanges('suggestions', { title: 'a' }, { title: 'b' })).toEqual([]);
   });
 });

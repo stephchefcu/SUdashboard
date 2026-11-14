@@ -29,7 +29,7 @@ import {
 import { defaultMeetings } from '../data/meetingsData';
 import { defaultTasksByProject } from '../data/tasksData';
 import { generateId, isArchivedMember } from '../utils/helpers';
-import { buildTelegramNotice, buildJoinNotice, buildNudgeText } from '../utils/telegramMessage';
+import { buildTelegramNotice, buildJoinNotice, buildNudgeText, describeChanges } from '../utils/telegramMessage';
 import { findOwnMember } from '../utils/permissions';
 import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateArgs } from '../utils/savePatch';
 import { toUsageWrite } from '../utils/usage';
@@ -617,10 +617,14 @@ export function DataProvider({ children }) {
       const wasProposed = (live?.status || '') === 'proposed';
       const nowLive = !['proposed', 'denied', 'cancelled'].includes((optimistic.status || '').toLowerCase());
       const action = isCreate ? 'created' : (wasProposed && nowLive ? 'published' : 'updated');
-      const notice = buildTelegramNotice(colName, optimistic, action);
+      // An edit says what changed; an edit of nothing that matters (a typo in a
+      // description, notes, progress) sends nothing at all.
+      const changes = action === 'updated' ? describeChanges(colName, live || {}, optimistic) : [];
+      const notice = action === 'updated' && changes.length === 0 ? null : buildTelegramNotice(colName, optimistic, action);
       // Pass the item reference so the Cloud Function can verify a non-admin's
       // recipients are actual participants (anti-spam) instead of arbitrary uids.
-      if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(item.id), action } });
+      // The server builds each person's message from it (their language, why they got it).
+      if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(item.id), action, changes } });
     }
   }, [notify]);
 
@@ -647,7 +651,7 @@ export function DataProvider({ children }) {
         const notice = buildTelegramNotice(colName, itemOrId, 'deleted');
         // On delete the doc is gone, so the function can't re-verify participants;
         // a non-admin's targeted recipients fall back to admins-only (still fine).
-        if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(itemOrId.id) } });
+        if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(itemOrId.id), action: 'deleted', title: String(itemOrId.title || itemOrId.name || '').slice(0, 200) } });
       }
     }
   }, [notify]);

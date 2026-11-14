@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const {
-  parseCallbackData, isRsvpOpen, rsvpButton, joinButton, keyboard, memberDenialReason, decidePress,
+  parseCallbackData, isRsvpOpen, rsvpButton, joinButton, keyboard, memberDenialReason, decidePress, snoozeButton,
   eventAnnouncementText, mayAnnounce,
   taskDoneButton, shouldRemindTask, taskReminderText, decideTaskDone, progressFromTasks,
 } = require('./telegramActions.js');
@@ -15,9 +15,24 @@ describe('parseCallbackData (untrusted input)', () => {
     expect(parseCallbackData('j:p_9')).toEqual({ action: 'join', id: 'p_9' });
   });
   it('rejects unknown actions, path tricks and junk', () => {
-    for (const bad of ['x:1', 'g:', 'g:../members/x', 'g:a/b', 'j:a b', '', null, 'g:' + 'a'.repeat(61), 'gj:1']) {
+    for (const bad of ['w:1', 'x:', 'z:p1', 'z:p1:t/2', 'g:', 'g:../members/x', 'g:a/b', 'j:a b', '', null, 'g:' + 'a'.repeat(61), 'gj:1']) {
       expect(parseCallbackData(bad)).toBeNull();
     }
+  });
+});
+
+describe('snooze (remind me tomorrow)', () => {
+  it('parses task and action snoozes, builds buttons in the member\'s language', () => {
+    expect(parseCallbackData('z:p1:t1')).toEqual({ action: 'snooze', kind: 'task', projectId: 'p1', id: 't1' });
+    expect(parseCallbackData('x:a1')).toEqual({ action: 'snooze', kind: 'action', id: 'a1' });
+    expect(snoozeButton({ projectId: 'p1', task: { id: 't1' } }, 'ru')[0]).toEqual({ text: '⏰ Напомнить завтра', callback_data: 'z:p1:t1' });
+    expect(snoozeButton({ action: { id: 'a1' } })[0].callback_data).toBe('x:a1');
+    expect(snoozeButton({ projectId: 'p'.repeat(40), task: { id: 't'.repeat(40) } })).toBeNull(); // over 64 bytes
+  });
+  it('a snoozed reminder says "Reminder" and when it is due', () => {
+    const text = taskReminderText({ title: 'Posters', dueDate: '2026-11-16' }, { id: 'p1', title: 'Fair' }, 'https://x', 'en', { snoozed: true });
+    expect(text).toContain('📝 <b>Reminder:</b> Posters');
+    expect(text).toContain('⏳ Due Mon 16 Nov');
   });
 });
 
@@ -95,7 +110,7 @@ describe('eventAnnouncementText', () => {
   it('builds an escaped announcement from the stored event, with a dashboard link', () => {
     const t = eventAnnouncementText({ title: 'Fun & <Games>', date: '2026-10-13', time: '10:00', endTime: '15:00', city: 'Tashkent', branch: 'Main' }, 'https://x.app');
     expect(t).toContain('📅 <b>New event:</b> Fun &amp; &lt;Games&gt;');
-    expect(t).toContain('🗓 2026-10-13 · 10:00–15:00');
+    expect(t).toMatch(/🗓 Tue 13 Oct( 2026)?, 10:00–15:00/);
     expect(t).toContain('📍 Tashkent · Main');
     expect(t).toContain('https://x.app/app/events');
     expect(t).not.toContain('\n\n\n');

@@ -1,6 +1,7 @@
 // Kudos and birthday notifications — the pure parts (texts, who gets what).
 // I/O lives in index.js (kudosSent callable, sendReminders). Unit-tested in
 // social.test.js. birthdayOn mirrors src/utils/birthdays.js.
+const { t, langOf } = require("./i18n");
 
 const escapeHtml = (s) => String(s == null ? "" : s)
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -15,10 +16,11 @@ const KUDOS_FRESH_MS = 10 * 60 * 1000;
 const KUDOS_ID_RE = /^[A-Za-z0-9_.-]{1,400}$/;
 
 /** "🙏 Aziza thanked you for Autumn Fair" + their message, Telegram HTML. */
-function kudosText({ fromName, itemTitle, message }) {
+function kudosText({ fromName, itemTitle, message }, lang = "en") {
   const who = escapeHtml(clip(fromName || "A teammate", 40));
-  const what = itemTitle ? ` for <b>${escapeHtml(clip(itemTitle, 60))}</b>` : "";
-  const lines = [`🙏 <b>${who}</b> thanked you${what}`];
+  const lines = [itemTitle
+    ? t(lang, "k.thankedFor", { who, what: escapeHtml(clip(itemTitle, 60)) })
+    : t(lang, "k.thanked", { who })];
   const msg = clip(message, 280);
   if (msg) lines.push(`“${escapeHtml(msg)}”`);
   return lines.join("\n");
@@ -63,12 +65,12 @@ function birthdayMessages(members, now) {
     const first = escapeHtml(clip(String(m.name || "").split(/\s+/)[0] || "there", 30));
     const sends = [];
     if (m.telegramChatId) {
-      sends.push({ uid: m.id, chatId: m.telegramChatId, text: `🎂 Happy birthday, ${first}! 🎉\nEveryone at the Student Union wishes you a great day.` });
+      sends.push({ uid: m.id, chatId: m.telegramChatId, text: t(langOf(m), "b.self", { name: first }) });
     }
     if (m.department) {
       active
         .filter((o) => o.id !== m.id && o.department === m.department && o.telegramChatId)
-        .forEach((o) => sends.push({ uid: o.id, chatId: o.telegramChatId, text: `🎂 Today is <b>${name}</b>'s birthday! Wish them a happy one 🎉` }));
+        .forEach((o) => sends.push({ uid: o.id, chatId: o.telegramChatId, text: t(langOf(o), "b.other", { name }) }));
     }
     return { birthdayId: m.id, sends };
   });

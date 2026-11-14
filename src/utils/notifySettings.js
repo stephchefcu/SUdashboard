@@ -24,3 +24,10 @@ export function withNotify(member, key, on) {
   if (key === 'morning') return { ...member, morningBrief: on };
   return { ...member, notify: { ...(member.notify || {}), [key]: on } };
 }
+
+/** The bot's languages (members.lang; missing = English) — the twin of LANGS in functions/i18n.js. */
+export const BOT_LANGS = [
+  { value: 'en', label: 'English' },
+  { value: 'uz', label: 'O‘zbekcha' },
+  { value: 'ru', label: 'Русский' },
+];

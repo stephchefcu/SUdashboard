@@ -2,6 +2,8 @@
 // Telegram notification, how often, and what it says. Pure (no Firebase), so
 // it's unit-tested in chat.test.js; the I/O lives in chatMessageSent in index.js.
 
+const { t } = require("./i18n");
+
 const CHAT_KINDS = new Set(["projects", "events"]);
 const ID_RE = /^[A-Za-z0-9_-]{1,60}$/;
 
@@ -67,17 +69,15 @@ function shouldNotify({ uid, authorId, member, mentioned, lastNotifiedAt, seenAt
 const chatRoute = (kind, id) => (kind === "projects" ? `/app/projects/${id}?tab=chat` : `/app/events?chat=${id}`);
 
 /** The notification text (Telegram HTML; everything user-written is escaped). */
-function chatNotifyText({ kind, itemTitle, authorName, text, hasPhoto, mentioned, pollQuestion }) {
+function chatNotifyText({ kind, itemTitle, authorName, text, hasPhoto, mentioned, pollQuestion, lang = "en" }) {
   const where = escapeHtml(clip(itemTitle || (kind === "projects" ? "a project" : "an event"), 60));
   const who = escapeHtml(clip(authorName || "Someone", 40));
-  const head = mentioned
-    ? `💬 <b>${who}</b> mentioned you in <b>${where}</b>`
-    : `💬 <b>${who}</b> in <b>${where}</b>`;
+  const head = t(lang, mentioned ? "c.mention" : "c.msg", { who, where });
   const body = clip(text, 300);
   const lines = [head];
   if (body) lines.push(escapeHtml(body));
-  if (hasPhoto) lines.push("📷 Photo");
-  if (pollQuestion) lines.push(`📊 Poll: ${escapeHtml(clip(pollQuestion, 200))} — vote in the chat`);
+  if (hasPhoto) lines.push(t(lang, "c.photo"));
+  if (pollQuestion) lines.push(t(lang, "c.poll", { q: escapeHtml(clip(pollQuestion, 200)) }));
   return lines.join("\n");
 }
 

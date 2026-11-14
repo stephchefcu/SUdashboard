@@ -13,6 +13,8 @@
 const { isLiveItem } = require("./scheduling");
 
 // callback_data is limited to 64 bytes: a one-letter action, ':' and the doc id.
+const { t, fmtWhen } = require("./i18n");
+
 const ACTIONS = { g: "rsvp", j: "join" };
 const ID_RE = /^[A-Za-z0-9_-]{1,60}$/;
 const JOINABLE = ["todo", "in-progress", "review"];
@@ -27,6 +29,10 @@ function parseCallbackData(data) {
   // "a:<actionId>" — Done on a meeting action item.
   const a = /^a:(.+)$/.exec(str);
   if (a) return ID_RE.test(a[1]) ? { action: "actionDone", id: a[1] } : null;
+  const z = /^z:([^:]+):([^:]+)$/.exec(str);
+  if (z) return ID_RE.test(z[1]) && ID_RE.test(z[2]) ? { action: "snooze", kind: "task", projectId: z[1], id: z[2] } : null;
+  const x = /^x:(.+)$/.exec(str);
+  if (x) return ID_RE.test(x[1]) ? { action: "snooze", kind: "action", id: x[1] } : null;
   const d = /^d:([^:]+):([^:]+)$/.exec(str);
   if (d) return ID_RE.test(d[1]) && ID_RE.test(d[2]) ? { action: "done", projectId: d[1], taskId: d[2] } : null;
   const m = /^([gj]):(.+)$/.exec(str);
@@ -49,30 +55,38 @@ function isRsvpOpen(event, todayStr) {
  * Inline-keyboard row with an "I'm going" button, or null if not applicable.
  * withTitle names the event on the button (for messages listing several).
  */
-function rsvpButton(event, { withTitle = false } = {}) {
+function rsvpButton(event, { withTitle = false, lang = "en" } = {}) {
   if (!event || !ID_RE.test(String(event.id || ""))) return null;
-  return [{ text: withTitle ? `✅ Going: ${shortTitle(event.title)}` : "✅ I'm going", callback_data: `g:${event.id}` }];
+  return [{ text: withTitle ? t(lang, "btn.goingTitle", { title: shortTitle(event.title) }) : t(lang, "btn.going"), callback_data: `g:${event.id}` }];
 }
 
 /** Inline-keyboard row with a "Join" button for a project, or null. */
-function joinButton(project) {
+function joinButton(project, lang = "en") {
   if (!project || !ID_RE.test(String(project.id || ""))) return null;
-  return [{ text: `🙋 Join: ${shortTitle(project.title)}`, callback_data: `j:${project.id}` }];
+  return [{ text: t(lang, "btn.join", { title: shortTitle(project.title) }), callback_data: `j:${project.id}` }];
 }
 
 /** Inline-keyboard row with a "Done" button for a task, or null (bad ids / too long). */
-function taskDoneButton(projectId, task) {
+function taskDoneButton(projectId, task, lang = "en") {
   const pid = String(projectId || "");
   const tid = String((task && task.id) || "");
   if (!ID_RE.test(pid) || !ID_RE.test(tid)) return null;
   const data = `d:${pid}:${tid}`;
   if (Buffer.byteLength(data) > 64) return null;
-  return [{ text: "✔️ Done", callback_data: data }];
+  return [{ text: t(lang, "btn.done"), callback_data: data }];
+}
+
+/** "⏰ Remind me tomorrow" for a task ("z:<projectId>:<taskId>") or an action item ("x:<id>"), or null. */
+function snoozeButton({ projectId, task, action }, lang = "en") {
+  const data = action ? `x:${action.id}` : `z:${projectId}:${task && task.id}`;
+  const ok = action ? ID_RE.test(String(action.id || "")) : ID_RE.test(String(projectId || "")) && ID_RE.test(String((task && task.id) || ""));
+  if (!ok || Buffer.byteLength(data) > 64) return null;
+  return [{ text: t(lang, "btn.snooze"), callback_data: data }];
 }
 
 /** Wrap rows into Telegram's reply_markup, or undefined when there are none. */
 function keyboard(rows) {
-  const clean = (rows || []).filter(Boolean);
+  const clean = (rows || []).filter((r) => r && r.length);
   return clean.length ? { inline_keyboard: clean } : undefined;
 }
 
@@ -123,15 +137,16 @@ const esc = (v) => String(v == null ? "" : v).replace(/[&<>]/g, (c) => ({ "&": "
  * "I'm going" button). Built server-side from the stored event — never from
  * client-supplied text, since it goes to everyone.
  */
-function eventAnnouncementText(event, siteUrl) {
-  const when = [event.date, event.time ? `${event.time}${event.endTime ? `–${event.endTime}` : ""}` : ""].filter(Boolean).join(" · ");
+function eventAnnouncementText(event, siteUrl, lang = "en") {
+  const { heading } = require("./i18n");
+  const when = fmtWhen(lang, event.date, event.time, event.endTime);
   const where = [event.city, event.branch].filter(Boolean).join(" · ") || event.location || "";
   return [
-    `📅 <b>New event:</b> ${esc(event.title || "Untitled event")}`,
+    `${heading(lang, "events", "new")}${esc(event.title || "Untitled event")}`,
     when ? `🗓 ${esc(when)}` : "",
     where ? `📍 ${esc(where)}` : "",
     "",
-    "Coming? Tap the button below so the organisers know 👇",
+    t(lang, "comingTap"),
     "",
     `🔗 <b>Open in dashboard</b>\n${siteUrl}/app/events${event.id ? `?open=${encodeURIComponent(event.id)}` : ""}`,
   ].filter((l, i, a) => l !== "" || (a[i - 1] !== "" && i > 0)).join("\n");
@@ -145,15 +160,16 @@ function shouldRemindTask(task, tomorrowStr) {
 }
 
 /** The "due tomorrow" reminder text (escaped), with a dashboard link to the project. */
-function taskReminderText(task, project, siteUrl) {
+function taskReminderText(task, project, siteUrl, lang = "en", { snoozed = false } = {}) {
   return [
-    `📝 <b>Task due tomorrow:</b> ${esc(task.title || "Untitled task")}`,
-    `📁 ${esc((project && project.title) || "Project")}`,
+    snoozed ? t(lang, "remind", { title: esc(task.title || "Untitled task") }) : t(lang, "taskDue", { title: esc(task.title || "Untitled task") }),
+    t(lang, "project", { title: esc((project && project.title) || "Project") }),
+    snoozed && task.dueDate ? esc(t(lang, "due", { date: fmtWhen(lang, task.dueDate) })) : "",
     "",
-    "Finished it? Tap Done below 👇",
+    t(lang, "tapDone"),
     "",
     `🔗 <b>Open in dashboard</b>\n${siteUrl}/app/projects/${project && project.id ? project.id : ""}`,
-  ].join("\n");
+  ].filter((l, i) => l !== "" || i === 3).join("\n");
 }
 
 /** Is uid one of the project's people? (uid-only mirror of isPartyTo in the rules) */
@@ -182,10 +198,10 @@ function decideTaskDone({ task, project, memberId }) {
 /* ---------- Meeting action items ---------- */
 
 /** "✔️ Done" for a meeting action item, or null. */
-function actionDoneButton(action) {
+function actionDoneButton(action, lang = "en") {
   const id = String((action && action.id) || "");
   if (!ID_RE.test(id)) return null;
-  return [{ text: "✔️ Done", callback_data: `a:${id}` }];
+  return [{ text: t(lang, "btn.done"), callback_data: `a:${id}` }];
 }
 
 /** Should this action item get its "due tomorrow" reminder now? */
@@ -195,15 +211,16 @@ function shouldRemindAction(action, tomorrowStr) {
     && String(action.dueDate || "") === String(tomorrowStr || "-");
 }
 
-function actionReminderText(action, siteUrl) {
+function actionReminderText(action, siteUrl, lang = "en", { snoozed = false } = {}) {
   return [
-    `📝 <b>Due tomorrow:</b> ${esc(action.text || "Action item")}`,
-    `🗓 From the meeting: ${esc(action.meetingTitle || "a meeting")}`,
+    snoozed ? t(lang, "remind", { title: esc(action.text || "Action item") }) : t(lang, "actionDue", { text: esc(action.text || "Action item") }),
+    t(lang, "fromMeeting", { title: esc(action.meetingTitle || "a meeting") }),
+    snoozed && action.dueDate ? esc(t(lang, "due", { date: fmtWhen(lang, action.dueDate) })) : "",
     "",
-    "Finished it? Tap Done below 👇",
+    t(lang, "tapDone"),
     "",
     `🔗 <b>Open in dashboard</b>\n${siteUrl}/app`,
-  ].join("\n");
+  ].filter((l, i) => l !== "" || i === 3).join("\n");
 }
 
 /**
@@ -242,7 +259,7 @@ const REFUSAL_REPLY = {
 };
 
 module.exports = {
-  parseCallbackData, isRsvpOpen, rsvpButton, joinButton, keyboard,
+  parseCallbackData, isRsvpOpen, rsvpButton, joinButton, keyboard, snoozeButton,
   memberDenialReason, decidePress, REFUSAL_REPLY, JOINABLE,
   eventAnnouncementText, mayAnnounce, ID_RE,
   taskDoneButton, shouldRemindTask, taskReminderText, isProjectParty, decideTaskDone, progressFromTasks,

@@ -7,6 +7,7 @@
 
 const tgActions = require("./telegramActions");
 const { isLiveItem } = require("./scheduling");
+const { t, langOf } = require("./i18n");
 
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const clip = (s, n) => {
@@ -15,7 +16,7 @@ const clip = (s, n) => {
 };
 const isArchived = (m) => ((m && m.status) || "") === "archived";
 const MAX_BUTTONS = 5;
-const OFF_BUTTON = [{ text: "🔕 Stop morning messages", callback_data: "q:off" }];
+const offButton = (lang) => [{ text: t(lang, "btn.stopMorning"), callback_data: "q:off" }];
 
 /**
  * What's on for `member` today. data: { tasks: [{...task, projectId, projectTitle}],
@@ -35,38 +36,40 @@ function briefFor(member, data, today, siteUrl, { onDemand = false } = {}) {
     .sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
   if (!tasks.length && !actions.length && !meetings.length && !events.length) return null;
 
-  const when = (d) => (d < today ? "overdue" : "today");
+  const lang = langOf(member);
+  const when = (d) => t(lang, d < today ? "m.overdue" : "m.today");
   const first = esc(clip(String(member.name || "").split(/\s+/)[0] || "there", 30));
-  const lines = [`☀️ <b>Good morning, ${first}!</b> Here's your day:`];
+  const lines = [t(lang, "m.hello", { name: first })];
   if (tasks.length || actions.length) {
-    lines.push("", "📝 <b>Due</b>");
-    tasks.forEach((t) => lines.push(`• ${esc(clip(t.title, 80))} — ${when(t.dueDate)}${t.projectTitle ? ` · ${esc(clip(t.projectTitle, 40))}` : ""}`));
-    actions.forEach((a) => lines.push(`• ${esc(clip(a.text, 80))} — ${when(a.dueDate)}${a.meetingTitle ? ` · from ${esc(clip(a.meetingTitle, 40))}` : ""}`));
+    lines.push("", t(lang, "m.due"));
+    tasks.forEach((k) => lines.push(`• ${esc(clip(k.title, 80))} — ${when(k.dueDate)}${k.projectTitle ? ` · ${esc(clip(k.projectTitle, 40))}` : ""}`));
+    actions.forEach((a) => lines.push(`• ${esc(clip(a.text, 80))} — ${when(a.dueDate)}${a.meetingTitle ? ` · ${t(lang, "m.from", { title: esc(clip(a.meetingTitle, 40)) })}` : ""}`));
   }
   if (meetings.length) {
-    lines.push("", "🕒 <b>Meetings</b>");
+    lines.push("", t(lang, "m.meetings"));
     meetings.forEach((m) => lines.push(`• ${m.startTime ? `${esc(m.startTime)} ` : ""}${esc(clip(m.title, 80))}${m.location ? ` · ${esc(clip(m.location, 40))}` : ""}`));
   }
   if (events.length) {
-    lines.push("", "🎟 <b>Events</b>");
+    lines.push("", t(lang, "m.events"));
     events.forEach((e) => lines.push(`• ${e.time ? `${esc(e.time)} ` : ""}${esc(clip(e.title, 80))}${e.location ? ` · ${esc(clip(e.location, 40))}` : ""}`));
   }
   lines.push("", `🔗 <b>Open in dashboard</b>\n${siteUrl}/app`);
 
   const rows = [];
-  tasks.forEach((t) => {
-    const row = tgActions.taskDoneButton(t.projectId, t);
-    if (row && rows.length < MAX_BUTTONS) rows.push([{ ...row[0], text: `✔️ ${clip(t.title, 30)}` }]);
+  tasks.forEach((k) => {
+    const row = tgActions.taskDoneButton(k.projectId, k, lang);
+    if (row && rows.length < MAX_BUTTONS) rows.push([{ ...row[0], text: `✔️ ${clip(k.title, 30)}` }]);
   });
   actions.forEach((a) => {
-    const row = tgActions.actionDoneButton(a);
+    const row = tgActions.actionDoneButton(a, lang);
     if (row && rows.length < MAX_BUTTONS) rows.push([{ ...row[0], text: `✔️ ${clip(a.text, 30)}` }]);
   });
-  if (!onDemand) rows.push(OFF_BUTTON);
+  if (!onDemand) rows.push(offButton(lang));
   return { text: lines.join("\n"), markup: tgActions.keyboard(rows) };
 }
 
-const NOTHING_TODAY = "☀️ Nothing due today and nothing on your calendar. Enjoy the day 🎉";
+const NOTHING_TODAY = t("en", "m.nothing");
+const nothingToday = (member) => t(langOf(member), "m.nothing");
 
 /** Today's open / live data for everyone (a handful of queries, once). */
 async function loadToday(db, today) {
@@ -108,9 +111,9 @@ async function sendMorningBriefs({ db, send, siteUrl, now = new Date() }) {
     const m = { id: d.id, ...d.data() };
     if (!m.telegramChatId || isArchived(m) || !String(m.name || "").trim() || m.morningBrief === false) continue;
     const brief = briefFor(m, data, today, siteUrl);
-    if (brief && await send(m.telegramChatId, brief.text, brief.markup)) sent += 1;
+    if (brief && await send(m.telegramChatId, brief.text, brief.markup, langOf(m))) sent += 1;
   }
   return sent;
 }
 
-module.exports = { briefFor, loadToday, sendMorningBriefs, NOTHING_TODAY };
+module.exports = { briefFor, loadToday, sendMorningBriefs, NOTHING_TODAY, nothingToday };
