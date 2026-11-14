@@ -193,7 +193,7 @@ Every press / command is re-authorised from the presser's **own linked chat id**
 - **Morning brief** (`morningBrief`, 08:00 Tashkent daily, `functions/morningBrief.js`): each linked
   member's day — due/overdue tasks and action items (✔️ per item), today's meetings and events —
   only when there's something, once a day (`botState/brief-YYYY-MM-DD`). Off: the message's
-  button (`q:off`), `/morning off`, or the profile's "Morning message" toggle → `members.morningBrief
+  button (`q:off`), `/morning off`, `/settings`, or the profile's "Telegram notifications" card → `members.morningBrief
   = false` (missing = on). `/today` shows it on demand. A ✔️ tap removes only that button
   (`dropPressedButton`).
 - **Notification settings:** `members.notify.<kind>` (`events`, `announcements`, `chats`, `reminders`,
