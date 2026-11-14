@@ -170,3 +170,89 @@ describe('/guide', () => {
     expect(bot.GUIDE_PATH).toBe('/SU-Dashboard-Guide.pdf');
   });
 });
+
+describe('notification settings', () => {
+  it('missing means on; the morning message keeps its own field', () => {
+    expect(bot.wants({}, 'chats')).toBe(true);
+    expect(bot.wants({ notify: { chats: false } }, 'chats')).toBe(false);
+    expect(bot.wants({ morningBrief: false }, 'morning')).toBe(false);
+    expect(bot.wants(null, 'events')).toBe(false);
+  });
+  it('toggles one setting at a time, from buttons the bot built', () => {
+    expect(bot.toggleSetting({}, 'events')).toEqual({ 'notify.events': false });
+    expect(bot.toggleSetting({ notify: { events: false } }, 'events')).toEqual({ 'notify.events': true });
+    expect(bot.toggleSetting({}, 'morning')).toEqual({ morningBrief: false });
+    const rows = bot.settingsKeyboard({ notify: { chats: false } }).inline_keyboard;
+    expect(rows.find((r) => r[0].callback_data === 's:chats')[0].text).toContain('off');
+    expect(bot.parseBotCallback('s:chats')).toEqual({ action: 'setting', key: 'chats' });
+    expect(bot.parseBotCallback('s:isAdmin')).toBeNull();
+  });
+});
+
+describe('applications from Telegram', () => {
+  it('two steps, and only valid ids', () => {
+    expect(bot.applicationButtons('uid1').inline_keyboard[0].map((b) => b.callback_data)).toEqual(['A:uid1', 'B:uid1']);
+    expect(bot.applicationConfirm('uid1', true).inline_keyboard[0][0].callback_data).toBe('C:uid1');
+    expect(bot.parseBotCallback('D:uid1')).toEqual({ action: 'application', step: 'D', id: 'uid1' });
+    expect(bot.parseBotCallback('F:uid1')).toBeNull();
+    expect(bot.applicationButtons('bad id')).toBeNull();
+  });
+  it('builds the member from an allowlist: never Admin, only a real department and an active manager', () => {
+    const m = bot.memberDataFromApplication(
+      { name: ' Zarina ', email: 'Z@x.com', department: 'Events', role: 'Admin', reportsTo: 'gone', telegramChatId: '9', isAdmin: true, skills: 'a, b' },
+      ['Events'], ['boss'],
+    );
+    expect(m).toMatchObject({ name: 'Zarina', email: 'Z@x.com', username: 'z', department: 'Events', role: 'Member', reportsTo: null, skills: ['a', 'b'] });
+    expect(m).not.toHaveProperty('telegramChatId');
+    expect(m).not.toHaveProperty('isAdmin');
+    expect(bot.memberDataFromApplication({ department: 'Old' }, ['Events'], []).department).toBe('');
+  });
+});
+
+describe('event reminder, 2 hours before', () => {
+  const e = { id: 'e1', title: 'Gala', date: '2026-11-13', time: '16:30', status: 'upcoming', location: 'Main Hall', city: 'Tashkent', going: ['b'] };
+  it('within 2 hours of a live event, once', () => {
+    expect(bot.shouldRemindEvent(e, NOW)).toBe(true); // 15:00 → 16:30
+    expect(bot.shouldRemindEvent({ ...e, time: '18:00' }, NOW)).toBe(false);
+    expect(bot.shouldRemindEvent({ ...e, time: '14:00' }, NOW)).toBe(false);
+    expect(bot.shouldRemindEvent({ ...e, reminder2hSentAt: 'x' }, NOW)).toBe(false);
+    expect(bot.shouldRemindEvent({ ...e, status: 'cancelled' }, NOW)).toBe(false);
+  });
+  it('with the place and a map link', () => {
+    const t = bot.eventReminderText(e, 'https://s');
+    expect(t).toContain('Today at 16:30');
+    expect(t).toContain('maps/search/?api=1&query=Main%20Hall%2C%20Tashkent');
+  });
+});
+
+describe('meeting minutes', () => {
+  const m = { id: 'm1', title: 'Sync', date: '2026-11-13', startTime: '10:00', endTime: '11:00', status: 'upcoming', notes: 'Budget <ok>' };
+  it('when completed, or 2 hours after the end; once', () => {
+    expect(bot.shouldSendMinutes({ ...m, status: 'completed' }, NOW)).toBe(true);
+    expect(bot.shouldSendMinutes(m, NOW)).toBe(true); // ended 11:00, now 15:00
+    expect(bot.shouldSendMinutes({ ...m, endTime: '14:00' }, NOW)).toBe(false);
+    expect(bot.shouldSendMinutes({ ...m, minutesSentAt: 'x' }, NOW)).toBe(false);
+    expect(bot.shouldSendMinutes({ ...m, status: 'cancelled' }, NOW)).toBe(false);
+    // Old meetings never get minutes (no burst on the first run), completed or not.
+    expect(bot.shouldSendMinutes({ ...m, status: 'completed', date: '2026-10-01' }, NOW)).toBe(false);
+    expect(bot.shouldSendMinutes({ ...m, date: '2026-10-01' }, NOW)).toBe(false);
+    expect(bot.shouldSendMinutes({ ...m, status: 'completed', date: '' }, NOW)).toBe(false);
+  });
+  it('the notes and your own action items, escaped', () => {
+    const t = bot.minutesText(m, [{ text: 'Book hall', dueDate: '2026-11-20' }], 2, 'https://s');
+    expect(t).toContain('Budget &lt;ok&gt;');
+    expect(t).toContain('• Book hall (due 2026-11-20)');
+    expect(t).toContain('2 other action items');
+  });
+});
+
+describe('messages that update themselves', () => {
+  it('the group post shows how many are going', () => {
+    expect(bot.rsvpCountKeyboard({ id: 'e1' }, 12).inline_keyboard[0][0]).toEqual({ text: "✅ I'm going · 12 going", callback_data: 'g:e1' });
+    expect(bot.rsvpCountKeyboard({ id: 'e1' }, 0).inline_keyboard[0][0].text).toBe("✅ I'm going");
+  });
+  it('the dashboard button opens the Mini App, at a page if given', () => {
+    expect(bot.dashboardButton('https://s')).toEqual({ text: '📱 Open dashboard', web_app: { url: 'https://s/tg' } });
+    expect(bot.dashboardButton('https://s', '/app/meetings').web_app.url).toBe('https://s/tg?to=%2Fapp%2Fmeetings');
+  });
+});

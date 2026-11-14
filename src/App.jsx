@@ -8,6 +8,7 @@ import LandingPage from './pages/LandingPage';
 // they stay out of the initial bundle.
 const AdminPortal = lazy(() => import('./pages/AdminPortal'));
 const Register = lazy(() => import('./pages/Register'));
+const TelegramEntry = lazy(() => import('./pages/TelegramEntry'));
 
 const RouteFallback = () => (
   <div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: 600 }}>
@@ -23,6 +24,7 @@ function App() {
       <Routes>
         <Route path="/" element={currentUser ? <Navigate to="/app" replace /> : <LandingPage />} />
         <Route path="/register" element={currentUser ? <Navigate to="/app" replace /> : <Register />} />
+        <Route path="/tg" element={<TelegramEntry />} />
         <Route path="/app/*" element={<AdminPortal />} />
         <Route path="/admin/*" element={<Navigate to="/app" replace />} />
         <Route path="/admin" element={<Navigate to="/app" replace />} />

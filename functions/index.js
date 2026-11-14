@@ -11,6 +11,7 @@ const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, tele
 const { isLiveItem, isPastLiveEvent } = require("./scheduling");
 const tgActions = require("./telegramActions");
 const bot = require("./telegramBot");
+const tgAuth = require("./telegramAuth");
 const { sendTaskReminders, sendActionReminders } = require("./taskReminders");
 const { summarizeActivity } = require("./activity");
 const chat = require("./chat");
@@ -614,6 +615,20 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] },
   // Approving straight in as an admin is making an admin: owner only.
   if (isAdmin) requireOwner(request, "add", uid);
 
+  await approveApplicant(db, uid, memberData, request);
+  await settleMsgs(db, `app_${uid}`, "✅ Approved · Open", "/app/applications").catch(() => {});
+  return { success: true, message: `Member ${uid} approved.` };
+});
+
+/**
+ * Approve an applicant: member profile, claims, application status, directory
+ * entry, then the welcome email + Telegram, and the audit entry. Shared by the
+ * approveMember callable and the Telegram button. `request` = who did it
+ * ({ auth: { uid, token } }), for the audit trail. Callers check permission.
+ */
+async function approveApplicant(db, uid, memberData, request) {
+  const role = memberData.role || "Member";
+  const isAdmin = role === "Admin";
   // Strip any client-supplied privilege flags; privilege is derived from role.
   const { isAdmin: _ia, status: _s, ...safe } = memberData;
   const memberDoc = {
@@ -690,8 +705,7 @@ exports.approveMember = onCall({ secrets: [SMTP_PASSWORD, TELEGRAM_BOT_TOKEN] },
   ]);
 
   await writeAudit(db, request, "member_approved", { uid, name: memberData.name, details: `role: ${role}` });
-  return { success: true, message: `Member ${uid} approved.` };
-});
+}
 
 /**
  * Reject a pending application (admin only): records the decision + an optional
@@ -710,6 +724,7 @@ exports.rejectApplication = onCall(async (request) => {
     .set({ status: "rejected", rejectionReason: reason || "" }, { merge: true });
 
   await writeAudit(db, request, "application_rejected", { uid, details: reason || "" });
+  await settleMsgs(db, `app_${uid}`, "❌ Rejected · Open", "/app/applications").catch(() => {});
   return { success: true };
 });
 
@@ -1090,6 +1105,58 @@ exports.adminTelegramLinkCode = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async 
  * removing themselves in one list field of a live item — what firestore.rules
  * allow the same member in the app (isSelfRsvp / isSelfJoin).
  */
+/* ---------------------------------------------------------------------------
+   Messages that update themselves. Sent message ids are kept in tgMessages
+   (server-only; rules deny all) under a key per thing they're about:
+   approval_<col>_<id> (Approve / Deny notices), event_<id> (the announcement
+   DMs + the group post), app_<uid> (new-registration notices to admins).
+   ------------------------------------------------------------------------- */
+
+
+async function recordMsgs(db, key, msgs, extra = {}) {
+  const list = msgs.filter((m) => m && m.c && m.m);
+  if (!list.length && !Object.keys(extra).length) return;
+  await db.collection("tgMessages").doc(key).set({ ...(list.length ? { msgs: FieldValue.arrayUnion(...list) } : {}), ...extra, at: Date.now() }, { merge: true })
+    .catch((e) => console.warn("recordMsgs:", e));
+}
+
+/** Swap the buttons on every stored message for one link button, then forget them. */
+async function settleMsgs(db, key, text, route) {
+  const ref = db.collection("tgMessages").doc(key);
+  const snap = await ref.get();
+  if (!snap.exists) return 0;
+  const msgs = snap.data().msgs || [];
+  await Promise.all(msgs.map((x) => tgCall("editMessageReplyMarkup", {
+    chat_id: x.c, message_id: x.m, reply_markup: text ? bot.linkKeyboard(text, `${SITE_URL}${route}`) : { inline_keyboard: [] },
+  })));
+  await ref.delete().catch(() => {});
+  return msgs.length;
+}
+
+/** The SU group's post of an event: its button shows how many are going. */
+async function refreshEventPost(db, eventId) {
+  if (!tgActions.ID_RE.test(String(eventId || ""))) return;
+  const [ev, rec] = await Promise.all([db.collection("events").doc(String(eventId)).get(), db.collection("tgMessages").doc(`event_${eventId}`).get()]);
+  const group = rec.exists ? rec.data().group : null;
+  if (!ev.exists || !group) return;
+  const e = { id: ev.id, ...ev.data() };
+  const markup = tgActions.isRsvpOpen(e, tashkentToday()) ? bot.rsvpCountKeyboard(e, (e.going || []).length) : { inline_keyboard: [] };
+  await tgCall("editMessageReplyMarkup", { chat_id: group.c, message_id: group.m, reply_markup: markup });
+}
+
+/** A cancelled event: every announcement of it says so, and loses its button. */
+async function markEventCancelled(db, event) {
+  const ref = db.collection("tgMessages").doc(`event_${event.id}`);
+  const snap = await ref.get();
+  if (!snap.exists) return;
+  const { msgs = [], group } = snap.data();
+  const text = sanitizeTgHtml(bot.eventCancelledText(event, SITE_URL));
+  await Promise.all([...msgs, ...(group ? [group] : [])].map((x) => tgCall("editMessageText", {
+    chat_id: x.c, message_id: x.m, text, parse_mode: "HTML", disable_web_page_preview: true, reply_markup: { inline_keyboard: [] },
+  })));
+  await ref.delete().catch(() => {});
+}
+
 /**
  * The member behind a Telegram user id (their linked chat id — never anything
  * from the message payload), with their Auth record and whether they may act
@@ -1142,6 +1209,8 @@ async function handleTelegramPress(db, cq) {
   if (parsed.action === "approve") return handleApprovalPress(db, cq, parsed, ctx, answer);
   if (parsed.action === "checkIn") return handleCheckInPress(db, cq, parsed, member, answer);
   if (parsed.action === "thanksPick") return handleThanksPick(db, cq, parsed, member, answer);
+  if (parsed.action === "setting") return handleSettingPress(db, cq, parsed, member, answer);
+  if (parsed.action === "application") return handleApplicationPress(db, cq, parsed, ctx, answer);
   if (parsed.action === "briefOff") {
     await db.collection("members").doc(member.id).update({ morningBrief: false });
     await answer("🔕 OK — no more morning messages. Send /morning on to get them back.");
@@ -1160,6 +1229,7 @@ async function handleTelegramPress(db, cq) {
     return { decision: d, item: it };
   });
   await answer(decision.reply);
+  if (parsed.action === "rsvp" && decision.change) await refreshEventPost(db, parsed.id).catch(() => {});
 
   // Joining from Telegram tells the project's people, as joining in the app does.
   if (parsed.action === "join" && decision.change) {
@@ -1229,6 +1299,60 @@ async function handleActionDonePress(db, cq, parsed, member, answer) {
    Two-way bot (functions/telegramBot.js holds the decisions)
    ------------------------------------------------------------------------- */
 
+/** 🔔 / 🔕 in /settings: flip one of the member's notification settings. */
+async function handleSettingPress(db, cq, parsed, member, answer) {
+  const patch = bot.toggleSetting(member, parsed.key);
+  await db.collection("members").doc(member.id).update(patch);
+  const next = parsed.key === "morning"
+    ? { ...member, morningBrief: patch.morningBrief }
+    : { ...member, notify: { ...(member.notify || {}), [parsed.key]: patch[`notify.${parsed.key}`] } };
+  await answer(bot.wants(next, parsed.key) ? "🔔 On" : "🔕 Off");
+  if (cq.message && cq.message.chat) {
+    await tgCall("editMessageReplyMarkup", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: bot.settingsKeyboard(next) });
+  }
+}
+
+/**
+ * ✅ Approve / ❌ Reject on a new-registration notice. Admins only, by CLAIM
+ * (linkedMember re-reads the Auth account, like requireAdmin), and in two taps:
+ * A/B ask, C/D do it, E goes back. Approving from here always makes a Member;
+ * the Admin role stays the owner's call on the website.
+ */
+async function handleApplicationPress(db, cq, parsed, ctx, answer) {
+  const { member, isAdmin } = ctx;
+  if (!isAdmin) return answer("Only admins can decide applications.");
+  const uid = parsed.id;
+  const edit = (markup) => (cq.message && cq.message.chat
+    ? tgCall("editMessageReplyMarkup", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, reply_markup: markup }) : null);
+  if (parsed.step === "A" || parsed.step === "B") { await answer("Are you sure?"); return edit(bot.applicationConfirm(uid, parsed.step === "A")); }
+  if (parsed.step === "E") { await answer("OK"); return edit(bot.applicationButtons(uid)); }
+
+  const appRef = db.collection("applications").doc(uid);
+  const appSnap = await appRef.get();
+  const app = appSnap.exists ? appSnap.data() : null;
+  if (!app || (app.status && app.status !== "pending")) {
+    await answer("Already decided.");
+    return settleMsgs(db, `app_${uid}`, "Already decided · Open", "/app/applications");
+  }
+  const actor = { auth: { uid: String(member.uid || member.id), token: { email: member.email || null } } };
+  const who = member.name || "an admin";
+  if (parsed.step === "D") {
+    await appRef.set({ status: "rejected", rejectionReason: "" }, { merge: true });
+    await writeAudit(db, actor, "application_rejected", { uid, name: app.name || null, details: "from Telegram" });
+    await answer("❌ Rejected.");
+    return settleMsgs(db, `app_${uid}`, `❌ Rejected by ${who} · Open`, "/app/applications");
+  }
+  // C: approve as a Member, with the application's own details.
+  const user = await admin.auth().getUser(uid).catch(() => null);
+  if (!user) return answer("This sign-up no longer has an account.");
+  const [depts, members] = await Promise.all([db.collection("departments").get(), db.collection("members").get()]);
+  const deptNames = depts.docs.map((d) => d.data().name).filter(Boolean);
+  const activeIds = members.docs.filter((d) => !isArchivedMember(d.data()) && !isStubMember(d.data())).map((d) => d.id);
+  await approveApplicant(db, uid, bot.memberDataFromApplication(app, deptNames, activeIds), actor);
+  await answer("✅ Approved.");
+  return settleMsgs(db, `app_${uid}`, `✅ Approved by ${who} · Open`, "/app/applications");
+}
+
 /** Send to every linked, active admin (display mirror isAdmin, as notifyTelegram's 'admins'). */
 async function tgToAdmins(db, text, skipId) {
   const snap = await db.collection("members").where("isAdmin", "==", true).get();
@@ -1265,6 +1389,8 @@ async function handleApprovalPress(db, cq, parsed, ctx, answer) {
     return;
   }
   await settleButtons(cq, parsed.approve ? "✅ Approved · Open" : "❌ Declined · Open", route);
+  // Everyone else who got this proposal with buttons sees the decision too.
+  await settleMsgs(db, `approval_${parsed.col}_${parsed.id}`, parsed.approve ? `✅ Approved by ${member.name || "a manager"} · Open` : `❌ Declined by ${member.name || "a manager"} · Open`, route).catch(() => {});
   if (parsed.approve && parsed.col === "events") await announceEventOnce(db, parsed.id, member.id, isAdmin).catch((e) => console.warn("announce:", e));
   if (parsed.approve && parsed.col === "announcements") await postAnnouncementToGroupOnce(db, parsed.id, member.id, isAdmin).catch((e) => console.warn("group post:", e));
   if (item.proposedBy && item.proposedBy !== member.id) {
@@ -1300,7 +1426,7 @@ async function createThanks(db, from, to, message) {
     if (err && (err.code === 6 || /already exists/i.test(String(err.message)))) return `You've already thanked ${escapeHtml(to.name || "them")} today 🙂`;
     throw err;
   }
-  if (to.telegramChatId && !isArchivedMember(to)) {
+  if (to.telegramChatId && !isArchivedMember(to) && bot.wants(to, "social")) {
     await tgSend(to.telegramChatId, social.kudosText(k.data), { inline_keyboard: [[{ text: "Open your profile", url: `${SITE_URL}/app/profile` }]] });
   }
   return `🙏 Thanks sent to <b>${escapeHtml(to.name || "your teammate")}</b>!`;
@@ -1366,14 +1492,17 @@ async function handleChatReply(db, msg, ctx, reply) {
 }
 
 // setMyCommands once per bot-command version (the "/" menu in Telegram).
-const BOT_COMMANDS_VERSION = 3;
+const BOT_COMMANDS_VERSION = 4;
 let botCommandsChecked = false;
 async function ensureBotCommands(db) {
   if (botCommandsChecked) return;
   botCommandsChecked = true;
   const ref = db.collection("botState").doc("botCommands");
   if (((await ref.get()).data() || {}).version === BOT_COMMANDS_VERSION) return;
-  if (await tgCall("setMyCommands", { commands: bot.BOT_COMMANDS })) await ref.set({ version: BOT_COMMANDS_VERSION });
+  const ok = await tgCall("setMyCommands", { commands: bot.BOT_COMMANDS });
+  // The button left of the message box opens the dashboard as a Mini App.
+  const menu = await tgCall("setChatMenuButton", { menu_button: { type: "web_app", text: "Dashboard", web_app: { url: `${SITE_URL}/tg` } } });
+  if (ok && menu) await ref.set({ version: BOT_COMMANDS_VERSION });
 }
 
 /** The user guide as a document (Telegram fetches it from the website), or its link. */
@@ -1388,7 +1517,7 @@ async function handlePrivateMessage(db, msg) {
   const reply = (t, markup) => tgSend(msg.chat.id, t, markup);
   await ensureBotCommands(db).catch(() => {});
   const cmd = bot.parseCommand(msg.text);
-  if (cmd && cmd.cmd === "help") return reply(bot.HELP_TEXT);
+  if (cmd && cmd.cmd === "help") return reply(bot.HELP_TEXT, { inline_keyboard: [[bot.dashboardButton(SITE_URL)]] });
   // The guide is the public PDF the website serves: anyone may ask for it.
   if (cmd && cmd.cmd === "guide") return sendGuide(msg.chat.id);
   const replyTo = msg.reply_to_message && msg.reply_to_message.message_id;
@@ -1402,6 +1531,7 @@ async function handlePrivateMessage(db, msg) {
     const brief = morning.briefFor(ctx.member, await morning.loadToday(db, today), today, SITE_URL, { onDemand: true });
     return brief ? reply(brief.text, brief.markup) : reply(morning.NOTHING_TODAY);
   }
+  if (cmd && cmd.cmd === "settings") return reply(bot.SETTINGS_TEXT, bot.settingsKeyboard(ctx.member));
   if (cmd && cmd.cmd === "morning") {
     const on = !/^(off|stop|no)$/i.test(cmd.args);
     await db.collection("members").doc(ctx.member.id).update({ morningBrief: on });
@@ -1437,11 +1567,10 @@ async function handleGroupMessage(db, msg) {
   await tgSend(msg.chat.id, "✅ Linked! New events and announcements from the Student Union dashboard will be posted here. Admins can change this in the dashboard → Settings → Telegram group.");
 }
 
-/** Post to the linked SU group if that kind of post is switched on. */
-async function groupPost(db, kind, text, markup) {
+/** The linked SU group's chat id, if that kind of post is switched on. */
+async function groupTargetFor(db, kind) {
   const [s, st] = await Promise.all([db.collection("settings").doc("telegramGroup").get(), db.collection("botState").doc("telegramGroup").get()]);
-  const target = bot.groupTarget(s.data(), st.data(), kind);
-  return target ? tgSend(target, text, markup) : false;
+  return bot.groupTarget(s.data(), st.data(), kind);
 }
 
 /** A published announcement in the group, once (botState marker), by its author or an admin. */
@@ -1450,8 +1579,7 @@ async function postAnnouncementToGroupOnce(db, id, callerUid, isAdmin) {
   const snap = await db.collection("announcements").doc(String(id)).get();
   const a = snap.exists ? { id: snap.id, ...snap.data() } : null;
   if (!bot.mayPostAnnouncement(a, callerUid, isAdmin)) return false;
-  const [s, st] = await Promise.all([db.collection("settings").doc("telegramGroup").get(), db.collection("botState").doc("telegramGroup").get()]);
-  const target = bot.groupTarget(s.data(), st.data(), "postAnnouncements");
+  const target = await groupTargetFor(db, "postAnnouncements");
   if (!target) return false;
   try {
     await db.collection("botState").doc(`group-announcement-${id}`).create({ at: new Date().toISOString() });
@@ -1571,6 +1699,7 @@ async function notifyChatMessage(db, kind, id, msgId, uid) {
   ids.forEach((rid, i) => {
     const member = memberSnaps[i].exists ? memberSnaps[i].data() : null;
     const seenAt = seenSnaps[i].exists ? Number(((seenSnaps[i].data() || {}).chatSeen || {})[key]) || 0 : 0;
+    if (!mentions.has(rid) && !bot.wants(member, "chats")) return;
     if (chat.shouldNotify({ uid: rid, authorId: uid, member, mentioned: mentions.has(rid), lastNotifiedAt: lastNotified[rid], seenAt, now })) {
       recipients.push({ rid, member, mentioned: mentions.has(rid) });
     }
@@ -1598,6 +1727,35 @@ async function notifyChatMessage(db, kind, id, msgId, uid) {
 }
 
 /**
+ * Sign in from the Telegram Mini App (the bot's "Dashboard" button). Telegram
+ * signs initData with the bot token; we check that signature and its age, then
+ * the Telegram user must be a linked, active, approved member (linkedMember:
+ * same bar as the bot's buttons). Returns a custom token for THEIR uid, so the
+ * claims and member doc are the same as a normal sign-in. Needs no auth.
+ */
+exports.telegramSignIn = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
+  const initData = String((request.data || {}).initData || "");
+  if (!initData || initData.length > 4096) throw new HttpsError("invalid-argument", "initData is required.");
+  const verified = tgAuth.verifyWebAppInitData(initData, TELEGRAM_BOT_TOKEN.value(), Math.floor(Date.now() / 1000));
+  if (!verified) throw new HttpsError("permission-denied", "This sign-in link isn't valid. Open the dashboard from the bot again.");
+  const db = admin.firestore();
+  const ctx = await linkedMember(db, verified.user.id);
+  if (ctx.refusal) throw new HttpsError("permission-denied", tgActions.REFUSAL_REPLY[ctx.refusal] || "Not linked.");
+  const uid = String(ctx.userRecord ? ctx.userRecord.uid : (ctx.member.uid || ctx.member.id));
+  const token = await admin.auth().createCustomToken(uid);
+  return { token };
+});
+
+/** Someone pressed "I'm going" in the app: the SU group's post shows the new count. */
+exports.rsvpChanged = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const id = String((request.data || {}).id || "");
+  if (!tgActions.ID_RE.test(id)) throw new HttpsError("invalid-argument", "bad id");
+  await refreshEventPost(admin.firestore(), id);
+  return { ok: true };
+});
+
+/**
  * A member just thanked someone (kudos/{id}, written by the client and
  * authorised by firestore.rules). Notifies the recipient on Telegram — once
  * per kudos (processedAt), only for the caller's own, fresh kudos, so replays
@@ -1623,7 +1781,7 @@ exports.kudosSent = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) =>
   if (!kudos) return { notified: false };
   const toSnap = await db.collection("members").doc(String(kudos.to)).get();
   const to = toSnap.exists ? toSnap.data() : null;
-  if (!to || isArchivedMember(to) || !to.telegramChatId) return { notified: false };
+  if (!to || isArchivedMember(to) || !to.telegramChatId || !bot.wants(to, "social")) return { notified: false };
   const ok = await tgSend(to.telegramChatId, social.kudosText(kudos), {
     inline_keyboard: [[{ text: "Open your profile", url: `${SITE_URL}/app/profile` }]],
   });
@@ -1697,7 +1855,7 @@ exports.telegramWebhook = onRequest(
             } else {
               const name = escapeHtml(memberSnap.data().name || "there");
               await memberRef.update({ telegramChatId: String(chatId), telegramLinkedAt: new Date().toISOString() });
-              await tgSend(chatId, `✅ Connected, <b>${name}</b>! You'll now receive Student Union notifications here. Send /guide for the user guide, /help for commands, /stop to unsubscribe.`);
+              await tgSend(chatId, `✅ Connected, <b>${name}</b>! You'll now receive Student Union notifications here. Send /guide for the user guide, /help for commands, /settings to choose what I send, /stop to unsubscribe.`, { inline_keyboard: [[bot.dashboardButton(SITE_URL)]] });
             }
           } else {
             await tgSend(chatId, "This link has expired. Open the Student Union dashboard → your profile → <b>Connect Telegram</b> to get a fresh link.");
@@ -1760,15 +1918,17 @@ exports.notifyNewRegistration = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async 
 
   const membersSnap = await db.collection("members").get();
   let sent = 0;
+  const msgs = [];
   await Promise.all(membersSnap.docs.map(async (d) => {
     const m = d.data() || {};
     if (isArchivedMember(m)) return;
     const isAdmin = m.isAdmin === true || m.role === "Admin";
     if (isAdmin && m.telegramChatId) {
-      const ok = await tgSend(m.telegramChatId, text);
-      if (ok) sent += 1;
+      const id = await tgSendMsg(m.telegramChatId, text, bot.applicationButtons(request.auth.uid));
+      if (id !== null) { sent += 1; if (id) msgs.push({ c: String(m.telegramChatId), m: id }); }
     }
   }));
+  await recordMsgs(db, `app_${request.auth.uid}`, msgs);
   return { sent };
 });
 
@@ -1800,12 +1960,17 @@ async function announceEventOnce(db, eventId, callerUid, isAdmin) {
   const markup = tgActions.keyboard([tgActions.rsvpButton(event)]);
   const members = await db.collection("members").get();
   let sent = 0;
+  const msgs = [];
   await Promise.all(members.docs.map(async (d) => {
     const m = d.data() || {};
-    if (d.id === callerUid || isArchivedMember(m) || isStubMember(m) || !m.telegramChatId) return;
-    if (await tgSend(m.telegramChatId, text, markup)) sent += 1;
+    if (d.id === callerUid || isArchivedMember(m) || isStubMember(m) || !m.telegramChatId || !bot.wants(m, "events")) return;
+    const id = await tgSendMsg(m.telegramChatId, text, markup);
+    if (id !== null) { sent += 1; if (id) msgs.push({ c: String(m.telegramChatId), m: id }); }
   }));
-  if (await groupPost(db, "postEvents", text, markup).catch(() => false)) sent += 1;
+  const target = await groupTargetFor(db, "postEvents");
+  const groupId = target ? await tgSendMsg(target, text, bot.rsvpCountKeyboard(event, (event.going || []).length)) : null;
+  if (groupId !== null && target) sent += 1;
+  await recordMsgs(db, `event_${event.id}`, msgs, groupId ? { group: { c: target, m: groupId } } : {});
   console.log(`announceEventOnce: "${event.title}" sent to ${sent} chat(s).`);
   return sent;
 }
@@ -1850,9 +2015,20 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
   // A proposal notice carries ✅ Approve / ❌ Deny for whoever may decide it
   // (display only — a press is re-authorised in handleApprovalPress).
   let proposal = null;
+  let item = null;
   if (context && bot.COL_CODE[context.col] && tgActions.ID_RE.test(String(context.id || ""))) {
     const ps = await db.collection(context.col).doc(String(context.id)).get();
-    if (ps.exists && String(ps.data().status || "").toLowerCase() === "proposed") proposal = { id: ps.id, ...ps.data() };
+    item = ps.exists ? { id: ps.id, ...ps.data() } : null;
+    const st = String((item && item.status) || "").toLowerCase();
+    if (st === "proposed") proposal = item;
+    // Decided on the website: the Approve / Deny buttons sent earlier show it.
+    if (item && st && st !== "proposed") {
+      const route = itemRoute(context.col, item.id);
+      const ok = !["denied", "cancelled"].includes(st);
+      await settleMsgs(db, `approval_${context.col}_${item.id}`, ok ? "✅ Approved · Open" : "❌ Declined · Open", route).catch(() => {});
+    }
+    if (item && context.col === "events" && ["cancelled", "denied"].includes(st)) await markEventCancelled(db, item).catch(() => {});
+    if (item && context.col === "meetings" && st === "completed") await sendMinutesOnce(db, item.id).catch((e) => console.warn("minutes:", e));
   }
   const approvalMarkup = proposal ? tgActions.keyboard([bot.approvalButtons(context.col, proposal)]) : undefined;
   // Other notices about an event that's still open carry the same button.
@@ -1897,17 +2073,23 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
 
   // Resolve chat ids and send. Archived (former) members are skipped even when
   // explicitly listed as recipients.
+  // A published announcement to everyone respects "Announcements" in the
+  // member's notification settings; notices about their own items always go.
+  const isBroadcast = context && context.col === "announcements" && effectiveAudience === "all";
   let sent = 0;
+  const approvalMsgs = [];
   await Promise.all([...uids].map(async (uid) => {
     const snap = await db.collection("members").doc(uid).get();
     if (!snap.exists || isArchivedMember(snap.data())) return;
+    if (isBroadcast && !requested.includes(uid) && !bot.wants(snap.data(), "announcements")) return;
     const chatId = snap.data().telegramChatId;
     if (chatId) {
-      const markup = proposal && bot.showApprovalButtons(context.col, proposal, uid, snap.data()) ? approvalMarkup : replyMarkup;
-      const ok = await tgSend(chatId, text, markup);
-      if (ok) sent += 1;
+      const withApproval = proposal && bot.showApprovalButtons(context.col, proposal, uid, snap.data());
+      const id = await tgSendMsg(chatId, text, withApproval ? approvalMarkup : replyMarkup);
+      if (id !== null) { sent += 1; if (withApproval && id) approvalMsgs.push({ c: String(chatId), m: id }); }
     }
   }));
+  if (proposal) await recordMsgs(db, `approval_${context.col}_${proposal.id}`, approvalMsgs);
 
   return { sent };
 });
@@ -1968,7 +2150,7 @@ exports.weeklyDigest = onSchedule(
 
     let sent = 0;
     await Promise.allSettled(members.map(async (m) => {
-      if (!m.telegramChatId || isArchivedMember(m) || isStubMember(m)) return;
+      if (!m.telegramChatId || isArchivedMember(m) || isStubMember(m) || !bot.wants(m, "digest")) return;
       const ids = [m.id, m.uid].filter(Boolean);
       const myMeetings = meetings.filter((mt) => ids.includes(mt.organizer) ||
         (Array.isArray(mt.attendees) && mt.attendees.some((a) => ids.includes(a))));
@@ -2061,7 +2243,7 @@ exports.sendReminders = onSchedule(
 
       await Promise.all([...recipientIds].map(async (id) => {
         const ms = await db.collection("members").doc(String(id)).get();
-        if (!ms.exists || isArchivedMember(ms.data())) return;
+        if (!ms.exists || isArchivedMember(ms.data()) || !bot.wants(ms.data(), "reminders")) return;
         const chatId = ms.data().telegramChatId;
         if (chatId) {
           const ok = await tgSend(chatId, text);
@@ -2071,6 +2253,11 @@ exports.sendReminders = onSchedule(
 
       // Stamp so the next hourly run doesn't re-send.
       await docSnap.ref.set({ reminder24hSentAt: new Date().toISOString() }, { merge: true }).catch(() => {});
+    }
+    // Minutes of meetings that ended 2 h – 3 days ago and weren't marked completed.
+    for (const docSnap of snap.docs) {
+      if (!bot.shouldSendMinutes({ id: docSnap.id, ...docSnap.data() }, now)) continue;
+      sent += await sendMinutesOnce(db, docSnap.id).catch((err) => { console.warn("minutes failed:", err); return 0; });
     }
     // Tasks due tomorrow → the assignee, once, with a "✔️ Done" button.
     sent += await sendTaskReminders({ db, send: tgSend, siteUrl: SITE_URL });
@@ -2126,6 +2313,69 @@ exports.actionAssigned = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
 });
 
 /**
+ * Meeting minutes → each attendee and the organiser, once per meeting
+ * (minutesSentAt, stamped in a transaction first): the notes plus that
+ * person's own open action items with ✔️ Done. Sent when the meeting is marked
+ * completed (notifyTelegram) or, failing that, by the hourly job 2 h after it
+ * ended. Respects "Reminders" in the notification settings.
+ */
+async function sendMinutesOnce(db, meetingId) {
+  if (!tgActions.ID_RE.test(String(meetingId || ""))) return 0;
+  const ref = db.collection("meetings").doc(String(meetingId));
+  const meeting = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const m = snap.exists ? { id: snap.id, ...snap.data() } : null;
+    if (!bot.shouldSendMinutes(m, Date.now())) return null;
+    tx.update(ref, { minutesSentAt: new Date().toISOString() });
+    return m;
+  });
+  if (!meeting) return 0;
+  const actionsSnap = await db.collection("actions").where("meetingId", "==", meeting.id).get();
+  const open = actionsSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((a) => !a.done);
+  if (!String(meeting.notes || "").trim() && !open.length) return 0; // nothing to say
+  let sent = 0;
+  await Promise.all(bot.meetingPeople(meeting).map(async (pid) => {
+    const ms = await db.collection("members").doc(String(pid)).get();
+    const m = ms.exists ? ms.data() : null;
+    if (!m || isArchivedMember(m) || !m.telegramChatId || !bot.wants(m, "reminders")) return;
+    const mine = open.filter((a) => String(a.assignee) === String(pid) || (m.uid && String(a.assignee) === String(m.uid)));
+    const rows = mine.filter((a) => !a.taskId).map((a) => tgActions.actionDoneButton(a)).filter(Boolean).slice(0, 8);
+    const text = bot.minutesText(meeting, mine, open.length - mine.length, SITE_URL);
+    if (await tgSend(m.telegramChatId, text, tgActions.keyboard(rows))) sent += 1;
+  }));
+  return sent;
+}
+
+/**
+ * Two hours before a live event: everyone going and its organiser get the time,
+ * the place and a map link. Once per event (reminder2hSentAt).
+ */
+async function sendEventReminders(db, now) {
+  const snap = await db.collection("events").where("date", "==", tashkentToday()).get();
+  let sent = 0;
+  for (const docSnap of snap.docs) {
+    const e = { id: docSnap.id, ...docSnap.data() };
+    if (!bot.shouldRemindEvent(e, now)) continue;
+    const fresh = await db.runTransaction(async (tx) => {
+      const cur = await tx.get(docSnap.ref);
+      if (!cur.exists || cur.data().reminder2hSentAt) return false;
+      tx.update(docSnap.ref, { reminder2hSentAt: new Date().toISOString() });
+      return true;
+    });
+    if (!fresh) continue;
+    const ids = new Set([...(Array.isArray(e.going) ? e.going : []), e.organizer].filter(Boolean).map(String));
+    const text = bot.eventReminderText(e, SITE_URL);
+    await Promise.all([...ids].filter((x) => tgActions.ID_RE.test(x)).map(async (pid) => {
+      const ms = await db.collection("members").doc(pid).get();
+      const m = ms.exists ? ms.data() : null;
+      if (!m || isArchivedMember(m) || !m.telegramChatId || !bot.wants(m, "reminders")) return;
+      if (await tgSend(m.telegramChatId, text)) sent += 1;
+    }));
+  }
+  return sent;
+}
+
+/**
  * Meeting check-in: about 15–20 minutes before a live meeting starts, its
  * attendees and organiser get "✅ I'm here". Presses fill the meeting's
  * `present` list (handleCheckInPress). Once per meeting (checkInSentAt).
@@ -2155,7 +2405,8 @@ exports.meetingCheckIns = onSchedule(
         if (await tgSend(ms.data().telegramChatId, text, markup)) sent += 1;
       }));
     }
-    if (sent) console.log(`meetingCheckIns: sent ${sent} prompt(s).`);
+    sent += await sendEventReminders(db, now).catch((err) => { console.warn("event reminders failed:", err); return 0; });
+    if (sent) console.log(`meetingCheckIns: sent ${sent} prompt(s) / reminder(s).`);
   },
 );
 

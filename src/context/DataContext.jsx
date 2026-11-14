@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { registerAccount, loginAccount, loginWithGoogle as loginWithGoogleFn, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, fetchAdminRoster, removeAdminRights, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
-import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos, announceAction } from '../firebase/telegram';
+import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos, announceAction, announceRsvp } from '../firebase/telegram';
 import { useNotify } from './NotificationContext';
 import {
   collection,
@@ -835,7 +835,12 @@ export function DataProvider({ children }) {
   const saveEvent = useCallback((e, opts) => saveItem('events', e, setEvents, opts), [saveItem]);
   // "I'm going" toggle (event.going). No Telegram notice — an RSVP is a count,
   // not news; organizers see it on the event.
-  const setGoing = useCallback((e, going) => setSelfIn('events', e, 'going', going, setEvents), [setSelfIn]);
+  // The SU group's post of the event shows "N going", so it's refreshed.
+  const setGoing = useCallback(async (e, going) => {
+    const ok = await setSelfIn('events', e, 'going', going, setEvents);
+    if (ok) announceRsvp(String(e.id));
+    return ok;
+  }, [setSelfIn]);
   const deleteEvent = useCallback((e) => deleteItem('events', e, setEvents), [deleteItem]);
 
   const saveAnnouncement = useCallback((a, opts) => saveItem('announcements', a, setAnnouncements, opts), [saveItem]);

@@ -38,6 +38,7 @@ const HELP_TEXT = [
   "/today — what's due and on today",
   "/guide — the user guide (PDF)",
   "/morning off · /morning on — the 8:00 morning message",
+  "/settings — choose what I send you",
   "",
   "💬 <b>Reply</b> to a chat notification to answer in that chat.",
   "✅ Buttons under my messages work straight from here: I'm going, Join, Done, Approve…",
@@ -49,6 +50,7 @@ const BOT_COMMANDS = [
   { command: "thanks", description: "Thank a teammate: /thanks @username message" },
   { command: "today", description: "What's due and on today" },
   { command: "morning", description: "Morning message: /morning on or /morning off" },
+  { command: "settings", description: "Choose what the bot sends you" },
   { command: "guide", description: "The user guide (PDF)" },
   { command: "help", description: "What this bot can do" },
   { command: "stop", description: "Stop notifications" },
@@ -307,6 +309,151 @@ function mayPostAnnouncement(a, callerUid, isAdmin) {
   return isAdmin || [a.author, a.proposedBy, a.createdBy].includes(callerUid);
 }
 
+
+/* ---------- Notification settings (members.notify; missing = on) ---------- */
+
+const NOTIFY_KINDS = [
+  { key: "events", label: "New events" },
+  { key: "announcements", label: "Announcements" },
+  { key: "chats", label: "Chat messages" },
+  { key: "reminders", label: "Reminders and meeting notes" },
+  { key: "digest", label: "Weekly digest and monthly highlights" },
+  { key: "social", label: "Thanks and birthdays" },
+];
+const NOTIFY_KEYS = new Set([...NOTIFY_KINDS.map((k) => k.key), "morning"]);
+
+/**
+ * Does this member want this kind of Telegram message? Missing = yes. The
+ * morning message keeps its own field (members.morningBrief). Things that need
+ * the member (approvals, their action items, applications for admins) aren't a
+ * kind: they always go.
+ */
+function wants(member, kind) {
+  if (!member) return false;
+  if (kind === "morning") return member.morningBrief !== false;
+  return !(member.notify && member.notify[kind] === false);
+}
+
+const SETTINGS_TEXT = "🔔 <b>What should I send you?</b>\nTap a line to switch it on or off. Approvals and things assigned to you always come.";
+
+function settingsKeyboard(member) {
+  const row = (key, label) => {
+    const on = wants(member, key);
+    return [{ text: `${on ? "🔔" : "🔕"} ${label}: ${on ? "on" : "off"}`, callback_data: `s:${key}` }];
+  };
+  return { inline_keyboard: [...NOTIFY_KINDS.map((k) => row(k.key, k.label)), row("morning", "Morning message at 8:00")] };
+}
+
+/** The patch that flips one setting. */
+function toggleSetting(member, key) {
+  if (key === "morning") return { morningBrief: !wants(member, "morning") };
+  return { [`notify.${key}`]: !wants(member, key) };
+}
+
+/* ---------- Applications from Telegram (admins) ---------- */
+
+function applicationButtons(uid) {
+  if (!ID_RE.test(String(uid || ""))) return null;
+  return { inline_keyboard: [[{ text: "✅ Approve", callback_data: `A:${uid}` }, { text: "❌ Reject", callback_data: `B:${uid}` }]] };
+}
+
+/** Second step, so a stray tap never approves or rejects anyone. */
+function applicationConfirm(uid, approve) {
+  return { inline_keyboard: [
+    [{ text: approve ? "✅ Yes, approve as Member" : "❌ Yes, reject", callback_data: `${approve ? "C" : "D"}:${uid}` }],
+    [{ text: "↩️ Back", callback_data: `E:${uid}` }],
+  ] };
+}
+
+/**
+ * The member profile an approval from Telegram creates: the same allowlist as
+ * the website's buildApprovedMemberData (never `...app`: the applicant wrote
+ * it), role "Member" (Admin is the owner's call, on the website), a
+ * department only if it still exists, a manager only if still active.
+ */
+function memberDataFromApplication(app, deptNames, activeIds) {
+  const a = app || {};
+  const t = (v) => (v == null ? "" : String(v).trim());
+  const list = (v) => (Array.isArray(v) ? v : t(v) ? t(v).split(",").map((x) => x.trim()).filter(Boolean) : []);
+  const email = t(a.email);
+  return {
+    name: t(a.name), email, username: email.split("@")[0].toLowerCase(),
+    department: deptNames.includes(a.department) ? a.department : "",
+    role: "Member", phone: t(a.phone), faculty: t(a.faculty),
+    reportsTo: a.reportsTo && activeIds.includes(a.reportsTo) ? a.reportsTo : null,
+    skills: list(a.skills), telegram: t(a.telegram), city: t(a.city), branch: t(a.branch),
+    birthDate: t(a.birthDate), currentSchool: t(a.currentSchool), dreamUniversity: t(a.dreamUniversity),
+    major: t(a.major) || t(a.faculty), interests: Array.isArray(a.interests) ? a.interests : [],
+    socialLinks: a.socialLinks && typeof a.socialLinks === "object" ? a.socialLinks : { linkedin: "", instagram: "" },
+    avatar: t(a.avatar), joinDate: t(a.joinDate) || t(a.date).slice(0, 10) || new Date().toISOString().slice(0, 10),
+  };
+}
+
+/* ---------- Event reminder, 2 hours before ---------- */
+
+function shouldRemindEvent(event, nowMs) {
+  if (!event || event.reminder2hSentAt || !isLiveItem(event) || !event.date || !event.time) return false;
+  const t = tashkentTime(event.date, event.time);
+  return !isNaN(t) && t > nowMs && t - nowMs <= 2 * 3600e3;
+}
+
+function eventReminderText(event, siteUrl) {
+  const place = [event.location, event.branch, event.city].filter(Boolean).join(", ");
+  return [
+    `⏰ <b>Today at ${esc(event.time)}:</b> ${esc(clip(event.title || "Event", 80))}`,
+    place ? `📍 ${esc(clip(place, 120))}` : "",
+    place ? `🗺 https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : "",
+    "",
+    `🔗 <b>Open in dashboard</b>\n${siteUrl}/app/events?open=${encodeURIComponent(event.id)}`,
+  ].filter((l, i, arr) => l !== "" || (i > 0 && arr[i - 1] !== "")).join("\n");
+}
+
+/* ---------- Meeting minutes ---------- */
+
+/**
+ * Send the minutes now? Once per meeting, only for meetings that ended in the
+ * last 3 days: when it's marked completed, or (if nobody marks it) 2 hours
+ * after it ended.
+ */
+function shouldSendMinutes(meeting, nowMs) {
+  if (!meeting || meeting.minutesSentAt) return false;
+  const st = lc(meeting.status || "upcoming");
+  if (["proposed", "cancelled", "denied"].includes(st)) return false;
+  // Only meetings of the last 3 days: never a burst of minutes for old ones.
+  const end = tashkentTime(meeting.date, meeting.endTime || meeting.startTime || "00:00");
+  if (isNaN(end) || nowMs - end > 3 * 864e5) return false;
+  return st === "completed" || nowMs - end >= 2 * 3600e3;
+}
+
+function minutesText(meeting, mine, otherCount, siteUrl) {
+  const notes = clip(meeting.notes, 1200);
+  return [
+    `📝 <b>Minutes:</b> ${esc(clip(meeting.title || "Meeting", 80))} (${esc(meeting.date || "")})`,
+    notes ? `\n${esc(notes)}` : "",
+    mine.length ? `\n<b>Your action items</b>\n${mine.map((a) => `• ${esc(clip(a.text, 120))}${a.dueDate ? ` (due ${esc(a.dueDate)})` : ""}`).join("\n")}` : "",
+    otherCount ? `\n${otherCount} other action item${otherCount === 1 ? "" : "s"} for the rest of the team.` : "",
+    `\n🔗 <b>Open in dashboard</b>\n${siteUrl}/app/meetings?open=${encodeURIComponent(meeting.id)}`,
+  ].filter(Boolean).join("\n");
+}
+
+/* ---------- Old messages that update themselves ---------- */
+
+const linkKeyboard = (text, url) => ({ inline_keyboard: [[{ text, url }]] });
+
+/** The group post's button, with how many are going. */
+function rsvpCountKeyboard(event, going) {
+  if (!event || !ID_RE.test(String(event.id || ""))) return { inline_keyboard: [] };
+  return { inline_keyboard: [[{ text: `✅ I'm going${going ? ` · ${going} going` : ""}`, callback_data: `g:${event.id}` }]] };
+}
+
+function eventCancelledText(event, siteUrl) {
+  return `❌ <b>Cancelled:</b> ${esc(clip(event.title || "Event", 80))}${event.date ? ` (${esc(event.date)})` : ""}`
+    + `\n\n🔗 <b>Open in dashboard</b>\n${siteUrl}/app/events?open=${encodeURIComponent(event.id)}`;
+}
+
+/** Mini App button (private chats only): opens the dashboard inside Telegram, signed in. */
+const dashboardButton = (siteUrl, to = "/app") => ({ text: "📱 Open dashboard", web_app: { url: `${siteUrl}/tg${to && to !== "/app" ? `?to=${encodeURIComponent(to)}` : ""}` } });
+
 /* ---------- Buttons ---------- */
 
 /** Parse the new buttons' callback_data. Untrusted. */
@@ -317,6 +464,10 @@ function parseBotCallback(data) {
   m = /^h:(.+)$/.exec(s);
   if (m) return ID_RE.test(m[1]) ? { action: "checkIn", id: m[1] } : null;
   if (s === "q:off") return { action: "briefOff" };
+  m = /^s:([a-z]+)$/.exec(s);
+  if (m) return NOTIFY_KEYS.has(m[1]) ? { action: "setting", key: m[1] } : null;
+  m = /^([A-E]):(.+)$/.exec(s);
+  if (m) return ID_RE.test(m[2]) ? { action: "application", step: m[1], id: m[2] } : null;
   m = /^t:(.+)$/.exec(s);
   if (m) return ID_RE.test(m[1]) ? { action: "thanksPick", id: m[1] } : null;
   return null;
@@ -330,5 +481,9 @@ module.exports = {
   tashkentTime, shouldSendCheckIn, meetingPeople, checkInButton, checkInText, decideCheckIn,
   shouldNotifyAssignment, actionAssignedText,
   isGroupChat, groupTarget, groupAnnouncementText, mayPostAnnouncement,
+  NOTIFY_KINDS, wants, SETTINGS_TEXT, settingsKeyboard, toggleSetting,
+  applicationButtons, applicationConfirm, memberDataFromApplication,
+  shouldRemindEvent, eventReminderText, shouldSendMinutes, minutesText,
+  linkKeyboard, rsvpCountKeyboard, eventCancelledText, dashboardButton,
   parseBotCallback,
 };

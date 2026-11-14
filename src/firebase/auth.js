@@ -12,6 +12,7 @@ import {
   signInWithPopup,
   getAdditionalUserInfo,
   linkWithCredential,
+  signInWithCustomToken,
 } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
@@ -238,6 +239,18 @@ export async function loginWithGoogle() {
   }
   await signOut(auth).catch(() => {});
   throw signInError('Your account is pending review by the Student Union Executive Board. You will be able to log in once your application is approved.');
+}
+
+/**
+ * Sign in inside the Telegram Mini App. Telegram signs `initData` with the bot
+ * token; the telegramSignIn function checks it and that the Telegram account is
+ * linked to an active member, then returns a custom token for THAT member's
+ * uid — the same account, claims and member doc as a normal sign-in.
+ */
+export async function signInWithTelegram(initData) {
+  if (!isFirebaseConfigured || !auth || !functions) throw new Error('Firebase is not configured.');
+  const { data } = await httpsCallable(functions, 'telegramSignIn')({ initData });
+  await signInWithCustomToken(auth, data.token);
 }
 
 export async function logoutAccount() {

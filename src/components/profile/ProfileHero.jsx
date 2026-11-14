@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LuBriefcase, LuBuilding, LuMapPin, LuPencil, LuSun, LuBellOff } from 'react-icons/lu';
+import { LuBriefcase, LuBuilding, LuMapPin, LuPencil } from 'react-icons/lu';
 import { useData } from '../../context/DataContext';
 import { getInitials } from '../../utils/helpers';
 import { tashkentDayKey } from '../../utils/kudos';
@@ -12,7 +12,7 @@ import ThankButton from '../ThankButton';
  * account, or, for an admin on someone else's profile, get an invite link).
  */
 export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onChangePassword }) {
-  const { currentUser, connectTelegram, adminTelegramLink, saveMember } = useData();
+  const { currentUser, connectTelegram, adminTelegramLink } = useData();
   const [tgMsg, setTgMsg] = useState('');
   const [tgBusy, setTgBusy] = useState(false);
   // Admin-generated invite link for a member who hasn't linked Telegram.
@@ -139,18 +139,6 @@ export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onCh
             <button type="button" onClick={handleConnectTelegram} disabled={tgBusy} title="Receive Student Union notifications on Telegram"
               className={`ui-hero-btn is-telegram${member.telegramChatId ? ' is-on' : ''}`}>
               {member.telegramChatId ? '✓ Telegram connected' : (tgBusy ? 'Connecting…' : 'Connect Telegram')}
-            </button>
-          )}
-          {/* The 8:00 morning message (functions/morningBrief.js); missing = on. */}
-          {isMyProfile && member.telegramChatId && (
-            <button
-              type="button"
-              onClick={() => saveMember({ ...member, morningBrief: member.morningBrief === false })}
-              aria-pressed={member.morningBrief !== false}
-              title="A short Telegram message at 8:00 with what's due and on today — only when there is something"
-              className="ui-hero-btn"
-            >
-              {member.morningBrief === false ? <><LuBellOff aria-hidden="true" /> Morning message: off</> : <><LuSun aria-hidden="true" /> Morning message: on</>}
             </button>
           )}
           {/* Admin viewing someone else who isn't reachable on Telegram yet.

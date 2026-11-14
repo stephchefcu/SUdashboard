@@ -3,6 +3,7 @@
 // against the Firestore emulator at any chosen time of day.
 
 const tgActions = require("./telegramActions");
+const { wants } = require("./telegramBot");
 
 const isArchived = (m) => ((m && m.status) || "") === "archived";
 
@@ -37,7 +38,7 @@ async function sendTaskReminders({ db, send, siteUrl, now = new Date() }) {
       if (!tgActions.shouldRemindTask(task, tomorrow)) continue;
       const ms = await db.collection("members").doc(String(task.assignedTo)).get();
       const m = ms.exists ? ms.data() : null;
-      if (m && !isArchived(m) && m.telegramChatId) {
+      if (m && !isArchived(m) && m.telegramChatId && wants(m, "reminders")) {
         const ok = await send(m.telegramChatId, tgActions.taskReminderText(task, project, siteUrl),
           tgActions.keyboard([tgActions.taskDoneButton(project.id, task)]));
         if (ok) sent += 1;
@@ -64,7 +65,7 @@ async function sendActionReminders({ db, send, siteUrl, now = new Date() }) {
     if (!tgActions.shouldRemindAction(action, tomorrow)) continue;
     const ms = await db.collection("members").doc(String(action.assignee)).get();
     const m = ms.exists ? ms.data() : null;
-    if (m && !isArchived(m) && m.telegramChatId) {
+    if (m && !isArchived(m) && m.telegramChatId && wants(m, "reminders")) {
       const ok = await send(m.telegramChatId, tgActions.actionReminderText(action, siteUrl),
         tgActions.keyboard([tgActions.actionDoneButton(action)]));
       if (ok) sent += 1;

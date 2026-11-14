@@ -196,7 +196,37 @@ Every press / command is re-authorised from the presser's **own linked chat id**
   button (`q:off`), `/morning off`, or the profile's "Morning message" toggle → `members.morningBrief
   = false` (missing = on). `/today` shows it on demand. A ✔️ tap removes only that button
   (`dropPressedButton`).
-- `e2e/telegram.spec.js` drives all of this through the emulated webhook.
+- **Notification settings:** `members.notify.<kind>` (`events`, `announcements`, `chats`, `reminders`,
+  `digest`, `social`; missing = on) + `morningBrief`. Bot `/settings` (`s:<key>`) and the profile's
+  "Telegram notifications" card write the same fields; `wants()` (`telegramBot.js`) / `wantsNotify()`
+  (`src/utils/notifySettings.js`) read them — keep the kinds in step (a unit test compares them).
+  Not settings, always sent: approvals, things assigned to you, @mentions, applications (admins),
+  meeting check-ins (attendance counts on them).
+- **Messages that update themselves:** sent message ids go to `tgMessages` (server-only) under
+  `approval_<col>_<id>`, `event_<id>` (DMs + `group`), `app_<uid>`. A decision anywhere (bot or
+  website, via `notifyTelegram` / the callables) swaps the buttons for "✅ Approved by …"; a
+  cancelled/denied event's announcements are rewritten to "Cancelled"; the group post's button
+  shows "N going" (`refreshEventPost`, after a bot RSVP or the app's `rsvpChanged` call).
+- **Applications:** new-registration notices to admins carry ✅ Approve / ❌ Reject (`A`/`B` ask,
+  `C`/`D` do, `E` back). Admin by **claim** (`linkedMember.isAdmin`). Approving from Telegram is
+  always role **Member** (`memberDataFromApplication`: allowlist, valid department, active
+  manager only) — the Admin role stays owner-only on the website. `approveApplicant()` is shared
+  with the `approveMember` callable.
+- **Minutes:** `sendMinutesOnce` (once, `minutesSentAt`): notes + each person's open action items
+  with ✔️ Done, when a meeting is marked completed or 2 h after it ended (hourly job). Only meetings
+  that ended in the last 3 days — never a burst for old ones.
+- **Event reminder:** 2 h before a live event (in `meetingCheckIns`, every 15 min), to everyone
+  going + the organiser: time, place, a Google Maps link. Once (`reminder2hSentAt`).
+- **Mini App (`/tg`):** the bot's menu button and "📱 Open dashboard" open the site inside Telegram.
+  `TelegramEntry` sends Telegram's signed `initData` to `telegramSignIn`, which checks the HMAC
+  (`functions/telegramAuth.js`, max 1 h old) and `linkedMember`, then returns
+  `createCustomToken(uid)` — the same account and claims as a normal sign-in. Any failure falls
+  back to the normal sign-in page. `createCustomToken` needs the functions' runtime service account
+  to hold **Service Account Token Creator** (`iam.serviceAccounts.signBlob`) in production.
+  Telegram **Web** can't show it (Hosting sends `X-Frame-Options: DENY`); the phone and desktop
+  apps can. `?to=` only accepts `/app…` paths.
+- `e2e/telegram.spec.js` and `e2e/telegram-links.spec.js` drive all of this through the emulated
+  webhook and callables.
 
 ## Chat — who's in it is defined in three places, keep them in step
 
@@ -291,7 +321,7 @@ students.
 violations but block nothing. Reports go to the existing Sentry project's
 security endpoint (Sentry → Issues, type "CSP"), so a missed origin shows up
 there instead of breaking reCAPTCHA / Firestore / Auth for members. The listed
-origins come from what the app loads (fonts, reCAPTCHA) and what the Firebase SDKs
+origins come from what the app loads (fonts, reCAPTCHA, `telegram.org` for the Mini App script on `/tg`) and what the Firebase SDKs
 call (Firestore, Auth, App Check, the `us-central1` Functions host, Sentry); only
 the page load could be exercised in a sandbox, so **watch Sentry for a week or two
 before enforcing**. To enforce: rename the header to `Content-Security-Policy`,
@@ -343,7 +373,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 43 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 50 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, the Telegram

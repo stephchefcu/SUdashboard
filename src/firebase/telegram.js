@@ -105,3 +105,10 @@ export function announceAction(id) {
   httpsCallable(functions, 'actionAssigned')({ id })
     .catch((err) => console.warn('actionAssigned failed:', err?.message || err));
 }
+
+/** An RSVP changed: the SU group's post of the event updates its "N going". Fire-and-forget. */
+export function announceRsvp(id) {
+  if (!isFirebaseConfigured || !functions) return;
+  httpsCallable(functions, 'rsvpChanged')({ id })
+    .catch((err) => console.debug('rsvpChanged skipped:', err?.message || err));
+}

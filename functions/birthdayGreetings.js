@@ -5,6 +5,7 @@
 // I/O (db, send, now) is injected so it can be exercised against the emulator.
 
 const { birthdayMessages } = require("./social");
+const { wants } = require("./telegramBot");
 
 const tashkent = (ms) => new Date(ms + 5 * 3600e3);
 
@@ -20,9 +21,12 @@ async function sendBirthdayGreetings({ db, send, now = Date.now() }) {
   const snap = await db.collection("members").get();
   const members = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
   let sent = 0;
+  const byId = new Map(members.map((m) => [m.id, m]));
   for (const { sends } of birthdayMessages(members, now)) {
+    // Members who switched "Thanks and birthdays" off (members.notify.social) are skipped.
+    const mine = sends.filter((s) => wants(byId.get(s.uid), "social"));
     // eslint-disable-next-line no-await-in-loop
-    const results = await Promise.all(sends.map((s) => send(s.chatId, s.text)));
+    const results = await Promise.all(mine.map((s) => send(s.chatId, s.text)));
     sent += results.filter(Boolean).length;
   }
   return sent;

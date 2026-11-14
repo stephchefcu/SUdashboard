@@ -5,6 +5,8 @@
 // sends nothing. I/O (db, send, now) is injected, like birthdayGreetings.js.
 // highlights.mjs is shared with the dashboard, so it's ESM: loaded with import().
 
+const { wants } = require("./telegramBot");
+
 const tashkent = (ms) => new Date(ms + 5 * 3600e3);
 
 async function sendMonthlyHighlights({ db, send, now = Date.now(), siteUrl = "" }) {
@@ -25,7 +27,7 @@ async function sendMonthlyHighlights({ db, send, now = Date.now(), siteUrl = "" 
   const text = highlightsText(h, siteUrl);
   // Active, named members only (a nameless doc is a stub, not a member).
   const recipients = members.filter((m) => String(m.status || "").toLowerCase() !== "archived"
-    && String(m.name || "").trim() && m.telegramChatId);
+    && String(m.name || "").trim() && m.telegramChatId && wants(m, "digest"));
   const results = await Promise.all(recipients.map((m) => send(m.telegramChatId, text)));
   return results.filter(Boolean).length;
 }
