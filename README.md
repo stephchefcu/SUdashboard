@@ -106,7 +106,7 @@ firestore.indexes.json    Composite / collection-group indexes
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 24 (the Cloud Functions runtime; CI uses it for every job)
 - (Optional) A Firebase project if you want cloud mode. Without env vars the app runs in
   local fallback mode — register with `admin@su.edu` (any password) to get an admin.
 
