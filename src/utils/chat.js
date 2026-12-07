@@ -87,3 +87,82 @@ export function formatMessageTime(ms, now = Date.now()) {
   if (day(ms) === day(now - 864e5)) return `Yesterday ${time}`;
   return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${time}`;
 }
+
+const sameDayAs = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+/** Do two times fall on the same (local) day? Where the chat puts a day divider. */
+export const sameDay = (a, b) => !!a && !!b && sameDayAs(a, b);
+
+/** "14:05" — a message's time, its day is in the divider above it. */
+export const clockTime = (ms) => (ms ? new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
+
+/** The chat's day dividers: "Today", "Yesterday", "Mon 30 Nov", "Tue 3 Dec 2025" (other years). */
+export function dayLabel(ms, now = Date.now()) {
+  if (!ms) return '';
+  if (sameDayAs(ms, now)) return 'Today';
+  if (sameDayAs(ms, now - 864e5)) return 'Yesterday';
+  const d = new Date(ms);
+  const opts = { weekday: 'short', day: 'numeric', month: 'short' };
+  if (d.getFullYear() !== new Date(now).getFullYear()) opts.year = 'numeric';
+  return d.toLocaleDateString('en-GB', opts).replace(',', '');
+}
+
+/** "Mon 30 Nov, 14:05" — a message's full time (hover). */
+export const fullTime = (ms, now = Date.now()) => (ms ? `${dayLabel(ms, now)}, ${clockTime(ms)}` : '');
+
+// http(s):// or www. links; trailing punctuation belongs to the sentence.
+const LINK_RE = /\b(?:https?:\/\/|www\.)[^\s<>"]+/gi;
+const TRAILING = /[.,!?;:'"’”»]+$/;
+
+function trimLink(raw) {
+  let url = raw.replace(TRAILING, '');
+  // "(see https://x.com/a)" — the ")" closes the sentence, not the link.
+  while (url.endsWith(')') && (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length) {
+    url = url.slice(0, -1).replace(TRAILING, '');
+  }
+  return url;
+}
+
+/**
+ * A message's text as pieces to render: plain text, links and @mentions.
+ * `mentions`: [{ name, me }] for the people the message mentions (full and
+ * first names both match, as findMentions accepts "@Ali"). Links only ever
+ * get http(s) hrefs ("www." becomes https://), so nothing else can be clicked.
+ */
+export function messageParts(text, mentions = []) {
+  const s = String(text || '');
+  const pieces = [];
+  let at = 0;
+  for (const m of s.matchAll(LINK_RE)) {
+    const url = trimLink(m[0]);
+    if (!url || /^www\.$/i.test(url)) continue;
+    if (m.index > at) pieces.push({ type: 'text', value: s.slice(at, m.index) });
+    pieces.push({ type: 'link', value: url, href: /^www\./i.test(url) ? `https://${url}` : url });
+    at = m.index + url.length;
+  }
+  if (at < s.length) pieces.push({ type: 'text', value: s.slice(at) });
+
+  const names = new Map();
+  mentions.forEach(({ name, me }) => {
+    const full = String(name || '').trim();
+    if (!full) return;
+    [full, full.split(/\s+/)[0]].forEach((n) => {
+      const key = n.toLowerCase();
+      if (!names.has(key) || me) names.set(key, !!me);
+    });
+  });
+  if (!names.size) return pieces;
+  const alt = [...names.keys()].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const re = new RegExp(`@(?:${alt})(?![\\p{L}\\p{N}])`, 'giu');
+  return pieces.flatMap((p) => {
+    if (p.type !== 'text') return [p];
+    const out = [];
+    let i = 0;
+    for (const m of p.value.matchAll(re)) {
+      if (m.index > i) out.push({ type: 'text', value: p.value.slice(i, m.index) });
+      out.push({ type: 'mention', value: m[0], me: names.get(m[0].slice(1).toLowerCase()) === true });
+      i = m.index + m[0].length;
+    }
+    if (i < p.value.length) out.push({ type: 'text', value: p.value.slice(i) });
+    return out;
+  });
+}

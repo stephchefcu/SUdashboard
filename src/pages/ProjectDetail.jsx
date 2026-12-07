@@ -419,7 +419,7 @@ export default function ProjectDetail() {
       {tab === 'events' ? (
         <ProjectEvents project={project} />
       ) : tab === 'chat' ? (
-        <ChatPanel kind="projects" item={project} height={460} />
+        <ChatPanel kind="projects" item={project} fill />
       ) : tab === 'resources' ? (
         <ProjectResources project={project} canEdit={canEdit} />
       ) : (

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isChatMember, chatPeople, findMentions, isUnread, chatKey, formatMessageTime } from './chat';
+import { isChatMember, chatPeople, findMentions, isUnread, chatKey, formatMessageTime, dayLabel, sameDay, clockTime, fullTime, messageParts } from './chat';
 
 const project = { createdBy: 'lead', proposedTo: 'boss@x.com', assignedMembers: ['m1', 'm2@x.com', 'Legacy Name'], going: ['g1'] };
 const event = { organizer: 'org', going: ['g1'] };
@@ -59,5 +59,49 @@ describe('unread + helpers', () => {
     expect(formatMessageTime(new Date(2026, 9, 30, 9, 5).getTime(), now)).toBe('09:05');
     expect(formatMessageTime(new Date(2026, 9, 29, 9, 5).getTime(), now)).toBe('Yesterday 09:05');
     expect(formatMessageTime(new Date(2026, 9, 3, 9, 5).getTime(), now)).toBe('3 Oct 09:05');
+  });
+});
+
+describe('chat layout helpers', () => {
+  const now = new Date(2026, 10, 30, 12, 0).getTime(); // Mon 30 Nov 2026
+  it('dayLabel / sameDay / clockTime / fullTime', () => {
+    expect(dayLabel(new Date(2026, 10, 30, 8, 0).getTime(), now)).toBe('Today');
+    expect(dayLabel(new Date(2026, 10, 29, 23, 0).getTime(), now)).toBe('Yesterday');
+    expect(dayLabel(new Date(2026, 10, 23, 9, 0).getTime(), now)).toBe('Mon 23 Nov');
+    expect(dayLabel(new Date(2025, 11, 2, 9, 0).getTime(), now)).toBe('Tue 2 Dec 2025');
+    expect(sameDay(new Date(2026, 10, 30, 1).getTime(), new Date(2026, 10, 30, 23).getTime())).toBe(true);
+    expect(sameDay(new Date(2026, 10, 30, 1).getTime(), new Date(2026, 10, 29, 23).getTime())).toBe(false);
+    expect(clockTime(new Date(2026, 10, 30, 9, 5).getTime())).toBe('09:05');
+    expect(fullTime(new Date(2026, 10, 30, 9, 5).getTime(), now)).toBe('Today, 09:05');
+  });
+
+  it('messageParts: links', () => {
+    expect(messageParts('See https://docs.google.com/x?a=1. Thanks')).toEqual([
+      { type: 'text', value: 'See ' },
+      { type: 'link', value: 'https://docs.google.com/x?a=1', href: 'https://docs.google.com/x?a=1' },
+      { type: 'text', value: '. Thanks' },
+    ]);
+    expect(messageParts('(form: www.forms.gle/abc)')).toEqual([
+      { type: 'text', value: '(form: ' },
+      { type: 'link', value: 'www.forms.gle/abc', href: 'https://www.forms.gle/abc' },
+      { type: 'text', value: ')' },
+    ]);
+    expect(messageParts('https://en.wikipedia.org/wiki/Fair_(event)')[0].value).toBe('https://en.wikipedia.org/wiki/Fair_(event)');
+    // Nothing but http(s) is ever a link.
+    expect(messageParts('javascript:alert(1) data:text/html,x ftp://x')).toEqual([{ type: 'text', value: 'javascript:alert(1) data:text/html,x ftp://x' }]);
+    expect(messageParts('')).toEqual([]);
+  });
+
+  it('messageParts: mentions by full or first name, mine marked', () => {
+    const parts = messageParts('@Bek Tursunov and @aziza: see www.x.com', [{ name: 'Bek Tursunov', me: false }, { name: 'Aziza Karimova', me: true }]);
+    expect(parts).toEqual([
+      { type: 'mention', value: '@Bek Tursunov', me: false },
+      { type: 'text', value: ' and ' },
+      { type: 'mention', value: '@aziza', me: true },
+      { type: 'text', value: ': see ' },
+      { type: 'link', value: 'www.x.com', href: 'https://www.x.com' },
+    ]);
+    // "@Bekzod" isn't "@Bek".
+    expect(messageParts('@Bekzod hi', [{ name: 'Bek Tursunov' }])).toEqual([{ type: 'text', value: '@Bekzod hi' }]);
   });
 });

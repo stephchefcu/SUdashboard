@@ -337,6 +337,17 @@ A chat opens with its newest `CHAT_PAGE` (50) messages; "Load earlier messages" 
 the limit. Photos are stored inline as data URLs, so `compressImage` shrinks them until
 they fit `PHOTO_MAX_CHARS` (120K, `src/utils/chat.js`) and the rules cap a message's
 `image` at 150K — a few large photos used to make one busy chat megabytes to open.
+**How it looks and scrolls** (`ChatPanel`, styles under "CHAT" in `index.css`,
+`e2e/chat.spec.js`): the project's Chat tab fills the screen height (`fill`); the event
+dialog keeps a fixed `height`. Day dividers, bubbles grouped per author (5 min, same day),
+your own in a soft accent tint (not solid red), the author's photo by `uid` **or** `id`.
+Text goes through `messageParts` (pure, unit-tested): only `http(s)://` and `www.` become
+links — never any other scheme — and mentions of you are highlighted. The list stays
+pinned to the newest message until **the reader** scrolls (wheel / touch / keys /
+scrollbar) — a scroll the browser causes as a photo loads must not unpin it, or the chat
+opens above its last message (`overflow-anchor: none` for the same reason); scrolled up,
+"↓ N new messages" jumps back. Phones: one "+" for poll / photo, and a long press on a
+message opens Copy / Delete (the bin stays in the DOM for screen readers).
 
 ## Data loading — recent items, history on request (since 2026-12-07)
 
@@ -515,7 +526,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 76 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 82 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram
