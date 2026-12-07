@@ -28,4 +28,18 @@ function isPastLiveEvent(event, today) {
   return status === "upcoming" && event.date < today;
 }
 
-module.exports = { isLiveItem, isPastLiveEvent, NOT_LIVE_STATUSES };
+/**
+ * The status a legacy project / event with none should be given, or null.
+ * Everything already reads a missing status as live (the app: 'todo' /
+ * 'upcoming'; isLiveItem; isPastLiveEvent), but the app's recent-items queries
+ * (src/utils/liveWindow.js) filter on `status`, and a Firestore query never
+ * matches a doc without the field. So the nightly finishPastEvents writes the
+ * value those readers already assume.
+ */
+const DEFAULT_STATUS = { projects: "todo", events: "upcoming" };
+function missingStatusFill(col, item) {
+  if (!item || !DEFAULT_STATUS[col]) return null;
+  return item.status ? null : DEFAULT_STATUS[col];
+}
+
+module.exports = { isLiveItem, isPastLiveEvent, missingStatusFill, NOT_LIVE_STATUSES };

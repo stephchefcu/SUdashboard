@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { isLiveItem, isPastLiveEvent } = require('./scheduling.js');
+const { isLiveItem, isPastLiveEvent, missingStatusFill } = require('./scheduling.js');
 
 describe('isLiveItem', () => {
   it('treats upcoming / active work as live', () => {
@@ -43,5 +43,17 @@ describe('isPastLiveEvent', () => {
   it('leaves events without a date alone', () => {
     expect(isPastLiveEvent({ status: 'upcoming' }, today)).toBe(false);
     expect(isPastLiveEvent(null, today)).toBe(false);
+  });
+});
+
+describe('missingStatusFill', () => {
+  it('gives legacy projects and events the status everything already reads them as', () => {
+    expect(missingStatusFill('projects', { title: 'x' })).toBe('todo');
+    expect(missingStatusFill('events', { title: 'x', status: '' })).toBe('upcoming');
+  });
+  it('leaves anything with a status, and other collections, alone', () => {
+    expect(missingStatusFill('projects', { status: 'archived' })).toBeNull();
+    expect(missingStatusFill('meetings', {})).toBeNull();
+    expect(missingStatusFill('events', null)).toBeNull();
   });
 });

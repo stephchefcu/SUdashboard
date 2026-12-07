@@ -6,7 +6,7 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const admin = require("firebase-admin");
-const { isLiveItem, isPastLiveEvent } = require("./scheduling");
+const { isLiveItem, isPastLiveEvent, missingStatusFill } = require("./scheduling");
 const tgActions = require("./telegramActions");
 const bot = require("./telegramBot");
 const i18n = require("./i18n");
@@ -52,9 +52,14 @@ exports.archiveCompletedProjects = onSchedule("every 15 minutes", async () => {
  * "Mark finished" on every event. Runs just after midnight Tashkent, so
  * yesterday's events move to the Events archive (where they can be restored).
  * Only dated, live events — see isPastLiveEvent.
+ *
+ * First it gives legacy projects / events with no status the one everything
+ * already reads them as (missingStatusFill): the app's recent-items queries
+ * filter on status and would otherwise never see them.
  */
 exports.finishPastEvents = onSchedule({ schedule: "15 0 * * *", timeZone: "Asia/Tashkent" }, async () => {
   const db = admin.firestore();
+  await fillMissingStatus(db);
   const today = tashkentToday();
   // Single-field range query (automatic index); status is checked in code so
   // legacy events with no status are included.
@@ -67,6 +72,22 @@ exports.finishPastEvents = onSchedule({ schedule: "15 0 * * *", timeZone: "Asia/
   }
   console.log(`finishPastEvents: finished ${due.length} event(s).`);
 });
+
+/** See missingStatusFill (functions/scheduling.js). Reads projects + events once a night. */
+async function fillMissingStatus(db) {
+  let filled = 0;
+  for (const col of ["projects", "events"]) {
+    const snap = await db.collection(col).get();
+    const todo = snap.docs.map((d) => [d.ref, missingStatusFill(col, d.data())]).filter(([, s]) => s);
+    for (let i = 0; i < todo.length; i += 400) {
+      const batch = db.batch();
+      todo.slice(i, i + 400).forEach(([ref, status]) => batch.update(ref, { status }));
+      await batch.commit();
+    }
+    filled += todo.length;
+  }
+  if (filled) console.log(`finishPastEvents: gave ${filled} legacy item(s) a status.`);
+}
 
 /* ============================================================================
    SCHEDULED DIGESTS & REMINDERS
