@@ -85,7 +85,8 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
   announcements load *open* items plus the last 70 days (`src/utils/liveWindow.js`);
   screens that need older ones (archive views, search, analytics, links to an old item)
   call `useHistory()`, which opens the full collections once and returns whether they're
-  in.
+  in. Meetings are private to their people: a non-admin loads only their own, all of them
+  (see CLAUDE.md, "Meetings are private").
 - **Firebase only.** There is no offline/`localStorage` mode: without
   `VITE_FIREBASE_API_KEY` the app shows a setup screen. Develop against the emulators
   with `npm run dev:emu` (below).

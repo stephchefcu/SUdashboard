@@ -48,6 +48,37 @@ export function recentQueries(col, from) {
 export const WINDOWED = ['projects', 'events', 'meetings', 'announcements'];
 
 /**
+ * Meetings are private to their people (firestore.rules canSeeMeeting): a
+ * member reads only those they organise, proposed, were asked to decide,
+ * created or are invited to. Rules aren't filters, so a non-admin can't run the
+ * date-window queries above at all — instead these, each one the rules can
+ * prove for every result. They're the member's whole meeting list (not a
+ * window: there's no history to load later), and small. Admins keep the window.
+ */
+export function ownMeetingQueries(uid, email) {
+  if (!uid) return [];
+  const ids = [uid, email].filter(Boolean);
+  return [
+    ['attendees', 'array-contains-any', ids],
+    ['organizer', '==', uid],
+    ['proposedBy', '==', uid],
+    ['proposedTo', 'in', ids],
+    ['createdBy', 'in', ids],
+  ];
+}
+
+/** The [field, op, value] filters for `col` for this user (see ownMeetingQueries). */
+export function liveQueries(col, from, { uid, email, isAdmin } = {}) {
+  if (col === 'meetings' && !isAdmin) return ownMeetingQueries(uid, email);
+  return recentQueries(col, from);
+}
+
+/** The collections a history load opens in full — not meetings for a non-admin, who already has all theirs. */
+export function historyCollections(isAdmin) {
+  return isAdmin ? WINDOWED : WINDOWED.filter((c) => c !== 'meetings');
+}
+
+/**
  * One list from several query results: each doc once (by id), in first-seen
  * order. `full` (the whole collection), once it has arrived, replaces the rest.
  */

@@ -248,12 +248,20 @@ service cloud.firestore {
         && request.resource.data.get('notes', '') is string
         && request.resource.data.get('notes', '').size() <= 20000;
     }
-    // Who manages a meeting's action items: admins, the meeting's parties, its attendees.
-    function canManageMeetingActions(meetingId) {
-      let m = get(/databases/$(database)/documents/meetings/$(meetingId));
-      return isAdmin() || (m != null && (
-        isPartyTo(m.data) || (isApproved() && request.auth.uid in m.data.get('attendees', []))
+    // Who may see a meeting: admins, its parties (organizer, proposer, the
+    // manager it's routed to, its creator) and its invited attendees — nobody
+    // else, not even other approved members. Mirrored for the UI by
+    // canSeeMeeting (src/utils/meetingAccess.js), whose queries are built so
+    // that every result passes this (rules aren't filters).
+    function canSeeMeeting(data) {
+      return isAdmin() || isPartyTo(data) || (isApproved() && (
+        request.auth.uid in data.get('attendees', []) ||
+        request.auth.token.email in data.get('attendees', [])
       ));
+    }
+    // Who manages a meeting's action items: the same people who can see it.
+    function canManageMeetingActions(meetingId) {
+      return isAdmin() || canSeeMeeting(get(/databases/$(database)/documents/meetings/$(meetingId)).data);
     }
     function isValidAction(a) {
       return a.keys().hasOnly(['meetingId', 'meetingTitle', 'text', 'assignee', 'dueDate', 'done', 'doneAt', 'createdBy', 'createdAt', 'projectId', 'taskId', 'dueReminderSentAt'])
@@ -574,7 +582,8 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /meetings/{docId} {
-      allow read: if isApproved();
+      // Private to its people (canSeeMeeting) — admins see all.
+      allow read: if canSeeMeeting(resource.data);
       // Same model as events: a non-admin may only propose (status 'proposed' in
       // their own name); a party may edit; only an admin or the routed manager
       // (proposedTo) may approve it (move it out of 'proposed').
@@ -587,8 +596,15 @@ service cloud.firestore {
     // action items" and the due-date reminders work with automatic indexes.
     // The meeting's people and its attendees add / edit / delete them; the
     // assignee may tick their own item done (and only that). Bounded shape.
+    // The app's queries are single-field equalities (meetingId, assignee) the
+    // read rule can prove for every result.
     match /actions/{actionId} {
-      allow read: if isApproved();
+      // Readable by whoever can see the meeting, plus the assignee and the
+      // person who wrote it (even if they've since been dropped from it).
+      allow read: if isAdmin()
+        || (isApproved() && (resource.data.get('assignee', '') == request.auth.uid
+                             || resource.data.get('createdBy', '') == request.auth.uid))
+        || canManageMeetingActions(resource.data.meetingId);
       allow create: if canManageMeetingActions(request.resource.data.get('meetingId', ''))
         && isValidAction(request.resource.data)
         && request.resource.data.createdBy == request.auth.uid;

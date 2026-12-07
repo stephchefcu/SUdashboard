@@ -34,7 +34,7 @@ import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateA
 import { toUsageWrite } from '../utils/usage';
 import { chatKey, isChatMember, isUnread, CHAT_PAGE } from '../utils/chat';
 import { kudosId as makeKudosId } from '../utils/kudos';
-import { WINDOWED, recentQueries, windowStart, mergeSources } from '../utils/liveWindow';
+import { WINDOWED, liveQueries, historyCollections, windowStart, mergeSources } from '../utils/liveWindow';
 
 /*
  * The app's data hub: Firestore subscriptions, auth, and every write.
@@ -309,9 +309,12 @@ export function DataProvider({ children }) {
       onSnapshot(collection(db, 'eventTypes'), (snap) => { setEventTypes(toList(snap)); arrived('eventTypes'); }, failed('eventTypes')),
     ];
     const from = windowStart();
+    // Meetings are private to their people (see liveQueries): a non-admin's
+    // meeting queries are the ones the rules can prove for every result.
+    const who = { uid: authState.uid, email: authState.email, isAdmin: authState.isAdmin === true };
     WINDOWED.forEach((col) => {
       sources.current[col] = { parts: [], full: sources.current[col]?.full };
-      recentQueries(col, from).forEach(([field, op, value], i) => {
+      liveQueries(col, from, who).forEach(([field, op, value], i) => {
         const name = `${col}#${i}`;
         pending.add(name);
         unsubs.push(onSnapshot(query(collection(db, col), where(field, op, value)), (snap) => {
@@ -322,14 +325,15 @@ export function DataProvider({ children }) {
       });
     });
     return () => unsubs.forEach((u) => u());
-  }, [authState?.approved, publish]);
+  }, [authState?.approved, authState?.uid, authState?.email, authState?.isAdmin, publish]);
 
   // The whole of each windowed collection, while history is wanted.
   useEffect(() => {
     if (!db || !authState?.approved || !historyWanted) return undefined;
     const src = sources.current;
-    const pending = new Set(WINDOWED);
-    const unsubs = WINDOWED.map((col) => onSnapshot(collection(db, col), (snap) => {
+    const cols = historyCollections(authState?.isAdmin === true);
+    const pending = new Set(cols);
+    const unsubs = cols.map((col) => onSnapshot(collection(db, col), (snap) => {
       src[col] = { ...(src[col] || { parts: [] }), full: mapperFor(col)(snap) };
       publish(col);
       if (pending.delete(col) && pending.size === 0) setHistoryReady(true);
@@ -339,10 +343,10 @@ export function DataProvider({ children }) {
     }));
     return () => {
       unsubs.forEach((u) => u());
-      WINDOWED.forEach((col) => { if (src[col]) { src[col].full = undefined; publish(col); } });
+      cols.forEach((col) => { if (src[col]) { src[col].full = undefined; publish(col); } });
       setHistoryReady(false);
     };
-  }, [authState?.approved, historyWanted, publish]);
+  }, [authState?.approved, authState?.isAdmin, historyWanted, publish]);
 
   // Applications are admin-only reads (see firestore.rules). Subscribe only for
   // admins so regular/logged-out users don't trigger permission-denied errors.

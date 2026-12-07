@@ -9,13 +9,14 @@
  * / meetings / tasks so a future edit can't silently re-open them.
  */
 import { readFileSync } from 'node:fs';
-import { beforeAll, afterAll, beforeEach, describe, it } from 'vitest';
+import { beforeAll, afterAll, beforeEach, describe, it, expect } from 'vitest';
 import {
   initializeTestEnvironment,
   assertFails,
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, getDoc, deleteDoc, arrayUnion, arrayRemove, serverTimestamp, addDoc, collection, getDocs, Timestamp } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, getDoc, deleteDoc, arrayUnion, arrayRemove, serverTimestamp, addDoc, collection, getDocs, Timestamp, query, where } from 'firebase/firestore';
+import { ownMeetingQueries } from '../src/utils/liveWindow.js';
 
 let testEnv;
 
@@ -817,7 +818,66 @@ describe('meeting notes and action items', () => {
     await assertFails(setDoc(doc(approved('org'), 'actions/a7'), action({ text: '' })));
     await assertFails(setDoc(doc(approved('org'), 'actions/a7'), action({ dueDate: 'tomorrow' })));
     await assertFails(setDoc(doc(approved('org'), 'actions/a7'), action({ bonus: 1 })));
-    await assertSucceeds(getDoc(doc(approved('other'), 'actions/a1')));
+  });
+});
+
+describe('private meetings — only their people read them (and their action items)', () => {
+  const action = (extra = {}) => ({ meetingId: 'm1', meetingTitle: 'Board', text: 'Book the hall', assignee: 'att', dueDate: '', done: false, createdBy: 'org', createdAt: '2026-10-31T10:00:00Z', ...extra });
+  const run = (fs, [field, op, value]) => getDocs(query(collection(fs, 'meetings'), where(field, op, value)));
+  beforeEach(async () => {
+    for (const id of ['org', 'att', 'mail', 'mgr', 'other', 'gone']) await seed(`members/${id}`, { id, name: id, status: 'active' });
+    await seed('members/gone', { id: 'gone', name: 'gone', status: 'archived' });
+    await seed('meetings/m1', { title: 'Board', status: 'upcoming', date: '2026-12-01', organizer: 'org', proposedBy: 'org', attendees: ['att', 'mail@x.com'] });
+    await seed('meetings/m2', { title: 'Ask', status: 'proposed', date: '2026-12-02', organizer: 'other', proposedBy: 'other', proposedTo: 'mgr', attendees: ['gone'] });
+    await seed('actions/a1', action());
+    await seed('actions/a2', action({ meetingId: 'm2', assignee: 'att', createdBy: 'other' }));
+  });
+  it('organizer, attendees (by uid or email), the routed manager and admins read it; nobody else', async () => {
+    await assertSucceeds(getDoc(doc(approved('org'), 'meetings/m1')));
+    await assertSucceeds(getDoc(doc(approved('att'), 'meetings/m1')));
+    await assertSucceeds(getDoc(doc(approved('mail'), 'meetings/m1')));
+    await assertSucceeds(getDoc(doc(approved('mgr'), 'meetings/m2')));
+    await assertSucceeds(getDoc(doc(admin(), 'meetings/m2')));
+    await assertFails(getDoc(doc(approved('other'), 'meetings/m1')));
+    await assertFails(getDoc(doc(approved('mgr'), 'meetings/m1')));
+    await assertFails(getDoc(doc(approved('gone'), 'meetings/m2')));   // archived attendee
+    await assertFails(getDoc(doc(unapproved('att'), 'meetings/m1')));
+  });
+  it("a whole-collection or date query is refused for members, allowed for admins", async () => {
+    await assertFails(getDocs(collection(approved('att'), 'meetings')));
+    await assertFails(getDocs(query(collection(approved('att'), 'meetings'), where('date', '>=', '2026-01-01'))));
+    await assertSucceeds(getDocs(query(collection(admin(), 'meetings'), where('date', '>=', '2026-01-01'))));
+  });
+  it("the app's own-meeting queries all pass, and return just that member's meetings", async () => {
+    const seen = async (uid) => {
+      const ids = new Set();
+      for (const q of ownMeetingQueries(uid, `${uid}@x.com`)) {
+        const snap = await assertSucceeds(run(approved(uid), q));
+        snap.docs.forEach((d) => ids.add(d.id));
+      }
+      return [...ids].sort();
+    };
+    expect(await seen('org')).toEqual(['m1']);
+    expect(await seen('mail')).toEqual(['m1']);
+    expect(await seen('mgr')).toEqual(['m2']);
+    expect(await seen('other')).toEqual(['m2']);
+    // Someone else's id in the query is refused, not filtered.
+    await assertFails(run(approved('other'), ['organizer', '==', 'org']));
+    await assertFails(run(approved('other'), ['attendees', 'array-contains-any', ['att']]));
+  });
+  it('action items: the meeting\'s people, the assignee and the writer read them; others not', async () => {
+    await assertSucceeds(getDoc(doc(approved('org'), 'actions/a1')));
+    await assertSucceeds(getDoc(doc(approved('mail'), 'actions/a1')));
+    await assertSucceeds(getDoc(doc(approved('att'), 'actions/a2')));    // assignee, not invited to m2
+    await assertSucceeds(getDoc(doc(approved('mgr'), 'actions/a2')));
+    await assertFails(getDoc(doc(approved('other'), 'actions/a1')));
+    await assertFails(getDoc(doc(approved('mgr'), 'actions/a1')));
+    const acts = (fs, field, value) => getDocs(query(collection(fs, 'actions'), where(field, '==', value)));
+    await assertSucceeds(acts(approved('att'), 'meetingId', 'm1'));      // the minutes' list
+    await assertSucceeds(acts(approved('att'), 'assignee', 'att'));      // "my action items"
+    await assertFails(acts(approved('other'), 'meetingId', 'm1'));
+    await assertFails(acts(approved('other'), 'assignee', 'att'));
+    await assertFails(getDocs(collection(approved('att'), 'actions')));
   });
 });
 

@@ -322,6 +322,28 @@ so invariant 5 holds — a request can't be used to skip approval. The requester
 `request_<id>`). Pending ones are a Needs you row (Answer; `/app?request=<id>` opens it);
 the sender sees theirs in "Your requests" on the dashboard. `e2e/requests.spec.js`.
 
+## Meetings are private — to their people, in the database (since 2026-12-07)
+
+A meeting is readable only by admins, its parties (`organizer`, `proposedBy`, `proposedTo`,
+`createdBy`) and its invited `attendees` — by uid, or email for attendees / proposedTo /
+createdBy (`canSeeMeeting` in `firestore.rules`). Its action items (`actions`) follow it,
+plus their assignee and writer. Until then every approved member could read every meeting
+and action straight from Firestore; the pages only hid them.
+- **Rules aren't filters**, so a member's meetings come from `ownMeetingQueries`
+  (`src/utils/liveWindow.js`): `attendees array-contains-any [uid, email]`, `organizer ==`,
+  `proposedBy ==`, `proposedTo in`, `createdBy in` — single-field, each provable by the rule.
+  That's their whole list (no date window, no history load — `historyCollections`); admins
+  keep the date window and the full-collection history. Actions are only ever queried by
+  `meetingId ==` (an open meeting) or `assignee ==` (yours). A new meeting query must be one
+  the rules can prove for every result, or it fails as a whole — the rules tests run the
+  app's own queries (`ownMeetingQueries`) to pin this.
+- Counts of *someone else's* meetings are wrong for a member (they see only shared ones), so
+  the profile's "Meetings" tile shows only on your own profile or to admins. Analytics and
+  the term handover are admin-only already.
+- The server (Admin SDK) is unaffected: reminders, check-ins, minutes and the department
+  groups' "meetings of 3+" posts still work from the full collection.
+- `e2e/private-meetings.spec.js`.
+
 ## Chat — who's in it is defined in three places, keep them in step
 
 A project's chat is its parties (`isPartyTo`); an event's is its parties plus
@@ -526,11 +548,11 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 82 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 84 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram
-groups, requests, the Telegram linking guard and the two-way bot (callable + webhook over HTTP), and every page in light + dark plus "nothing
+groups, requests, private meetings, the Telegram linking guard and the two-way bot (callable + webhook over HTTP), and every page in light + dark plus "nothing
 scrolls sideways at 390px", with an **axe** accessibility scan (`@axe-core/playwright`,
 WCAG 2.1 A/AA, serious + critical only) on every page in both themes and on sign-in /
 registration. CI runs them in the `e2e` job and **deploy needs it**.

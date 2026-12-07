@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { windowStart, recentQueries, mergeSources, OPEN_STATUSES, WINDOWED, HISTORY_DAYS } from './liveWindow';
+import { windowStart, recentQueries, mergeSources, OPEN_STATUSES, WINDOWED, HISTORY_DAYS, ownMeetingQueries, liveQueries, historyCollections } from './liveWindow';
 
 describe('windowStart', () => {
   it('is the Tashkent day HISTORY_DAYS ago', () => {
@@ -51,5 +51,27 @@ describe('mergeSources', () => {
   it('uses the whole collection once it has arrived', () => {
     const full = [{ id: '9' }];
     expect(mergeSources([[{ id: '1' }]], full)).toBe(full);
+  });
+});
+
+describe('private meetings', () => {
+  it('a member queries only meetings they are part of, by uid and email', () => {
+    const q = ownMeetingQueries('u1', 'a@x.com');
+    expect(q).toContainEqual(['attendees', 'array-contains-any', ['u1', 'a@x.com']]);
+    expect(q).toContainEqual(['organizer', '==', 'u1']);
+    expect(q).toContainEqual(['proposedTo', 'in', ['u1', 'a@x.com']]);
+    expect(q.every(([field]) => field !== 'date' && field !== 'status')).toBe(true);
+    expect(ownMeetingQueries('u1', '')).toContainEqual(['createdBy', 'in', ['u1']]);
+    expect(ownMeetingQueries('', 'a@x.com')).toEqual([]);
+  });
+  it('admins keep the date window; other collections are unchanged', () => {
+    const from = '2026-01-01';
+    expect(liveQueries('meetings', from, { uid: 'u1', isAdmin: true })).toEqual(recentQueries('meetings', from));
+    expect(liveQueries('meetings', from, { uid: 'u1' })).toEqual(ownMeetingQueries('u1'));
+    expect(liveQueries('events', from, { uid: 'u1' })).toEqual(recentQueries('events', from));
+  });
+  it('history never opens the whole meetings collection for a member', () => {
+    expect(historyCollections(false)).not.toContain('meetings');
+    expect(historyCollections(true)).toEqual(WINDOWED);
   });
 });

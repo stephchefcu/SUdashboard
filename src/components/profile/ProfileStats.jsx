@@ -39,7 +39,9 @@ export default function ProfileStats({ member, isMyProfile }) {
           <StatTile label="Events attended" value={n(stats.eventsAttended)} />
           <StatTile label="Projects" value={n(stats.projects)} hint={historyReady && stats.projectsFinished ? `${stats.projectsFinished} finished` : ''} />
           <StatTile label="Tasks done" value={stats.tasksDone} />
-          <StatTile label="Meetings" value={n(stats.meetings)} />
+          {/* Meetings are private to their people: a member only sees the ones
+              they share with someone else, so another's count would be wrong. */}
+          {(isMyProfile || currentUser?.isAdmin) && <StatTile label="Meetings" value={n(stats.meetings)} />}
           <StatTile label="Thanks received" value={stats.thanks} />
           <StatTile label="In the SU" value={stats.yearsInSu == null ? '—' : stats.yearsInSu < 1 ? '< 1 year' : yearsLabel(stats.yearsInSu)} />
         </div>
