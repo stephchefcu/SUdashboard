@@ -120,7 +120,7 @@ test('old archived items load only when asked for', async ({ page }) => {
   await signIn(page, 'boss');
 
   await go(page, '/app/projects');
-  await expect(page.getByText('Freshers Fair')).toBeVisible();
+  await expect(page.getByText('Freshers Fair').first()).toBeVisible();
   // Not loaded yet, so the link has no count.
   await expect(page.getByRole('button', { name: 'See archived projects', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'See archived projects' }).click();

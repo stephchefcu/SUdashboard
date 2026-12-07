@@ -69,9 +69,19 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
 - **`src/context/DataContext.jsx` is the hub.** It opens realtime Firestore
   subscriptions (`onSnapshot`) per collection, mirrors them into React state, and
   exposes CRUD helpers with optimistic local updates (write failures surface as toasts).
-- **Dual mode.** `isFirebaseConfigured` (in `src/firebase/config.js`) toggles between
-  **cloud mode** (Firestore is the source of truth) and a **local/offline fallback**
-  backed by `localStorage`, so the app runs with no Firebase env vars for local dev.
+  It publishes five narrow contexts so a change re-renders only the screens that read
+  it: `useSession()` (who's signed in), `usePeople()` (members, directory, departments,
+  settings, applications…), `useWork()` (projects, events, meetings, announcements,
+  kudos), `useChatState()` (unread chats) and `useActions()` (every write — stable
+  functions that never cause a re-render). `useData()` still returns all of them.
+- **Recent items only, history on request.** Projects, events, meetings and
+  announcements load *open* items plus the last 70 days (`src/utils/liveWindow.js`);
+  screens that need older ones (archive views, search, analytics, links to an old item)
+  call `useHistory()`, which opens the full collections once and returns whether they're
+  in.
+- **Firebase only.** There is no offline/`localStorage` mode: without
+  `VITE_FIREBASE_API_KEY` the app shows a setup screen. Develop against the emulators
+  with `npm run dev:emu` (below).
 - **Progressive subscriptions by permission.** The public `directory` is always open;
   PII-bearing collections (`members`, `projects`, …) subscribe only once the account is
   **approved**; `applications` only for admins — matching `firestore.rules`.
@@ -97,7 +107,8 @@ src/
   pages/                  AdminPortal (app shell) + one file per route
   components/             Sidebar, cards, modals, OrgChart, GlobalSearch, …
   utils/                  helpers, orgChart, permissions (pure, unit-tested)
-functions/index.js        Cloud Functions (see below)
+functions/                Cloud Functions: index.js lists them; shared.js (helpers,
+                          secrets, guards), members.js, telegram.js, scheduled.js
 firestore.rules           Security rules (deny-by-default)
 firestore.indexes.json    Composite / collection-group indexes
 ```
@@ -107,8 +118,18 @@ firestore.indexes.json    Composite / collection-group indexes
 ### Prerequisites
 
 - Node.js 24 (the Cloud Functions runtime; CI uses it for every job)
-- (Optional) A Firebase project if you want cloud mode. Without env vars the app runs in
-  local fallback mode — register with `admin@su.edu` (any password) to get an admin.
+- JDK 21+ for the Firebase emulators (`npm run dev:emu`, rules and browser tests)
+
+### Without a Firebase project
+
+```bash
+npm run dev:emu
+```
+
+starts the Auth, Firestore and Functions emulators (demo project, dummy secrets), seeds
+the same test data as the browser tests, and serves the app on localhost:5173. It prints
+the sign-in accounts (e.g. `boss@x.com` / `pass1234`, an admin and the owner). Nothing
+leaves your machine; data resets on every start.
 
 ### Environment
 
@@ -135,7 +156,8 @@ secrets (SMTP password, Telegram bot token) live in Google Secret Manager and
 
 ```bash
 npm install
-npm run dev        # Vite dev server (localhost:5173)
+npm run dev        # Vite dev server (localhost:5173), against the project in .env
+npm run dev:emu    # the same, against seeded emulators — no Firebase project needed
 npm run build      # production build → dist/
 npm run preview    # preview the production build
 npm run lint       # oxlint + theme-colour guard
@@ -144,8 +166,9 @@ npm run lint       # oxlint + theme-colour guard
 ## Testing
 
 ```bash
-npm test           # Vitest unit tests (src) — helpers, orgChart, permissions
+npm test           # Vitest unit tests (src + pure functions helpers)
 npm run test:rules # Firestore security-rules tests via the emulator (needs JDK 21+)
+npm run test:e2e   # Playwright browser tests against the emulators, incl. axe accessibility scans
 ```
 
 ## Cloud Functions (`functions/`)
@@ -160,9 +183,13 @@ npm run test:rules # Firestore security-rules tests via the emulator (needs JDK 
   (admin-only; a single-use 7-day link to hand to a member who never signs in),
   `telegramWebhook`, `notifyTelegram`, `notifyNewRegistration`, `chatMessageSent` (stamps a
   chat's last message for unread badges and sends its Telegram notifications), `kudosSent` (Telegram to the person thanked)
-- **Scheduled:** `syncDirectory` (mirror members → public directory, every 5 min),
-  `archiveCompletedProjects` (every 15 min), `finishPastEvents` (00:15 Tashkent: archives
-  live events dated before today), `weeklyDigest` (Mon 08:00 Tashkent),
+- **Directory:** the app calls `memberChanged` after a member edit that touches the public
+  directory (name, role, department, status), so it updates at once; `syncDirectory`
+  (hourly) catches anything else and once a day (04:00 Tashkent) reports Auth accounts with
+  no member doc.
+- **Scheduled:** `archiveCompletedProjects` (every 15 min), `finishPastEvents` (00:15
+  Tashkent: archives live events dated before today, and gives legacy projects/events
+  with no `status` their default so the app's recent-items queries find them), `weeklyDigest` (Mon 08:00 Tashkent),
   `sendReminders` (hourly; 24h-before meeting reminders, task and meeting-action "due tomorrow"
   reminders, birthday greetings once a day)
 

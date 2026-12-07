@@ -76,8 +76,10 @@ enforced in `firestore.rules` + `functions/index.js` and covered by
    and the member doc; the decision lives in `functions/guards.js` and is
    unit-tested in `functions/guards.test.js`. Every new admin callable uses it.
 
-9. **No PII in `localStorage`.** `setLocal()` is a deliberate no-op in cloud mode —
-   member email/phone/birthDate/telegram must not be cached client-side.
+9. **No PII in `localStorage`.** Member email/phone/birthDate/telegram must not be
+   cached client-side. (The old offline mode that kept data there was removed on
+   2026-12-07; `localStorage` holds only UI preferences — theme, remembered views,
+   collapsed cards; logout clears the app's `su-*` keys.)
 
 10. **Only the owner changes who is an admin** (since 2026-11-13). The owner is
     `OWNER_UIDS` in `functions/.env` (the `FUNCTIONS_ENV` GitHub secret) — UIDs, not
@@ -269,6 +271,54 @@ change all three, and the rules tests. Messages are never edited; the author or 
 admin deletes. `chatMessageSent` is a callable (not a Firestore trigger, so it runs
 in us-central1 whatever the database's region); it acts only on the caller's own,
 fresh, not-yet-processed message, so replays and forged calls do nothing.
+A chat opens with its newest `CHAT_PAGE` (50) messages; "Load earlier messages" raises
+the limit. Photos are stored inline as data URLs, so `compressImage` shrinks them until
+they fit `PHOTO_MAX_CHARS` (120K, `src/utils/chat.js`) and the rules cap a message's
+`image` at 150K — a few large photos used to make one busy chat megabytes to open.
+
+## Data loading — recent items, history on request (since 2026-12-07)
+
+`DataContext` doesn't load whole collections for projects / events / meetings /
+announcements any more. `src/utils/liveWindow.js` (pure, unit-tested) defines, per
+collection, a union of **single-field** queries (CI can't deploy composite indexes):
+open statuses (`status in [...]`) plus the last `HISTORY_DAYS` (70) by `completedAt`
+or `date`, plus proposals and pinned announcements. `mergeSources` unions them by id.
+Older items load only when a screen calls `useHistory()` (archive views, "See past …",
+search, Analytics / engagement, handover, profile stats, a `?open=` or project URL
+that names an item not loaded yet): that opens the full collections once for the
+session and returns `historyReady`. Rules:
+- **A Firestore query never matches a doc that lacks the field.** Legacy projects /
+  events with no `status` would vanish from the open-status query, so `finishPastEvents`
+  fills the default nightly (`missingStatusFill` in `functions/scheduling.js`).
+  Don't add a status-less write path.
+- Count-style UI ("See archived projects (n)") shows no number until `historyReady`
+  rather than a wrong one; show `LoadingPast` (ui.jsx) while it loads.
+- Tasks of a project that isn't loaded are treated as finished (`needsYou`, dashboard
+  `openProjectIds`) — an unloaded project is archived or long done by construction.
+- **Read data through the narrow hooks**: `useSession`, `usePeople`, `useWork`,
+  `useChatState`, `useActions` (all writes; stable, never re-render). A component that
+  reads `useData()` re-renders on every change anywhere — avoid it in new code.
+
+## Directory sync
+
+The public `directory` (names/roles/departments for the sign-up form and org chart)
+is updated the moment a member edit touches it: `saveItem` / `batchUpdateItems` call
+the `memberChanged` callable (`src/firebase/directory.js`, fire-and-forget, approved
+claim required, ≤ 50 ids, it re-reads the docs itself so it trusts nothing but the
+ids). `syncDirectory` runs **hourly** as a backstop (it used to run every 5 min,
+~8.6K full-collection reads a month for nothing) and does the orphaned-Auth-account
+report once a day at 04:00 Tashkent. The decisions are pure in `functions/directory.js`.
+
+## Cloud Functions layout
+
+`functions/index.js` is only the manifest — every export comes from a module:
+`shared.js` (Admin SDK init, secrets, `requireAdmin` / `requireOwner`, Telegram send,
+email, audit), `members.js` (applications, admins, archive / delete / restore,
+directory), `telegram.js` (the bot, notifications, chat / kudos callables) and
+`scheduled.js` (the timed jobs). Imports go one way: members → shared; telegram →
+shared, members; scheduled → shared, telegram. A new function is added to its module
+**and** to the manifest — if it's missing from `index.js` it isn't deployed (and a
+deploy without `--force` refuses to delete a function that disappeared).
 
 ## Monthly highlights — one module, two readers
 
@@ -403,12 +453,14 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 55 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 62 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, the Telegram
 linking guard and the two-way bot (callable + webhook over HTTP), and every page in light + dark plus "nothing
-scrolls sideways at 390px". CI runs them in the `e2e` job and **deploy needs it**.
+scrolls sideways at 390px", with an **axe** accessibility scan (`@axe-core/playwright`,
+WCAG 2.1 A/AA, serious + critical only) on every page in both themes and on sign-in /
+registration. CI runs them in the `e2e` job and **deploy needs it**.
 - The app talks to the emulators only when built with `VITE_USE_EMULATORS=1`
   (`src/firebase/config.js`); `playwright.config.js` sets that plus demo `VITE_` values
   for its own Vite server, overriding CI's real ones. Production builds compile it away.
@@ -580,11 +632,12 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   `saveProject`'s `completedAt`). A whole-doc write from a stale form copy used to
   revert anything changed meanwhile, e.g. a manager's approval undone by the
   proposer's title edit (pinned in `test/savePatch.rules.test.js`).
-- **Local/offline mode** (`isFirebaseConfigured === false`, i.e. no `VITE_FIREBASE_API_KEY`):
-  registering `admin@su.edu` bootstraps an admin. The session is **memory-only** — any
-  full page reload logs you out, so navigate in-app (React Router) when testing. Archive
-  /restore fall back to a doc-only status flip here (no Cloud Function, no self-archive
-  guard), so local mode exercises the UI, not the revocation chain.
+- **No offline mode (removed 2026-12-07).** Without `VITE_FIREBASE_API_KEY` the app shows
+  a setup screen. To try things locally, `npm run dev:emu` (`scripts/dev-emu.mjs`) runs
+  the e2e emulators with `seedStandard()` data and Vite on :5173 — the real rules and
+  functions, dummy secrets, accounts `boss@x.com` (admin + owner), `b@x.com`, `c@x.com`,
+  password `pass1234`. The old `localStorage` mode skipped the rules and the
+  revocation chain, so it hid exactly the bugs that mattered.
 - **Forms are `noValidate`** (registration, profile edit, meetings): the page's own
   check shows each message next to its field (`<Field error>`) and focuses the first
   one; the browser's bubbles used to pop up on a field scrolled out of view.
