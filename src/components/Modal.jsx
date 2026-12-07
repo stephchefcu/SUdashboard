@@ -1,9 +1,13 @@
 import { useEffect, useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { LuX } from 'react-icons/lu';
 
 /**
  * The app's dialog. `subtitle` sits under the title; `size="lg"` widens it for
  * long forms. On phones it becomes a sheet that slides up from the bottom.
+ * Rendered into <body> (a portal): drawn inside the page, an ancestor that
+ * makes its own stacking layer (e.g. the profile banner) trapped the backdrop
+ * under the side menu, which stayed sharp and clickable.
  */
 export default function Modal({ isOpen, onClose, title, subtitle, size, children }) {
   const [visible, setVisible] = useState(false);
@@ -41,7 +45,7 @@ export default function Modal({ isOpen, onClose, title, subtitle, size, children
 
   const dialogTitle = isOpen ? title : cachedRef.current.title;
 
-  return (
+  return createPortal(
     <div
       className={`modal-overlay${animating ? ' modal-overlay-active' : ''}`}
       onClick={handleOverlayClick}
@@ -63,6 +67,7 @@ export default function Modal({ isOpen, onClose, title, subtitle, size, children
         </div>
         <div className="modal-body">{isOpen ? children : cachedRef.current.children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

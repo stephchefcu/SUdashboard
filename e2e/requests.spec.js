@@ -42,6 +42,9 @@ test('a member asks another for a meeting from their profile, offering two times
   await go(page, '/app/team/b');
   await page.getByRole('button', { name: 'Ask for a meeting or project' }).click();
   const dialog = page.getByRole('dialog');
+  // The backdrop covers the whole screen, the side menu too (it used to stay
+  // sharp and clickable: the dialog was trapped inside the profile banner).
+  await expect.poll(() => page.evaluate(() => !!document.elementFromPoint(40, 300)?.closest('.modal-overlay'))).toBe(true);
   await dialog.getByLabel('What about').fill('Fair budget');
   await dialog.getByLabel('A few words').fill('Twenty minutes, before Friday');
   await dialog.getByLabel('Option 1 · day').fill(day(2));

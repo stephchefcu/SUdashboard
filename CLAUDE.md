@@ -728,6 +728,10 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   functions, dummy secrets, accounts `boss@x.com` (admin + owner), `b@x.com`, `c@x.com`,
   password `pass1234`. The old `localStorage` mode skipped the rules and the
   revocation chain, so it hid exactly the bugs that mattered.
+- **Dialogs and overlays render into `<body>`** (`createPortal`: `Modal`, the chat's photo
+  viewer and long-press sheet). Drawn inside the page, an ancestor with its own stacking layer
+  (the profile banner) trapped the backdrop under the side menu, which stayed sharp and
+  clickable. A new full-screen overlay portals too (`e2e/requests.spec.js` checks the menu is covered).
 - **Forms are `noValidate`** (registration, profile edit, meetings): the page's own
   check shows each message next to its field (`<Field error>`) and focuses the first
   one; the browser's bubbles used to pop up on a field scrolled out of view.

@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useId } from 'react';
+import { createPortal } from 'react-dom';
 import { LuSend, LuImage, LuTrash2, LuX, LuMessageCircle, LuChartBar, LuPlus, LuArrowDown, LuCopy } from 'react-icons/lu';
 import PollCard from './PollCard';
 import { Avatar } from './ui';
@@ -43,11 +44,13 @@ function Lightbox({ src, onClose }) {
     document.addEventListener('keydown', onKey, true);
     return () => { document.removeEventListener('keydown', onKey, true); back?.focus?.(); };
   }, [onClose]);
-  return (
+  // In <body>, like Modal: inside the page it can't cover the side menu.
+  return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Photo" className="chat-lightbox" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <button ref={closeRef} type="button" className="chat-lightbox-close" onClick={onClose} aria-label="Close photo"><LuX size={22} /></button>
       <img src={src} alt="Shared photo, full size" />
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -60,14 +63,15 @@ function MessageSheet({ message, canDelete, onCopy, onDelete, onClose }) {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
-  return (
+  return createPortal(
     <div className="chat-sheet-backdrop" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label="Message" className="chat-sheet" onClick={(e) => e.stopPropagation()}>
         {message.text && <button ref={firstRef} type="button" className="chat-sheet-item" onClick={onCopy}><LuCopy size={18} /> Copy text</button>}
         {canDelete && <button ref={message.text ? undefined : firstRef} type="button" className="chat-sheet-item is-danger" onClick={onDelete}><LuTrash2 size={18} /> Delete message</button>}
         <button type="button" className="chat-sheet-item is-cancel" onClick={onClose}>Cancel</button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
