@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:emu": "node e2e/emulator-env.mjs && npx --yes firebase-tools@15.34.2 emulators:exec --config firebase.e2e.json --only auth,firestore,functions --project=demo-su-e2e \"node scripts/dev-emu.mjs\"",
     "build": "vite build",
     "lint": "oxlint && node scripts/check-theme-colors.mjs",
     "lint:theme": "node scripts/check-theme-colors.mjs",
