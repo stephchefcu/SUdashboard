@@ -2302,7 +2302,9 @@ button.ui-row-main { background: none; border: none; padding: 0; text-align: lef
   /* Auto-fit card grids use inline `minmax(<fixed>px, 1fr)`, whose fixed
      minimum can't shrink below that width and overflows narrow phones. Force a
      single column here (multi-column auto-fit is preserved on tablet/desktop). */
-  [style*="minmax("] {
+  /* minmax(0, …) columns can shrink, so they keep their columns (CLAUDE.md:
+     use repeat(n, minmax(0, 1fr)) for things that must stay side by side). */
+  [style*="minmax("]:not([style*="minmax(0"]) {
     grid-template-columns: 1fr !important;
   }
 }

@@ -685,7 +685,7 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
 - **Tabs vs switches:** underlined `Tabs` for the sections of one place (Projects | Events,
   Members | Applications via `SectionTabs`; Tasks / Events / Chat / Resources on a project);
   the pill `Segmented` for views or filters of one list (All | Mine, Grid / Org chart).
-- **Detail pages start with a `Breadcrumb`** ("Projects & Events › Freshers Week", "Team ›
+- **Detail pages start with a `Breadcrumb`** ("Projects & events › Freshers Week", "Team ›
   IT department", a profile's entry point › name) — no "← Back to …" buttons.
 - **Events and meetings use `ItemCard`** (`src/components/ItemCard.jsx`, via `EventCard`
   and the Meetings page): status-tone stripe, tags + status badge, title, icon meta lines,
@@ -721,6 +721,13 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   (`src/utils/names.js`, twin `functions/names.js`, a test keeps them identical) — never the
   first word of `name`: names are written both ways round ("Anvarova Shahnoza"), so the first
   word is often the surname.
+- **Sentence case for every label** (since 2026-12-07): buttons, titles, field labels, tabs,
+  menu items — "Add project", "Save changes", "Email address", "Projects & events". Only names
+  stay capitalised (Telegram, Google, the SU). The UK spelling "organiser" throughout.
+- **Project progress follows its tasks everywhere**: `saveTask` / `deleteTask` (DataContext)
+  recompute it (`progressFromTasks`, `src/utils/projectProgress.js`, the bot's twin is in
+  `functions/telegramActions.js`) unless `progressManual`, so a dashboard "Done" moves the
+  number on every screen, not only after someone opens the project page.
 - **Line icons (`react-icons/lu`) for the interface; emoji only for celebrations and
   thanks** (🎂 🎉 🙏 in content and toasts). People in lists get an `<Avatar>`.
 - **80% on computers, true size on phones.** `--app-zoom` is 0.8 — the owner's choice (on
