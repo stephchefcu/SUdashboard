@@ -92,7 +92,7 @@ test('the dashboard: the head and admins manage it, other members see nothing; t
   await go(page, '/app/departments/Events');
   const card = page.getByRole('region', { name: 'Telegram group Events team' });
   await expect(card.getByText('Set up by Bek Tursunov')).toBeVisible();
-  await card.getByLabel('Weekly digest').check();
+  await card.getByLabel('Weekly digest').click(); // (it turns on once the server has saved it)
   await expect.poll(async () => (await group()).posts?.digest).toBe(true);
   await card.getByLabel('Language').selectOption('ru');
   await expect.poll(async () => (await group()).lang).toBe('ru');

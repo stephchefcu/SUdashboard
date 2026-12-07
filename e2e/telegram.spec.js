@@ -118,7 +118,7 @@ test('the user guide: from the menu, and /guide answers anyone', async ({ page, 
 test('Settings shows the group card; the meeting shows who checked in', async ({ page }) => {
   await signIn(page, 'boss');
   await go(page, '/app/settings');
-  await expect(page.locator('.ui-card', { hasText: 'Telegram group' })).toContainText('Not linked');
+  await expect(page.locator('.ui-card', { hasText: 'New events and announcements in the SU’s Telegram group' })).toContainText('Not linked');
   await go(page, '/app/meetings?open=m3');
   await expect(page.locator('.modal-content')).toContainText('1 checked in');
 });

@@ -273,7 +273,7 @@ export default function Settings() {
 
         {/* 3. Departments Option List */}
         <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <CardHeader icon={LuBriefcase} subtitle={<>The registration dropdown, and each department's head (they set up its Telegram group)</>}>Departments</CardHeader>
+          <CardHeader icon={LuBriefcase} subtitle={<>The registration dropdown, and who heads each department</>}>Departments</CardHeader>
 
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
             <input
