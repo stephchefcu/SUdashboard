@@ -1,14 +1,16 @@
 import { LuPencil, LuTrash2, LuArchive, LuArchiveRestore } from 'react-icons/lu';
-import { getInitials, clickable } from '../utils/helpers';
+import { getInitials } from '../utils/helpers';
 import { Badge } from './ui';
 
 export default function TeamCard({ member, onClick, onEdit, onArchive, onRestore, onDelete, onDropMember }) {
   const isArchived = (member.status || '').toLowerCase() === 'archived';
   return (
+    // The whole card is clickable with a mouse; for keyboards and screen readers the
+    // name is the button (a role="button" card would nest the action buttons in it).
     <div
       className="team-card"
-      {...clickable(() => onClick?.(member))}
-      aria-label={`View ${member.name || 'member'}'s profile`}
+      onClick={() => onClick?.(member)}
+      title={`View ${member.name || 'member'}'s profile`}
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData('text/plain', member.id);
@@ -92,7 +94,7 @@ export default function TeamCard({ member, onClick, onEdit, onArchive, onRestore
           alignItems: 'center',
           justifyContent: 'center',
           background: 'var(--accent-soft)',
-          color: 'var(--accent-start)',
+          color: 'var(--accent-text)',
           fontWeight: 600,
           fontSize: '1.2rem',
           borderRadius: '50%',
@@ -113,7 +115,11 @@ export default function TeamCard({ member, onClick, onEdit, onArchive, onRestore
           getInitials(member.name)
         )}
       </div>
-      <h3 className="team-card-name">{member.name}</h3>
+      <h3 className="team-card-name">
+        <button type="button" className="team-card-link" onClick={(e) => { e.stopPropagation(); onClick?.(member); }}>
+          {member.name}
+        </button>
+      </h3>
       <p className="team-card-role">{member.role}</p>
       <span className="team-card-department">{member.department}</span>
       {isArchived && (

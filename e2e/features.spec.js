@@ -139,7 +139,9 @@ test('search finds old items; a project page reached by URL loads an old project
   await signIn(page, 'b');
   await page.getByPlaceholder('Search members, projects, events…').fill('Ancient');
   await expect(page.getByText('Ancient Disco').first()).toBeVisible();
+  // b isn't on that project: once history is in, the page knows it exists and
+  // says so ("Access Denied") instead of "Project Not Found".
   await page.evaluate(() => window.location.assign('/app/projects/old1'));
-  await expect(page.getByText('Ancient Bake Sale').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Access Denied' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Project Not Found')).toHaveCount(0);
 });

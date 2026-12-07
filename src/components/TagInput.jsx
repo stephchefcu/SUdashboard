@@ -82,7 +82,7 @@ export default function TagInput({
                   borderRadius: '50%',
                   border: 'none',
                   background: 'var(--accent-soft)',
-                  color: 'var(--accent-start)',
+                  color: 'var(--accent-text)',
                   cursor: 'pointer',
                   fontSize: '0.9rem',
                   lineHeight: 1,

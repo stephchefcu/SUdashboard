@@ -478,7 +478,7 @@ export default function Events() {
       <Modal isOpen={conflictModalOpen} onClose={() => setConflictModalOpen(false)} title="Scheduling Conflict Warning">
         <div className="modal-body" style={{ minWidth: '320px', maxWidth: '440px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', textAlign: 'center', padding: '10px 0' }}>
-            <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--accent-soft)', color: 'var(--accent-start)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', fontSize: '1.5rem', fontWeight: 700 }}><LuTriangleAlert aria-hidden="true" /></div>
+            <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--accent-soft)', color: 'var(--accent-text)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', fontSize: '1.5rem', fontWeight: 700 }}><LuTriangleAlert aria-hidden="true" /></div>
             <h3 className="ui-detail-title" style={{ margin: 0 }}>Overlapping Event Detected</h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
               The selected time overlaps with one or more existing events on <strong>{eventForm.date}</strong>.
@@ -487,7 +487,7 @@ export default function Events() {
               {conflictingEvents.map((e) => (
                 <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '6px', marginBottom: '2px' }}>
                   <span style={{ fontWeight: 650, color: 'var(--text-primary)' }}>{e.title}</span>
-                  <span style={{ color: 'var(--accent-start)', fontWeight: 600 }}>{e.time} - {e.endTime || 'N/A'}</span>
+                  <span style={{ color: 'var(--accent-text)', fontWeight: 600 }}>{e.time} - {e.endTime || 'N/A'}</span>
                 </div>
               ))}
             </div>

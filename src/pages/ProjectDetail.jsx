@@ -326,7 +326,7 @@ export default function ProjectDetail() {
                   <button
                     onClick={() => { setManualProgress(project.progress || 0); setEditingProgress(!editingProgress); }}
                     title="Override Progress Manually"
-                    style={{ background: 'none', border: 'none', color: 'var(--accent-start)', cursor: 'pointer', padding: '2px', fontSize: '0.85rem' }}
+                    style={{ background: 'none', border: 'none', color: 'var(--accent-text)', cursor: 'pointer', padding: '2px', fontSize: '0.85rem' }}
                   >
                     <LuPencil />
                   </button>
@@ -402,7 +402,7 @@ export default function ProjectDetail() {
 
           {project.dueDate && (
             <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
-              <LuCalendar style={{ color: 'var(--accent-start)' }} /> Due Date: <span style={{ color: 'var(--text-primary)' }}>{project.dueDate}</span>
+              <LuCalendar style={{ color: 'var(--accent-text)' }} /> Due Date: <span style={{ color: 'var(--text-primary)' }}>{project.dueDate}</span>
             </div>
           )}
         </div>

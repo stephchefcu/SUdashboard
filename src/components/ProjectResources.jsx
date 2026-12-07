@@ -69,7 +69,7 @@ export default function ProjectResources({ project, canEdit }) {
             const by = members.find((m) => m.id === r.addedBy)?.name;
             return (
               <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 0', borderTop: '1px solid var(--border-subtle)' }}>
-                <LuLink style={{ color: 'var(--accent-start)', flexShrink: 0 }} />
+                <LuLink style={{ color: 'var(--accent-text)', flexShrink: 0 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   {href ? (
                     <a href={href} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.88rem', fontWeight: 650, color: 'var(--text-primary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>

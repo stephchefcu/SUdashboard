@@ -7,7 +7,7 @@ import { Avatar } from '../ui';
 import { InfoCard, FieldRow, Field } from './profileUi';
 
 const handleOf = (telegram) => String(telegram).replace('@', '');
-const linkStyle = { color: 'var(--accent-start)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' };
+const linkStyle = { color: 'var(--accent-text)', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' };
 
 /** Card 1: name, Telegram, email, phone, birthday and social links. */
 export function IdentityCard({ member }) {
@@ -57,7 +57,7 @@ function PersonChip({ person, from, large = false }) {
   return (
     <div
       {...clickable(() => navigate(`/app/profile/${person.id}`, { state: { from } }))}
-      aria-label={`View ${person.name}'s profile`}
+      title={`View ${person.name}'s profile`}
       className="hover-card-bg"
       style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: large ? '10px 12px' : '8px 12px', borderRadius: large ? '12px' : '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-subtle)', cursor: 'pointer', transition: 'all 0.2s ease' }}
     >
@@ -161,7 +161,7 @@ export function BackgroundCard({ member, canEdit, onEdit }) {
             )
           )}
           {skillsList.map((skill) => (
-            <span key={skill} style={{ padding: '6px 14px', borderRadius: 'var(--radius-md)', background: 'var(--accent-soft)', color: 'var(--accent-start)', border: '1px solid var(--accent-soft-border)', fontSize: '0.82rem', fontWeight: 700 }}>
+            <span key={skill} style={{ padding: '6px 14px', borderRadius: 'var(--radius-md)', background: 'var(--accent-soft)', color: 'var(--accent-text)', border: '1px solid var(--accent-soft-border)', fontSize: '0.82rem', fontWeight: 700 }}>
               {skill}
             </span>
           ))}

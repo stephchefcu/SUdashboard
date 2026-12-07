@@ -210,7 +210,7 @@ export default function Announcements() {
           >
             <div className="announcement-header" style={{ paddingRight: '60px' }}>
               <div className="announcement-title">
-                {a.pinned && <LuPin style={{ fontSize: '0.85rem', color: 'var(--accent-start)' }} />}
+                {a.pinned && <LuPin style={{ fontSize: '0.85rem', color: 'var(--accent-text)' }} />}
                 {a.title}
                 {a.priority === 'urgent' && <Badge tone="danger">Urgent</Badge>}
                 {a.status === 'proposed' && <Badge tone="warning">Pending approval</Badge>}

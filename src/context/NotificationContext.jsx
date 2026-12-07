@@ -20,7 +20,7 @@ const TYPE_STYLES = {
   success: { color: 'var(--success)', Icon: LuCircleCheck },
   error: { color: 'var(--danger)', Icon: LuCircleX },
   warning: { color: 'var(--warning)', Icon: LuTriangleAlert },
-  info: { color: 'var(--accent-start)', Icon: LuInfo },
+  info: { color: 'var(--accent-text)', Icon: LuInfo },
 };
 
 let toastSeq = 0;

@@ -1,7 +1,7 @@
 // The app's building blocks. Styles live in index.css under "UI BUILDING
 // BLOCKS"; these are thin wrappers so pages stop hand-rolling cards, titles,
 // tiles, avatars and badges with inline styles.
-import { useState } from 'react';
+import { useState, useId, Children, isValidElement, cloneElement } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { LuChevronDown, LuChevronRight, LuUser, LuSearch, LuArrowLeft, LuHistory } from 'react-icons/lu';
 import { getInitials } from '../utils/helpers';
@@ -127,18 +127,33 @@ export function FormSection({ title, description, children, className }) {
  * One labelled input. `required` adds a red asterisk, `optional` a quiet
  * "(optional)"; `hint` sits under the input, `error` replaces it in red.
  */
+const CONTROLS = new Set(['input', 'select', 'textarea']);
+
 export function Field({ label, htmlFor, required, optional, hint, error, children, className, style }) {
+  // A single input / select / textarea child is tied to the label (and to the
+  // hint or error below it) automatically, so screen readers announce it and a
+  // click on the label focuses it. Anything else can pass htmlFor.
+  const autoId = useId();
+  const only = Children.count(children) === 1 && isValidElement(children) && CONTROLS.has(children.type) ? children : null;
+  const id = htmlFor || only?.props.id || (only ? `${autoId}-control` : undefined);
+  const noteId = (error || hint) ? `${autoId}-note` : undefined;
+  const control = only
+    ? cloneElement(only, {
+      id,
+      'aria-describedby': [only.props['aria-describedby'], noteId].filter(Boolean).join(' ') || undefined,
+    })
+    : children;
   return (
     <div className={cx('ui-field', className)} style={style}>
       {label && (
-        <label className="form-label" htmlFor={htmlFor}>
+        <label className="form-label" htmlFor={id}>
           {label}
           {required && <span className="ui-required" aria-hidden="true"> *</span>}
           {optional && <span className="ui-optional"> (optional)</span>}
         </label>
       )}
-      {children}
-      {error ? <div className="ui-field-error" role="alert">{error}</div> : hint ? <div className="ui-field-hint">{hint}</div> : null}
+      {control}
+      {error ? <div className="ui-field-error" role="alert" id={noteId}>{error}</div> : hint ? <div className="ui-field-hint" id={noteId}>{hint}</div> : null}
     </div>
   );
 }

@@ -156,7 +156,7 @@ export default function LandingPage() {
               </svg>
               {googleLoading ? 'Opening Google…' : 'Continue with Google'}
             </button>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '20px 0', color: '#94a3b8', fontSize: '0.8rem', fontWeight: 600 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '20px 0', color: '#64748b', fontSize: '0.8rem', fontWeight: 600 }}>
               <span style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />or with email<span style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
             </div>
 

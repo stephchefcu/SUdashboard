@@ -323,7 +323,7 @@ export default function AdminPortal() {
             <div id="notification-wrapper" style={{ position: 'relative' }}>
             <button
               onClick={() => setShowNotifications(!showNotifications)}
-              aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
+              aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications'}
               aria-haspopup="true"
               aria-expanded={showNotifications}
               style={{
@@ -389,7 +389,7 @@ export default function AdminPortal() {
                           setReadIds(next);
                           saveNotificationState?.(notifUid, { readIds: next });
                         }}
-                        style={{ background: 'none', border: 'none', color: 'var(--accent-start)', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer' }}
+                        style={{ background: 'none', border: 'none', color: 'var(--accent-text)', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer' }}
                       >
                         Mark all read
                       </button>
@@ -450,7 +450,6 @@ export default function AdminPortal() {
             {/* Clickable Profile Badge */}
             <div
               {...clickable(() => navigate('/app/profile'))}
-              aria-label="View your profile"
               style={{
                 display: 'flex',
                 alignItems: 'center',

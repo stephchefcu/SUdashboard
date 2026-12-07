@@ -120,7 +120,7 @@ export default function Suggestions() {
                   height: '32px',
                   borderRadius: 'var(--radius-md)',
                   background: 'var(--accent-soft)',
-                  color: 'var(--accent-start)',
+                  color: 'var(--accent-text)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center'
@@ -198,7 +198,7 @@ export default function Suggestions() {
                 height: '40px',
                 borderRadius: 'var(--radius-md)',
                 background: 'var(--accent-soft)',
-                color: 'var(--accent-start)',
+                color: 'var(--accent-text)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center'

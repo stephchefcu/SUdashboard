@@ -609,6 +609,15 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   `<Badge status=…>` or `toneStyle()`. `npm run lint` fails on raw status hexes in inline
   styles (`scripts/check-theme-colors.mjs`); categorical colours (event categories,
   calendar types) are data and carry a `theme-allow` comment.
+- **Text contrast is tested** (axe in `e2e/layout.spec.js`, WCAG AA 4.5:1, both themes).
+  The accent as *text* (links, active tabs, accent badges) is `--accent-text`, never
+  `--accent-start` / `-mid` — the brand red is unreadable on dark navy. `--text-muted` is
+  the lightest grey allowed for text; white text sits on `-solid` tones and
+  `--telegram-solid`. A `Field` with one input / select / textarea child is labelled
+  automatically (`useId`); give any other control an `aria-label`. Don't put an
+  `aria-label` on something whose visible text already names it (axe: the name must
+  contain the visible text), and don't make a card `role="button"` when it holds other
+  buttons — make its title the button (`TeamCard`).
 - **Line icons (`react-icons/lu`) for the interface; emoji only for celebrations and
   thanks** (🎂 🎉 🙏 in content and toasts). People in lists get an `<Avatar>`.
 - **Phones**: check new pages at 390px — nothing may scroll sideways. A wide row either

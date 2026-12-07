@@ -111,7 +111,7 @@ export default function GlobalSearch() {
                 style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%', textAlign: 'left', padding: '10px 14px', background: 'none', border: 'none', borderBottom: '1px solid var(--border-subtle)', cursor: 'pointer' }}
                 className="hover-card-bg"
               >
-                <span style={{ color: 'var(--accent-start)', fontSize: '1rem', flexShrink: 0, display: 'flex' }}>{TYPE_META[r.type].icon}</span>
+                <span style={{ color: 'var(--accent-text)', fontSize: '1rem', flexShrink: 0, display: 'flex' }}>{TYPE_META[r.type].icon}</span>
                 <span style={{ minWidth: 0, flex: 1 }}>
                   <span style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.title || 'Untitled'}</span>
                   {r.sub && <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.sub}</span>}
