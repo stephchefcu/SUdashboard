@@ -84,7 +84,7 @@ function itemFromRequest({ req, newId, recipientId, recipient, requesterId, slot
       col,
       data: {
         ...base, date: s.date, startTime: s.startTime || "", endTime: s.endTime || "",
-        location: clip(req.location, 120), organizer: recipientId, attendees: people,
+        location: clip(req.location, 120), section: "General", organizer: recipientId, attendees: people,
       },
     };
   }

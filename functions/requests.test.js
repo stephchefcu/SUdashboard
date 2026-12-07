@@ -59,7 +59,7 @@ describe('what an accepted request becomes', () => {
     expect(col).toBe('meetings');
     expect(data).toMatchObject({
       id: 'n1', status: 'proposed', proposedBy: 'bek', proposedTo: 'boss', createdBy: 'bek', organizer: 'bek',
-      attendees: ['ali', 'bek'], date: '2026-12-11', startTime: '10:00', endTime: '', location: 'Room 2', requestId: 'rq1', requestedBy: 'ali',
+      attendees: ['ali', 'bek'], date: '2026-12-11', startTime: '10:00', endTime: '', location: 'Room 2', section: 'General', requestId: 'rq1', requestedBy: 'ali',
     });
   });
   it('never the requester\'s manager, even if the request named one', () => {
