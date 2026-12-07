@@ -123,6 +123,8 @@ exports.requestSent = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) 
   if (!requests.ID_RE.test(id)) throw new HttpsError("invalid-argument", "bad id");
   const db = admin.firestore();
   const ref = db.collection("requests").doc(id);
+  const mine = await db.collection("requests").where("from", "==", request.auth.uid).get();
+  if (requests.tooManyPings(mine.docs.map((d) => d.data()), Date.now())) return { notified: false, throttled: true };
   const req = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return null;

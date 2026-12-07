@@ -599,8 +599,15 @@ service cloud.firestore {
     // ACCEPTING or declining is server-only (requestDecide / the bot), which
     // creates the item in the recipient's name under the normal approval rules
     // — so a request can't route around invariant 5.
-    function isValidRequestCreate() {
+    function isValidSlot(s) {
+      return s is map && s.keys().hasOnly(['date', 'startTime', 'endTime'])
+        && s.get('date', '') is string && s.get('date', '').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && s.get('startTime', '') is string && s.get('startTime', '').size() <= 5
+        && s.get('endTime', '') is string && s.get('endTime', '').size() <= 5;
+    }
+    function isValidRequestCreate(id) {
       let d = request.resource.data;
+      let slots = d.get('slots', []);
       return d.keys().hasOnly(['id', 'kind', 'from', 'to', 'title', 'note', 'slots', 'dueDate', 'location', 'department', 'status', 'createdAt'])
         && d.keys().hasAll(['kind', 'from', 'to', 'title', 'status', 'createdAt'])
         && d.from == request.auth.uid
@@ -610,11 +617,17 @@ service cloud.firestore {
         && d.title is string && d.title.size() > 0 && d.title.size() <= 120
         && d.get('note', '') is string && d.get('note', '').size() <= 1000
         && d.get('location', '') is string && d.get('location', '').size() <= 120
-        && (d.kind == 'project' || (d.get('slots', []) is list && d.get('slots', []).size() >= 1 && d.get('slots', []).size() <= 3));
+        && d.get('dueDate', '') is string && d.get('dueDate', '').size() <= 10
+        && d.get('department', '') is string && d.get('department', '').size() <= 80
+        && d.get('id', id) == id
+        && slots is list
+        && ((d.kind == 'project' && slots.size() == 0)
+          || (d.kind == 'meeting' && slots.size() >= 1 && slots.size() <= 3 && isValidSlot(slots[0])
+            && (slots.size() < 2 || isValidSlot(slots[1])) && (slots.size() < 3 || isValidSlot(slots[2]))));
     }
     match /requests/{id} {
       allow read: if isApproved() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid || isAdmin());
-      allow create: if isApproved() && isValidRequestCreate();
+      allow create: if isApproved() && isValidRequestCreate(id);
       allow update: if isApproved() && resource.data.from == request.auth.uid && resource.data.status == 'pending'
         && request.resource.data.status == 'cancelled'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedAt']);

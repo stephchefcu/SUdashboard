@@ -88,3 +88,13 @@ describe('the answer to the requester', () => {
     expect(r.resultMessage({ req: projectReq, accepted: false, recipientName: 'Bek', note: '<busy>' })).toContain('&lt;busy&gt;');
   });
 });
+
+describe('Telegram pings are limited', () => {
+  const now = Date.parse('2026-12-07T10:00:00Z');
+  const at = (minAgo) => ({ notifiedAt: new Date(now - minAgo * 60e3).toISOString() });
+  it('five in ten minutes is the most', () => {
+    expect(r.tooManyPings([at(1), at(2), at(3), at(4)], now)).toBe(false);
+    expect(r.tooManyPings([at(1), at(2), at(3), at(4), at(5)], now)).toBe(true);
+    expect(r.tooManyPings([at(1), at(2), at(3), at(4), at(11), {}], now)).toBe(false);
+  });
+});

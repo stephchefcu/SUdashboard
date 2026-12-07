@@ -538,6 +538,7 @@ describe('requests (ask someone for a meeting or a project)', () => {
   it('a member asks in their own name, pending, with 1–3 times for a meeting', async () => {
     await assertSucceeds(setDoc(doc(approved('u1'), 'requests/r1'), req()));
     await assertSucceeds(setDoc(doc(approved('u1'), 'requests/r2'), req({ id: 'r2', kind: 'project', slots: [], dueDate: '2026-12-20' })));
+    await assertSucceeds(setDoc(doc(approved('u1'), 'requests/r3'), req({ id: 'r3', slots: [{ date: '2026-12-10', startTime: '15:00', endTime: '15:30' }, { date: '2026-12-11', startTime: '', endTime: '' }] })));
   });
   it("refuses: someone else's name, to yourself, already accepted, no times, extra fields, unapproved", async () => {
     await assertFails(setDoc(doc(approved('u3'), 'requests/r1'), req()));
@@ -546,6 +547,12 @@ describe('requests (ask someone for a meeting or a project)', () => {
     await assertFails(setDoc(doc(approved('u1'), 'requests/r1'), req({ slots: [] })));
     await assertFails(setDoc(doc(approved('u1'), 'requests/r1'), req({ result: { col: 'meetings', id: 'x' } })));
     await assertFails(setDoc(doc(unapproved('u1'), 'requests/r1'), req()));
+    // Bounded: a time is a date + two short times; text fields have limits; the id is the doc's.
+    await assertFails(setDoc(doc(approved('u1'), 'requests/r1'), req({ slots: [{ date: 'soon', blob: 'x'.repeat(5000) }] })));
+    await assertFails(setDoc(doc(approved('u1'), 'requests/r1'), req({ department: 'x'.repeat(5000) })));
+    await assertFails(setDoc(doc(approved('u1'), 'requests/r1'), req({ id: 'other' })));
+    await assertFails(setDoc(doc(approved('u1'), 'requests/r1'), req({ kind: 'project', dueDate: 7 })));
+    await assertFails(setDoc(doc(approved('u1'), 'requests/r1'), req({ kind: 'project' }))); // a project offers no times
   });
   it('only the two of them and admins read it', async () => {
     await seed('requests/r1', { ...req(), createdAt: Timestamp.now() });

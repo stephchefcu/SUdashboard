@@ -127,7 +127,19 @@ function resultMessage({ req, accepted, recipientName, item, note, l = "en" }) {
   return lines.join("\n");
 }
 
+/**
+ * Has this member sent too many requests lately to ping anyone again? `sent`
+ * are their requests (notifiedAt: when the person asked was told). The
+ * request itself still exists and shows in the app; only the Telegram ping is
+ * skipped, so a member can't flood someone's phone.
+ */
+const PING_MAX = 5;
+const PING_WINDOW_MS = 10 * 60e3;
+function tooManyPings(sent, nowMs, max = PING_MAX, windowMs = PING_WINDOW_MS) {
+  return (sent || []).filter((r) => r && r.notifiedAt && nowMs - Date.parse(r.notifiedAt) < windowMs).length >= max;
+}
+
 module.exports = {
-  ID_RE, KINDS, COL, slotsOf, parseRequestCallback, isRecipient, decideDenial, DENIAL_REPLY, itemFromRequest,
+  tooManyPings, ID_RE, KINDS, COL, slotsOf, parseRequestCallback, isRecipient, decideDenial, DENIAL_REPLY, itemFromRequest,
   requestMessage, resultMessage,
 };

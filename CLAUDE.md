@@ -91,6 +91,19 @@ enforced in `firestore.rules` + `functions/index.js` and covered by
     change only in config. Settings → Admins lists the real admins from Auth claims
     (`adminRoster`); `isOwner` in `DataContext` only hides buttons.
 
+11. **A member doc's `uid` / `email` fields are data, never proof of who someone is**
+    (since 2026-12-07). Until then a member could edit their own `uid`, and `linkedMember`
+    loaded the Auth account it named, so setting it to an admin's (uids are public in
+    `directory`) and opening the Mini App signed them in **as that admin** (reproduced in
+    the emulators). Now the rules lock `uid` / `id` / `email` on self-edits, and the
+    server resolves accounts the other way: from the verified caller (`request.auth.uid`)
+    or, for Telegram, only accepts the doc's `uid` when the doc found *from* that account
+    is this doc (`memberOwnsAccount`, `functions/guards.js`). After that `member.uid` is
+    the verified account. Display names come from the member record too, not from a
+    message's `authorName` / a kudos' `fromName`.
+    `notifyTelegram` checks the caller's member doc (archived → refused) and only grants
+    admin powers (DM anyone, `audience: 'all'`) after a fresh `requireAdmin` (invariant 8).
+
 ### Offboarding model
 
 | Path | Access revoked | Reversible |
@@ -305,7 +318,7 @@ department page): a meeting offers 1–3 times, a project an optional due date.
 or they're an admin; otherwise `proposed` with `proposedTo` = **the recipient's own `reportsTo`**,
 so invariant 5 holds — a request can't be used to skip approval. The requester is invited / on it.
 `requestSent` tells the recipient on Telegram (only the caller's own fresh request, once,
-`notifiedAt`); the outcome goes back to the requester and the buttons settle (`tgMessages`
+`notifiedAt`; at most 5 pings per sender per 10 minutes, `tooManyPings`); the outcome goes back to the requester and the buttons settle (`tgMessages`
 `request_<id>`). Pending ones are a Needs you row (Answer; `/app?request=<id>` opens it);
 the sender sees theirs in "Your requests" on the dashboard. `e2e/requests.spec.js`.
 

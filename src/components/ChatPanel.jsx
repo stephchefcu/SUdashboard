@@ -25,6 +25,12 @@ function MessageText({ text, mentionNames }) {
 export default function ChatPanel({ kind, item, height = 420, notMemberHint, notMemberAction }) {
   const { currentUser } = useSession();
   const { members = [] } = usePeople();
+  // Who wrote a message: their member record (by account id), not the message's
+  // self-reported authorName — a modified client could post as anyone.
+  const nameOf = (m) => {
+    const who = members.find((x) => x && (x.uid === m.author || x.id === m.author));
+    return who?.name || (who ? '' : m.authorName) || '';
+  };
   const { subscribeChat, sendChatMessage, deleteChatMessage, markChatSeen } = useActions();
   const { notify, confirm } = useNotify();
   const id = item?.id;
@@ -237,15 +243,15 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
             <div key={m.id} className="chat-row" style={{ display: 'flex', flexDirection: mine ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: '8px', marginTop: grouped ? '2px' : '10px' }}>
               <div style={{ width: '28px', flexShrink: 0 }}>
                 {!mine && !grouped && (
-                  <div title={m.authorName} style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontSize: '0.68rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                    {(() => { const a = members.find((x) => x.id === m.author)?.avatar; return a ? <img src={a} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : getInitials(m.authorName || '?'); })()}
+                  <div title={nameOf(m)} style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontSize: '0.68rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                    {(() => { const a = members.find((x) => x.id === m.author)?.avatar; return a ? <img src={a} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : getInitials(nameOf(m) || '?'); })()}
                   </div>
                 )}
               </div>
               <div style={{ maxWidth: 'min(78%, 520px)', display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start' }}>
                 {!grouped && (
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0 4px 3px' }}>
-                    {!mine && <strong style={{ color: 'var(--text-secondary)' }}>{m.authorName || 'Member'} · </strong>}
+                    {!mine && <strong style={{ color: 'var(--text-secondary)' }}>{nameOf(m) || 'Member'} · </strong>}
                     {formatMessageTime(m.createdAt)}
                     {m.via === 'telegram' && <span title="Sent as a reply from Telegram"> · via Telegram</span>}
                   </div>

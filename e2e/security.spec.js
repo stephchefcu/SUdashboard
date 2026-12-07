@@ -2,7 +2,7 @@
 // member record (see CLAUDE.md, "Telegram linking"). Runs the real Cloud
 // Functions in the emulator.
 import { test, expect } from '@playwright/test';
-import { resetEmulators, account, db, FUNCTIONS, idToken, callFn } from './helpers.js';
+import { resetEmulators, account, db, auth, FUNCTIONS, idToken, callFn } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -74,4 +74,19 @@ test('memberChanged: members only, and it only copies what the member docs say',
   expect(await data('directory/mem')).toEqual({ id: 'mem', name: 'Real Member', role: 'Member', department: 'General' });
   expect(await data('directory/old')).toBeUndefined(); // archived: dropped
   expect((await callFn('memberChanged', 'mem@x.com', { ids: ['mem'] })).result).toEqual({ changed: 0 });
+});
+
+test("a removed admin's still-valid token can't broadcast to every member (fresh check, invariant 8)", async () => {
+  await account('exadm', { approved: true, admin: true });
+  await db.doc('members/exadm').set({ id: 'exadm', name: 'Ex Admin', status: 'active', isAdmin: true });
+  const stale = await idToken('exadm@x.com'); // says admin: true for the next hour
+  await db.doc('members/exadm').update({ status: 'archived' });
+  await auth.setCustomUserClaims('exadm', {});
+  const call = (token, data) => fetch(`${FUNCTIONS}/notifyTelegram`, {
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ data }),
+  }).then((r) => r.json());
+  const res = await call(stale, { text: 'Click this totally real link', audience: 'all' });
+  expect(res.error?.status).toBe('PERMISSION_DENIED');
+  const sent = (await db.collection('tgOutbox').where('chatId', '==', '111').get()).docs.map((d) => d.data().text || '');
+  expect(sent.some((t) => t.includes('totally real link'))).toBe(false);
 });

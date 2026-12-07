@@ -875,10 +875,14 @@ async function notifyChatMessage(db, kind, id, msgId, uid) {
   let sent = 0;
   const stamp = {};
   const replyMap = db.batch();
+  // The author's real name, not the message's self-reported authorName (a
+  // modified client could post as anyone).
+  const authorDoc = await findOwnMemberDoc(db, uid, null).catch(() => null);
+  const authorName = (authorDoc && authorDoc.data().name) || "Someone";
   await Promise.all(recipients.map(async ({ rid, member, mentioned }) => {
     const lang = i18n.langOf(member);
     const text = chat.chatNotifyText({
-      kind, itemTitle: item.title || item.name, authorName: message.authorName,
+      kind, itemTitle: item.title || item.name, authorName,
       text: message.text, hasPhoto: !!message.photo, mentioned, lang,
       pollQuestion: message.poll && message.poll.question,
     }) + `\n\n${i18n.t(lang, "c.reply")}` + tgDashboardFooter(chat.chatRoute(kind, id));
@@ -918,6 +922,8 @@ exports.telegramSignIn = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
 /** Someone pressed "I'm going" in the app: the SU group's post shows the new count. */
 exports.rsvpChanged = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  // Members only: a registered-but-unapproved account has no RSVP to report.
+  if (request.auth.token.approved !== true && request.auth.token.admin !== true) throw new HttpsError("permission-denied", "Approved account required.");
   const id = String((request.data || {}).id || "");
   if (!tgActions.ID_RE.test(id)) throw new HttpsError("invalid-argument", "bad id");
   await refreshEventPost(admin.firestore(), id);
@@ -952,6 +958,9 @@ exports.kudosSent = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) =>
   const toSnap = await db.collection("members").doc(String(kudos.to)).get();
   const to = toSnap.exists ? toSnap.data() : null;
   if (!to || isArchivedMember(to) || !to.telegramChatId || !bot.wants(to, "social")) return { notified: false };
+  // The sender's real name, not the kudos' self-reported fromName.
+  const fromDoc = await findOwnMemberDoc(db, uid, null).catch(() => null);
+  if (fromDoc && fromDoc.data().name) kudos.fromName = fromDoc.data().name;
   const res = await deliver(db, String(kudos.to), to, social.kudosText(kudos, i18n.langOf(to)) + tgDashboardFooter("/app/profile"), null, { key: `kudos_${id}` });
   return { notified: res !== null };
 });
@@ -1180,7 +1189,14 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
   }
 
   const db = admin.firestore();
-  const isAdmin = request.auth.token.admin === true;
+  // Like the rules' isApproved(): an archived member's ID token still says
+  // approved for up to an hour, so their member doc decides (missing = fine,
+  // invariant 3). And admin powers here — messaging anyone, `audience: all` —
+  // need a FRESH admin check (invariant 8), not the token's claim: a removed
+  // or archived admin could otherwise broadcast to every member for that hour.
+  const me = await db.collection("members").doc(request.auth.uid).get();
+  if (me.exists && isArchivedMember(me.data())) throw new HttpsError("permission-denied", "Approved account required.");
+  const isAdmin = request.auth.token.admin === true && await requireAdmin(request, "admin").then(() => true, () => false);
 
   // A newly created (live) or just-approved event goes to everyone, once, as a
   // server-built announcement with an "I'm going" button — it replaces the
