@@ -1,13 +1,14 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useData } from '../context/DataContext';
+import { usePeople, useActions } from '../context/DataContext';
 import { compressImage, snapToOption, socialLink, settingsOptions } from '../utils/helpers';
 import TagInput from '../components/TagInput';
 import { LuCheck, LuPlus, LuCamera } from 'react-icons/lu';
 import { FormSection, Field, FieldRow, Avatar } from '../components/ui';
 
 export default function Register() {
-  const { departments = [], directory = [], settings = {}, register, checkPasswordPolicy, getMinPasswordLength } = useData();
+  const { departments = [], directory = [], settings = {} } = usePeople();
+  const { register, checkPasswordPolicy, getMinPasswordLength } = useActions();
   const navigate = useNavigate();
 
   // Label the password field from the LIVE server policy rather than a

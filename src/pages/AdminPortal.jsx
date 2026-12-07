@@ -7,7 +7,7 @@ import MobileTabBar from '../components/MobileTabBar';
 import useUsageTracking from '../hooks/useUsageTracking';
 import GlobalSearch from '../components/GlobalSearch';
 import WelcomeOverlay, { takeWelcomeSlot } from '../components/WelcomeOverlay';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useActions } from '../context/DataContext';
 import SectionTabs from '../components/SectionTabs';
 import OrphanAlert from '../components/OrphanAlert';
 import { PageSkeleton } from '../components/ui';
@@ -35,7 +35,10 @@ const PROJECT_TABS = [
 ];
 
 export default function AdminPortal() {
-  const { applications = [], suggestions = [], announcements = [], meetings = [], projects = [], events = [], currentUser, authLoading, dataReady, logout, subscribeNotificationState, saveNotificationState, recordUsage } = useData();
+  const { currentUser, authLoading, dataReady } = useSession();
+  const { applications = [], suggestions = [] } = usePeople();
+  const { announcements = [], meetings = [], projects = [], events = [] } = useWork();
+  const { logout, subscribeNotificationState, saveNotificationState, recordUsage } = useActions();
   const notifUid = currentUser?.id;
   const navigate = useNavigate();
   const location = useLocation();

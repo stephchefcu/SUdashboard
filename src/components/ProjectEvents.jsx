@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LuPlus } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useActions, useHistory } from '../context/DataContext';
 import { canAccess, needsApproval } from '../utils/permissions';
 import EventCard from './EventCard';
-import { PastLink, BackToList } from './ui';
+import { PastLink, BackToList, LoadingPast } from './ui';
 
 const HIDDEN_UNLESS_PARTY = ['proposed', 'denied'];
 const NOT_ON = ['proposed', 'denied', 'cancelled', 'archived', 'completed'];
@@ -17,8 +17,13 @@ const NOT_ON = ['proposed', 'denied', 'cancelled', 'archived', 'completed'];
  */
 export default function ProjectEvents({ project }) {
   const navigate = useNavigate();
-  const { events = [], members = [], currentUser, settings = {}, setGoing } = useData();
+  const { currentUser } = useSession();
+  const { members = [], settings = {} } = usePeople();
+  const { events = [] } = useWork();
+  const { setGoing } = useActions();
   const [showPast, setShowPast] = useState(false);
+  // Older events load only when the past list is opened (useHistory).
+  const historyReady = useHistory(showPast);
   const todayStr = new Date().toLocaleDateString('en-CA');
   const myUid = currentUser?.uid || currentUser?.id;
 
@@ -48,7 +53,7 @@ export default function ProjectEvents({ project }) {
         </button>
       </div>
 
-      {shown.length === 0 ? (
+      {showPast && !historyReady ? <LoadingPast>Loading past events…</LoadingPast> : shown.length === 0 ? (
         <div className="empty-state">
           <h3>{showPast ? 'No past events' : 'No events coming up'}</h3>
           <p>{showPast ? 'Finished events of this project show up here.' : 'Add one to get people together for this project.'}</p>
@@ -68,7 +73,10 @@ export default function ProjectEvents({ project }) {
         </div>
       )}
 
-      {!showPast && past.length > 0 && <PastLink onClick={() => setShowPast(true)} count={past.length}>See past events</PastLink>}
+      {/* Until history is loaded, older past events may exist that aren't counted here. */}
+      {!showPast && (past.length > 0 || !historyReady) && (
+        <PastLink onClick={() => setShowPast(true)} count={historyReady ? past.length : null}>See past events</PastLink>
+      )}
     </div>
   );
 }

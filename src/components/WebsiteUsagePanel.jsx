@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { LuMonitorSmartphone, LuRefreshCw } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { usePeople, useActions } from '../context/DataContext';
 import { StatTile } from './ui';
 import { tashkentDate } from '../utils/usage';
 import { summarizeUsage, dateRange, formatDuration } from '../utils/usageStats';
@@ -88,7 +88,8 @@ function Bar({ label, value, max, right, color = ACCENT, to }) {
 }
 
 export default function WebsiteUsagePanel() {
-  const { fetchUsage, members = [] } = useData();
+  const { members = [] } = usePeople();
+  const { fetchUsage } = useActions();
   const [days, setDays] = useState(30);
   const [docs, setDocs] = useState(null);
   const [error, setError] = useState('');

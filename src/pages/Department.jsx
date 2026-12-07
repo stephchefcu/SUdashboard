@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork } from '../context/DataContext';
 import PageHeader from '../components/PageHeader';
 import KudosList from '../components/KudosList';
 import { birthdayOn } from '../utils/birthdays';
@@ -18,7 +18,9 @@ export default function Department() {
   const { name: rawName } = useParams();
   const name = decodeURIComponent(rawName || '');
   const navigate = useNavigate();
-  const { members = [], departments = [], projects = [], events = [], kudos = [], currentUser } = useData();
+  const { currentUser } = useSession();
+  const { members = [], departments = [] } = usePeople();
+  const { projects = [], events = [], kudos = [] } = useWork();
 
   const people = useMemo(() => members
     .filter((m) => m && m.department === name && (m.status || '') !== 'archived')

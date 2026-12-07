@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useData } from '../../context/DataContext';
+import { useSession, usePeople, useWork, useActions, useHistory } from '../../context/DataContext';
 import { LuChartNoAxesColumn, LuHeartHandshake } from 'react-icons/lu';
 import KudosList from '../KudosList';
 import { Card, SectionTitle, StatTile } from '../ui';
@@ -10,7 +10,10 @@ import { yearsLabel } from '../../utils/anniversaries';
 
 /** "By the numbers" and "Thanks received" under a member's profile. */
 export default function ProfileStats({ member, isMyProfile }) {
-  const { members = [], kudos = [], events = [], projects = [], meetings = [], subscribeMyTasks, currentUser } = useData();
+  const { currentUser } = useSession();
+  const { members = [] } = usePeople();
+  const { kudos = [], events = [], projects = [], meetings = [] } = useWork();
+  const { subscribeMyTasks } = useActions();
 
   // Their tasks (collection group, assignedTo == uid) for "Tasks done".
   const [memberTasks, setMemberTasks] = useState([]);
@@ -24,16 +27,19 @@ export default function ProfileStats({ member, isMyProfile }) {
     [member, events, projects, meetings, kudos, memberTasks],
   );
   const received = receivedBy(kudos, member.id);
+  // Counts go back to the member's first day, so they need the full history.
+  const historyReady = useHistory();
+  const n = (v) => (historyReady ? v : '…');
 
   return (
     <div className="ui-stack" style={{ marginTop: '24px' }}>
       <Card size="lg">
         <SectionTitle icon={LuChartNoAxesColumn}>By the numbers</SectionTitle>
         <div className="ui-stat-grid">
-          <StatTile label="Events attended" value={stats.eventsAttended} />
-          <StatTile label="Projects" value={stats.projects} hint={stats.projectsFinished ? `${stats.projectsFinished} finished` : ''} />
+          <StatTile label="Events attended" value={n(stats.eventsAttended)} />
+          <StatTile label="Projects" value={n(stats.projects)} hint={historyReady && stats.projectsFinished ? `${stats.projectsFinished} finished` : ''} />
           <StatTile label="Tasks done" value={stats.tasksDone} />
-          <StatTile label="Meetings" value={stats.meetings} />
+          <StatTile label="Meetings" value={n(stats.meetings)} />
           <StatTile label="Thanks received" value={stats.thanks} />
           <StatTile label="In the SU" value={stats.yearsInSu == null ? '—' : stats.yearsInSu < 1 ? '< 1 year' : yearsLabel(stats.yearsInSu)} />
         </div>

@@ -5,18 +5,22 @@ import ProjectCard from '../components/ProjectCard';
 import { chatKey } from '../utils/chat';
 import { tasksFromTemplate, templateSummary } from '../utils/templates';
 import Modal from '../components/Modal';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useChatState, useActions, useHistory } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { canAccess, isMine as isPartyMine, canApproveProposal as canApproveProposalOf, needsApproval } from '../utils/permissions';
 import MoreDetails from '../components/MoreDetails';
-import { FormSection, Field, FieldRow, MemberPicker, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList } from '../components/ui';
+import { FormSection, Field, FieldRow, MemberPicker, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList, LoadingPast } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import { useRememberedView } from '../hooks/useRememberedView';
 
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
 
 export default function Projects() {
-  const { members, activeMembers = [], projects, saveProject: saveProjectCtx, deleteProject: delProjectCtx, joinProject, currentUser, unreadChats = {}, templates = [], saveTask, settings = {} } = useData();
+  const { currentUser } = useSession();
+  const { members, activeMembers = [], templates = [], settings = {} } = usePeople();
+  const { projects } = useWork();
+  const { unreadChats = {} } = useChatState();
+  const { saveProject: saveProjectCtx, deleteProject: delProjectCtx, joinProject, saveTask } = useActions();
   const { notify } = useNotify();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -151,10 +155,14 @@ export default function Projects() {
     setDeleteConfirm(null);
   };
 
+  // Archived projects are loaded only once asked for (useHistory), so the
+  // link shows a count only when they're already here.
+  const historyReady = useHistory(viewMode === 'archived');
   const archivedCount = useMemo(() => {
+    if (!historyReady) return null;
     const safeProjects = Array.isArray(projects) ? projects : [];
     return safeProjects.filter((p) => p && (p.status || '').toLowerCase() === 'archived').length;
-  }, [projects]);
+  }, [projects, historyReady]);
 
   const filtered = useMemo(() => {
     const safeProjects = Array.isArray(projects) ? projects : [];
@@ -201,7 +209,7 @@ export default function Projects() {
         )}
       </Toolbar>
 
-      {viewMode === 'archived' ? (
+      {viewMode === 'archived' && !historyReady ? <LoadingPast>Loading archived projects…</LoadingPast> : viewMode === 'archived' ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: 'var(--space-md)' }}>
           {filtered.map((project) => (
             <div key={project.id} style={{ position: 'relative' }}>

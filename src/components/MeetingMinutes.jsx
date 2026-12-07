@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LuTrash2, LuSave, LuArrowRight } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { isParty } from '../utils/permissions';
 import { formatDate } from '../utils/helpers';
@@ -16,10 +16,10 @@ const sectionLabel = { fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-m
  * its attendees; attendees may change the notes but not the meeting itself.
  */
 export default function MeetingMinutes({ meeting }) {
-  const {
-    currentUser, members = [], projects = [], saveMeeting,
-    subscribeMeetingActions, saveAction, setActionDone, deleteAction, sendActionToProject,
-  } = useData();
+  const { currentUser } = useSession();
+  const { members = [] } = usePeople();
+  const { projects = [] } = useWork();
+  const { saveMeeting, subscribeMeetingActions, saveAction, setActionDone, deleteAction, sendActionToProject } = useActions();
   const { notify, confirm } = useNotify();
 
   const canManage = !!currentUser && (currentUser.isAdmin || isParty(meeting, currentUser)

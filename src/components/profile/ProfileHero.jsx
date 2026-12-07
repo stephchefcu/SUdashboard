@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LuBriefcase, LuBuilding, LuMapPin, LuPencil } from 'react-icons/lu';
-import { useData } from '../../context/DataContext';
+import { useSession, useActions } from '../../context/DataContext';
 import { getInitials } from '../../utils/helpers';
 import { tashkentDayKey } from '../../utils/kudos';
 import ThankButton from '../ThankButton';
@@ -12,7 +12,8 @@ import ThankButton from '../ThankButton';
  * account, or, for an admin on someone else's profile, get an invite link).
  */
 export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onChangePassword }) {
-  const { currentUser, connectTelegram, adminTelegramLink } = useData();
+  const { currentUser } = useSession();
+  const { connectTelegram, adminTelegramLink } = useActions();
   const [tgMsg, setTgMsg] = useState('');
   const [tgBusy, setTgBusy] = useState(false);
   // Admin-generated invite link for a member who hasn't linked Telegram.

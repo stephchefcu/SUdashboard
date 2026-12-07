@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { useData } from './context/DataContext';
+import { useSession } from './context/DataContext';
+import { isFirebaseConfigured } from './firebase/config';
 import LandingPage from './pages/LandingPage';
 
 // Keep the landing/login page eager (it's the common entry point). The heavy
@@ -16,8 +17,21 @@ const RouteFallback = () => (
   </div>
 );
 
+// A build without Firebase config has nothing to talk to (there is no offline
+// mode any more): say how to get a working copy instead of a dead sign-in page.
+function NotConfigured() {
+  return (
+    <main style={{ maxWidth: '560px', margin: '12vh auto', padding: '0 24px', lineHeight: 1.6 }}>
+      <h1 className="page-title">SU Dashboard isn't configured</h1>
+      <p>This copy was built without Firebase settings, so it can't load any data.</p>
+      <p>For a local copy with test data, run <code>npm run dev:emu</code> (needs Java 21). To use a real Firebase project, copy <code>.env.example</code> to <code>.env</code> and fill it in.</p>
+    </main>
+  );
+}
+
 function App() {
-  const { currentUser } = useData();
+  const { currentUser } = useSession();
+  if (!isFirebaseConfigured) return <NotConfigured />;
 
   return (
     <Suspense fallback={<RouteFallback />}>

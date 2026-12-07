@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { LuSend, LuImage, LuTrash2, LuX, LuMessageCircle, LuChartBar } from 'react-icons/lu';
 import PollCard from './PollCard';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { compressImage, getInitials } from '../utils/helpers';
 import { isChatMember, chatPeople, findMentions, formatMessageTime, MAX_TEXT, PHOTO_MAX_CHARS, CHAT_PAGE } from '../utils/chat';
@@ -23,7 +23,9 @@ function MessageText({ text, mentionNames }) {
 }
 
 export default function ChatPanel({ kind, item, height = 420, notMemberHint, notMemberAction }) {
-  const { currentUser, members = [], subscribeChat, sendChatMessage, deleteChatMessage, markChatSeen } = useData();
+  const { currentUser } = useSession();
+  const { members = [] } = usePeople();
+  const { subscribeChat, sendChatMessage, deleteChatMessage, markChatSeen } = useActions();
   const { notify, confirm } = useNotify();
   const id = item?.id;
   const canChat = isChatMember(kind, item, currentUser);

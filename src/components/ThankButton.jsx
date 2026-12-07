@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useData } from '../context/DataContext';
+import { useSession, useWork, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import Modal from './Modal';
 import { kudosId, canThank, MAX_KUDOS_MESSAGE } from '../utils/kudos';
@@ -11,7 +11,9 @@ import { kudosId, canThank, MAX_KUDOS_MESSAGE } from '../utils/kudos';
  * itemTitle, compact (small pill for cards), label.
  */
 export default function ThankButton({ member, kind, itemId, itemTitle = '', compact = false, label }) {
-  const { currentUser, kudos = [], sendKudos } = useData();
+  const { currentUser } = useSession();
+  const { kudos = [] } = useWork();
+  const { sendKudos } = useActions();
   const { notify } = useNotify();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LuSend } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { usePeople, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { CardHeader, Badge } from './ui';
 
@@ -21,7 +21,8 @@ const TOGGLES = [
  * settings/telegramGroup only holds whether it's on and what to post.
  */
 export default function TelegramGroupSettings() {
-  const { settings = {}, saveSetting } = useData();
+  const { settings = {} } = usePeople();
+  const { saveSetting } = useActions();
   const { notify, confirm } = useNotify();
   const [busy, setBusy] = useState('');
   const g = settings.telegramGroup || {};

@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LuSearch, LuUser, LuKanban, LuCalendarDays, LuClock, LuMegaphone } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useHistory } from '../context/DataContext';
 
 const TYPE_META = {
   member: { icon: <LuUser />, label: 'Member' },
@@ -14,11 +14,15 @@ const TYPE_META = {
 // Global search across members, projects, events, meetings and announcements.
 // Lives in the header; picking a result navigates to it.
 export default function GlobalSearch() {
-  const { members = [], projects = [], events = [], meetings = [], announcements = [], currentUser } = useData();
+  const { currentUser } = useSession();
+  const { members = [] } = usePeople();
+  const { projects = [], events = [], meetings = [], announcements = [] } = useWork();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const blurTimer = useRef(null);
+  // Search covers past items too: typing loads the history (once per session).
+  useHistory(q.trim().length > 0);
 
   const results = useMemo(() => {
     const term = q.trim().toLowerCase();

@@ -1,7 +1,8 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { db, isFirebaseConfigured } from '../firebase/config';
+import { db } from '../firebase/config';
 import { registerAccount, loginAccount, loginWithGoogle as loginWithGoogleFn, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, fetchAdminRoster, removeAdminRights, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
 import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos, announceAction, announceRsvp } from '../firebase/telegram';
+import { announceMemberChange, touchesDirectory } from '../firebase/directory';
 import { useNotify } from './NotificationContext';
 import {
   collection,
@@ -26,9 +27,6 @@ import {
   addDoc,
   limitToLast,
 } from 'firebase/firestore';
-import { announceMemberChange, touchesDirectory } from '../firebase/directory';
-import { defaultMeetings } from '../data/meetingsData';
-import { defaultTasksByProject } from '../data/tasksData';
 import { generateId, isArchivedMember } from '../utils/helpers';
 import { buildTelegramNotice, buildJoinNotice, buildNudgeText, describeChanges } from '../utils/telegramMessage';
 import { findOwnMember } from '../utils/permissions';
@@ -36,61 +34,35 @@ import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateA
 import { toUsageWrite } from '../utils/usage';
 import { chatKey, isChatMember, isUnread, CHAT_PAGE } from '../utils/chat';
 import { kudosId as makeKudosId } from '../utils/kudos';
+import { WINDOWED, recentQueries, windowStart, mergeSources } from '../utils/liveWindow';
 
-const DataContext = createContext();
+/*
+ * The app's data hub: Firestore subscriptions, auth, and every write.
+ *
+ * One provider, five contexts, so a change re-renders only the components that
+ * read it (a chat message somewhere used to re-render every page component):
+ *   useSession()    who is signed in, loading / ready flags
+ *   usePeople()     members, directory, departments, settings, event types,
+ *                   applications, suggestions, templates
+ *   useWork()       projects, events, meetings, announcements, kudos, history
+ *   useChatState()  unread chat markers
+ *   useActions()    every save / delete / subscribe function (stable identity)
+ * useData() still returns all of it, for code that wants everything.
+ *
+ * Projects, events, meetings and announcements are kept live only for recent
+ * and open items (utils/liveWindow.js); useHistory() loads the rest when a
+ * screen needs it.
+ */
 
-const defaultDepts = [
-  { id: 'dept-1', name: 'Executive', description: 'Student Union leadership and overall governance.' },
-  { id: 'dept-2', name: 'Events', description: 'Organizes campus festivals, mixers, and cultural events.' },
-  { id: 'dept-3', name: 'Marketing', description: 'Handles social media, design, and campus communications.' },
-  { id: 'dept-4', name: 'Finance', description: 'Manages budgets, society grants, and financial planning.' },
-  { id: 'dept-5', name: 'Welfare', description: 'Dedicated to student well-being, mental health, and support.' },
-  { id: 'dept-6', name: 'Academic Affairs', description: 'Represents student voice in academic and faculty boards.' },
-  { id: 'dept-7', name: 'General', description: 'General members and flexible volunteer pool.' }
-];
+const SessionContext = createContext(null);
+const PeopleContext = createContext(null);
+const WorkContext = createContext(null);
+const ChatStateContext = createContext(null);
+const ActionsContext = createContext(null);
 
-// Local-storage helpers (module scope: stable identity, no component state).
-const getLocal = (key, def) => {
-  try {
-    const purged = window.localStorage.getItem('su-storage-purged-v8');
-    if (!purged) {
-      window.localStorage.removeItem('su-members');
-      window.localStorage.removeItem('su-projects');
-      window.localStorage.removeItem('su-events');
-      window.localStorage.removeItem('su-announcements');
-      window.localStorage.removeItem('su-departments');
-      window.localStorage.removeItem('su-event-types');
-      window.localStorage.removeItem('su-applications');
-      window.localStorage.removeItem('su-suggestions');
-      window.localStorage.setItem('su-storage-purged-v8', 'true');
-      return def;
-    }
-    const item = window.localStorage.getItem(key);
-    if (item) {
-      return JSON.parse(item);
-    }
-    return def;
-  } catch {
-    return def;
-  }
-};
-
-const setLocal = (key, val) => {
-  // In cloud mode the app never reads these back (state initializes empty and is
-  // hydrated from Firestore), so persisting here is pointless AND would leak
-  // member PII (email/phone/birthDate/telegram) into localStorage. Only cache in
-  // the local/offline fallback mode where it is actually the source of truth.
-  if (isFirebaseConfigured) return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(val));
-  } catch (err) {
-    console.warn('Error saving local:', err);
-  }
-};
-
-// Remove any cached app data (including PII cached by a previous offline-mode
-// session) from localStorage. Preserves the purge sentinel so the one-time
-// migration in getLocal doesn't re-run.
+// Logging out removes the app's localStorage keys (su-*): remembered views,
+// and any member data a long-gone offline mode cached before 2026-12. The purge
+// sentinel stays so the old one-time migration never re-runs anywhere.
 const clearLocalData = () => {
   try {
     const toRemove = [];
@@ -104,9 +76,29 @@ const clearLocalData = () => {
   }
 };
 
-// The targeted Telegram notice for a CRUD action is built by the pure, unit-
-// tested helper in utils/telegramMessage. Kept out of this hub so the message
-// copy has one home and can be dry-rendered/tested without React or Firebase.
+// The same value (by content) keeps the same identity, so a members snapshot
+// that didn't touch your own doc doesn't hand every consumer a "new" currentUser.
+function useStableValue(value) {
+  const ref = useRef(value);
+  const json = JSON.stringify(value ?? null);
+  const last = useRef(json);
+  if (json !== last.current) { last.current = json; ref.current = value; }
+  return ref.current;
+}
+
+const toList = (snap) => snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+// Per-collection clean-up of what comes back from Firestore.
+const MAPPERS = {
+  members: (snap) => snap.docs.map((d) => {
+    const { year: _y, level: _l, bio: _b, ...cleanM } = d.data();
+    return { ...cleanM, id: d.id };
+  }),
+  projects: (snap) => snap.docs.map((d) => {
+    const data = d.data();
+    return { ...data, status: data.status === 'review' ? 'in-progress' : data.status, id: d.id };
+  }),
+};
+const mapperFor = (col) => MAPPERS[col] || toList;
 
 export function DataProvider({ children }) {
   // Surface write failures (permission-denied, validation, quota) instead of
@@ -114,43 +106,22 @@ export function DataProvider({ children }) {
   // update on screen as a fake "success" that silently reverted on next sync.
   const { notify } = useNotify();
 
-  const [members, setMembers] = useState(() => {
-    const loaded = isFirebaseConfigured ? [] : getLocal('su-members', []);
-    return loaded.map(m => {
-      const { year: _y, level: _l, bio: _b, ...cleanM } = m;
-      return cleanM;
-    });
-  });
-  const [projects, setProjects] = useState(() => {
-    const loaded = isFirebaseConfigured ? [] : getLocal('su-projects', []);
-    return loaded.map(p => ({ ...p, status: p.status === 'review' ? 'in-progress' : p.status }));
-  });
-  const [events, setEvents] = useState(() => isFirebaseConfigured ? [] : getLocal('su-events', []));
-  const [announcements, setAnnouncements] = useState(() => isFirebaseConfigured ? [] : getLocal('su-announcements', []));
-  const [departments, setDepartments] = useState(() => isFirebaseConfigured ? [] : getLocal('su-departments', defaultDepts));
-  const [eventTypes, setEventTypes] = useState(() => isFirebaseConfigured ? [] : getLocal('su-event-types', []));
-  const [applications, setApplications] = useState(() => isFirebaseConfigured ? [] : getLocal('su-applications', []));
-  const [suggestions, setSuggestions] = useState(() => isFirebaseConfigured ? [] : getLocal('su-suggestions', []));
-  const [meetings, setMeetings] = useState(() => isFirebaseConfigured ? [] : getLocal('su-meetings', defaultMeetings));
-  const [directory, setDirectory] = useState(() => isFirebaseConfigured ? [] : getLocal('su-directory', []));
-  const [settings, setSettings] = useState(() => isFirebaseConfigured ? {} : getLocal('su-settings', {
-    registration: {
-      cities: ['Tashkent', 'Samarkand', 'Bukhara', 'Namangan', 'Andijan', 'Fergana', 'Nukus', 'Khiva'],
-      branches: ['Main Campus', 'North Campus', 'South Campus', 'City Center Campus', 'Online / Remote'],
-      departments: ['Executive', 'Events', 'Marketing', 'Finance', 'Welfare', 'Academic Affairs', 'General']
-    }
-  }));
-  
+  const [members, setMembers] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  const [departments, setDepartments] = useState([]);
+  const [eventTypes, setEventTypes] = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [suggestions, setSuggestions] = useState([]);
+  const [meetings, setMeetings] = useState([]);
+  const [directory, setDirectory] = useState([]);
+  const [settings, setSettings] = useState({});
   const [error, setError] = useState(null);
 
   // True once every approved-only subscription has delivered its first snapshot,
   // i.e. the workspace actually has its data rather than rendering empty lists.
-  // In local/offline mode there are no subscriptions, so it starts true.
-  //
-  // This replaced a `loading` flag that was declared useState(false) with no
-  // setter — permanently false, and consumed by nothing. Anything that needs to
-  // know whether the app has data should use this.
-  const [dataReady, setDataReady] = useState(!isFirebaseConfigured);
+  const [dataReady, setDataReady] = useState(false);
 
   const [authState, setAuthState] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -163,18 +134,18 @@ export function DataProvider({ children }) {
     return () => unsub();
   }, []);
 
+  // Strict priority (id, then uid field, then email for unbound legacy docs
+  // only) — see findOwnMember for why an any-field match is unsafe here.
+  const ownMember = useStableValue(useMemo(
+    () => (authState ? findOwnMember(members, authState.uid, authState.email) : null),
+    [members, authState],
+  ));
+
   const currentUser = useMemo(() => {
-    // Only approved accounts count as "logged in" for the app. In cloud mode
-    // approval comes from the custom claim; local dev mode has no claims.
-    if (!authState || (isFirebaseConfigured && !authState.approved)) {
-      return null;
-    }
-    // Strict priority (id, then uid field, then email for unbound legacy docs
-    // only) — see findOwnMember for why an any-field match is unsafe here.
-    const foundMember = findOwnMember(members, authState.uid, authState.email);
+    // Only approved accounts count as "logged in" for the app (the custom claim).
+    if (!authState || !authState.approved) return null;
     // Admin UI state comes ONLY from the trusted auth claim (authState.isAdmin —
-    // set from the `admin` custom claim in cloud mode, or by the local-dev
-    // bootstrap in register). It is deliberately NOT derived from the member
+    // the `admin` custom claim). It is deliberately NOT derived from the member
     // document's role/isAdmin fields, which are editable and would otherwise let
     // a doc edit confer admin UI. (The rules already enforce the claim, so any
     // doc-derived "admin" was UI-only and misleading anyway.)
@@ -182,10 +153,14 @@ export function DataProvider({ children }) {
       id: authState.uid,
       uid: authState.uid,
       email: authState.email,
-      ...foundMember,
+      ...ownMember,
       isAdmin: authState.isAdmin === true,
     };
-  }, [authState, members]);
+  }, [authState, ownMember]);
+  // Handlers read the signed-in member from here, so they keep one identity
+  // for the whole session (and useActions() consumers never re-render).
+  const userRef = useRef(currentUser);
+  userRef.current = currentUser;
 
   const login = useCallback(async (email, password, pendingGoogle = null) => {
     const res = await loginAccount(email, password, pendingGoogle);
@@ -227,7 +202,7 @@ export function DataProvider({ children }) {
     const cleanName = (name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const generatedUsername = (data.username && data.username.trim()) || emailPrefix || cleanName || 'member';
 
-    const payload = {
+    return registerAccount({
       ...data,
       email: email.trim(),
       password,
@@ -254,26 +229,7 @@ export function DataProvider({ children }) {
       },
       avatar: data.avatar || '',
       joinDate: new Date().toISOString().split('T')[0]
-    };
-
-    if (!isFirebaseConfigured) {
-      const isMasterAdmin = Boolean(payload.email.toLowerCase() === 'admin@su.edu' || payload.username.toLowerCase() === 'admin');
-      if (isMasterAdmin) {
-        const adminMember = { ...payload, id: generateId('member'), role: 'Admin', isAdmin: true };
-        saveItem('members', adminMember, setMembers);
-        setAuthState({ uid: adminMember.id, email: adminMember.email, displayName: adminMember.name, isAdmin: true });
-        return { user: adminMember, status: 'active' };
-      } else {
-        const appDoc = { ...payload, id: generateId('app'), status: 'pending', date: new Date().toISOString().split('T')[0] };
-        saveItem('applications', appDoc, setApplications);
-        return { user: appDoc, status: 'pending', message: 'Your registration has been submitted to the Applications queue for review.' };
-      }
-    }
-
-    const res = await registerAccount(payload);
-    return res;
-    // Stable helpers (state setters, module-level generateId, saveItem) — intentionally run-once identity.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    });
   }, []);
 
   const logout = useCallback(async () => {
@@ -282,269 +238,148 @@ export function DataProvider({ children }) {
     clearLocalData();
   }, []);
 
-  // Sync to localStorage when in fallback mode
+  // Public, non-sensitive collections: the directory (mirrored from members by
+  // the functions — used by the logged-out registration page), departments and
+  // settings. The full `members` collection is subscribed only when approved.
   useEffect(() => {
-    if (!isFirebaseConfigured) {
-      setLocal('su-members', members);
-    }
-  }, [members]);
-
-  useEffect(() => {
-    if (!isFirebaseConfigured) {
-      setLocal('su-projects', projects);
-    }
-  }, [projects]);
-
-  useEffect(() => {
-    if (!isFirebaseConfigured) {
-      setLocal('su-events', events);
-    }
-  }, [events]);
-
-  useEffect(() => {
-    if (!isFirebaseConfigured) {
-      setLocal('su-announcements', announcements);
-    }
-  }, [announcements]);
-
-  useEffect(() => {
-    if (!isFirebaseConfigured) {
-      setLocal('su-departments', departments);
-    }
-  }, [departments]);
-
-  useEffect(() => {
-    if (!isFirebaseConfigured) {
-      setLocal('su-event-types', eventTypes);
-    }
-  }, [eventTypes]);
-
-  useEffect(() => {
-    if (!isFirebaseConfigured) {
-      setLocal('su-applications', applications);
-    }
-  }, [applications]);
-
-  useEffect(() => {
-    if (!isFirebaseConfigured) {
-      setLocal('su-suggestions', suggestions);
-    }
-  }, [suggestions]);
-
-  useEffect(() => {
-    if (!isFirebaseConfigured) {
-      setLocal('su-meetings', meetings);
-    }
-  }, [meetings]);
-
-  // Firebase Firestore real-time subscriptions
-  useEffect(() => {
-    if (!isFirebaseConfigured || !db) {
-      return;
-    }
-
-    // Public, non-sensitive directory (mirrored from members by a Cloud
-    // Function). Used by the logged-out registration page. The full `members`
-    // collection is subscribed separately, only when authenticated.
-    const unsubDirectory = onSnapshot(collection(db, 'directory'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      setDirectory(list);
-      setLocal('su-directory', list);
-    }, (err) => {
-      console.error('Firestore subscription error (directory):', err);
-    });
-
-    const unsubDepartments = onSnapshot(collection(db, 'departments'), (snap) => {
-      // Reflect Firestore exactly — an empty collection stays empty. (We no
-      // longer inject default departments when empty; that made deliberately
-      // removed departments reappear as un-deletable phantoms.)
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      setDepartments(list);
-      setLocal('su-departments', list);
-    }, (err) => {
+    if (!db) return undefined;
+    const unsubDirectory = onSnapshot(collection(db, 'directory'), (snap) => setDirectory(toList(snap)),
+      (err) => console.error('Firestore subscription error (directory):', err));
+    // Reflect Firestore exactly — an empty collection stays empty (no injected
+    // defaults: deliberately removed departments must not reappear).
+    const unsubDepartments = onSnapshot(collection(db, 'departments'), (snap) => setDepartments(toList(snap)), (err) => {
       setError(err.message);
       console.error('Firestore subscription error (departments):', err);
     });
-
+    // No built-in fallback: cities / branches / departments come only from
+    // Settings (settings/registration). Without it, the dropdowns are empty.
     const unsubSettings = onSnapshot(collection(db, 'settings'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      // No built-in fallback: cities / branches / departments come only from
-      // Settings (settings/registration). Without it, the dropdowns are empty.
-      const map = list.reduce((acc, curr) => ({ ...acc, [curr.id]: curr }), {});
-      setSettings(map);
-      setLocal('su-settings', map);
-    }, (err) => {
-      console.error('Firestore subscription error (settings):', err);
-    });
-
-    return () => {
-      unsubDirectory();
-      unsubDepartments();
-      unsubSettings();
-    };
+      setSettings(Object.fromEntries(snap.docs.map((d) => [d.id, { ...d.data(), id: d.id }])));
+    }, (err) => console.error('Firestore subscription error (settings):', err));
+    return () => { unsubDirectory(); unsubDepartments(); unsubSettings(); };
   }, []);
+
+  /* ---------------- Recent items, and history on request ----------------
+     Each windowed collection (projects, events, meetings, announcements) is the
+     union of its recent queries (utils/liveWindow.js), or — once a screen has
+     asked for history — the whole collection. */
+  const windowSetters = useMemo(() => ({ projects: setProjects, events: setEvents, meetings: setMeetings, announcements: setAnnouncements }), []);
+  const sources = useRef({});
+  const publish = useCallback((col) => {
+    const s = sources.current[col];
+    if (s) windowSetters[col](mergeSources(s.parts, s.full));
+  }, [windowSetters]);
+
+  // History is wanted from the first time a screen asks until sign-out.
+  const [historyWanted, setHistoryWanted] = useState(false);
+  const [historyReady, setHistoryReady] = useState(false);
+  const requestHistory = useCallback(() => setHistoryWanted(true), []);
 
   // Member PII plus the internal collections (projects, meetings, events,
   // announcements, event types) are readable only by approved accounts, so
   // subscribe to them only once the user is approved. This also avoids
   // permission-denied noise for logged-out visitors.
   useEffect(() => {
-    // Local/offline mode never subscribes to anything, so dataReady stays at its
-    // initial true. Bailing out BEFORE the reset below matters: folding this into
-    // one guard reset the flag to false on mount in offline mode and left it
-    // there, permanently blocking everything gated on it.
-    if (!isFirebaseConfigured || !db) return;
-
+    if (!db) return undefined;
     if (!authState?.approved) {
       // Signing out (or losing approval) tears these subscriptions down, so the
       // next session must wait for its own data rather than inheriting this
-      // one's "ready".
+      // one's "ready" — or its history.
       setDataReady(false);
-      return;
+      setHistoryWanted(false);
+      return undefined;
     }
 
     // Flip dataReady once every one of these has reported in. Errors count as
     // "reported": a single permission-denied collection would otherwise leave
     // the flag false forever and permanently gate anything waiting on it.
-    const pending = new Set(['members', 'projects', 'events', 'announcements', 'eventTypes', 'meetings']);
+    const pending = new Set(['members', 'eventTypes']);
     const arrived = (name) => {
       if (!pending.delete(name)) return;   // only the FIRST snapshot counts
       if (pending.size === 0) setDataReady(true);
     };
-
-    const unsubMembers = onSnapshot(collection(db, 'members'), (snap) => {
-      const list = snap.docs.map((d) => {
-        const { year: _y, level: _l, bio: _b, ...cleanM } = d.data();
-        return { ...cleanM, id: d.id };
-      });
-      setMembers(list);
-      setLocal('su-members', list);
-      arrived('members');
-    }, (err) => {
+    const failed = (name) => (err) => {
       setError(err.message);
-      console.error('Firestore subscription error (members):', err);
-      arrived('members');
-    });
-
-    const unsubProjects = onSnapshot(collection(db, 'projects'), (snap) => {
-      const list = snap.docs.map((d) => {
-        const data = d.data();
-        return { ...data, status: data.status === 'review' ? 'in-progress' : data.status, id: d.id };
-      });
-      setProjects(list);
-      setLocal('su-projects', list);
-      arrived('projects');
-    }, (err) => {
-      setError(err.message);
-      console.error('Firestore subscription error (projects):', err);
-      arrived('projects');
-    });
-
-    const unsubEvents = onSnapshot(collection(db, 'events'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      setEvents(list);
-      setLocal('su-events', list);
-      arrived('events');
-    }, (err) => {
-      setError(err.message);
-      console.error('Firestore subscription error (events):', err);
-      arrived('events');
-    });
-
-    const unsubAnnouncements = onSnapshot(collection(db, 'announcements'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      setAnnouncements(list);
-      setLocal('su-announcements', list);
-      arrived('announcements');
-    }, (err) => {
-      setError(err.message);
-      console.error('Firestore subscription error (announcements):', err);
-      arrived('announcements');
-    });
-
-    const unsubEventTypes = onSnapshot(collection(db, 'eventTypes'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      setEventTypes(list);
-      setLocal('su-event-types', list);
-      arrived('eventTypes');
-    }, (err) => {
-      setError(err.message);
-      console.error('Firestore subscription error (eventTypes):', err);
-      arrived('eventTypes');
-    });
-
-    const unsubMeetings = onSnapshot(collection(db, 'meetings'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      setMeetings(list);
-      setLocal('su-meetings', list);
-      arrived('meetings');
-    }, (err) => {
-      setError(err.message);
-      console.error('Firestore subscription error (meetings):', err);
-      arrived('meetings');
-    });
-
-    return () => {
-      unsubMembers();
-      unsubProjects();
-      unsubEvents();
-      unsubAnnouncements();
-      unsubEventTypes();
-      unsubMeetings();
+      console.error(`Firestore subscription error (${name}):`, err);
+      arrived(name);
     };
-  }, [authState?.approved]);
+
+    const unsubs = [
+      onSnapshot(collection(db, 'members'), (snap) => { setMembers(MAPPERS.members(snap)); arrived('members'); }, failed('members')),
+      onSnapshot(collection(db, 'eventTypes'), (snap) => { setEventTypes(toList(snap)); arrived('eventTypes'); }, failed('eventTypes')),
+    ];
+    const from = windowStart();
+    WINDOWED.forEach((col) => {
+      sources.current[col] = { parts: [], full: sources.current[col]?.full };
+      recentQueries(col, from).forEach(([field, op, value], i) => {
+        const name = `${col}#${i}`;
+        pending.add(name);
+        unsubs.push(onSnapshot(query(collection(db, col), where(field, op, value)), (snap) => {
+          sources.current[col].parts[i] = mapperFor(col)(snap);
+          publish(col);
+          arrived(name);
+        }, failed(name)));
+      });
+    });
+    return () => unsubs.forEach((u) => u());
+  }, [authState?.approved, publish]);
+
+  // The whole of each windowed collection, while history is wanted.
+  useEffect(() => {
+    if (!db || !authState?.approved || !historyWanted) return undefined;
+    const src = sources.current;
+    const pending = new Set(WINDOWED);
+    const unsubs = WINDOWED.map((col) => onSnapshot(collection(db, col), (snap) => {
+      src[col] = { ...(src[col] || { parts: [] }), full: mapperFor(col)(snap) };
+      publish(col);
+      if (pending.delete(col) && pending.size === 0) setHistoryReady(true);
+    }, (err) => {
+      console.error(`Firestore subscription error (${col} history):`, err);
+      if (pending.delete(col) && pending.size === 0) setHistoryReady(true);
+    }));
+    return () => {
+      unsubs.forEach((u) => u());
+      WINDOWED.forEach((col) => { if (src[col]) { src[col].full = undefined; publish(col); } });
+      setHistoryReady(false);
+    };
+  }, [authState?.approved, historyWanted, publish]);
 
   // Applications are admin-only reads (see firestore.rules). Subscribe only for
   // admins so regular/logged-out users don't trigger permission-denied errors.
   useEffect(() => {
-    // Local mode: localStorage is the source of truth — clearing here wiped every
-    // application (including ones just registered locally) on first render.
-    if (!isFirebaseConfigured) return;
     if (!db || !currentUser?.isAdmin) {
       setApplications((prev) => (prev.length ? [] : prev));
-      return;
+      return undefined;
     }
-    const unsub = onSnapshot(collection(db, 'applications'), (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      setApplications(list);
-    }, (err) => {
+    return onSnapshot(collection(db, 'applications'), (snap) => setApplications(toList(snap)), (err) => {
       setError(err.message);
       console.error('Firestore subscription error (applications):', err);
     });
-    return () => unsub();
   }, [currentUser?.isAdmin]);
 
   // Suggestions: admins read the whole queue; a regular member reads (and can
   // track) only their own submissions. The client query is constrained to
   // author == uid so it satisfies the matching firestore.rules read condition.
   // currentUser is non-null only for approved accounts, so visitors stay quiet.
+  const myId = currentUser?.id;
+  const amAdmin = !!currentUser?.isAdmin;
   useEffect(() => {
-    if (!isFirebaseConfigured || !db || !currentUser) {
+    if (!db || !myId) {
       setSuggestions((prev) => (prev.length ? [] : prev));
-      return;
+      return undefined;
     }
-    const ref = currentUser.isAdmin
-      ? collection(db, 'suggestions')
-      : query(collection(db, 'suggestions'), where('author', '==', currentUser.id));
-    const unsub = onSnapshot(ref, (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      setSuggestions(list);
-    }, (err) => {
+    const ref = amAdmin ? collection(db, 'suggestions') : query(collection(db, 'suggestions'), where('author', '==', myId));
+    return onSnapshot(ref, (snap) => setSuggestions(toList(snap)), (err) => {
       setError(err.message);
       console.error('Firestore subscription error (suggestions):', err);
     });
-    return () => unsub();
-    // Intentionally granular: re-subscribe only when the user's id/role changes, not on every currentUser identity change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser?.isAdmin, currentUser?.id]);
+  }, [amAdmin, myId]);
 
   // ----- CRUD HELPERS -----
-  // All handlers use functional state updates and stable setters, so they are
-  // wrapped in useCallback([]) to keep a stable identity across renders. This
-  // lets the context value memo below change only when actual data changes.
-  // The live collections, readable from inside the stable (useCallback([]))
-  // handlers below without re-creating them on every data change. saveItem
-  // diffs against these to decide what a save actually changed.
+  // Handlers use functional state updates, stable setters and refs, so they
+  // keep one identity for the session: useActions() consumers never re-render
+  // because of data. The live collections are read from here to work out what
+  // a save actually changed.
   const liveRef = useRef({});
   liveRef.current = { members, projects, events, announcements, departments, eventTypes, applications, suggestions, meetings };
 
@@ -559,18 +394,6 @@ export function DataProvider({ children }) {
   //   opts.silent        skip the Telegram notice (internal recalculations).
   // A save that changes nothing writes nothing and notifies no one.
   const saveItem = useCallback(async (colName, item, localSetter, opts = {}) => {
-    if (!isFirebaseConfigured || !db) {
-      // Local/offline mode: localStorage is the source of truth; whole-item replace.
-      const clean = withoutUndefined(item);
-      localSetter((prev) => {
-        const exists = prev.some((i) => i.id === clean.id);
-        const updated = exists ? prev.map((i) => (i.id === clean.id ? clean : i)) : [...prev, clean];
-        setLocal(`su-${colName}`, updated);
-        return updated;
-      });
-      return;
-    }
-
     const live = (liveRef.current[colName] || []).find((i) => i && i.id === item.id);
     const isCreate = !live && !opts.base;
     const patch = isCreate
@@ -632,29 +455,23 @@ export function DataProvider({ children }) {
 
   const deleteItem = useCallback(async (colName, itemOrId, localSetter) => {
     const id = typeof itemOrId === 'object' ? itemOrId.id : itemOrId;
-    localSetter((prev) => {
-      const updated = prev.filter((i) => i.id !== id);
-      setLocal(`su-${colName}`, updated);
-      return updated;
-    });
-    if (isFirebaseConfigured && db) {
-      try {
-        await deleteDoc(doc(db, colName, String(id)));
-      } catch (err) {
-        console.warn(`Background Firestore delete warning (${colName}):`, err);
-        notify(
-          err?.code === 'permission-denied'
-            ? "You don't have permission to delete that."
-            : 'Could not delete. Please check your connection and try again.',
-          'error',
-        );
-      }
-      if (typeof itemOrId === 'object') {
-        const notice = buildTelegramNotice(colName, itemOrId, 'deleted');
-        // On delete the doc is gone, so the function can't re-verify participants;
-        // a non-admin's targeted recipients fall back to admins-only (still fine).
-        if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(itemOrId.id), action: 'deleted', title: String(itemOrId.title || itemOrId.name || '').slice(0, 200) } });
-      }
+    localSetter((prev) => prev.filter((i) => i.id !== id));
+    try {
+      await deleteDoc(doc(db, colName, String(id)));
+    } catch (err) {
+      console.warn(`Background Firestore delete warning (${colName}):`, err);
+      notify(
+        err?.code === 'permission-denied'
+          ? "You don't have permission to delete that."
+          : 'Could not delete. Please check your connection and try again.',
+        'error',
+      );
+    }
+    if (typeof itemOrId === 'object') {
+      const notice = buildTelegramNotice(colName, itemOrId, 'deleted');
+      // On delete the doc is gone, so the function can't re-verify participants;
+      // a non-admin's targeted recipients fall back to admins-only (still fine).
+      if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(itemOrId.id), action: 'deleted', title: String(itemOrId.title || itemOrId.name || '').slice(0, 200) } });
     }
   }, [notify]);
 
@@ -665,49 +482,35 @@ export function DataProvider({ children }) {
   // their live `approved` claim working forever. The Cloud Function revokes first
   // and deletes second; firestore.rules forbid client deletes outright.
   const deleteMember = useCallback(async (m) => {
-    if (isFirebaseConfigured && db) {
-      try {
-        await deleteMemberAccount(String(m.id || m.uid));
-      } catch (err) {
-        notify(err?.message || 'Could not delete the member.', 'error');
-        return false;
-      }
-      // The snapshot listener will drop it too; this just avoids the round-trip.
-      setMembers((prev) => prev.filter((i) => i.id !== m.id));
-      return true;
+    try {
+      await deleteMemberAccount(String(m.id || m.uid));
+    } catch (err) {
+      notify(err?.message || 'Could not delete the member.', 'error');
+      return false;
     }
-    deleteItem('members', m, setMembers);
+    // The snapshot listener will drop it too; this just avoids the round-trip.
+    setMembers((prev) => prev.filter((i) => i.id !== m.id));
     return true;
-  }, [deleteItem, notify]);
+  }, [notify]);
 
-  // Archive / restore a member. In cloud mode these go through admin-only Cloud
-  // Functions so archiving also revokes the member's claims + refresh tokens
-  // (real offboarding) and maintains the public directory. Local mode falls back
-  // to a doc-only status flip.
+  // Archive / restore a member through admin-only Cloud Functions, so archiving
+  // also revokes the member's claims + refresh tokens (real offboarding) and
+  // maintains the public directory.
   const archiveMember = useCallback(async (m) => {
-    if (isFirebaseConfigured && db) {
-      try {
-        await archiveMemberAccount(String(m.id || m.uid));
-      } catch (err) {
-        notify(err?.message || 'Could not archive the member.', 'error');
-      }
-      return;
+    try {
+      await archiveMemberAccount(String(m.id || m.uid));
+    } catch (err) {
+      notify(err?.message || 'Could not archive the member.', 'error');
     }
-    saveItem('members', { ...m, status: 'archived', archivedAt: new Date().toISOString() }, setMembers, { silent: true });
-  }, [saveItem, notify]);
+  }, [notify]);
 
   const restoreMember = useCallback(async (m) => {
-    if (isFirebaseConfigured && db) {
-      try {
-        await restoreMemberAccount(String(m.id || m.uid));
-      } catch (err) {
-        notify(err?.message || 'Could not restore the member.', 'error');
-      }
-      return;
+    try {
+      await restoreMemberAccount(String(m.id || m.uid));
+    } catch (err) {
+      notify(err?.message || 'Could not restore the member.', 'error');
     }
-    const { archivedAt: _archivedAt, ...rest } = m;
-    saveItem('members', { ...rest, status: 'active' }, setMembers, { silent: true });
-  }, [saveItem, notify]);
+  }, [notify]);
 
   // Promote a member to admin. Goes through the admin-only promoteToAdmin Cloud
   // Function because the `admin` custom CLAIM is the only thing rules and the UI
@@ -716,26 +519,20 @@ export function DataProvider({ children }) {
   // This is the only in-app way back to admin after restoreMember, which
   // deliberately re-grants `approved` but never `admin`.
   const promoteToAdmin = useCallback(async (m) => {
-    if (isFirebaseConfigured && db) {
-      try {
-        await promoteMemberToAdmin(String(m.id || m.uid));
-        notify(`${m.name || 'The member'} is now an administrator.`, 'success');
-      } catch (err) {
-        notify(err?.message || 'Could not promote the member.', 'error');
-      }
-      return;
+    try {
+      await promoteMemberToAdmin(String(m.id || m.uid));
+      notify(`${m.name || 'The member'} is now an administrator.`, 'success');
+    } catch (err) {
+      notify(err?.message || 'Could not promote the member.', 'error');
     }
-    // Local/offline mode has no Cloud Function and no claims, so mirror the
-    // doc-only flip archive/restore fall back to — enough to exercise the UI.
-    saveItem('members', { ...m, isAdmin: true }, setMembers, { silent: true });
-  }, [saveItem, notify]);
+  }, [notify]);
 
   // Is the signed-in admin the OWNER (the one account that may add / remove
   // admins — OWNER_UIDS on the server)? Asked once per session; only hides or
   // shows buttons — the functions decide (requireOwner).
   const [ownerInfo, setOwnerInfo] = useState({ isOwner: false, ownerConfigured: false });
   useEffect(() => {
-    if (!isFirebaseConfigured || !authState?.isAdmin) { setOwnerInfo({ isOwner: false, ownerConfigured: false }); return; }
+    if (!authState?.isAdmin) { setOwnerInfo({ isOwner: false, ownerConfigured: false }); return undefined; }
     let live = true;
     fetchAdminRoster(true).then((r) => { if (live) setOwnerInfo({ isOwner: !!r?.isOwner, ownerConfigured: !!r?.ownerConfigured }); }).catch(() => {});
     return () => { live = false; };
@@ -770,16 +567,12 @@ export function DataProvider({ children }) {
   // non-party (isSelfJoin / isSelfRsvp). Optimistic; rolled back on failure.
   // Resolves true when the change landed.
   const setSelfIn = useCallback(async (colName, item, field, include, localSetter) => {
-    const uid = currentUser?.uid || currentUser?.id;
+    const uid = userRef.current?.uid || userRef.current?.id;
     if (!uid || !item?.id) return false;
     const toggled = (list) => {
       const rest = (Array.isArray(list) ? list : []).filter((x) => x !== uid);
       return include ? [...rest, uid] : rest;
     };
-    if (!isFirebaseConfigured || !db) {
-      saveItem(colName, { ...item, [field]: toggled(item[field]) }, localSetter, { silent: true });
-      return true;
-    }
     localSetter((prev) => prev.map((i) => (i.id === item.id ? { ...i, [field]: toggled(i[field]) } : i)));
     try {
       await updateDoc(doc(db, colName, String(item.id)), { [field]: include ? arrayUnion(uid) : arrayRemove(uid) });
@@ -795,17 +588,17 @@ export function DataProvider({ children }) {
       );
       return false;
     }
-  }, [currentUser?.uid, currentUser?.id, notify, saveItem]);
+  }, [notify]);
 
   // Join a running project. Its people (lead + assignees) get a Telegram note.
   const joinProject = useCallback(async (p) => {
     const ok = await setSelfIn('projects', p, 'assignedMembers', true, setProjects);
-    if (ok && isFirebaseConfigured) {
-      const notice = buildJoinNotice(p, currentUser?.name || 'A member');
+    if (ok) {
+      const notice = buildJoinNotice(p, userRef.current?.name || 'A member');
       notifyTelegram({ ...notice, context: { col: 'projects', id: String(p.id) } });
     }
     return ok;
-  }, [setSelfIn, currentUser?.name]);
+  }, [setSelfIn]);
   const leaveProject = useCallback((p) => setSelfIn('projects', p, 'assignedMembers', false, setProjects), [setSelfIn]);
 
   // Project resources: links (Drive folders, posters, budgets…) kept on the
@@ -815,14 +608,6 @@ export function DataProvider({ children }) {
   // + admins).
   const changeResources = useCallback(async (project, add, remove) => {
     if (!project?.id) return false;
-    const apply = (list) => {
-      const rest = (Array.isArray(list) ? list : []).filter((r) => !remove || r.id !== remove.id);
-      return add ? [...rest, add] : rest;
-    };
-    if (!isFirebaseConfigured || !db) {
-      setProjects((prev) => prev.map((p) => (p.id === project.id ? { ...p, resources: apply(p.resources) } : p)));
-      return true;
-    }
     try {
       await updateDoc(doc(db, 'projects', String(project.id)), { resources: add ? arrayUnion(add) : arrayRemove(remove) });
       return true;
@@ -834,8 +619,8 @@ export function DataProvider({ children }) {
   }, [notify]);
   const addProjectResource = useCallback((project, { title, url }) => changeResources(project, {
     id: generateId('res'), title: String(title).trim().slice(0, 120), url: String(url).trim().slice(0, 2000),
-    addedBy: String(currentUser?.id || ''), addedAt: new Date().toISOString(),
-  }), [changeResources, currentUser?.id]);
+    addedBy: String(userRef.current?.id || ''), addedAt: new Date().toISOString(),
+  }), [changeResources]);
   const removeProjectResource = useCallback((project, resource) => changeResources(project, null, resource), [changeResources]);
 
   const saveEvent = useCallback((e, opts) => saveItem('events', e, setEvents, opts), [saveItem]);
@@ -865,16 +650,9 @@ export function DataProvider({ children }) {
   const deleteSuggestion = useCallback((sug) => deleteItem('suggestions', sug, setSuggestions), [deleteItem]);
 
   const saveMeeting = useCallback((m, opts) => saveItem('meetings', m, setMeetings, opts), [saveItem]);
+  const deleteMeeting = useCallback((m) => deleteItem('meetings', m, setMeetings), [deleteItem]);
 
   const saveSetting = useCallback(async (docId, data) => {
-    if (!isFirebaseConfigured || !db) {
-      setSettings(prev => {
-        const updated = { ...prev, [docId]: { ...(prev[docId] || {}), ...data } };
-        setLocal('su-settings', updated);
-        return updated;
-      });
-      return;
-    }
     try {
       await setDoc(doc(db, 'settings', docId), data, { merge: true });
     } catch (err) {
@@ -882,15 +660,13 @@ export function DataProvider({ children }) {
       throw err;
     }
   }, []);
-  const deleteMeeting = useCallback((m) => deleteItem('meetings', m, setMeetings), [deleteItem]);
 
   // Keep settings.registration.departments (used by the public registration
   // dropdowns) in sync with the departments collection. Only admins may write
   // settings (firestore.rules), so gate on admin — otherwise regular and
   // logged-out visitors hit permission-denied + an unhandled promise rejection.
-  // saveSetting updates the settings state itself, so no in-place setState here.
   useEffect(() => {
-    if (!currentUser?.isAdmin) return;
+    if (!amAdmin) return;
     if (!departments || departments.length === 0) return;
     const deptNames = departments.map(d => d.name).filter(Boolean);
     const currentReg = settings.registration || {};
@@ -899,131 +675,81 @@ export function DataProvider({ children }) {
         console.warn('Failed to sync departments into settings:', err);
       });
     }
-  }, [departments, settings, currentUser?.isAdmin, saveSetting]);
+  }, [departments, settings, amAdmin, saveSetting]);
 
-  const subscribeTasks = useCallback((projectId, callback) => {
-    if (isFirebaseConfigured && db) {
-      return onSnapshot(collection(db, 'projects', String(projectId), 'tasks'), (snap) => {
-        const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-        callback(list.sort((a, b) => (a.order || 0) - (b.order || 0)));
-      }, (err) => {
-        console.error(`Error subscribing to tasks for ${projectId}:`, err);
-        callback([]);
-      });
-    } else {
-      const localTasks = getLocal(`su-tasks-${projectId}`, defaultTasksByProject[projectId] || []);
-      callback(localTasks.sort((a, b) => (a.order || 0) - (b.order || 0)));
-      return () => {};
-    }
-  }, []);
+  const subscribeTasks = useCallback((projectId, callback) => onSnapshot(
+    collection(db, 'projects', String(projectId), 'tasks'),
+    (snap) => callback(toList(snap).sort((a, b) => (a.order || 0) - (b.order || 0))),
+    (err) => {
+      console.error(`Error subscribing to tasks for ${projectId}:`, err);
+      callback([]);
+    },
+  ), []);
 
   /* ---------------- Chat (projects/{id}/messages, events/{id}/messages) ----------------
      Who can read/post is enforced by canUseChat() in firestore.rules; the UI
      gates on isChatMember() (utils/chat.js), which mirrors it. Unread badges
-     come from chatMeta/{kind}_{id} (stamped by the onChatMessage function)
-     compared with notificationState/{uid}.chatSeen. Local mode keeps messages
-     in memory only. */
-  const localChat = useRef({ msgs: {}, listeners: {} });
+     come from chatMeta/{kind}_{id} (stamped by the chatMessageSent function)
+     compared with notificationState/{uid}.chatSeen. */
   const [chatMeta, setChatMeta] = useState({});
   const [chatSeen, setChatSeen] = useState({});
 
   // The newest `count` messages (the chat pages back with "Load earlier messages").
   const subscribeChat = useCallback((kind, id, callback, count = CHAT_PAGE) => {
-    const key = chatKey(kind, id);
-    if (isFirebaseConfigured && db) {
-      const q = query(collection(db, kind, String(id), 'messages'), orderBy('createdAt', 'asc'), limitToLast(count));
-      return onSnapshot(q, (snap) => {
-        callback(snap.docs.map((d) => {
-          const data = d.data({ serverTimestamps: 'estimate' });
-          return { ...data, id: d.id, createdAt: data.createdAt?.toMillis?.() ?? Date.now(), pending: d.metadata.hasPendingWrites };
-        }));
-      }, (err) => {
-        console.warn(`chat subscription failed for ${key}:`, err.message);
-        callback(null, err);
-      });
-    }
-    const store = localChat.current;
-    (store.listeners[key] ||= new Set()).add(callback);
-    callback(store.msgs[key] || []);
-    return () => store.listeners[key]?.delete(callback);
+    const q = query(collection(db, kind, String(id), 'messages'), orderBy('createdAt', 'asc'), limitToLast(count));
+    return onSnapshot(q, (snap) => {
+      callback(snap.docs.map((d) => {
+        const data = d.data({ serverTimestamps: 'estimate' });
+        return { ...data, id: d.id, createdAt: data.createdAt?.toMillis?.() ?? Date.now(), pending: d.metadata.hasPendingWrites };
+      }));
+    }, (err) => {
+      console.warn(`chat subscription failed for ${chatKey(kind, id)}:`, err.message);
+      callback(null, err);
+    });
   }, []);
 
   const sendChatMessage = useCallback(async (kind, id, { text = '', photo = '', mentions = [], poll = null }) => {
-    if (!currentUser?.id) throw new Error('Sign in to chat.');
+    const me = userRef.current;
+    if (!me?.id) throw new Error('Sign in to chat.');
     const message = {
-      author: String(currentUser.id),
-      authorName: String(currentUser.name || currentUser.email || 'Member').slice(0, 100),
+      author: String(me.id),
+      authorName: String(me.name || me.email || 'Member').slice(0, 100),
       text: String(text).trim(),
       photo: photo || '',
       mentions: Array.isArray(mentions) ? mentions.slice(0, 20) : [],
       // Optional poll: { question, options[2..6] } — votes live in .../votes/{uid}.
       ...(poll ? { poll: { question: String(poll.question).trim(), options: poll.options.map((o) => String(o).trim()) } } : {}),
     };
-    if (isFirebaseConfigured && db) {
-      const ref = await addDoc(collection(db, kind, String(id), 'messages'), { ...message, createdAt: serverTimestamp() });
-      announceChatMessage(kind, String(id), ref.id);
-      return;
-    }
-    const key = chatKey(kind, id);
-    const store = localChat.current;
-    const now = Date.now();
-    store.msgs[key] = [...(store.msgs[key] || []), { ...message, id: generateId('msg'), createdAt: now }];
-    store.listeners[key]?.forEach((cb) => cb(store.msgs[key]));
-    setChatMeta((m) => ({ ...m, [key]: { lastAt: now, lastBy: message.author, count: store.msgs[key].length } }));
-  }, [currentUser]);
+    const ref = await addDoc(collection(db, kind, String(id), 'messages'), { ...message, createdAt: serverTimestamp() });
+    announceChatMessage(kind, String(id), ref.id);
+  }, []);
 
   // Poll votes: projects|events/{id}/messages/{msgId}/votes/{uid} = { option, at }.
-  const localVotes = useRef({ votes: {}, listeners: {} });
-  const subscribeVotes = useCallback((kind, id, msgId, callback) => {
-    if (isFirebaseConfigured && db) {
-      return onSnapshot(collection(db, kind, String(id), 'messages', String(msgId), 'votes'),
-        (snap) => callback(snap.docs.map((d) => ({ uid: d.id, option: d.data().option }))),
-        (err) => { console.warn('votes subscription failed:', err.message); callback([]); });
-    }
-    const key = `${kind}/${id}/${msgId}`;
-    const store = localVotes.current;
-    (store.listeners[key] ||= new Set()).add(callback);
-    callback(Object.entries(store.votes[key] || {}).map(([uid, option]) => ({ uid, option })));
-    return () => store.listeners[key]?.delete(callback);
-  }, []);
+  const subscribeVotes = useCallback((kind, id, msgId, callback) => onSnapshot(
+    collection(db, kind, String(id), 'messages', String(msgId), 'votes'),
+    (snap) => callback(snap.docs.map((d) => ({ uid: d.id, option: d.data().option }))),
+    (err) => { console.warn('votes subscription failed:', err.message); callback([]); },
+  ), []);
 
   /** Vote for option index, or take your vote back with null. */
   const castVote = useCallback(async (kind, id, msgId, option) => {
-    const uid = currentUser?.id;
+    const uid = userRef.current?.id;
     if (!uid) return;
-    if (isFirebaseConfigured && db) {
-      const ref = doc(db, kind, String(id), 'messages', String(msgId), 'votes', String(uid));
-      if (option == null) await deleteDoc(ref);
-      else await setDoc(ref, { option, at: serverTimestamp() });
-      return;
-    }
-    const key = `${kind}/${id}/${msgId}`;
-    const store = localVotes.current;
-    const votes = { ...(store.votes[key] || {}) };
-    if (option == null) delete votes[uid]; else votes[uid] = option;
-    store.votes[key] = votes;
-    store.listeners[key]?.forEach((cb) => cb(Object.entries(votes).map(([u, o]) => ({ uid: u, option: o }))));
-  }, [currentUser?.id]);
+    const ref = doc(db, kind, String(id), 'messages', String(msgId), 'votes', String(uid));
+    if (option == null) await deleteDoc(ref);
+    else await setDoc(ref, { option, at: serverTimestamp() });
+  }, []);
 
   const deleteChatMessage = useCallback(async (kind, id, msgId) => {
-    if (isFirebaseConfigured && db) {
-      await deleteDoc(doc(db, kind, String(id), 'messages', String(msgId)));
-      return;
-    }
-    const key = chatKey(kind, id);
-    const store = localChat.current;
-    store.msgs[key] = (store.msgs[key] || []).filter((m) => m.id !== msgId);
-    store.listeners[key]?.forEach((cb) => cb(store.msgs[key]));
+    await deleteDoc(doc(db, kind, String(id), 'messages', String(msgId)));
   }, []);
 
   // Unread state: chatMeta (all chats' last-message stamps; no text) and this
   // member's own seen-times.
   useEffect(() => {
-    if (!isFirebaseConfigured || !db || !authState?.approved || !authState?.uid) return undefined;
+    if (!db || !authState?.approved || !authState?.uid) return undefined;
     const unsubMeta = onSnapshot(collection(db, 'chatMeta'), (snap) => {
-      const next = {};
-      snap.docs.forEach((d) => { next[d.id] = d.data(); });
-      setChatMeta(next);
+      setChatMeta(Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])));
     }, (err) => console.warn('chatMeta subscription failed:', err.message));
     const unsubSeen = onSnapshot(doc(db, 'notificationState', String(authState.uid)), (snap) => {
       setChatSeen((snap.exists() && snap.data().chatSeen) || {});
@@ -1032,16 +758,14 @@ export function DataProvider({ children }) {
   }, [authState?.approved, authState?.uid]);
 
   const markChatSeen = useCallback((kind, id) => {
-    const uid = currentUser?.id;
+    const uid = userRef.current?.id;
     if (!uid) return;
     const key = chatKey(kind, id);
     const now = Date.now();
     setChatSeen((s) => ({ ...s, [key]: now }));
-    if (isFirebaseConfigured && db) {
-      setDoc(doc(db, 'notificationState', String(uid)), { chatSeen: { [key]: now } }, { merge: true })
-        .catch((err) => console.warn('markChatSeen failed:', err.message));
-    }
-  }, [currentUser?.id]);
+    setDoc(doc(db, 'notificationState', String(uid)), { chatSeen: { [key]: now } }, { merge: true })
+      .catch((err) => console.warn('markChatSeen failed:', err.message));
+  }, []);
 
   // Chats with something new for this member. Admins can open every chat, but
   // only chats they're actually part of count here — otherwise every message
@@ -1064,20 +788,12 @@ export function DataProvider({ children }) {
      { meetingId, meetingTitle, text, assignee, dueDate, done, doneAt,
        createdBy, createdAt, projectId?, taskId? } — see firestore.rules. The
      server stamps dueReminderSentAt when it sends the "due tomorrow" ping; the
-     app clears it when the due date or assignee changes. Local mode: memory. */
-  const localActions = useRef({ list: [], listeners: new Set() });
-  const emitLocalActions = () => localActions.current.listeners.forEach((fn) => fn(localActions.current.list));
+     app clears it when the due date or assignee changes. */
   const subscribeActions = useCallback((field, value, callback) => {
     if (!value) { callback([]); return () => {}; }
-    if (isFirebaseConfigured && db) {
-      return onSnapshot(query(collection(db, 'actions'), where(field, '==', String(value))),
-        (snap) => callback(snap.docs.map((d) => ({ ...d.data(), id: d.id }))),
-        (err) => { console.warn('actions subscription failed:', err.message); callback([]); });
-    }
-    const fn = (list) => callback(list.filter((a) => a[field] === value));
-    localActions.current.listeners.add(fn);
-    fn(localActions.current.list);
-    return () => localActions.current.listeners.delete(fn);
+    return onSnapshot(query(collection(db, 'actions'), where(field, '==', String(value))),
+      (snap) => callback(toList(snap)),
+      (err) => { console.warn('actions subscription failed:', err.message); callback([]); });
   }, []);
   const subscribeMeetingActions = useCallback((meetingId, cb) => subscribeActions('meetingId', meetingId, cb), [subscribeActions]);
   const subscribeMyActions = useCallback((uid, cb) => subscribeActions('assignee', uid, cb), [subscribeActions]);
@@ -1086,78 +802,62 @@ export function DataProvider({ children }) {
   const saveAction = useCallback(async (action) => {
     const isNew = !action.id;
     const id = action.id || generateId('act');
+    const me = String(userRef.current?.id || '');
     const fields = {
       meetingId: String(action.meetingId), meetingTitle: String(action.meetingTitle || '').slice(0, 200),
       text: String(action.text || '').trim().slice(0, 500), assignee: String(action.assignee || ''),
       dueDate: action.dueDate || '', done: !!action.done,
     };
-    if (isFirebaseConfigured && db) {
-      if (isNew) {
-        await setDoc(doc(db, 'actions', id), { ...fields, createdBy: String(currentUser?.id || ''), createdAt: new Date().toISOString() });
-        if (fields.assignee && fields.assignee !== String(currentUser?.id || '')) announceAction(id);
-      } else {
-        const prev = action.prev || {};
-        const reset = prev.dueDate !== fields.dueDate || prev.assignee !== fields.assignee;
-        await updateDoc(doc(db, 'actions', id), { ...fields, ...(reset ? { dueReminderSentAt: deleteField() } : {}) });
-      }
-      return id;
+    if (isNew) {
+      await setDoc(doc(db, 'actions', id), { ...fields, createdBy: me, createdAt: new Date().toISOString() });
+      if (fields.assignee && fields.assignee !== me) announceAction(id);
+    } else {
+      const prev = action.prev || {};
+      const reset = prev.dueDate !== fields.dueDate || prev.assignee !== fields.assignee;
+      await updateDoc(doc(db, 'actions', id), { ...fields, ...(reset ? { dueReminderSentAt: deleteField() } : {}) });
     }
-    const store = localActions.current;
-    store.list = isNew
-      ? [...store.list, { ...fields, id, createdBy: String(currentUser?.id || ''), createdAt: new Date().toISOString() }]
-      : store.list.map((a) => (a.id === id ? { ...a, ...fields } : a));
-    emitLocalActions();
     return id;
-  }, [currentUser?.id]);
+  }, []);
 
   /** Tick / untick — the assignee may do this even if they can't edit the item. */
   const setActionDone = useCallback(async (action, done) => {
-    const patch = { done: !!done, doneAt: done ? new Date().toISOString() : '' };
-    if (isFirebaseConfigured && db) { await updateDoc(doc(db, 'actions', String(action.id)), patch); return; }
-    localActions.current.list = localActions.current.list.map((a) => (a.id === action.id ? { ...a, ...patch } : a));
-    emitLocalActions();
+    await updateDoc(doc(db, 'actions', String(action.id)), { done: !!done, doneAt: done ? new Date().toISOString() : '' });
   }, []);
 
   const deleteAction = useCallback(async (action) => {
-    if (isFirebaseConfigured && db) { await deleteDoc(doc(db, 'actions', String(action.id))); return; }
-    localActions.current.list = localActions.current.list.filter((a) => a.id !== action.id);
-    emitLocalActions();
+    await deleteDoc(doc(db, 'actions', String(action.id)));
   }, []);
-
 
   /* ---------------- Project templates (templates/{id}) ---------------- */
   const [templates, setTemplates] = useState([]);
   useEffect(() => {
-    if (!isFirebaseConfigured || !db || !authState?.approved) return undefined;
+    if (!db || !authState?.approved) return undefined;
     return onSnapshot(collection(db, 'templates'), (snap) => {
-      setTemplates(snap.docs.map((d) => ({ ...d.data(), id: d.id })).sort((a, b) => String(a.name).localeCompare(String(b.name))));
+      setTemplates(toList(snap).sort((a, b) => String(a.name).localeCompare(String(b.name))));
     }, (err) => console.warn('templates subscription failed:', err.message));
   }, [authState?.approved]);
 
   /** Admin: save a template ({ name, description, tasks }); returns its id. */
   const saveTemplate = useCallback(async (template) => {
     const id = template.id || generateId('tpl');
-    const data = {
+    await setDoc(doc(db, 'templates', id), {
       id, name: template.name, description: template.description || '', tasks: template.tasks || [],
-      createdBy: String(currentUser?.id || ''), createdAt: template.createdAt || new Date().toISOString(),
+      createdBy: String(userRef.current?.id || ''), createdAt: template.createdAt || new Date().toISOString(),
       ...(template.sourceProjectId ? { sourceProjectId: String(template.sourceProjectId) } : {}),
-    };
-    if (isFirebaseConfigured && db) await setDoc(doc(db, 'templates', id), data);
-    else setTemplates((list) => [...list.filter((t) => t.id !== id), data]);
+    });
     return id;
-  }, [currentUser?.id]);
+  }, []);
 
   const deleteTemplate = useCallback(async (template) => {
-    if (isFirebaseConfigured && db) await deleteDoc(doc(db, 'templates', String(template.id)));
-    else setTemplates((list) => list.filter((t) => t.id !== template.id));
+    await deleteDoc(doc(db, 'templates', String(template.id)));
   }, []);
 
   /* ---------------- Kudos (kudos/{from_to_kind_item}) ----------------
      All kudos, newest first, live — they're small and shown on profiles,
-     department pages and the term summary. Local mode keeps them in memory. */
+     department pages and the term summary. */
   const [kudos, setKudos] = useState([]);
   useEffect(() => {
-    if (!isFirebaseConfigured || !db || !authState?.approved) return undefined;
+    if (!db || !authState?.approved) return undefined;
     const q = query(collection(db, 'kudos'), orderBy('createdAt', 'desc'), limit(1000));
     return onSnapshot(q, (snap) => {
       setKudos(snap.docs.map((d) => {
@@ -1169,31 +869,26 @@ export function DataProvider({ children }) {
 
   /** Thank `to` (a member id). kind: projects | tasks | events | general. Throws if already thanked. */
   const sendKudos = useCallback(async ({ to, kind, itemId, itemTitle = '', message = '' }) => {
-    if (!currentUser?.id) throw new Error('Sign in first.');
-    const from = String(currentUser.id);
+    const me = userRef.current;
+    if (!me?.id) throw new Error('Sign in first.');
+    const from = String(me.id);
     const id = makeKudosId(from, String(to), kind, String(itemId));
-    const data = {
+    // Create-only: the rules refuse an update, so a repeat thanks fails
+    // (permission-denied) instead of silently overwriting the first.
+    await setDoc(doc(db, 'kudos', id), {
       from,
-      fromName: String(currentUser.name || currentUser.email || 'A teammate').slice(0, 100),
+      fromName: String(me.name || me.email || 'A teammate').slice(0, 100),
       to: String(to), kind, itemId: String(itemId),
       itemTitle: String(itemTitle || '').slice(0, 120),
       message: String(message || '').trim().slice(0, 280),
-    };
-    if (isFirebaseConfigured && db) {
-      // Create-only: the rules refuse an update, so a repeat thanks fails
-      // (permission-denied) instead of silently overwriting the first.
-      await setDoc(doc(db, 'kudos', id), { ...data, createdAt: serverTimestamp() });
-      announceKudos(id);
-      return id;
-    }
-    if (kudos.some((k) => k.id === id)) throw Object.assign(new Error('Already thanked.'), { code: 'permission-denied' });
-    setKudos((list) => [{ ...data, id, createdAt: Date.now() }, ...list]);
+      createdAt: serverTimestamp(),
+    });
+    announceKudos(id);
     return id;
-  }, [currentUser, kudos]);
+  }, []);
 
   const deleteKudos = useCallback(async (id) => {
-    if (isFirebaseConfigured && db) { await deleteDoc(doc(db, 'kudos', String(id))); return; }
-    setKudos((list) => list.filter((k) => k.id !== id));
+    await deleteDoc(doc(db, 'kudos', String(id)));
   }, []);
 
   // Task saves are field-level patches too (see saveItem). With opts.base —
@@ -1203,27 +898,13 @@ export function DataProvider({ children }) {
   // missing from `task` is left alone (the edit form doesn't carry every field,
   // e.g. the reminder stamp); `field: undefined` deletes it. No base = create.
   const saveTask = useCallback(async (projectId, task, opts = {}) => {
-    if (isFirebaseConfigured && db) {
-      const docRef = doc(db, 'projects', String(projectId), 'tasks', String(task.id));
-      if (opts.base) {
-        const patch = computeSavePatch(opts.base, task);
-        if (isEmptyPatch(patch)) return;
-        await updateDoc(docRef, ...toUpdateArgs(patch, { FieldPath, deleteField }));
-      } else {
-        await setDoc(docRef, withoutUndefined(task));
-      }
+    const docRef = doc(db, 'projects', String(projectId), 'tasks', String(task.id));
+    if (opts.base) {
+      const patch = computeSavePatch(opts.base, task);
+      if (isEmptyPatch(patch)) return;
+      await updateDoc(docRef, ...toUpdateArgs(patch, { FieldPath, deleteField }));
     } else {
-      task = withoutUndefined(task);
-      const currentTasks = getLocal(`su-tasks-${projectId}`, defaultTasksByProject[projectId] || []);
-      const index = currentTasks.findIndex(t => t.id === task.id);
-      let nextTasks;
-      if (index > -1) {
-        nextTasks = [...currentTasks];
-        nextTasks[index] = task;
-      } else {
-        nextTasks = [task, ...currentTasks];
-      }
-      setLocal(`su-tasks-${projectId}`, nextTasks);
+      await setDoc(docRef, withoutUndefined(task));
     }
   }, []);
 
@@ -1236,24 +917,12 @@ export function DataProvider({ children }) {
       status: 'todo', assignedTo: action.assignee || '', order: Date.now(), createdAt: new Date().toISOString(),
       ...(action.dueDate ? { dueDate: action.dueDate } : {}),
     });
-    const link = { projectId: String(project.id), taskId };
-    if (isFirebaseConfigured && db) await updateDoc(doc(db, 'actions', String(action.id)), link);
-    else {
-      localActions.current.list = localActions.current.list.map((a) => (a.id === action.id ? { ...a, ...link } : a));
-      emitLocalActions();
-    }
+    await updateDoc(doc(db, 'actions', String(action.id)), { projectId: String(project.id), taskId });
     return taskId;
   }, [saveTask]);
 
   const deleteTask = useCallback(async (projectId, taskId) => {
-    if (isFirebaseConfigured && db) {
-      const docRef = doc(db, 'projects', String(projectId), 'tasks', String(taskId));
-      await deleteDoc(docRef);
-    } else {
-      const currentTasks = getLocal(`su-tasks-${projectId}`, defaultTasksByProject[projectId] || []);
-      const nextTasks = currentTasks.filter(t => t.id !== taskId);
-      setLocal(`su-tasks-${projectId}`, nextTasks);
-    }
+    await deleteDoc(doc(db, 'projects', String(projectId), 'tasks', String(taskId)));
   }, []);
 
   // Every task assigned to `uid` across all projects (for the "My Work" view).
@@ -1261,7 +930,7 @@ export function DataProvider({ children }) {
   // rule + the assignedTo index (see firestore.rules / firestore.indexes.json).
   // Fails safe: if the index is still building or rules deny, returns [].
   const subscribeMyTasks = useCallback((uid, callback) => {
-    if (!uid || !isFirebaseConfigured || !db) { callback([]); return () => {}; }
+    if (!uid || !db) { callback([]); return () => {}; }
     try {
       const q = query(collectionGroup(db, 'tasks'), where('assignedTo', '==', uid));
       return onSnapshot(q, (snap) => {
@@ -1280,7 +949,7 @@ export function DataProvider({ children }) {
   // Announcement read receipts: each member writes a doc keyed by their uid into
   // the announcement's `reads` subcollection when they view it.
   const markAnnouncementRead = useCallback(async (announcementId, uid) => {
-    if (!announcementId || !uid || !isFirebaseConfigured || !db) return;
+    if (!announcementId || !uid) return;
     try {
       await setDoc(
         doc(db, 'announcements', String(announcementId), 'reads', String(uid)),
@@ -1294,7 +963,7 @@ export function DataProvider({ children }) {
 
   // Live list of member uids who have read a given announcement (admin "seen by").
   const subscribeAnnouncementReads = useCallback((announcementId, callback) => {
-    if (!announcementId || !isFirebaseConfigured || !db) { callback([]); return () => {}; }
+    if (!announcementId) { callback([]); return () => {}; }
     return onSnapshot(
       collection(db, 'announcements', String(announcementId), 'reads'),
       (snap) => callback(snap.docs.map((d) => d.id)),
@@ -1307,14 +976,14 @@ export function DataProvider({ children }) {
   // per-device). State is append-only in practice — you never "un-read" a
   // notification — so consumers union incoming ids rather than replace.
   const subscribeNotificationState = useCallback((uid, callback) => {
-    if (!uid || !isFirebaseConfigured || !db) { callback(null); return () => {}; }
+    if (!uid) { callback(null); return () => {}; }
     return onSnapshot(doc(db, 'notificationState', String(uid)), (snap) => {
       callback(snap.exists() ? snap.data() : { readIds: [], clearedIds: [] });
     }, (err) => { console.warn('notificationState subscription failed:', err.message); callback(null); });
   }, []);
 
   const saveNotificationState = useCallback(async (uid, data) => {
-    if (!uid || !isFirebaseConfigured || !db) return;
+    if (!uid) return;
     try {
       // merge so writing just { readIds } leaves clearedIds intact and vice-versa.
       await setDoc(doc(db, 'notificationState', String(uid)), data, { merge: true });
@@ -1324,11 +993,11 @@ export function DataProvider({ children }) {
   }, []);
 
   // Website usage (see utils/usage.js): add one day's batch to the member's own
-  // usage/{uid}_{date} doc. Increments, so several tabs/devices add up. Cloud
-  // mode only — local mode has nobody to measure. Best-effort: a failed write
-  // just loses a few minutes of stats, never bothers the member.
+  // usage/{uid}_{date} doc. Increments, so several tabs/devices add up.
+  // Best-effort: a failed write just loses a few minutes of stats, never
+  // bothers the member.
   const recordUsage = useCallback(async (uid, date, day) => {
-    if (!uid || !isFirebaseConfigured || !db) return;
+    if (!uid) return;
     try {
       await setDoc(doc(db, 'usage', `${uid}_${date}`), { ...toUsageWrite(String(uid), date, day, increment), lastAt: serverTimestamp() }, { merge: true });
     } catch (err) {
@@ -1339,7 +1008,6 @@ export function DataProvider({ children }) {
   // Admin-only: every usage doc from `fromDate` (YYYY-MM-DD) on. One read per
   // member per active day, fetched once per view (not a live listener).
   const fetchUsage = useCallback(async (fromDate) => {
-    if (!isFirebaseConfigured || !db) return [];
     const snap = await getDocs(query(collection(db, 'usage'), where('date', '>=', fromDate)));
     return snap.docs.map((d) => d.data());
   }, []);
@@ -1347,25 +1015,21 @@ export function DataProvider({ children }) {
   // Admin-only feed of the audit trail (approvals, rejections, promotions, email
   // changes), newest first. Written server-side by Cloud Functions; the rules
   // allow only admins to read it, so non-admin callers get an empty list.
-  const subscribeAuditLog = useCallback((callback, max = 50) => {
-    if (!isFirebaseConfigured || !db) { callback([]); return () => {}; }
-    const q = query(collection(db, 'auditLog'), orderBy('at', 'desc'), limit(max));
-    return onSnapshot(q, (snap) => {
-      callback(snap.docs.map((d) => ({ ...d.data(), id: d.id })));
-    }, (err) => { console.warn('auditLog subscription failed:', err.message); callback([]); });
-  }, []);
+  const subscribeAuditLog = useCallback((callback, max = 50) => onSnapshot(
+    query(collection(db, 'auditLog'), orderBy('at', 'desc'), limit(max)),
+    (snap) => callback(toList(snap)),
+    (err) => { console.warn('auditLog subscription failed:', err.message); callback([]); },
+  ), []);
 
   // Admin-only: every audit entry with one of `actions`, for features that need
   // a full history of one kind rather than the recent-activity window (orphan
   // alerts, who decided each application). `in` on one field needs no
   // composite index.
-  const subscribeAuditByAction = useCallback((actions, callback) => {
-    if (!isFirebaseConfigured || !db) { callback([]); return () => {}; }
-    const q = query(collection(db, 'auditLog'), where('action', 'in', actions));
-    return onSnapshot(q, (snap) => {
-      callback(snap.docs.map((d) => ({ ...d.data(), id: d.id })));
-    }, (err) => { console.warn('auditLog subscription failed:', err.message); callback([]); });
-  }, []);
+  const subscribeAuditByAction = useCallback((actions, callback) => onSnapshot(
+    query(collection(db, 'auditLog'), where('action', 'in', actions)),
+    (snap) => callback(toList(snap)),
+    (err) => { console.warn('auditLog subscription failed:', err.message); callback([]); },
+  ), []);
 
   // Orphaned-account alerts written by syncDirectory (an approved Auth account
   // with no member doc — full PII access while invisible to the app).
@@ -1387,40 +1051,31 @@ export function DataProvider({ children }) {
   // event, a member's Telegram link).
   const batchUpdateItems = useCallback(async (colName, itemsToUpdate, localSetter) => {
     if (!itemsToUpdate || itemsToUpdate.length === 0) return;
-    if (isFirebaseConfigured && db) {
-      const liveList = liveRef.current[colName] || [];
-      const writes = itemsToUpdate
-        .map((item) => {
-          const live = liveList.find((i) => i && i.id === item.id);
-          return live ? { item, live, patch: computeSavePatch(live, item) } : null;
-        })
-        .filter((w) => w && !isEmptyPatch(w.patch));
-      if (writes.length === 0) return;
-      const byId = new Map(writes.map((w) => [w.item.id, applyPatch(w.live, w.patch)]));
-      localSetter((prev) => prev.map((i) => byId.get(i.id) || i));
-      try {
-        const batch = writeBatch(db);
-        writes.forEach(({ item, patch }) => {
-          batch.update(doc(db, colName, String(item.id)), ...toUpdateArgs(patch, { FieldPath, deleteField }));
-        });
-        await batch.commit();
-        if (colName === 'members') {
-          announceMemberChange(writes.filter((w) => touchesDirectory(w.live, byId.get(w.item.id))).map((w) => w.item.id));
-        }
-      } catch (err) {
-        console.error(`Error batch updating ${colName}:`, err);
-        // The batch is atomic: nothing was written, so restore the live copies.
-        const liveById = new Map(writes.map((w) => [w.item.id, w.live]));
-        localSetter((prev) => prev.map((i) => liveById.get(i.id) || i));
-        notify('Could not update the related items. Please try again.', 'error');
-      }
-    } else {
-      localSetter((prev) => {
-        const map = new Map(itemsToUpdate.map((i) => [i.id, i]));
-        const updated = prev.map((i) => map.get(i.id) || i);
-        setLocal(`su-${colName}`, updated);
-        return updated;
+    const liveList = liveRef.current[colName] || [];
+    const writes = itemsToUpdate
+      .map((item) => {
+        const live = liveList.find((i) => i && i.id === item.id);
+        return live ? { item, live, patch: computeSavePatch(live, item) } : null;
+      })
+      .filter((w) => w && !isEmptyPatch(w.patch));
+    if (writes.length === 0) return;
+    const byId = new Map(writes.map((w) => [w.item.id, applyPatch(w.live, w.patch)]));
+    localSetter((prev) => prev.map((i) => byId.get(i.id) || i));
+    try {
+      const batch = writeBatch(db);
+      writes.forEach(({ item, patch }) => {
+        batch.update(doc(db, colName, String(item.id)), ...toUpdateArgs(patch, { FieldPath, deleteField }));
       });
+      await batch.commit();
+      if (colName === 'members') {
+        announceMemberChange(writes.filter((w) => touchesDirectory(w.live, byId.get(w.item.id))).map((w) => w.item.id));
+      }
+    } catch (err) {
+      console.error(`Error batch updating ${colName}:`, err);
+      // The batch is atomic: nothing was written, so restore the live copies.
+      const liveById = new Map(writes.map((w) => [w.item.id, w.live]));
+      localSetter((prev) => prev.map((i) => liveById.get(i.id) || i));
+      notify('Could not update the related items. Please try again.', 'error');
     }
   }, [notify]);
 
@@ -1431,13 +1086,6 @@ export function DataProvider({ children }) {
   // archiveCompletedProjects scheduled Cloud Function (every 15 min), rather
   // than a client-side interval that fires in every open tab.
 
-  // Expose the public directory to consumers. In local (no-Firebase) mode
-  // there is no directory collection, so derive it from members for dev parity.
-  const publicDirectory = useMemo(() => {
-    if (isFirebaseConfigured) return directory;
-    return members.map((m) => ({ id: m.id, name: m.name, role: m.role, department: m.department }));
-  }, [directory, members]);
-
   // Archived (former) members stay in `members` for the Team → Archive view
   // and history lookups; every picker, list and count uses this instead.
   const activeMembers = useMemo(
@@ -1445,130 +1093,72 @@ export function DataProvider({ children }) {
     [members]
   );
 
-  // Memoize the context value so consumers only re-render when actual data
-  // changes, not on every provider render. All handlers have stable identity
-  // (useCallback), so the value changes only when a state slice changes.
-  const value = useMemo(() => ({
-    members,
-    activeMembers,
-    directory: publicDirectory,
-    projects,
-    events,
-    announcements,
-    departments,
-    eventTypes,
-    applications,
-    dataReady,
-    error,
-    isCloudConnected: isFirebaseConfigured && !!db,
-    saveMember,
-    deleteMember,
-    archiveMember,
-    restoreMember,
-    promoteToAdmin,
-    removeAdmin,
-    fetchAdminRoster,
-    isOwner: ownerInfo.isOwner,
-    ownerConfigured: ownerInfo.ownerConfigured,
-    saveProject,
-    deleteProject,
-    joinProject,
-    leaveProject,
-    setGoing,
-    getMemberActivity,
-    nudgeMember,
-    saveEvent,
-    deleteEvent,
-    saveAnnouncement,
-    deleteAnnouncement,
-    saveDepartment,
-    deleteDepartment,
-    saveEventType,
-    deleteEventType,
-    saveApplication,
-    deleteApplication,
-    suggestions,
-    saveSuggestion,
-    deleteSuggestion,
-    meetings,
-    saveMeeting,
-    deleteMeeting,
-    settings,
-    saveSetting,
-    subscribeTasks,
-    saveTask,
-    deleteTask,
-    subscribeMyTasks,
-    markAnnouncementRead,
-    subscribeAnnouncementReads,
-    subscribeNotificationState,
-    saveNotificationState,
-    subscribeAuditLog,
-    subscribeMeetingActions,
-    subscribeMyActions,
-    saveAction,
-    setActionDone,
-    deleteAction,
-    sendActionToProject,
-    addProjectResource,
-    removeProjectResource,
-    templates,
-    saveTemplate,
-    deleteTemplate,
-    kudos,
-    sendKudos,
-    deleteKudos,
-    subscribeChat,
-    subscribeVotes,
-    castVote,
-    sendChatMessage,
-    deleteChatMessage,
-    markChatSeen,
-    chatMeta,
-    chatSeen,
-    unreadChats,
-    recordUsage,
-    fetchUsage,
-    subscribeOrphanAlerts,
-    subscribeApplicationDecisions,
-    batchUpdateMembers,
-    batchUpdateEvents,
+  // Each context value is memoized on its own slices only.
+  const session = useMemo(() => ({
     currentUser,
     authLoading,
-    login,
-    register,
-    signUp: register,
-    logout,
-    approveMember,
-    rejectApplication,
-    resetPassword,
-    changePassword,
-    checkPasswordPolicy,
-    getMinPasswordLength,
-    changeMemberEmail,
-    connectTelegram,
-    loginWithGoogle,
-    adminTelegramLink,
-  }), [
-    members, activeMembers, publicDirectory, projects, events, announcements, departments, eventTypes,
-    applications, suggestions, meetings, settings, dataReady, error,
-    currentUser, authLoading,
-    saveMember, deleteMember, archiveMember, restoreMember, promoteToAdmin, saveProject, deleteProject, joinProject, leaveProject, saveEvent, deleteEvent, setGoing, getMemberActivity, nudgeMember,
-    saveAnnouncement, deleteAnnouncement, saveDepartment, deleteDepartment,
-    saveEventType, deleteEventType, saveApplication, deleteApplication,
-    saveSuggestion, deleteSuggestion, saveMeeting, deleteMeeting, saveSetting,
-    subscribeTasks, saveTask, deleteTask, subscribeMyTasks, markAnnouncementRead, subscribeAnnouncementReads,
-    subscribeNotificationState, saveNotificationState, subscribeAuditLog, subscribeMeetingActions, subscribeMyActions, saveAction, setActionDone, deleteAction, sendActionToProject, addProjectResource, removeProjectResource, templates, saveTemplate, deleteTemplate, kudos, sendKudos, deleteKudos, subscribeChat, subscribeVotes, castVote, sendChatMessage, deleteChatMessage, markChatSeen, chatMeta, chatSeen, unreadChats, recordUsage, fetchUsage, subscribeOrphanAlerts, subscribeApplicationDecisions,
+    dataReady,
+    error,
+    isCloudConnected: !!db,
+    isOwner: ownerInfo.isOwner,
+    ownerConfigured: ownerInfo.ownerConfigured,
+  }), [currentUser, authLoading, dataReady, error, ownerInfo]);
+
+  const people = useMemo(() => ({
+    members, activeMembers, directory, departments, settings, eventTypes, applications, suggestions, templates,
+  }), [members, activeMembers, directory, departments, settings, eventTypes, applications, suggestions, templates]);
+
+  const work = useMemo(() => ({
+    projects, events, meetings, announcements, kudos, historyReady, requestHistory,
+  }), [projects, events, meetings, announcements, kudos, historyReady, requestHistory]);
+
+  const chatState = useMemo(() => ({ chatMeta, chatSeen, unreadChats }), [chatMeta, chatSeen, unreadChats]);
+
+  const actions = useMemo(() => ({
+    saveMember, deleteMember, archiveMember, restoreMember, promoteToAdmin, removeAdmin, fetchAdminRoster,
+    saveProject, deleteProject, joinProject, leaveProject, setGoing,
+    getMemberActivity, nudgeMember,
+    saveEvent, deleteEvent, saveAnnouncement, deleteAnnouncement,
+    saveDepartment, deleteDepartment, saveEventType, deleteEventType,
+    saveApplication, deleteApplication, saveSuggestion, deleteSuggestion,
+    saveMeeting, deleteMeeting, saveSetting,
+    subscribeTasks, saveTask, deleteTask, subscribeMyTasks,
+    markAnnouncementRead, subscribeAnnouncementReads, subscribeNotificationState, saveNotificationState,
+    subscribeAuditLog, subscribeMeetingActions, subscribeMyActions, saveAction, setActionDone, deleteAction,
+    sendActionToProject, addProjectResource, removeProjectResource,
+    saveTemplate, deleteTemplate, sendKudos, deleteKudos,
+    subscribeChat, subscribeVotes, castVote, sendChatMessage, deleteChatMessage, markChatSeen,
+    recordUsage, fetchUsage, subscribeOrphanAlerts, subscribeApplicationDecisions,
     batchUpdateMembers, batchUpdateEvents,
+    login, register, signUp: register, logout, approveMember, rejectApplication, resetPassword, changePassword,
+    checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, loginWithGoogle, adminTelegramLink,
+  }), [
+    saveMember, deleteMember, archiveMember, restoreMember, promoteToAdmin, removeAdmin,
+    saveProject, deleteProject, joinProject, leaveProject, setGoing, getMemberActivity, nudgeMember,
+    saveEvent, deleteEvent, saveAnnouncement, deleteAnnouncement, saveDepartment, deleteDepartment,
+    saveEventType, deleteEventType, saveApplication, deleteApplication, saveSuggestion, deleteSuggestion,
+    saveMeeting, deleteMeeting, saveSetting, subscribeTasks, saveTask, deleteTask, subscribeMyTasks,
+    markAnnouncementRead, subscribeAnnouncementReads, subscribeNotificationState, saveNotificationState,
+    subscribeAuditLog, subscribeMeetingActions, subscribeMyActions, saveAction, setActionDone, deleteAction,
+    sendActionToProject, addProjectResource, removeProjectResource, saveTemplate, deleteTemplate, sendKudos, deleteKudos,
+    subscribeChat, subscribeVotes, castVote, sendChatMessage, deleteChatMessage, markChatSeen,
+    recordUsage, fetchUsage, subscribeOrphanAlerts, subscribeApplicationDecisions, batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
     checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, loginWithGoogle, adminTelegramLink,
-    removeAdmin, ownerInfo,
   ]);
 
   return (
-    <DataContext.Provider value={value}>
-      {children}
-    </DataContext.Provider>
+    <SessionContext.Provider value={session}>
+      <PeopleContext.Provider value={people}>
+        <WorkContext.Provider value={work}>
+          <ChatStateContext.Provider value={chatState}>
+            <ActionsContext.Provider value={actions}>
+              {children}
+            </ActionsContext.Provider>
+          </ChatStateContext.Provider>
+        </WorkContext.Provider>
+      </PeopleContext.Provider>
+    </SessionContext.Provider>
   );
 }
 
@@ -1635,9 +1225,10 @@ export function DataProvider({ children }) {
  * The value provided by {@link DataProvider}. Every handler has a stable identity
  * (useCallback), so the context value changes only when a data slice changes.
  *
- * State slices are live mirrors of Firestore (cloud mode) or localStorage (local
- * fallback mode). All `save*`/`delete*` handlers do an optimistic local update and,
- * in cloud mode, persist to Firestore — surfacing permission/quota failures as toasts.
+ * State slices are live mirrors of Firestore. All `save*`/`delete*` handlers do an
+ * optimistic local update and persist to Firestore — surfacing permission/quota
+ * failures as toasts. Projects, events, meetings and announcements hold recent and
+ * open items until a screen calls useHistory() (see utils/liveWindow.js).
  *
  * @typedef {Object} DataContextValue
  * @property {Member[]} members      Everyone, including archived (former) members.
@@ -1654,9 +1245,11 @@ export function DataProvider({ children }) {
  * @property {Object} settings        Keyed by settings doc id (e.g. `registration`).
  * @property {boolean} dataReady  True once every approved-only subscription has
  *   delivered its first snapshot (or errored), i.e. the workspace has its data.
- *   Always true in local/offline mode; resets to false on sign-out.
+ *   Resets to false on sign-out.
  * @property {?string} error
- * @property {boolean} isCloudConnected  True in Firebase-backed mode.
+ * @property {boolean} isCloudConnected  True when Firestore is initialised (always, in a configured build).
+ * @property {boolean} historyReady  True once useHistory() has loaded every project, event, meeting and announcement.
+ * @property {() => void} requestHistory  What useHistory() calls; loads the history once per session.
  * @property {?Member} currentUser    Non-null only for an approved account.
  * @property {boolean} authLoading
  *
@@ -1699,7 +1292,7 @@ export function DataProvider({ children }) {
  * @property {(uid: string, cb: (state: ?{readIds:string[],clearedIds:string[]}) => void) => () => void} subscribeNotificationState
  * @property {(uid: string, data: {readIds?:string[],clearedIds?:string[]}) => Promise<void>} saveNotificationState
  * @property {(cb: (entries: Object[]) => void, max?: number) => () => void} subscribeAuditLog  Admin-only audit trail.
- * @property {(kind: 'projects'|'events', id: string, cb: (msgs: Object[]|null, err?: Error) => void) => () => void} subscribeChat  Live messages of a project/event chat (last 200).
+ * @property {(kind: 'projects'|'events', id: string, cb: (msgs: Object[]|null, err?: Error) => void) => () => void} subscribeChat  Live messages of a project/event chat: the newest `count` (4th argument, default 50).
  * @property {(kind: string, id: string, msg: {text?: string, photo?: string, mentions?: string[]}) => Promise<void>} sendChatMessage
  * @property {(kind: string, id: string, msgId: string) => Promise<void>} deleteChatMessage  Author or admin (rules).
  * @property {(kind: string, id: string) => void} markChatSeen
@@ -1725,8 +1318,40 @@ export function DataProvider({ children }) {
  */
 
 /**
- * Access the app-wide data/auth context. Must be used within {@link DataProvider}.
+ * The narrow hooks return parts of {@link DataContextValue}:
+ * @typedef {Pick<DataContextValue, 'currentUser'|'authLoading'|'dataReady'|'error'|'isCloudConnected'|'isOwner'|'ownerConfigured'>} SessionValue
+ * @typedef {Pick<DataContextValue, 'members'|'activeMembers'|'directory'|'departments'|'settings'|'eventTypes'|'applications'|'suggestions'|'templates'>} PeopleValue
+ * @typedef {Pick<DataContextValue, 'projects'|'events'|'meetings'|'announcements'|'kudos'|'historyReady'|'requestHistory'>} WorkValue
+ * @typedef {DataContextValue} ActionsValue  The functions of DataContextValue.
+ */
+
+/* eslint-disable react-refresh/only-export-components */
+/** Who is signed in, and whether the workspace has its data. @returns {SessionValue} */
+export const useSession = () => useContext(SessionContext);
+/** Members, directory, departments, settings, event types, applications, suggestions, templates. @returns {PeopleValue} */
+export const usePeople = () => useContext(PeopleContext);
+/** Projects, events, meetings, announcements, kudos (recent unless history is loaded). @returns {WorkValue} */
+export const useWork = () => useContext(WorkContext);
+/** Unread chat markers. @returns {{chatMeta: Object, chatSeen: Object, unreadChats: Object<string, true>}} */
+export const useChatState = () => useContext(ChatStateContext);
+/** Every save / delete / subscribe function. Stable for the session. @returns {ActionsValue} */
+export const useActions = () => useContext(ActionsContext);
+
+/**
+ * Everything at once. Re-renders on any change anywhere — prefer the narrow
+ * hooks above in components that stay mounted.
  * @returns {DataContextValue}
  */
-// eslint-disable-next-line react-refresh/only-export-components
-export const useData = () => useContext(DataContext);
+export const useData = () => ({ ...useSession(), ...usePeople(), ...useWork(), ...useChatState(), ...useActions() });
+
+/**
+ * Ask for the whole history of projects, events, meetings and announcements
+ * (not just recent and open ones). Loads once per session, from the first time
+ * any screen asks. `active` lets a screen ask only when it needs to (e.g. a
+ * link to an item that isn't among the recent ones). Returns true once loaded.
+ */
+export function useHistory(active = true) {
+  const { historyReady, requestHistory } = useWork();
+  useEffect(() => { if (active) requestHistory(); }, [active, requestHistory]);
+  return historyReady;
+}

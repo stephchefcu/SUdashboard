@@ -2,12 +2,14 @@ import { useState, useMemo } from 'react';
 import { LuTrash2, LuCalendarDays, LuMessageSquare, LuImage, LuPlus } from 'react-icons/lu';
 import { Field, Toolbar, SearchBox } from '../components/ui';
 import Modal from '../components/Modal';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useActions } from '../context/DataContext';
 import { compressImage } from '../utils/helpers';
 import PageHeader from '../components/PageHeader';
 
 export default function Suggestions() {
-  const { suggestions = [], deleteSuggestion, saveSuggestion, currentUser } = useData();
+  const { currentUser } = useSession();
+  const { suggestions = [] } = usePeople();
+  const { deleteSuggestion, saveSuggestion } = useActions();
   const [search, setSearch] = useState('');
   const [selectedSuggestion, setSelectedSuggestion] = useState(null);
   const [submitModalOpen, setSubmitModalOpen] = useState(false);

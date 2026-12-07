@@ -3,12 +3,12 @@ import { useSearchParams } from 'react-router-dom';
 import { LuPlus, LuTriangleAlert } from 'react-icons/lu';
 import EventCard from '../components/EventCard';
 import Modal from '../components/Modal';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useChatState, useActions, useHistory } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { generateId, settingsOptions, groupMeetingsByDay } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
 import MoreDetails from '../components/MoreDetails';
-import { FormSection, Field, FieldRow, MemberPicker, Badge, Avatar, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList } from '../components/ui';
+import { FormSection, Field, FieldRow, MemberPicker, Badge, Avatar, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList, LoadingPast } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import ChatPanel from '../components/ChatPanel';
 import ThankButton from '../components/ThankButton';
@@ -32,19 +32,11 @@ const eventStatusLabels = {
 };
 
 export default function Events() {
-  const {
-    events,
-    members = [],
-    activeMembers = [],
-    projects = [],
-    settings = {},
-    saveEvent: saveEventCtx,
-    deleteEvent: delEventCtx,
-    eventTypes = [],
-    setGoing,
-    currentUser,
-    unreadChats = {},
-  } = useData();
+  const { currentUser } = useSession();
+  const { members = [], activeMembers = [], settings = {}, eventTypes = [] } = usePeople();
+  const { events, projects = [] } = useWork();
+  const { unreadChats = {} } = useChatState();
+  const { saveEvent: saveEventCtx, deleteEvent: delEventCtx, setGoing } = useActions();
   const { notify, undoable } = useNotify();
 
   // 'all' | 'mine' | 'archived'. Defaults to ALL: events are for everyone to
@@ -64,6 +56,10 @@ export default function Events() {
   const openParam = searchParams.get('open');
   const [focusChat, setFocusChat] = useState(false);
   const chatRef = useRef(null);
+  // Past events load only when asked for: the past list, or a link to an event
+  // that isn't among the recent ones.
+  const linkedMissing = !!(chatParam || openParam) && !(events || []).some((e) => e && String(e.id) === (chatParam || openParam));
+  const historyReady = useHistory(scope === 'archived' || linkedMissing);
   useEffect(() => {
     const wanted = chatParam || openParam;
     if (!wanted) return;
@@ -287,10 +283,10 @@ export default function Events() {
   }, [events, filterBranch, scope, search, currentUser]);
   // By day, like Meetings: coming up first, then (in past events) newest first.
   const eventGroups = useMemo(() => groupMeetingsByDay(filtered.map((e) => ({ ...e, startTime: e.time }))), [filtered]);
-  const pastCount = useMemo(() => (Array.isArray(events) ? events : [])
-    .filter((e) => e && canSee(e) && (e.status || '').toLowerCase() === 'archived').length,
+  const pastCount = useMemo(() => (historyReady ? (Array.isArray(events) ? events : [])
+    .filter((e) => e && canSee(e) && (e.status || '').toLowerCase() === 'archived').length : null),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [events, currentUser]);
+  [events, currentUser, historyReady]);
 
   // The branch filter only appears when events actually span more than one
   // branch — otherwise it's a control that can't change anything.
@@ -348,7 +344,7 @@ export default function Events() {
         )}
       </Toolbar>
 
-      {filtered.length === 0 ? (
+      {scope === 'archived' && !historyReady ? <LoadingPast>Loading past events…</LoadingPast> : filtered.length === 0 ? (
         <div className="empty-state">
           <h3>{scope === 'archived' ? 'No past events' : 'No events coming up'}</h3>
           <p>{scope === 'archived' ? 'Finished events show up here.' : 'Nothing matches this view yet.'}</p>

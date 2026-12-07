@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LuStethoscope, LuPencil, LuWrench, LuSend, LuArrowRight } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { dataHealth, accountId } from '../utils/dataHealth';
 import { Collapsible, Avatar, Badge } from './ui';
@@ -14,7 +14,10 @@ const SHOW = 5;
  * `onEdit(member)` opens the Team page's member editor.
  */
 export default function DataHealth({ onEdit, forceOpen = false }) {
-  const { currentUser, members = [], departments = [], projects = [], events = [], saveProject, saveEvent, adminTelegramLink } = useData();
+  const { currentUser } = useSession();
+  const { members = [], departments = [] } = usePeople();
+  const { projects = [], events = [] } = useWork();
+  const { saveProject, saveEvent, adminTelegramLink } = useActions();
   const { notify } = useNotify();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(null);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useData } from '../../context/DataContext';
+import { useSession, useActions } from '../../context/DataContext';
 import { isValidEmail } from '../../utils/helpers';
 import { Field } from '../ui';
 
@@ -11,7 +11,8 @@ import { Field } from '../ui';
  * @param {{ memberId: string, email: string, onChanged: (email: string) => void }} props
  */
 export default function SignInEmailField({ memberId, email, onChanged }) {
-  const { currentUser, changeMemberEmail } = useData();
+  const { currentUser } = useSession();
+  const { changeMemberEmail } = useActions();
   const isAdmin = !!currentUser?.isAdmin;
   const [editing, setEditing] = useState(false);
   const [newEmail, setNewEmail] = useState('');

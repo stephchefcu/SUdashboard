@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
-import { useData } from '../../context/DataContext';
+import { useActions } from '../../context/DataContext';
 import Modal from '../Modal';
 import { Field } from '../ui';
 
 /** "Change password" dialog on your own profile. */
 export default function ChangePasswordModal({ onClose }) {
-  const { changePassword, checkPasswordPolicy, getMinPasswordLength } = useData();
+  const { changePassword, checkPasswordPolicy, getMinPasswordLength } = useActions();
   // Live minimum from the server policy, for the field hint. Null => omit it
   // rather than print a number that might contradict what Firebase enforces.
   const [minPwLength, setMinPwLength] = useState(null);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LuShield, LuCopy, LuPlus } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { CardHeader, Avatar, Badge, Field } from './ui';
 
@@ -11,7 +11,9 @@ import { CardHeader, Avatar, Badge, Field } from './ui';
  * admins see the list. The functions enforce this; the buttons just follow it.
  */
 export default function AdminsSettings() {
-  const { currentUser, members = [], fetchAdminRoster, promoteToAdmin, removeAdmin } = useData();
+  const { currentUser } = useSession();
+  const { members = [] } = usePeople();
+  const { fetchAdminRoster, promoteToAdmin, removeAdmin } = useActions();
   const { notify, confirm } = useNotify();
   const [roster, setRoster] = useState(null);
   const [error, setError] = useState('');

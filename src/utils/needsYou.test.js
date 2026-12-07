@@ -18,6 +18,7 @@ describe('needsYou', () => {
         { id: 't4', projectId: 'p', title: 'Done', dueDate: '2026-11-11', status: 'done' },
         { id: 't5', projectId: 'old', title: 'Closed project', dueDate: '2026-11-11' },
         { id: 't6', projectId: 'p', title: 'No date' },
+        { id: 't7', projectId: 'gone', title: 'Project not loaded (long finished)', dueDate: '2026-11-11' },
       ],
       actions: [{ id: 'a1', text: 'Book room', dueDate: '2026-11-11', meetingTitle: 'Sync' }, { id: 'a2', text: 'Sent', dueDate: '2026-11-11', taskId: 'x' }],
     });

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useActions, useHistory } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import PageHeader from '../components/PageHeader';
-import { StatTile } from '../components/ui';
+import { StatTile, LoadingPast } from '../components/ui';
 import { termSummary, archivePlan, rolePassPlan } from '../utils/handover';
 
 // Settings → End of term (admins). Three steps, each showing exactly what it
@@ -22,11 +22,12 @@ const sub = { margin: '0 0 14px', fontSize: '0.84rem', color: 'var(--text-second
 const ymd = (d) => d.toISOString().slice(0, 10);
 
 export default function TermHandover() {
-  const {
-    projects = [], events = [], meetings = [], members = [], kudos = [],
-    saveProject, saveEvent, saveMeeting, batchUpdateMembers, promoteToAdmin, isOwner,
-  } = useData();
+  const { isOwner } = useSession();
+  const { members = [] } = usePeople();
+  const { projects = [], events = [], meetings = [], kudos = [] } = useWork();
+  const { saveProject, saveEvent, saveMeeting, batchUpdateMembers, promoteToAdmin } = useActions();
   const { notify, confirm } = useNotify();
+  const historyReady = useHistory();
 
   // ----- 1. Summary -----
   const [from, setFrom] = useState(() => ymd(new Date(Date.now() - 182 * 864e5)));
@@ -92,10 +93,17 @@ export default function TermHandover() {
     }
   };
 
+  const header = (
+    <PageHeader title="End of term" subtitle="Summarise the term, tidy up finished work, and hand roles to the new board."
+      actions={<Link to="/app/settings" className="btn-secondary no-print" style={{ textDecoration: 'none' }}>← Settings</Link>} />
+  );
+  // The summary and "archive finished work" cover the whole term (and older
+  // leftovers), so they wait for the full history.
+  if (!historyReady) return <div>{header}<LoadingPast>Loading the term…</LoadingPast></div>;
+
   return (
     <div style={{ animation: 'fadeIn 0.3s ease' }}>
-      <PageHeader title="End of term" subtitle="Summarise the term, tidy up finished work, and hand roles to the new board."
-        actions={<Link to="/app/settings" className="btn-secondary no-print" style={{ textDecoration: 'none' }}>← Settings</Link>} />
+      {header}
 
       {/* 1. Summary */}
       <div style={card} className="ui-card">

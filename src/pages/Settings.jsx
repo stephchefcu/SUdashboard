@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useData } from '../context/DataContext';
+import { usePeople, useWork, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { Link } from 'react-router-dom';
 import { LuPlus, LuTrash2, LuSave, LuCheck, LuMapPin, LuBuilding2, LuBriefcase, LuLayoutTemplate, LuGraduationCap, LuShieldCheck } from 'react-icons/lu';
@@ -13,10 +13,9 @@ import TelegramGroupSettings from '../components/TelegramGroupSettings';
 import AdminsSettings from '../components/AdminsSettings';
 
 export default function Settings() {
-  const {
-    settings = {}, saveSetting, isCloudConnected, departments = [], saveDepartment, deleteDepartment, members = [], templates = [], deleteTemplate,
-    projects = [], events = [], meetings = [], announcements = [], saveProject, saveEvent, saveMeeting, saveAnnouncement,
-  } = useData();
+  const { settings = {}, departments = [], members = [], templates = [] } = usePeople();
+  const { projects = [], events = [], meetings = [], announcements = [] } = useWork();
+  const { saveSetting, saveDepartment, deleteDepartment, deleteTemplate, saveProject, saveEvent, saveMeeting, saveAnnouncement } = useActions();
   const { notify, confirm } = useNotify();
 
   // ----- Approvals (settings/approvals) -----
@@ -169,12 +168,6 @@ export default function Settings() {
           </button>
         }
       />
-
-      {!isCloudConnected && (
-        <div style={{ background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', color: 'var(--warning)', padding: '14px 18px', borderRadius: 'var(--radius-card)', fontSize: '0.9rem', fontWeight: 600, marginBottom: '24px' }}>
-          Cloud Database not connected. Changes will be saved to browser storage until Firebase keys are configured.
-        </div>
-      )}
 
       {/* 3 Grid Column Layout for Options */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px' }}>

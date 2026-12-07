@@ -55,7 +55,10 @@ export function needsYou({
 
   tasks.forEach((t) => {
     if (!t || lc(t.status) === 'done' || !t.dueDate || t.dueDate > horizon || closed.has(String(t.projectId))) return;
+    // Every open project is loaded (utils/liveWindow.js), so a project that
+    // isn't is long finished: its leftover tasks are not work any more.
     const project = byId(projects, t.projectId);
+    if (!project) return;
     out.push({
       key: `task-${t.projectId}-${t.id}`, kind: 'task', tone: toneDue(t.dueDate), rank: rankDue(t.dueDate), sort: t.dueDate,
       title: t.title || 'Task', detail: [dueLabel(t.dueDate, today), project?.title].filter(Boolean).join(' · '),

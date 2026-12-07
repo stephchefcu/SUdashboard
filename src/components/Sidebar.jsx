@@ -14,7 +14,7 @@ import {
   LuChartColumn,
   LuSun,
   LuMoon, LuBookOpen } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useChatState } from '../context/DataContext';
 
 const navItems = [
   { label: 'Overview', icon: <LuLayoutDashboard />, route: '/app' },
@@ -32,7 +32,10 @@ const navItems = [
 export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, onMobileClose }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { applications = [], projects = [], events = [], meetings = [], currentUser, unreadChats = {} } = useData();
+  const { currentUser } = useSession();
+  const { applications = [] } = usePeople();
+  const { projects = [], events = [], meetings = [] } = useWork();
+  const { unreadChats = {} } = useChatState();
 
   // Sidebar badges surface work that needs attention. Team counts every pending
   // registration for admins (Applications is a tab there). Projects/Events/Meetings

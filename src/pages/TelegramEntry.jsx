@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useData } from '../context/DataContext';
+import { useSession } from '../context/DataContext';
 import { signInWithTelegram } from '../firebase/auth';
 
 const SDK = 'https://telegram.org/js/telegram-web-app.js';
@@ -28,7 +28,7 @@ const safeTarget = (to) => (typeof to === 'string' && /^\/app(?:[/?]|$)/.test(to
  * sign-in page, so this can never lock anyone out.
  */
 export default function TelegramEntry() {
-  const { currentUser } = useData();
+  const { currentUser } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const to = safeTarget(params.get('to'));

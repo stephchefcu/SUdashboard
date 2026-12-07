@@ -1,10 +1,10 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useActions, useHistory } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { groupMeetingsByDay, clickable, settingsOptions } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
-import { Avatar, Badge, FormSection, Field, FieldRow, MemberPicker, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList } from '../components/ui';
+import { Avatar, Badge, FormSection, Field, FieldRow, MemberPicker, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList, LoadingPast } from '../components/ui';
 import ItemCard from '../components/ItemCard';
 import Modal from '../components/Modal';
 import {
@@ -39,7 +39,10 @@ const fmtMeetingDate = (d) => {
 
 export default function Meetings() {
   const navigate = useNavigate();
-  const { meetings = [], members = [], activeMembers = [], departments = [], settings = {}, currentUser, saveMeeting, deleteMeeting } = useData();
+  const { currentUser } = useSession();
+  const { members = [], activeMembers = [], departments = [], settings = {} } = usePeople();
+  const { meetings = [] } = useWork();
+  const { saveMeeting, deleteMeeting } = useActions();
   // A member's new meeting needs approval unless switched off (Settings → Approvals).
   const mustPropose = !currentUser?.isAdmin && needsApproval(settings, 'meetings');
   const { confirm, notify } = useNotify();
@@ -199,6 +202,9 @@ export default function Meetings() {
   // ?open=<id> (the bot's "Open in dashboard") opens that meeting's details.
   const [searchParams, setSearchParams] = useSearchParams();
   const openParam = searchParams.get('open');
+  // Older meetings load only when asked for: the past list, or a link to one.
+  const linkedMissing = !!openParam && !(meetings || []).some((x) => x && String(x.id) === openParam);
+  const historyReady = useHistory(showPast || linkedMissing);
   useEffect(() => {
     if (!openParam) return;
     const m = (meetings || []).find((x) => x && String(x.id) === openParam);
@@ -243,7 +249,7 @@ export default function Meetings() {
     if (q && ![m.title, m.description, m.location, m.section].some((x) => String(x || '').toLowerCase().includes(q))) return false;
     return isPastMeeting(m) === showPast;
   }).sort((a, b) => new Date(b.date) - new Date(a.date));
-  const pastCount = meetings.filter((m) => m && isPastMeeting(m) && (currentUser?.isAdmin || isMyMeeting(m))).length;
+  const pastCount = historyReady ? meetings.filter((m) => m && isPastMeeting(m) && (currentUser?.isAdmin || isMyMeeting(m))).length : null;
 
   // Group visible meetings by day for the agenda-style, date-grouped view.
   const meetingGroups = groupMeetingsByDay(visibleMeetings);
@@ -271,7 +277,7 @@ export default function Meetings() {
       </Toolbar>
 
       {/* Meetings, by day */}
-      {visibleMeetings.length === 0 ? (
+      {showPast && !historyReady ? <LoadingPast>Loading past meetings…</LoadingPast> : visibleMeetings.length === 0 ? (
         <div className="empty-state">
           <h3>{showPast ? 'No past meetings' : 'No meetings coming up'}</h3>
           <p>{showPast ? 'Finished and cancelled meetings show up here.' : 'Nothing matches this view yet.'}</p>

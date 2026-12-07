@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { LuTriangleAlert } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { activeOrphanAlerts } from '../utils/orphanAlerts';
 
@@ -10,7 +10,9 @@ import { activeOrphanAlerts } from '../utils/orphanAlerts';
 // and revoke it. Revoking goes through deleteMember, which handles a missing doc
 // and revokes claims + disables the Auth account before deleting anything.
 export default function OrphanAlert() {
-  const { currentUser, members = [], subscribeOrphanAlerts, deleteMember } = useData();
+  const { currentUser } = useSession();
+  const { members = [] } = usePeople();
+  const { subscribeOrphanAlerts, deleteMember } = useActions();
   const { notify, confirm } = useNotify();
   const isAdmin = currentUser?.isAdmin === true;
 

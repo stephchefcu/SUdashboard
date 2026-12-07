@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useData } from '../context/DataContext';
+import { useActions } from '../context/DataContext';
 import { Field } from '../components/ui';
 
 export default function LandingPage() {
   const navigate = useNavigate();
-  const { login, loginWithGoogle, resetPassword } = useData();
+  const { login, loginWithGoogle, resetPassword } = useActions();
 
   // The public landing/login page has its own light palette, so make sure a
   // dark-mode preference (saved while signed in) doesn't bleed onto it.

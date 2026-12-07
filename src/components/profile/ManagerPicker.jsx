@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useData } from '../../context/DataContext';
+import { useSession, usePeople } from '../../context/DataContext';
 import { buildTree, descendantsOf } from '../../utils/orgChart';
 import { Field, Avatar } from '../ui';
 
@@ -11,7 +11,8 @@ import { Field, Avatar } from '../ui';
  * @param {{ member: Object, value: string|null, onChange: (id: string|null) => void }} props
  */
 export default function ManagerPicker({ member, value, onChange }) {
-  const { members = [], activeMembers = [], currentUser } = useData();
+  const { currentUser } = useSession();
+  const { members = [], activeMembers = [] } = usePeople();
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
 

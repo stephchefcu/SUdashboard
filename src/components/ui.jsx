@@ -255,6 +255,11 @@ export function PastLink({ onClick, children, count }) {
   );
 }
 
+/** Shown in place of a past list while its history loads (useHistory). */
+export function LoadingPast({ children = 'Loading past items…' }) {
+  return <div role="status" className="ui-loading-past">{children}</div>;
+}
+
 /** "← Back to events" — replaces the Segmented while past items are shown. */
 export function BackToList({ onClick, children }) {
   return (

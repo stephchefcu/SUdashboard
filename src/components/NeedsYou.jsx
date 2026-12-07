@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useChatState, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { needsYou } from '../utils/needsYou';
 import { dataHealth } from '../utils/dataHealth';
@@ -18,10 +18,11 @@ const MAX = 6;
  * `actions` are the dashboard's own subscriptions (my tasks / my action items).
  */
 export default function NeedsYou({ tasks = [], actions = [] }) {
-  const {
-    currentUser, members = [], departments = [], projects = [], events = [], meetings = [], announcements = [], applications = [], unreadChats = {},
-    saveTask, setActionDone, setGoing, saveProject, saveEvent, saveMeeting, saveAnnouncement,
-  } = useData();
+  const { currentUser } = useSession();
+  const { members = [], departments = [], applications = [] } = usePeople();
+  const { projects = [], events = [], meetings = [], announcements = [] } = useWork();
+  const { unreadChats = {} } = useChatState();
+  const { saveTask, setActionDone, setGoing, saveProject, saveEvent, saveMeeting, saveAnnouncement } = useActions();
   const { notify, undoable } = useNotify();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(null);

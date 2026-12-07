@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { LuShieldCheck } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useActions, useHistory } from '../context/DataContext';
 import PageHeader from '../components/PageHeader';
 import MemberActivityPanel from '../components/MemberActivityPanel';
 import WebsiteUsagePanel from '../components/WebsiteUsagePanel';
@@ -46,7 +46,12 @@ function Panel({ title, children, right }) {
 }
 
 export default function Analytics() {
-  const { members = [], applications = [], departments = [], projects = [], events = [], announcements = [], currentUser, subscribeAuditLog } = useData();
+  const { currentUser } = useSession();
+  const { members = [], applications = [], departments = [] } = usePeople();
+  const { projects = [], events = [], announcements = [] } = useWork();
+  // Analytics looks back further than the recent window.
+  useHistory();
+  const { subscribeAuditLog } = useActions();
   const staffing = useMemo(() => departmentStaffing(departments, members), [departments, members]);
   const maxStaff = Math.max(1, ...staffing.map((d) => d.count));
   const activity = useMemo(() => recentActivity({ members, projects, announcements, events }), [members, projects, announcements, events]);

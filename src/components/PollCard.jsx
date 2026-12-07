@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LuChartNoAxesColumn } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useActions } from '../context/DataContext';
 
 /**
  * A poll inside a chat message: live counts, your choice highlighted, tap an
@@ -9,7 +9,9 @@ import { useData } from '../context/DataContext';
  * (accent bubble), so colours invert.
  */
 export default function PollCard({ kind, chatId, message, mine = false }) {
-  const { subscribeVotes, castVote, currentUser, members = [] } = useData();
+  const { currentUser } = useSession();
+  const { members = [] } = usePeople();
+  const { subscribeVotes, castVote } = useActions();
   const [votes, setVotes] = useState([]);
   const [busy, setBusy] = useState(false);
   const poll = message.poll;

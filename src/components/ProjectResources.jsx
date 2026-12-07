@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LuLink, LuTrash2, LuExternalLink } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { usePeople, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { safeUrl, formatDate } from '../utils/helpers';
 
@@ -16,7 +16,8 @@ const hostOf = (url) => {
  * only http(s) is allowed (safeUrl).
  */
 export default function ProjectResources({ project, canEdit }) {
-  const { members = [], addProjectResource, removeProjectResource } = useData();
+  const { members = [] } = usePeople();
+  const { addProjectResource, removeProjectResource } = useActions();
   const { notify, confirm } = useNotify();
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');

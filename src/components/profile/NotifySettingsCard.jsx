@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LuBell } from 'react-icons/lu';
-import { useData } from '../../context/DataContext';
+import { useActions } from '../../context/DataContext';
 import { CardHeader, Field } from '../ui';
 import { NOTIFY_KINDS, BOT_LANGS, wantsNotify, withNotify } from '../../utils/notifySettings';
 
@@ -9,7 +9,7 @@ import { NOTIFY_KINDS, BOT_LANGS, wantsNotify, withNotify } from '../../utils/no
  * settings as the bot's /settings (members.notify.<key>, morningBrief).
  */
 export default function NotifySettingsCard({ member }) {
-  const { saveMember } = useData();
+  const { saveMember } = useActions();
   const [busy, setBusy] = useState(null);
 
   const toggle = async (key, on) => {

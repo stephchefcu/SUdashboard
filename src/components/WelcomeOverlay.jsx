@@ -37,7 +37,7 @@ let welcomeShown = false;
 // Co-located with the component on purpose: the latch and the splash are one
 // concern, and splitting a six-line function into its own module to satisfy
 // Fast Refresh would cost more clarity than it buys. Same exemption the
-// DataContext file takes for useData.
+// DataContext file takes for its hooks.
 // eslint-disable-next-line react-refresh/only-export-components
 export function takeWelcomeSlot() {
   if (welcomeShown) return false;

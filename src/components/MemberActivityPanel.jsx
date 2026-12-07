@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { LuActivity, LuRefreshCw, LuSend, LuLink } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { useActions } from '../context/DataContext';
 import { StatTile } from './ui';
 import { useNotify } from '../context/NotificationContext';
 
@@ -19,7 +19,7 @@ const INACTIVE_DAYS = 14;
 const ago = (days) => (days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
 
 export default function MemberActivityPanel() {
-  const { getMemberActivity, nudgeMember, adminTelegramLink } = useData();
+  const { getMemberActivity, nudgeMember, adminTelegramLink } = useActions();
   const { notify, confirm } = useNotify();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');

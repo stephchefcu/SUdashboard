@@ -2,18 +2,18 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { LuPin, LuPlus, LuPencil, LuTrash2, LuTriangleAlert, LuEye, LuCheck, LuX } from 'react-icons/lu';
 import { useSearchParams } from 'react-router-dom';
 import Modal from '../components/Modal';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useActions, useHistory } from '../context/DataContext';
 import { needsApproval } from '../utils/permissions';
 import { generateId, isArchivedMember } from '../utils/helpers';
 import PageHeader from '../components/PageHeader';
-import { Badge, Field, FieldRow } from '../components/ui';
+import { Badge, Field, FieldRow, PastLink, LoadingPast } from '../components/ui';
 
 // Admin-only "seen by X / Y" badge for an announcement. Subscribes to the
 // announcement's `reads` subcollection.
 // Former (archived) members are left out of both sides of the ratio, so a fully
 // read announcement can actually reach "N / N".
 function ReadReceipt({ announcementId, total, archivedIds }) {
-  const { subscribeAnnouncementReads } = useData();
+  const { subscribeAnnouncementReads } = useActions();
   const [count, setCount] = useState(null);
   useEffect(() => {
     if (!subscribeAnnouncementReads) return undefined;
@@ -29,22 +29,21 @@ function ReadReceipt({ announcementId, total, archivedIds }) {
 }
 
 export default function Announcements() {
-  const {
-    announcements,
-    members = [],
-    activeMembers = [],
-    saveAnnouncement: saveAnnouncementCtx,
-    deleteAnnouncement: delAnnouncementCtx,
-    markAnnouncementRead,
-    currentUser,
-    settings = {},
-  } = useData();
+  const { currentUser } = useSession();
+  const { members = [], activeMembers = [], settings = {} } = usePeople();
+  const { announcements } = useWork();
+  const { saveAnnouncement: saveAnnouncementCtx, deleteAnnouncement: delAnnouncementCtx, markAnnouncementRead } = useActions();
 
   // ?open=<id> (the bot's "Open in dashboard") scrolls to that announcement and
   // highlights it for a moment.
   const [searchParams, setSearchParams] = useSearchParams();
   const openParam = searchParams.get('open');
   const [highlightId, setHighlightId] = useState(null);
+  // Older announcements (past the recent window, not pinned) load on request:
+  // "See older announcements", or a link to one of them.
+  const [showOlder, setShowOlder] = useState(false);
+  const linkedMissing = !!openParam && !(announcements || []).some((a) => a && String(a.id) === openParam);
+  const historyReady = useHistory(showOlder || linkedMissing);
   useEffect(() => {
     if (!openParam || !(announcements || []).some((a) => a && String(a.id) === openParam)) return undefined;
     setHighlightId(openParam);
@@ -269,11 +268,14 @@ export default function Announcements() {
         ))}
         {sortedAnnouncements.length === 0 && (
           <div className="empty-state">
-            <h3>No announcements found</h3>
+            <h3>{historyReady ? 'No announcements found' : 'No recent announcements'}</h3>
             <p>Write an announcement to keep the SU team updated.</p>
           </div>
         )}
       </div>
+      {!historyReady && (showOlder
+        ? <LoadingPast>Loading older announcements…</LoadingPast>
+        : <PastLink onClick={() => setShowOlder(true)}>See older announcements</PastLink>)}
 
       {/* Add / Edit Announcement Modal */}
       <Modal

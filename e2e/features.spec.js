@@ -110,3 +110,36 @@ test('a chat opens with its newest 50 messages and loads earlier ones on request
   // Everything is loaded now, so there's nothing earlier to offer.
   await expect(page.getByRole('button', { name: 'Load earlier messages' })).toHaveCount(0);
 });
+
+// Only recent and open items load with the app (utils/liveWindow.js); older
+// ones arrive when a screen asks for them (useHistory).
+test('old archived items load only when asked for', async ({ page }) => {
+  const long = day(-200);
+  await db.doc('projects/old1').set({ id: 'old1', title: 'Ancient Bake Sale', status: 'archived', completedAt: `${long}T10:00:00.000Z`, assignedMembers: ['boss'], createdBy: 'boss' });
+  await db.doc('events/oldev').set({ id: 'oldev', title: 'Ancient Disco', date: long, time: '18:00', status: 'archived', organizer: 'boss', going: [], assignedMembers: ['boss'] });
+  await signIn(page, 'boss');
+
+  await go(page, '/app/projects');
+  await expect(page.getByText('Freshers Fair')).toBeVisible();
+  // Not loaded yet, so the link has no count.
+  await expect(page.getByRole('button', { name: 'See archived projects', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'See archived projects' }).click();
+  await expect(page.getByText('Ancient Bake Sale')).toBeVisible();
+
+  // A link to an old event (e.g. from Telegram) still opens it, in a fresh session.
+  await page.evaluate(() => window.location.assign('/app/events?open=oldev'));
+  await expect(page.getByRole('dialog').getByText('Ancient Disco')).toBeVisible({ timeout: 30_000 });
+
+  // And an old project's page.
+  await go(page, '/app/projects/old1');
+  await expect(page.getByText('Ancient Bake Sale').first()).toBeVisible();
+});
+
+test('search finds old items; a project page reached by URL loads an old project', async ({ page }) => {
+  await signIn(page, 'b');
+  await page.getByPlaceholder('Search members, projects, events…').fill('Ancient');
+  await expect(page.getByText('Ancient Disco').first()).toBeVisible();
+  await page.evaluate(() => window.location.assign('/app/projects/old1'));
+  await expect(page.getByText('Ancient Bake Sale').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Project Not Found')).toHaveCount(0);
+});

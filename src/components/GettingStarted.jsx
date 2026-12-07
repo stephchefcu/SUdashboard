@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LuCircleCheck, LuCircle, LuX, LuRocket } from 'react-icons/lu';
 import { Card, SectionTitle } from './ui';
-import { useData } from '../context/DataContext';
+import { useSession, useWork, useActions } from '../context/DataContext';
 import { gettingStartedSteps } from '../utils/gettingStarted';
 
 // One checklist instead of separate "complete your profile" and "connect
@@ -11,7 +11,9 @@ import { gettingStartedSteps } from '../utils/gettingStarted';
 const HIDE_KEY = (id) => `gettingStartedHidden:${id}`;
 
 export default function GettingStarted() {
-  const { currentUser, projects = [], kudos = [], connectTelegram } = useData();
+  const { currentUser } = useSession();
+  const { projects = [], kudos = [] } = useWork();
+  const { connectTelegram } = useActions();
   const navigate = useNavigate();
   const steps = useMemo(() => gettingStartedSteps(currentUser, { projects, kudos }), [currentUser, projects, kudos]);
   const storedHidden = useMemo(() => {

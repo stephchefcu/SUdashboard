@@ -6,7 +6,7 @@ import OrgChart from '../components/OrgChart';
 import Modal from '../components/Modal';
 import MemberTable from '../components/MemberTable';
 import MemberFormModal from '../components/MemberFormModal';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { generateId, getMissingFields, isValidEmail, settingsOptions } from '../utils/helpers';
 import { canReassign } from '../utils/orgChart';
@@ -17,21 +17,9 @@ import { useRememberedView } from '../hooks/useRememberedView';
 import { Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList } from '../components/ui';
 
 export default function Team() {
-  const {
-    members,
-    saveMember: saveMemberCtx,
-    deleteMember: delMemberCtx,
-    archiveMember: archiveMemberCtx,
-    restoreMember: restoreMemberCtx,
-    promoteToAdmin: promoteToAdminCtx,
-    isOwner,
-    batchUpdateMembers,
-    departments = [],
-    saveDepartment,
-    deleteDepartment,
-    settings = {},
-    currentUser
-  } = useData();
+  const { isOwner, currentUser } = useSession();
+  const { members, departments = [], settings = {} } = usePeople();
+  const { saveMember: saveMemberCtx, deleteMember: delMemberCtx, archiveMember: archiveMemberCtx, restoreMember: restoreMemberCtx, promoteToAdmin: promoteToAdminCtx, batchUpdateMembers, saveDepartment, deleteDepartment } = useActions();
   const { confirm } = useNotify();
 
   // Former members are kept (not deleted) with status 'archived' so their profile

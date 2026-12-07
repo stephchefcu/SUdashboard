@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LuUsersRound } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { usePeople, useWork, useHistory } from '../context/DataContext';
 import { useRememberedView } from '../hooks/useRememberedView';
 import { engagement } from '../utils/engagement';
-import { Avatar, Badge, Collapsible, StatTile } from './ui';
+import { Avatar, Badge, Collapsible, StatTile, LoadingPast } from './ui';
 
 const fmt = (d) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '—');
 const pct = (r) => (r == null ? '—' : `${r}%`);
@@ -15,11 +15,23 @@ const tone = (r) => (r == null ? 'neutral' : r >= 75 ? 'success' : r >= 50 ? 'wa
  * and event RSVPs per department and member, and who's drifting away.
  */
 export default function EngagementPanel() {
-  const { members = [], meetings = [], events = [] } = useData();
+  const { members = [] } = usePeople();
+  const { meetings = [], events = [] } = useWork();
   const navigate = useNavigate();
   const [days, setDays] = useRememberedView('analytics:engagementDays', 90, [30, 90, 180]);
   const r = useMemo(() => engagement({ members, meetings, events, days }), [members, meetings, events, days]);
   const open = (m) => navigate(`/app/team/${m.id}`);
+  // 90 / 180 days and "took part before" reach past the recent window.
+  const historyReady = useHistory();
+
+  if (!historyReady) {
+    return (
+      <div className="ui-card">
+        <h3 className="ui-section-title" style={{ margin: 0 }}><LuUsersRound aria-hidden="true" /> Attendance &amp; engagement</h3>
+        <LoadingPast>Loading attendance…</LoadingPast>
+      </div>
+    );
+  }
 
   return (
     <div className="ui-card">

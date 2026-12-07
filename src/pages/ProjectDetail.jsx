@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { toneOf, priorityTone, toneStyle, statusLabel } from '../utils/tones';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useChatState, useActions, useHistory } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { clickable, formatDate } from '../utils/helpers';
 import { canAccess } from '../utils/permissions';
 import ChatPanel from '../components/ChatPanel';
 import Modal from '../components/Modal';
-import { Field, FieldRow, Badge, Avatar, Tabs, Breadcrumb } from '../components/ui';
+import { Field, FieldRow, Badge, Avatar, Tabs, Breadcrumb, LoadingPast } from '../components/ui';
 import ProjectResources from '../components/ProjectResources';
 import ProjectEvents from '../components/ProjectEvents';
 import ThankButton from '../components/ThankButton';
@@ -45,7 +45,11 @@ const statusStyleOf = (status) => {
 export default function ProjectDetail() {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const { projects = [], members = [], activeMembers = [], currentUser, saveProject, subscribeTasks, saveTask, deleteTask, leaveProject, unreadChats = {}, saveTemplate } = useData();
+  const { currentUser } = useSession();
+  const { members = [], activeMembers = [] } = usePeople();
+  const { projects = [] } = useWork();
+  const { unreadChats = {} } = useChatState();
+  const { saveProject, subscribeTasks, saveTask, deleteTask, leaveProject, saveTemplate } = useActions();
   // Tasks | Events | Chat | Resources. In the URL (?tab=chat) so Telegram's
   // "Open chat" lands on it.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -54,6 +58,8 @@ export default function ProjectDetail() {
   const { confirm, notify } = useNotify();
 
   const project = useMemo(() => projects.find((p) => String(p.id) === String(projectId)), [projects, projectId]);
+  // An old archived project isn't among the recent ones: load history to find it.
+  const historyReady = useHistory(!project);
 
   const [tasks, setTasks] = useState([]);
   const [draggedTaskId, setDraggedTaskId] = useState(null);
@@ -101,6 +107,7 @@ export default function ProjectDetail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks, project, editingProgress]);
 
+  if (!project && !historyReady) return <LoadingPast>Loading project…</LoadingPast>;
   if (!project) {
     return (
       <div className="admin-page animate-fade-in" style={{ padding: '48px', textAlign: 'center', maxWidth: '800px', margin: '0 auto' }}>

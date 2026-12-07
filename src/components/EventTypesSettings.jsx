@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LuPencil, LuTrash2, LuTag } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { usePeople, useWork, useActions } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
 import { CardHeader } from './ui';
 
@@ -10,7 +10,9 @@ import { CardHeader } from './ui';
  * "General". (Moved here from the Events page to keep that page simple.)
  */
 export default function EventTypesSettings() {
-  const { events = [], eventTypes = [], saveEventType, deleteEventType, batchUpdateEvents } = useData();
+  const { eventTypes = [] } = usePeople();
+  const { events = [] } = useWork();
+  const { saveEventType, deleteEventType, batchUpdateEvents } = useActions();
   const [editing, setEditing] = useState(null);
   const [name, setName] = useState('');
 

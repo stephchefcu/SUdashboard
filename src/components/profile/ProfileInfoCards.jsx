@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { LuUser, LuBuilding, LuGraduationCap, LuMessageSquare, LuLink, LuShare2, LuPencil } from 'react-icons/lu';
-import { useData } from '../../context/DataContext';
+import { usePeople } from '../../context/DataContext';
 import { formatDate, toList, clickable, safeUrl, socialLink } from '../../utils/helpers';
 import { Avatar } from '../ui';
 import { InfoCard, FieldRow, Field } from './profileUi';
@@ -79,7 +79,7 @@ const sectionLabel = { fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-
  */
 export function AssignmentCard({ member }) {
   const location = useLocation();
-  const { activeMembers = [] } = useData();
+  const { activeMembers = [] } = usePeople();
   const reportsTo = useMemo(
     () => (member.reportsTo ? activeMembers.find((m) => m.id === member.reportsTo) || null : null),
     [activeMembers, member.reportsTo],

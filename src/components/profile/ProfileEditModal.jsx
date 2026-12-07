@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { LuCheck, LuCamera } from 'react-icons/lu';
-import { useData } from '../../context/DataContext';
+import { useSession, usePeople, useActions } from '../../context/DataContext';
 import { toList, settingsOptions, compressImage, getMissingFields, socialLink } from '../../utils/helpers';
 import TagInput from '../TagInput';
 import ManagerPicker from './ManagerPicker';
@@ -52,7 +52,9 @@ function OptionSelect({ value, options, onChange, emptyLabel, emptyDisabled = fa
  * @param {{ member: Object, onClose: () => void, onSaved: () => void }} props
  */
 export default function ProfileEditModal({ member, onClose, onSaved }) {
-  const { members = [], departments = [], settings, currentUser, saveMember } = useData();
+  const { currentUser } = useSession();
+  const { members = [], departments = [], settings } = usePeople();
+  const { saveMember } = useActions();
   const isAdmin = !!currentUser?.isAdmin;
 
   // The member as the form first saw it — read from the live list by exact id

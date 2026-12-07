@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { LuCheck, LuX, LuUserCheck, LuMapPin, LuCalendarDays, LuTriangleAlert } from 'react-icons/lu';
 import Modal from '../components/Modal';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { generateId, toList, buildApprovedMemberData, safeUrl } from '../utils/helpers';
 import { Badge, FormSection, Field, FieldRow, Avatar, Toolbar, FilterSelect, SearchBox, PastLink, BackToList } from '../components/ui';
@@ -56,16 +56,9 @@ function DuplicateWarning({ dupes }) {
 }
 
 export default function Applications() {
-  const {
-    applications = [],
-    members = [],
-    approveMember,
-    rejectApplication,
-    departments = [],
-    currentUser,
-    isOwner,
-    subscribeApplicationDecisions
-  } = useData();
+  const { currentUser, isOwner } = useSession();
+  const { applications = [], members = [], departments = [] } = usePeople();
+  const { approveMember, rejectApplication, subscribeApplicationDecisions } = useActions();
 
   const { notify, dismiss, promptText } = useNotify();
   const isAdmin = currentUser?.isAdmin === true;

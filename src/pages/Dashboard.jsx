@@ -4,7 +4,7 @@ import {
   LuSparkles, LuListChecks, LuClock, LuKanban, LuUserPlus, LuCake, LuPartyPopper, LuHeartHandshake,
   LuCalendarDays, LuCalendarCheck, LuCircleCheck, LuTrophy,
 } from 'react-icons/lu';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople, useWork, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { isMine as isPartyMine } from '../utils/permissions';
 import GettingStarted from '../components/GettingStarted';
@@ -17,7 +17,10 @@ import { monthlyHighlights } from '../../functions/highlights.mjs';
 import { receivedBy } from '../utils/kudos';
 
 export default function Dashboard() {
-  const { members = [], projects = [], events = [], currentUser, meetings: meetingsList = [], subscribeMyTasks, joinProject, kudos = [], subscribeMyActions, setActionDone } = useData();
+  const { currentUser } = useSession();
+  const { members = [] } = usePeople();
+  const { projects = [], events = [], meetings: meetingsList = [], kudos = [] } = useWork();
+  const { subscribeMyTasks, joinProject, subscribeMyActions, setActionDone } = useActions();
   const { notify, undoable } = useNotify();
   const navigate = useNavigate();
 
@@ -62,24 +65,20 @@ export default function Dashboard() {
   const myOpenActions = useMemo(() => myActions.filter((a) => !a.done && !a.taskId)
     .sort((a, b) => String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999'))).slice(0, 6), [myActions]);
 
-  // Projects that are archived or completed — their tasks are no longer active
-  // work, so they must not surface in "My Tasks". A task can linger in a non-done
-  // column even after its parent project is archived/done, which is why filtering
-  // on the task status alone isn't enough.
-  const closedProjectIds = useMemo(() => {
-    const set = new Set();
-    (Array.isArray(projects) ? projects : []).forEach((p) => {
-      if (p && ['archived', 'done'].includes((p.status || '').toLowerCase())) set.add(p.id);
-    });
-    return set;
-  }, [projects]);
+  // Tasks count as active work only while their project is open. A task can
+  // linger in a non-done column after its project is archived/done, and a
+  // project that isn't loaded at all is long finished (every open project is —
+  // see utils/liveWindow.js), so filtering on the task status alone isn't enough.
+  const openProjectIds = useMemo(() => new Set((Array.isArray(projects) ? projects : [])
+    .filter((p) => p && !['archived', 'done'].includes((p.status || '').toLowerCase()))
+    .map((p) => p.id)), [projects]);
 
   const myOpenTasks = useMemo(
     () => (Array.isArray(myTasks) ? myTasks : [])
       .filter((t) => t && (t.status || '').toLowerCase() !== 'done')
-      .filter((t) => !closedProjectIds.has(t.projectId))
+      .filter((t) => openProjectIds.has(t.projectId))
       .slice(0, 6),
-    [myTasks, closedProjectIds]
+    [myTasks, openProjectIds]
   );
 
   const myMeetings = useMemo(() => {

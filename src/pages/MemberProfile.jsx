@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { LuCheck } from 'react-icons/lu';
 import { Breadcrumb } from '../components/ui';
-import { useData } from '../context/DataContext';
+import { useSession, usePeople } from '../context/DataContext';
 import { findMemberByRef } from '../utils/permissions';
 import ProfileHero from '../components/profile/ProfileHero';
 import { IdentityCard, AssignmentCard, BackgroundCard } from '../components/profile/ProfileInfoCards';
@@ -18,7 +18,8 @@ export default function MemberProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { members = [], currentUser } = useData();
+  const { currentUser } = useSession();
+  const { members = [] } = usePeople();
 
   const isMyProfile = !memberId || memberId === 'profile' || memberId === 'me' || memberId === currentUser?.id || memberId === currentUser?.uid;
   const canEdit = isMyProfile || currentUser?.isAdmin;
