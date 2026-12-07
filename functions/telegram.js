@@ -23,6 +23,7 @@ const { NON_ADMIN_RECIPIENT_CAP, SITE_URL, TELEGRAM_BOT_TOKEN, TELEGRAM_LINK_TTL
 const { approveApplicant } = require("./members");
 const deptGroups = require("./deptGroups");
 const groups = require("./groups");
+const requests = require("./requests");
 
 /* ============================================================================
    TELEGRAM NOTIFICATIONS (per-member direct messages)
@@ -257,7 +258,7 @@ function dropPressedButton(cq) {
 
 async function handleTelegramPress(db, cq) {
   const answer = (text) => tgCall("answerCallbackQuery", { callback_query_id: cq.id, text });
-  const parsed = tgActions.parseCallbackData(cq.data) || bot.parseBotCallback(cq.data) || groups.parseGroupCallback(cq.data);
+  const parsed = tgActions.parseCallbackData(cq.data) || bot.parseBotCallback(cq.data) || groups.parseGroupCallback(cq.data) || requests.parseRequestCallback(cq.data);
   if (!parsed) return answer("Sorry, that button isn't supported.");
   const fromId = cq.from && cq.from.id;
   if (!fromId) return answer(tgActions.REFUSAL_REPLY["not-linked"]);
@@ -267,6 +268,8 @@ async function handleTelegramPress(db, cq) {
   const member = ctx.member;
 
   if (parsed.action === "group") return deptGroups.handlePress(db, cq, parsed, ctx, answer);
+  // Required here, not at the top: requestsIo requires this module (for deliver).
+  if (parsed.action === "request") return require("./requestsIo").handlePress(db, cq, parsed, ctx, answer);
   if (parsed.action === "done") return handleTaskDonePress(db, cq, parsed, member, answer);
   if (parsed.action === "actionDone") return handleActionDonePress(db, cq, parsed, member, answer);
   if (parsed.action === "approve") return handleApprovalPress(db, cq, parsed, ctx, answer);

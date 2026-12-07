@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { db } from '../firebase/config';
 import { registerAccount, loginAccount, loginWithGoogle as loginWithGoogleFn, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, fetchAdminRoster, removeAdminRights, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
-import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos, announceAction, announceRsvp } from '../firebase/telegram';
+import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos, announceAction, announceRsvp, announceRequest, decideRequestFn } from '../firebase/telegram';
 import { announceMemberChange, touchesDirectory } from '../firebase/directory';
 import { useNotify } from './NotificationContext';
 import {
@@ -44,7 +44,7 @@ import { WINDOWED, recentQueries, windowStart, mergeSources } from '../utils/liv
  *   useSession()    who is signed in, loading / ready flags
  *   usePeople()     members, directory, departments, settings, event types,
  *                   applications, suggestions, templates
- *   useWork()       projects, events, meetings, announcements, kudos, history
+ *   useWork()       projects, events, meetings, announcements, kudos, requests, history
  *   useChatState()  unread chat markers
  *   useActions()    every save / delete / subscribe function (stable identity)
  * useData() still returns all of it, for code that wants everything.
@@ -891,6 +891,65 @@ export function DataProvider({ children }) {
     await deleteDoc(doc(db, 'kudos', String(id)));
   }, []);
 
+  /* ---------------- Requests (requests/{id}, functions/requests.js) ----------------
+     Asking someone for a meeting or a project. Two live queries (sent to me,
+     sent by me) — the rules let only the two of them read one. Accepting runs
+     on the server (requestDecide), which creates the item in the recipient's
+     name under the normal approval rules. */
+  const [requestsTo, setRequestsTo] = useState([]);
+  const [requestsFrom, setRequestsFrom] = useState([]);
+  useEffect(() => {
+    const uid = authState?.uid;
+    if (!db || !authState?.approved || !uid) { setRequestsTo([]); setRequestsFrom([]); return undefined; }
+    const listen = (field, set) => onSnapshot(query(collection(db, 'requests'), where(field, '==', String(uid))), (snap) => {
+      set(snap.docs.map((d) => {
+        const data = d.data({ serverTimestamps: 'estimate' });
+        return { ...data, id: d.id, createdAt: data.createdAt?.toMillis?.() ?? Date.now() };
+      }));
+    }, (err) => console.warn(`requests (${field}) subscription failed:`, err.message));
+    const a = listen('to', setRequestsTo);
+    const b = listen('from', setRequestsFrom);
+    return () => { a(); b(); };
+  }, [authState?.approved, authState?.uid]);
+  const requests = useMemo(() => {
+    const byId = new Map([...requestsFrom, ...requestsTo].map((r) => [r.id, r]));
+    return [...byId.values()].sort((a, b) => b.createdAt - a.createdAt);
+  }, [requestsTo, requestsFrom]);
+
+  /**
+   * Ask `to` (a member) for a meeting (kind 'meeting', 1–3 slots
+   * {date, startTime, endTime}) or a project (kind 'project', optional dueDate).
+   */
+  const sendRequest = useCallback(async ({ to, kind, title, note = '', slots = [], dueDate = '', location = '' }) => {
+    const uid = authState?.uid;
+    if (!uid) throw new Error('Sign in first.');
+    const target = String(to?.uid || to?.id || to || '');
+    if (!target || target === String(uid)) throw new Error('Choose someone else.');
+    const id = generateId('rq');
+    const clean = (v, n) => String(v || '').trim().slice(0, n);
+    await setDoc(doc(db, 'requests', id), withoutUndefined({
+      id, kind, from: String(uid), to: target,
+      title: clean(title, 120),
+      note: clean(note, 1000),
+      ...(kind === 'meeting'
+        ? { slots: slots.filter((x) => x?.date).slice(0, 3).map((x) => ({ date: x.date, startTime: x.startTime || '', endTime: x.endTime || '' })), location: clean(location, 120) }
+        : { dueDate: dueDate || '' }),
+      department: to?.department ? String(to.department).slice(0, 80) : undefined,
+      status: 'pending',
+      createdAt: serverTimestamp(),
+    }));
+    announceRequest(id);
+    return id;
+  }, [authState?.uid]);
+
+  /** Withdraw your own pending request. */
+  const cancelRequest = useCallback(async (id) => {
+    await updateDoc(doc(db, 'requests', String(id)), { status: 'cancelled', decidedAt: new Date().toISOString() });
+  }, []);
+
+  /** Accept (with a slot index for a meeting) or decline (with an optional note) a request sent to you. */
+  const decideRequest = useCallback((id, { accept, slot = null, note = '' }) => decideRequestFn({ id, accept, slot, note }), []);
+
   // Task saves are field-level patches too (see saveItem). With opts.base —
   // the task as the caller last saw it (an edit form's copy, or the card being
   // dragged) — only fields that differ from it are written, so a drag or an
@@ -1109,8 +1168,8 @@ export function DataProvider({ children }) {
   }), [members, activeMembers, directory, departments, settings, eventTypes, applications, suggestions, templates]);
 
   const work = useMemo(() => ({
-    projects, events, meetings, announcements, kudos, historyReady, requestHistory,
-  }), [projects, events, meetings, announcements, kudos, historyReady, requestHistory]);
+    projects, events, meetings, announcements, kudos, requests, historyReady, requestHistory,
+  }), [projects, events, meetings, announcements, kudos, requests, historyReady, requestHistory]);
 
   const chatState = useMemo(() => ({ chatMeta, chatSeen, unreadChats }), [chatMeta, chatSeen, unreadChats]);
 
@@ -1126,7 +1185,7 @@ export function DataProvider({ children }) {
     markAnnouncementRead, subscribeAnnouncementReads, subscribeNotificationState, saveNotificationState,
     subscribeAuditLog, subscribeMeetingActions, subscribeMyActions, saveAction, setActionDone, deleteAction,
     sendActionToProject, addProjectResource, removeProjectResource,
-    saveTemplate, deleteTemplate, sendKudos, deleteKudos,
+    saveTemplate, deleteTemplate, sendKudos, deleteKudos, sendRequest, cancelRequest, decideRequest,
     subscribeChat, subscribeVotes, castVote, sendChatMessage, deleteChatMessage, markChatSeen,
     recordUsage, fetchUsage, subscribeOrphanAlerts, subscribeApplicationDecisions,
     batchUpdateMembers, batchUpdateEvents,
@@ -1141,6 +1200,7 @@ export function DataProvider({ children }) {
     markAnnouncementRead, subscribeAnnouncementReads, subscribeNotificationState, saveNotificationState,
     subscribeAuditLog, subscribeMeetingActions, subscribeMyActions, saveAction, setActionDone, deleteAction,
     sendActionToProject, addProjectResource, removeProjectResource, saveTemplate, deleteTemplate, sendKudos, deleteKudos,
+    sendRequest, cancelRequest, decideRequest,
     subscribeChat, subscribeVotes, castVote, sendChatMessage, deleteChatMessage, markChatSeen,
     recordUsage, fetchUsage, subscribeOrphanAlerts, subscribeApplicationDecisions, batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
@@ -1321,7 +1381,7 @@ export function DataProvider({ children }) {
  * The narrow hooks return parts of {@link DataContextValue}:
  * @typedef {Pick<DataContextValue, 'currentUser'|'authLoading'|'dataReady'|'error'|'isCloudConnected'|'isOwner'|'ownerConfigured'>} SessionValue
  * @typedef {Pick<DataContextValue, 'members'|'activeMembers'|'directory'|'departments'|'settings'|'eventTypes'|'applications'|'suggestions'|'templates'>} PeopleValue
- * @typedef {Pick<DataContextValue, 'projects'|'events'|'meetings'|'announcements'|'kudos'|'historyReady'|'requestHistory'>} WorkValue
+ * @typedef {Pick<DataContextValue, 'projects'|'events'|'meetings'|'announcements'|'kudos'|'requests'|'historyReady'|'requestHistory'>} WorkValue
  * @typedef {DataContextValue} ActionsValue  The functions of DataContextValue.
  */
 

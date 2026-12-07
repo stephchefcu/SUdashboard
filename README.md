@@ -53,7 +53,14 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
   the dashboard and department pages, with a Telegram message to the person thanked.
 - **Birthdays** — this week's birthdays on the dashboard (day and month only); on the day, a Telegram greeting to the
   person and a heads-up to their department.
-- **Department pages** — `/app/departments/<name>`: people, running projects, upcoming events, recent thanks.
+- **Department pages** — `/app/departments/<name>`: people (with the head an admin picked in Settings →
+  Departments), running projects, upcoming events, recent thanks, and the department's Telegram group.
+- **Department Telegram groups** — add the bot to a department's group; its head (or an admin) sets
+  it up in a private chat: which news to post, a morning summary, language, quiet nights. Members can
+  ask the bot `/today`, `/week`, `/tasks` there.
+- **Requests** — ask someone for a meeting (offering up to three times) or to take on a project.
+  They accept or decline in the app or with Telegram buttons; accepting creates it in their name
+  (a proposal to their manager when approval is on).
 - **End of term** (admins, Settings → End of term) — printable term summary, archive finished work in one go, and pass
   a role (title, org-chart place, direct reports) to the new board.
 - **Announcements** — with per-member read receipts.
@@ -182,7 +189,10 @@ npm run test:e2e   # Playwright browser tests against the emulators, incl. axe a
 - **Telegram:** `telegramLinkCode` (self-service link, 15 min), `adminTelegramLinkCode`
   (admin-only; a single-use 7-day link to hand to a member who never signs in),
   `telegramWebhook`, `notifyTelegram`, `notifyNewRegistration`, `chatMessageSent` (stamps a
-  chat's last message for unread badges and sends its Telegram notifications), `kudosSent` (Telegram to the person thanked)
+  chat's last message for unread badges and sends its Telegram notifications), `kudosSent` (Telegram to the person thanked),
+  `telegramGroupUpdate` (a department group's settings from the dashboard; head or admin)
+- **Requests:** `requestSent` (tells the person asked, with buttons), `requestDecide` (accept / decline;
+  creates the meeting or project in their name)
 - **Directory:** the app calls `memberChanged` after a member edit that touches the public
   directory (name, role, department, status), so it updates at once; `syncDirectory`
   (hourly) catches anything else and once a day (04:00 Tashkent) reports Auth accounts with

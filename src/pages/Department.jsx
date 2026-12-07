@@ -4,6 +4,7 @@ import { useSession, usePeople, useWork } from '../context/DataContext';
 import PageHeader from '../components/PageHeader';
 import KudosList from '../components/KudosList';
 import DepartmentGroups from '../components/DepartmentGroups';
+import { RequestButton } from '../components/Requests';
 import { birthdayOn } from '../utils/birthdays';
 import { formatDate } from '../utils/helpers';
 import { LuUsers, LuKanban, LuCalendarDays, LuHeartHandshake } from 'react-icons/lu';
@@ -79,6 +80,7 @@ export default function Department() {
                 <span className="ui-row-sub">{m.role || 'Member'}</span>
               </button>
               {dept?.headId && [m.id, m.uid].includes(dept.headId) && <Badge tone="info">Head</Badge>}
+              {dept?.headId && [m.id, m.uid].includes(dept.headId) && <RequestButton member={m} className="ui-pill-btn is-compact">Ask the head</RequestButton>}
               {birthdayOn(m, Date.now()) && <Badge tone="accent">🎂 Birthday</Badge>}
             </div>
           ))}

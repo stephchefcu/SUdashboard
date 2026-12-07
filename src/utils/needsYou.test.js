@@ -77,3 +77,17 @@ describe('needsYou — data health', () => {
     expect(needsYou({ user: admin, dataToFix: 0 })).toEqual([]);
   });
 });
+
+describe('requests', () => {
+  it('pending requests sent to me, named, answered from the row', () => {
+    const requests = [
+      { id: 'r1', kind: 'meeting', from: 'ali', to: 'me', title: 'Budget chat', status: 'pending' },
+      { id: 'r2', kind: 'project', from: 'ali', to: 'me', title: 'Done already', status: 'accepted' },
+      { id: 'r3', kind: 'project', from: 'me', to: 'ali', title: 'Mine', status: 'pending' },
+    ];
+    const items = needsYou({ user: { id: 'me' }, now: NOW, requests, nameOf: (id) => (id === 'ali' ? 'Ali Karimov' : '') });
+    expect(items).toEqual([expect.objectContaining({
+      key: 'request-r1', kind: 'request', action: 'answer', title: 'Budget chat', detail: 'Meeting request from Ali Karimov', to: '/app?request=r1',
+    })]);
+  });
+});

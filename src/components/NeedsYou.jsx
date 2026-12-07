@@ -1,14 +1,15 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSession, usePeople, useWork, useChatState, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { needsYou } from '../utils/needsYou';
 import { dataHealth } from '../utils/dataHealth';
 import { LIVE_STATUS } from '../utils/permissions';
-import { LuListChecks, LuNotebookPen, LuKanban, LuCalendarDays, LuClock, LuMegaphone, LuMessageCircle, LuTicket, LuUserPlus, LuCheck, LuBellRing, LuStethoscope } from 'react-icons/lu';
+import { LuListChecks, LuNotebookPen, LuKanban, LuCalendarDays, LuClock, LuMegaphone, LuMessageCircle, LuTicket, LuUserPlus, LuCheck, LuBellRing, LuStethoscope, LuInbox } from 'react-icons/lu';
 import { Card, SectionTitle } from './ui';
+import { RequestAnswerModal } from './Requests';
 
-const ICON = { task: LuListChecks, actionItem: LuNotebookPen, chat: LuMessageCircle, event: LuTicket, applications: LuUserPlus, dataHealth: LuStethoscope };
+const ICON = { task: LuListChecks, actionItem: LuNotebookPen, chat: LuMessageCircle, event: LuTicket, applications: LuUserPlus, dataHealth: LuStethoscope, request: LuInbox };
 const APPROVAL_ICON = { projects: LuKanban, events: LuCalendarDays, meetings: LuClock, announcements: LuMegaphone };
 
 const MAX = 6;
@@ -20,7 +21,7 @@ const MAX = 6;
 export default function NeedsYou({ tasks = [], actions = [] }) {
   const { currentUser } = useSession();
   const { members = [], departments = [], applications = [] } = usePeople();
-  const { projects = [], events = [], meetings = [], announcements = [] } = useWork();
+  const { projects = [], events = [], meetings = [], announcements = [], requests = [] } = useWork();
   const { unreadChats = {} } = useChatState();
   const { saveTask, setActionDone, setGoing, saveProject, saveEvent, saveMeeting, saveAnnouncement } = useActions();
   const { notify, undoable } = useNotify();
@@ -30,18 +31,36 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
   // Approvals wait out their Undo window before they're written; meanwhile the
   // row is hidden here.
   const [deferred, setDeferred] = useState(() => new Set());
+  // The request being answered: from its row, or a link (/app?request=<id>, e.g. from Telegram).
+  const [answering, setAnswering] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const linked = params.get('request');
+  useEffect(() => {
+    if (!linked) return;
+    const r = requests.find((x) => x.id === linked);
+    if (!r) return; // not loaded yet (or not yours) — wait
+    setAnswering(r.id);
+    setParams((p) => { const n = new URLSearchParams(p); n.delete('request'); return n; }, { replace: true });
+  }, [linked, requests, setParams]);
+  const answeringReq = answering ? requests.find((x) => x.id === answering) : null;
+  const nameOf = useMemo(() => {
+    const names = new Map();
+    members.forEach((m) => { if (m?.name) { names.set(String(m.id), m.name); if (m.uid) names.set(String(m.uid), m.name); } });
+    return (id) => names.get(String(id)) || '';
+  }, [members]);
 
   const dataToFix = useMemo(
     () => (currentUser?.isAdmin ? dataHealth({ members, departments, projects, events }).toFix : 0),
     [currentUser?.isAdmin, members, departments, projects, events],
   );
   const items = useMemo(() => needsYou({
-    user: currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats, dataToFix,
-  }).filter((it) => !deferred.has(it.key)), [currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats, dataToFix, deferred]);
+    user: currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats, dataToFix, requests, nameOf,
+  }).filter((it) => !deferred.has(it.key)), [currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats, dataToFix, requests, nameOf, deferred]);
 
   const SAVE = { projects: saveProject, events: saveEvent, meetings: saveMeeting, announcements: saveAnnouncement };
   const act = async (it) => {
     if (it.action === 'open') { navigate(it.to); return; }
+    if (it.action === 'answer') { setAnswering(it.item.id); return; }
     setBusy(it.key);
     try {
       if (it.kind === 'task') {
@@ -71,7 +90,8 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
     }
   };
 
-  const LABEL = { done: 'Done', approve: 'Approve', going: "I'm going", open: 'Open' };
+  const LABEL = { done: 'Done', approve: 'Approve', going: "I'm going", open: 'Open', answer: 'Answer' };
+  const answerModal = answeringReq && <RequestAnswerModal request={answeringReq} onClose={() => setAnswering(null)} />;
   const shown = showAll ? items : items.slice(0, MAX);
 
   if (items.length === 0) {
@@ -79,6 +99,7 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
       <Card variant="quiet" role="region" aria-label="Needs you">
         <SectionTitle style={{ margin: 0 }}>🎉 You’re all caught up</SectionTitle>
         <div className="ui-empty" style={{ color: 'var(--text-secondary)' }}>Nothing due, nothing waiting for you. Nice.</div>
+        {answerModal}
       </Card>
     );
   }
@@ -91,7 +112,7 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
         return (
           <div key={it.key} className="ui-row">
             <span className="ui-row-icon" data-tone={it.tone} aria-hidden="true">{Icon && <Icon />}</span>
-            <button type="button" className="ui-row-main" onClick={() => navigate(it.to)}>
+            <button type="button" className="ui-row-main" onClick={() => (it.action === 'answer' ? act(it) : navigate(it.to))}>
               <span className="ui-row-title">{it.title}</span>
               <span className="ui-row-sub" style={it.tone === 'danger' ? { color: 'var(--danger)' } : undefined}>{it.detail}</span>
             </button>
@@ -108,6 +129,7 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
           {showAll ? 'Show less' : `Show ${items.length - MAX} more`}
         </button>
       )}
+      {answerModal}
     </Card>
   );
 }

@@ -260,6 +260,55 @@ Every press / command is re-authorised from the presser's **own linked chat id**
   (`botState/cantcome-…`), a note to the organiser. 🗺 Map on the 2 h event reminder.
 - `e2e/telegram-messages.spec.js`; pure parts in `notices.test.js`, `delivery.test.js`.
 
+## Telegram — department groups (since 2026-12-07)
+
+The bot can sit in each department's own Telegram group. Pure decisions in `functions/groups.js`
+(unit-tested), I/O in `functions/deptGroups.js`.
+- **Who's the head:** `departments.headId` (a member id/uid), picked by an **admin** in Settings →
+  Departments; the rules already make `departments` admin-write. Never derive it from role text
+  ("Head of Events") — `isHeadOf` matches the id only.
+- **Joining:** a `my_chat_member` update (bot added) creates `tgGroups/{chatId}` (server-only) with
+  `status: 'pending'` and posts a welcome with ⚙️ Set up (`w:s:<chatId>`). Nothing is posted until
+  setup is saved. `w:` because `g:` is the RSVP button. Removed from the group → both docs go.
+  A supergroup migration moves the doc (`migrate_to_chat_id`).
+- **Setup happens in a private chat.** ⚙️ Set up (or `/setup@bot`) in the group, by the head or an
+  admin (by **claim**; `setupDenial`), sends them the menu privately: department (a head sees only
+  theirs; admins all, plus "the SU group", admins only), what to post, language, quiet nights,
+  Save. Presses on menu buttons in the group itself change nothing. `/settings`, `/unlink` too.
+- **What it posts** (`POSTS`, all on unless switched off; `wantsPost`): new events (with I'm going),
+  projects, meetings with **3+ people** (one-to-ones stay private), announcements, a morning summary
+  (`morningBrief`), the Monday digest (`weeklyDigest`), birthdays and thanks. An item belongs to a
+  department when its owner or anyone on it is an active member of it (as `Department.jsx`);
+  announcements by their author. Each item is posted once per group (`botState/gpost-…` markers).
+  `/today` `/week` `/tasks` answer anyone in the group (10 s throttle per group). Names only — no
+  phone numbers, emails or birth years go to a group.
+- **Dashboard:** `tgGroupInfo/{sha256(chatId)[0:16]}` mirrors what the app shows (no chat id — a
+  chat id plus the bot token is enough to post as the bot elsewhere), readable by approved
+  members; the department page and Settings → Telegram show `DepartmentGroups`. Changes go through
+  the `telegramGroupUpdate` callable, which re-checks head-or-admin from **fresh** claims;
+  `canManage` only hides controls. Group texts follow the group's language; the setup menu and
+  admin-only notes are English.
+- **Emulator only:** `recordOutbox` (`shared.js`) writes each outgoing Bot API call to `tgOutbox`
+  when `FUNCTIONS_EMULATOR` and a `demo-` project, so e2e can read what the bot said. Never in
+  production. `e2e/telegram-groups.spec.js`.
+
+## Requests — ask someone for a meeting or a project (since 2026-12-07)
+
+A member asks another (profile → "Ask for a meeting or project", or "Ask the head" on a
+department page): a meeting offers 1–3 times, a project an optional due date.
+`requests/{id}` is created by the requester in their own name, `pending` (rules pin the keys,
+`from == uid`, `to != from`); only the two of them and admins read it; the requester may only
+**cancel**. **Accepting or declining is server-only** — `requestDecide` (the app) or the bot's
+`r:<id>:<0|1|2|a|x>` buttons, both `requestsIo.decide()` — and only **the person asked** may
+(not an admin: it creates work in their name). Accepting writes the meeting / project in the
+**recipient's** name in one transaction (`itemFromRequest`): live if approval is off for that type
+or they're an admin; otherwise `proposed` with `proposedTo` = **the recipient's own `reportsTo`**,
+so invariant 5 holds — a request can't be used to skip approval. The requester is invited / on it.
+`requestSent` tells the recipient on Telegram (only the caller's own fresh request, once,
+`notifiedAt`); the outcome goes back to the requester and the buttons settle (`tgMessages`
+`request_<id>`). Pending ones are a Needs you row (Answer; `/app?request=<id>` opens it);
+the sender sees theirs in "Your requests" on the dashboard. `e2e/requests.spec.js`.
+
 ## Chat — who's in it is defined in three places, keep them in step
 
 A project's chat is its parties (`isPartyTo`); an event's is its parties plus
@@ -453,11 +502,11 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 60 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 76 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
-views, engagement, repeating meetings, owner-only admins, the Telegram
-linking guard and the two-way bot (callable + webhook over HTTP), and every page in light + dark plus "nothing
+views, engagement, repeating meetings, owner-only admins, department heads and their Telegram
+groups, requests, the Telegram linking guard and the two-way bot (callable + webhook over HTTP), and every page in light + dark plus "nothing
 scrolls sideways at 390px", with an **axe** accessibility scan (`@axe-core/playwright`,
 WCAG 2.1 A/AA, serious + critical only) on every page in both themes and on sign-in /
 registration. CI runs them in the `e2e` job and **deploy needs it**.
@@ -620,6 +669,9 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   buttons — make its title the button (`TeamCard`).
 - **Line icons (`react-icons/lu`) for the interface; emoji only for celebrations and
   thanks** (🎂 🎉 🙏 in content and toasts). People in lists get an `<Avatar>`.
+- **True size, no zoom.** `--app-zoom` is 1 (it was 0.8 on desktop, so 16px text read as ~13px and
+  members found everything too small). Full-height surfaces use `--app-fill-height`; both are in
+  `index.css`, so the scale is set in one place.
 - **Phones**: check new pages at 390px — nothing may scroll sideways. A wide row either
   wraps or scrolls inside itself (`.view-toggle`, `.task-board`). Avoid inline
   `gridTemplateColumns: '1fr 1fr …'` for things that must stay in columns on phones: the

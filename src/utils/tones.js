@@ -9,6 +9,7 @@ export const STATUS_TONE = {
   todo: 'neutral', 'in-progress': 'info', review: 'warning', done: 'success', archived: 'neutral',
   // approval
   proposed: 'warning', pending: 'warning', approved: 'success', denied: 'danger', rejected: 'danger',
+  accepted: 'success', declined: 'danger',
   // schedule
   upcoming: 'info', completed: 'success', cancelled: 'danger',
   // announcements / suggestions

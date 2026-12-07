@@ -124,3 +124,21 @@ export async function updateTelegramGroup(key, op, arg) {
   const fn = httpsCallable(functions, 'telegramGroupUpdate');
   return (await fn({ key, op, ...(arg ? { arg } : {}) })).data;
 }
+
+/** A request was just sent: the person asked gets it on Telegram, with buttons. Fire-and-forget. */
+export function announceRequest(id) {
+  if (!isFirebaseConfigured || !functions) return;
+  httpsCallable(functions, 'requestSent')({ id })
+    .catch((err) => console.warn('requestSent failed:', err?.message || err));
+}
+
+/**
+ * Accept or decline a request sent to you: { id, accept, slot?, note? }. The
+ * server creates the meeting / project (live, or a proposal to your manager).
+ * Returns { ok, col, id, status }; throws on refusal.
+ */
+export async function decideRequestFn({ id, accept, slot = null, note = '' }) {
+  if (!isFirebaseConfigured || !functions) throw new Error('Not connected.');
+  const fn = httpsCallable(functions, 'requestDecide');
+  return (await fn({ id, accept, ...(slot == null ? {} : { slot }), ...(note ? { note } : {}) })).data;
+}

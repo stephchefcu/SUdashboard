@@ -588,6 +588,34 @@ service cloud.firestore {
             && request.resource.data.done is bool);
       allow delete: if canManageMeetingActions(resource.data.meetingId);
     }
+    // Requests (functions/requests.js): a member asks another for a meeting or
+    // to take on a project. Only the two of them (and admins) read it. The
+    // requester creates it in their own name, pending, and may cancel it;
+    // ACCEPTING or declining is server-only (requestDecide / the bot), which
+    // creates the item in the recipient's name under the normal approval rules
+    // — so a request can't route around invariant 5.
+    function isValidRequestCreate() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['id', 'kind', 'from', 'to', 'title', 'note', 'slots', 'dueDate', 'location', 'department', 'status', 'createdAt'])
+        && d.keys().hasAll(['kind', 'from', 'to', 'title', 'status', 'createdAt'])
+        && d.from == request.auth.uid
+        && d.to is string && d.to.size() > 0 && d.to.size() <= 128 && d.to != d.from
+        && d.kind in ['meeting', 'project'] && d.status == 'pending'
+        && d.createdAt == request.time
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.get('note', '') is string && d.get('note', '').size() <= 1000
+        && d.get('location', '') is string && d.get('location', '').size() <= 120
+        && (d.kind == 'project' || (d.get('slots', []) is list && d.get('slots', []).size() >= 1 && d.get('slots', []).size() <= 3));
+    }
+    match /requests/{id} {
+      allow read: if isApproved() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid || isAdmin());
+      allow create: if isApproved() && isValidRequestCreate();
+      allow update: if isApproved() && resource.data.from == request.auth.uid && resource.data.status == 'pending'
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedAt']);
+      allow delete: if false;
+    }
+
     // Department Telegram groups as the dashboard shows them (deptGroups.js).
     // No chat ids here; written only by Cloud Functions. The groups themselves
     // (tgGroups) and every other bot collection stay server-only.

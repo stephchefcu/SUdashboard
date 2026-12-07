@@ -5,6 +5,7 @@ import { useSession, useActions } from '../../context/DataContext';
 import { getInitials } from '../../utils/helpers';
 import { tashkentDayKey } from '../../utils/kudos';
 import ThankButton from '../ThankButton';
+import { RequestButton } from '../Requests';
 
 /**
  * The profile's banner: photo, name, role, department / branch / city, and the
@@ -131,6 +132,7 @@ export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onCh
           {!isMyProfile && (
             <ThankButton member={member} kind="general" itemId={tashkentDayKey()} label="🙏 Say thanks" />
           )}
+          {!isMyProfile && <RequestButton member={member} className="ui-hero-btn is-light">Ask for a meeting or project</RequestButton>}
           {isMyProfile && (
             <button type="button" onClick={onChangePassword} className="ui-hero-btn">
               Change password

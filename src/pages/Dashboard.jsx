@@ -10,6 +10,7 @@ import { isMine as isPartyMine } from '../utils/permissions';
 import GettingStarted from '../components/GettingStarted';
 import KudosList from '../components/KudosList';
 import NeedsYou from '../components/NeedsYou';
+import { SentRequests } from '../components/Requests';
 import { Card, SectionTitle, StatTile, Avatar, Badge, Collapsible } from '../components/ui';
 import { upcomingBirthdays } from '../utils/birthdays';
 import { upcomingAnniversaries, yearsLabel } from '../utils/anniversaries';
@@ -141,6 +142,7 @@ export default function Dashboard() {
 
       {/* 1 — what needs me now. The only "primary" card on the page. */}
       <NeedsYou tasks={myTasks} actions={myActions} />
+      <SentRequests />
       <GettingStarted />
 
       {/* 2 — my own work */}

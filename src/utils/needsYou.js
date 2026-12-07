@@ -30,10 +30,11 @@ const dayLabel = (date, today) => {
  * Items, most urgent first: { key, kind, tone, title, detail, rank, action, item, to }
  * (tone: 'danger' overdue · 'warning' due today / waiting on you · 'info' · 'accent' · 'neutral')
  * kind/action: task → 'done' · actionItem → 'done' · approval → 'approve' ·
- * chat → 'open' · event → 'going' · applications → 'open'.
+ * chat → 'open' · event → 'going' · applications → 'open' · request → 'answer'.
  * - tasks / action items: open, mine, due within `dueDays` days or overdue
  *   (tasks in finished projects and action items sent to a project are skipped);
  * - approvals: proposals routed to me (admins: all); announcements admins only;
+ * - requests: pending requests sent to me (a meeting / a project), `nameOf(id)` names the sender;
  * - chats: unread project / event chats;
  * - events: live events in the next 7 days I haven't said I'm going to (max 3);
  * - applications (admins): one row with the count;
@@ -41,7 +42,7 @@ const dayLabel = (date, today) => {
  */
 export function needsYou({
   user, tasks = [], actions = [], projects = [], events = [], meetings = [], announcements = [],
-  applications = [], unreadChats = {}, dataToFix = 0, now = Date.now(), dueDays = 3,
+  applications = [], unreadChats = {}, dataToFix = 0, requests = [], nameOf = () => '', now = Date.now(), dueDays = 3,
 } = {}) {
   if (!user?.id) return [];
   const today = tkDay(now);
@@ -90,6 +91,16 @@ export function needsYou({
       action: 'approve', col, item: x, to: to(x),
     });
   }));
+
+  requests.forEach((r) => {
+    if (!r || r.status !== 'pending' || String(r.to) !== String(user.id)) return;
+    const from = nameOf(r.from);
+    out.push({
+      key: `request-${r.id}`, kind: 'request', tone: 'warning', rank: 2, sort: String(r.createdAt || ''),
+      title: r.title || 'Request', detail: `${r.kind === 'project' ? 'Project' : 'Meeting'} request${from ? ` from ${from}` : ''}`,
+      action: 'answer', item: r, to: `/app?request=${r.id}`,
+    });
+  });
 
   Object.keys(unreadChats || {}).forEach((key) => {
     const [kind, ...rest] = key.split('_');

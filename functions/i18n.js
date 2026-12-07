@@ -127,6 +127,15 @@ const S = {
     "gp.events": "new events", "gp.projects": "new projects", "gp.meetings": "department meetings",
     "gp.announcements": "announcements", "gp.morning": "a morning summary", "gp.digest": "a weekly digest",
     "gp.celebrations": "birthdays and thanks",
+    "rq.meeting": "🙋 <b>{name}</b> asks you for a meeting: <b>{title}</b>",
+    "rq.project": "🙋 <b>{name}</b> asks you to take on a project: <b>{title}</b>",
+    "rq.pick": "Pick a time that suits you, or decline:",
+    "rq.due": "Wanted by {date}",
+    "rq.accept": "✅ Accept", "rq.decline": "❌ Decline",
+    "rq.accepted": "✅ <b>{name}</b> accepted your request: <b>{title}</b>",
+    "rq.needsOk": "It now waits for their manager's approval.",
+    "rq.declined": "❌ <b>{name}</b> declined your request: <b>{title}</b>",
+    "rq.doneYes": "✅ Accepted · Open", "rq.doneNo": "❌ Declined · Open",
   },
 
   uz: {
@@ -243,6 +252,15 @@ const S = {
     "gp.events": "yangi tadbirlar", "gp.projects": "yangi loyihalar", "gp.meetings": "bo‘lim uchrashuvlari",
     "gp.announcements": "e’lonlar", "gp.morning": "ertalabki xulosa", "gp.digest": "haftalik dayjest",
     "gp.celebrations": "tug‘ilgan kunlar va minnatdorchiliklar",
+    "rq.meeting": "🙋 <b>{name}</b> siz bilan uchrashuv so‘ramoqda: <b>{title}</b>",
+    "rq.project": "🙋 <b>{name}</b> sizdan loyihani o‘z zimmangizga olishni so‘ramoqda: <b>{title}</b>",
+    "rq.pick": "Qulay vaqtni tanlang yoki rad eting:",
+    "rq.due": "Muddat: {date}",
+    "rq.accept": "✅ Qabul qilish", "rq.decline": "❌ Rad etish",
+    "rq.accepted": "✅ <b>{name}</b> so‘rovingizni qabul qildi: <b>{title}</b>",
+    "rq.needsOk": "Endi u rahbarining tasdig‘ini kutmoqda.",
+    "rq.declined": "❌ <b>{name}</b> so‘rovingizni rad etdi: <b>{title}</b>",
+    "rq.doneYes": "✅ Qabul qilindi · Ochish", "rq.doneNo": "❌ Rad etildi · Ochish",
   },
 
   ru: {
@@ -359,6 +377,15 @@ const S = {
     "gp.events": "новые мероприятия", "gp.projects": "новые проекты", "gp.meetings": "встречи отдела",
     "gp.announcements": "объявления", "gp.morning": "утренняя сводка", "gp.digest": "еженедельный дайджест",
     "gp.celebrations": "дни рождения и благодарности",
+    "rq.meeting": "🙋 <b>{name}</b> просит о встрече: <b>{title}</b>",
+    "rq.project": "🙋 <b>{name}</b> просит вас взять проект: <b>{title}</b>",
+    "rq.pick": "Выберите удобное время или откажитесь:",
+    "rq.due": "Нужно к {date}",
+    "rq.accept": "✅ Принять", "rq.decline": "❌ Отказаться",
+    "rq.accepted": "✅ <b>{name}</b> принял(а) ваш запрос: <b>{title}</b>",
+    "rq.needsOk": "Теперь он ждёт одобрения руководителя.",
+    "rq.declined": "❌ <b>{name}</b> отклонил(а) ваш запрос: <b>{title}</b>",
+    "rq.doneYes": "✅ Принято · Открыть", "rq.doneNo": "❌ Отклонено · Открыть",
   },
 };
 

@@ -519,6 +519,44 @@ describe('department Telegram groups (tgGroupInfo, tgGroups) and department head
   });
 });
 
+describe('requests (ask someone for a meeting or a project)', () => {
+  const req = (extra = {}) => ({ id: 'r1', kind: 'meeting', from: 'u1', to: 'u2', title: 'Budget chat', note: 'Quick one',
+    slots: [{ date: '2026-12-10', startTime: '15:00' }], status: 'pending', createdAt: serverTimestamp(), ...extra });
+  beforeEach(async () => {
+    await seed('members/u1', { id: 'u1', name: 'U1', status: 'active' });
+    await seed('members/u2', { id: 'u2', name: 'U2', status: 'active' });
+    await seed('members/u3', { id: 'u3', name: 'U3', status: 'active' });
+  });
+  it('a member asks in their own name, pending, with 1–3 times for a meeting', async () => {
+    await assertSucceeds(setDoc(doc(approved('u1'), 'requests/r1'), req()));
+    await assertSucceeds(setDoc(doc(approved('u1'), 'requests/r2'), req({ id: 'r2', kind: 'project', slots: [], dueDate: '2026-12-20' })));
+  });
+  it("refuses: someone else's name, to yourself, already accepted, no times, extra fields, unapproved", async () => {
+    await assertFails(setDoc(doc(approved('u3'), 'requests/r1'), req()));
+    await assertFails(setDoc(doc(approved('u1'), 'requests/r1'), req({ to: 'u1' })));
+    await assertFails(setDoc(doc(approved('u1'), 'requests/r1'), req({ status: 'accepted' })));
+    await assertFails(setDoc(doc(approved('u1'), 'requests/r1'), req({ slots: [] })));
+    await assertFails(setDoc(doc(approved('u1'), 'requests/r1'), req({ result: { col: 'meetings', id: 'x' } })));
+    await assertFails(setDoc(doc(unapproved('u1'), 'requests/r1'), req()));
+  });
+  it('only the two of them and admins read it', async () => {
+    await seed('requests/r1', { ...req(), createdAt: Timestamp.now() });
+    await assertSucceeds(getDoc(doc(approved('u1'), 'requests/r1')));
+    await assertSucceeds(getDoc(doc(approved('u2'), 'requests/r1')));
+    await assertSucceeds(getDoc(doc(admin(), 'requests/r1')));
+    await assertFails(getDoc(doc(approved('u3'), 'requests/r1')));
+  });
+  it('the requester may cancel; nobody accepts from a client, the recipient included', async () => {
+    await seed('requests/r1', { ...req(), createdAt: Timestamp.now() });
+    await assertFails(updateDoc(doc(approved('u2'), 'requests/r1'), { status: 'accepted' }));
+    await assertFails(updateDoc(doc(approved('u2'), 'requests/r1'), { status: 'cancelled' }));
+    await assertFails(updateDoc(doc(approved('u1'), 'requests/r1'), { status: 'cancelled', to: 'u3' }));
+    await assertSucceeds(updateDoc(doc(approved('u1'), 'requests/r1'), { status: 'cancelled', decidedAt: '2026-12-07' }));
+    await assertFails(updateDoc(doc(approved('u1'), 'requests/r1'), { status: 'pending' }));
+    await assertFails(deleteDoc(doc(approved('u1'), 'requests/r1')));
+  });
+});
+
 describe('usage (website analytics counters)', () => {
   const day = { uid: 'u1', date: '2026-10-30', seconds: 60, views: 2, sessions: 1, pages: { projects: { seconds: 60, views: 2 } }, hours: { '09': 60 }, devices: { mobile: 60 } };
   beforeEach(async () => {
