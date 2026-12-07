@@ -92,3 +92,21 @@ test('data health: admins see what to tidy, and fix a by-name assignment in one 
   await card.locator('section', { hasText: 'No valid department' }).getByRole('button', { name: /Edit/ }).click();
   await expect.poll(() => page.locator('.modal-content input').evaluateAll((els) => els.some((e) => e.value === 'Xurshid Lost'))).toBe(true);
 });
+
+test('a chat opens with its newest 50 messages and loads earlier ones on request', async ({ page }) => {
+  const base = Date.now() - 3 * 3600e3;
+  for (let i = 1; i <= 60; i += 1) {
+    await db.doc(`projects/p1/messages/msg${String(i).padStart(2, '0')}`).set({
+      author: 'b', authorName: 'Bek Tursunov', text: `Message number ${i}`, createdAt: Timestamp.fromMillis(base + i * 60e3),
+    });
+  }
+  await signIn(page, 'boss');
+  await go(page, '/app/projects/p1?tab=chat');
+  await expect(page.getByText('Message number 60', { exact: true })).toBeVisible();
+  await expect(page.getByText('Message number 11', { exact: true })).toBeVisible();
+  await expect(page.getByText('Message number 10', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Load earlier messages' }).click();
+  await expect(page.getByText('Message number 1', { exact: true })).toBeAttached();
+  // Everything is loaded now, so there's nothing earlier to offer.
+  await expect(page.getByRole('button', { name: 'Load earlier messages' })).toHaveCount(0);
+});
