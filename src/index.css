@@ -1583,6 +1583,8 @@ input, select, textarea {
   animation: fadeIn 0.2s ease;
   padding: var(--space-lg);
 }
+/* "Are you sure?" (NotificationContext) opens from inside dialogs: always above them. */
+.modal-overlay.is-confirm { z-index: 1100; }
 
 .modal-content {
   background: var(--bg-card);

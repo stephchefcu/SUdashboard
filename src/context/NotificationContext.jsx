@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { LuCircleCheck, LuCircleX, LuInfo, LuTriangleAlert } from 'react-icons/lu';
 
 // App-wide notifications: replaces native alert/confirm/prompt with styled,
@@ -114,8 +115,8 @@ export function NotificationProvider({ children }) {
     <NotificationContext.Provider value={{ notify, dismiss, confirm, promptText, undoable }}>
       {children}
 
-      {/* Toast stack */}
-      <div style={{ position: 'fixed', top: '20px', right: '20px', zIndex: 3000, display: 'flex', flexDirection: 'column', gap: '10px', pointerEvents: 'none', maxWidth: 'min(92vw, 380px)' }}>
+      {/* Toast stack — in <body>, like every overlay, so nothing on the page can sit above it. */}
+      {createPortal(<div style={{ position: 'fixed', top: '20px', right: '20px', zIndex: 3000, display: 'flex', flexDirection: 'column', gap: '10px', pointerEvents: 'none', maxWidth: 'min(92vw, 380px)' }}>
         {toasts.map(({ id, message, type, action }) => {
           const { color, Icon } = TYPE_STYLES[type] || TYPE_STYLES.info;
           return (
@@ -153,11 +154,11 @@ export function NotificationProvider({ children }) {
             </div>
           );
         })}
-      </div>
+      </div>, document.body)}
 
-      {/* Confirm / prompt dialog */}
-      {dialog && (
-        <div className="modal-overlay modal-overlay-active" onClick={() => settle(dialog.kind === 'prompt' ? null : false)}>
+      {/* Confirm / prompt dialog — opens from inside other dialogs, so it's in <body> and above them. */}
+      {dialog && createPortal(
+        <div className="modal-overlay modal-overlay-active is-confirm" onClick={() => settle(dialog.kind === 'prompt' ? null : false)}>
           <div className="modal-content modal-content-active" style={{ maxWidth: '440px' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={dialog.title || (dialog.kind === 'prompt' ? 'Enter details' : 'Please confirm')}>
             <div className="modal-header">
               <h2>{dialog.title || (dialog.kind === 'prompt' ? 'Enter details' : 'Please confirm')}</h2>
@@ -208,7 +209,8 @@ export function NotificationProvider({ children }) {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </NotificationContext.Provider>
   );
