@@ -91,11 +91,25 @@ async function tgSend(chatId, text, replyMarkup, lang) {
   return (await tgSendMsg(chatId, text, replyMarkup, lang)) !== null;
 }
 
+// In the browser tests only (the Functions emulator on a demo- project), every
+// outgoing Bot API call is also written to tgOutbox, so a test can see what the
+// bot would have sent — the real calls fail there (no network to Telegram).
+// Never in production: both conditions are set only by the emulator.
+const RECORD_OUTBOX = process.env.FUNCTIONS_EMULATOR === "true" && /^demo-/.test(String(process.env.GCLOUD_PROJECT || ""));
+function recordOutbox(method, payload) {
+  if (!RECORD_OUTBOX) return;
+  admin.firestore().collection("tgOutbox").add({
+    method, chatId: String(payload.chat_id || ""), text: String(payload.text || payload.caption || ""),
+    markup: payload.reply_markup ? JSON.stringify(payload.reply_markup) : null, payload: JSON.stringify(payload), at: Date.now(),
+  }).catch(() => {});
+}
+
 /** tgSend, returning the sent message's id (0 if Telegram didn't say), or null on failure. */
 async function tgSendMsg(chatId, text, replyMarkup, lang = "en") {
   if (!chatId) return null;
   // The "🔗 Open in dashboard <link>" ending becomes an "📱 Open" button.
   ({ text, markup: replyMarkup } = delivery.footerToButton(text, replyMarkup, chatId, SITE_URL, lang));
+  recordOutbox("sendMessage", { chat_id: chatId, text, reply_markup: replyMarkup });
   const token = TELEGRAM_BOT_TOKEN.value();
   if (!token) {
     console.warn("TELEGRAM_BOT_TOKEN not set; skipping Telegram message.");
@@ -123,6 +137,7 @@ async function tgSendMsg(chatId, text, replyMarkup, lang = "en") {
 
 /** Call any other Bot API method (e.g. answerCallbackQuery). Never throws. */
 async function tgCall(method, payload) {
+  recordOutbox(method, payload || {});
   const token = TELEGRAM_BOT_TOKEN.value();
   if (!token) return false;
   try {

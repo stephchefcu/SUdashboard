@@ -10,6 +10,7 @@ import { CardHeader } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import EventTypesSettings from '../components/EventTypesSettings';
 import TelegramGroupSettings from '../components/TelegramGroupSettings';
+import DepartmentGroups from '../components/DepartmentGroups';
 import AdminsSettings from '../components/AdminsSettings';
 
 export default function Settings() {
@@ -70,6 +71,14 @@ export default function Settings() {
   const [newCity, setNewCity] = useState('');
   const [newBranch, setNewBranch] = useState('');
   const [newDepartment, setNewDepartment] = useState('');
+  // A department's head (departments.headId, admins only): they set up the
+  // department's Telegram group and manage it. The department's own people first.
+  const activeMembers = useMemo(() => members.filter((m) => m && m.name && (m.status || '') !== 'archived')
+    .sort((a, b) => String(a.name).localeCompare(String(b.name))), [members]);
+  const headChoices = (deptName) => [
+    ...activeMembers.filter((m) => m.department === deptName),
+    ...activeMembers.filter((m) => m.department !== deptName),
+  ];
 
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -264,7 +273,7 @@ export default function Settings() {
 
         {/* 3. Departments Option List */}
         <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <CardHeader icon={LuBriefcase} subtitle={<>Registration Department Dropdown</>}>Departments Option List</CardHeader>
+          <CardHeader icon={LuBriefcase} subtitle={<>The registration dropdown, and each department's head (they set up its Telegram group)</>}>Departments</CardHeader>
 
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
             <input
@@ -287,8 +296,20 @@ export default function Settings() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
             {departments.map((d) => (
-              <div key={d.id || d.name} className="ui-list-item">
-                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{d.name}</span>
+              <div key={d.id || d.name} className="ui-list-item" style={{ flexWrap: 'wrap', gap: '8px' }}>
+                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)', flex: '1 1 120px' }}>{d.name}</span>
+                {d.id && (
+                  <select
+                    className="form-select"
+                    aria-label={`Head of ${d.name}`}
+                    value={d.headId || ''}
+                    onChange={(e) => saveDepartment({ ...d, headId: e.target.value || null })}
+                    style={{ margin: 0, width: 'auto', flex: '0 1 190px', minWidth: 0, fontSize: '0.82rem', padding: '6px 28px 6px 10px' }}
+                  >
+                    <option value="">No head</option>
+                    {headChoices(d.name).map((m) => <option key={m.id} value={m.id}>{m.name}{m.department && m.department !== d.name ? ` · ${m.department}` : ''}</option>)}
+                  </select>
+                )}
                 <button
                   type="button"
                   onClick={() => removeItem('dept', d.id || d.name)}
@@ -338,6 +359,7 @@ export default function Settings() {
         <AdminsSettings />
 
         <TelegramGroupSettings />
+        <DepartmentGroups canManage />
 
         {/* 4. Project templates */}
         <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>

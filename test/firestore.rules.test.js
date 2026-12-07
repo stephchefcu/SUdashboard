@@ -492,6 +492,33 @@ describe('deny-by-default', () => {
   });
 });
 
+describe('department Telegram groups (tgGroupInfo, tgGroups) and department heads', () => {
+  beforeEach(async () => {
+    await seed('members/u1', { id: 'u1', name: 'U1', status: 'active' });
+    await seed('tgGroupInfo/abc', { title: 'Events team', deptId: 'd1', department: 'Events', status: 'active' });
+    await seed('tgGroups/-100', { chatId: '-100', key: 'abc', deptId: 'd1' });
+    await seed('departments/d1', { id: 'd1', name: 'Events' });
+  });
+  it('approved members read the dashboard view; others do not', async () => {
+    await assertSucceeds(getDoc(doc(approved('u1'), 'tgGroupInfo/abc')));
+    await assertFails(getDoc(doc(unapproved('x'), 'tgGroupInfo/abc')));
+    await assertFails(getDoc(doc(anon(), 'tgGroupInfo/abc')));
+  });
+  it('nobody writes it from a client, admins included', async () => {
+    await assertFails(setDoc(doc(admin(), 'tgGroupInfo/abc'), { title: 'x' }));
+    await assertFails(setDoc(doc(approved('u1'), 'tgGroupInfo/new'), { title: 'x' }));
+  });
+  it('the groups themselves (with chat ids) are server-only', async () => {
+    await assertFails(getDoc(doc(admin(), 'tgGroups/-100')));
+    await assertFails(setDoc(doc(admin(), 'tgGroups/-100'), { deptId: 'd2' }));
+    await assertFails(getDoc(doc(admin(), 'tgOutbox/x')));
+  });
+  it('only admins choose a department head', async () => {
+    await assertFails(updateDoc(doc(approved('u1'), 'departments/d1'), { headId: 'u1' }));
+    await assertSucceeds(updateDoc(doc(admin(), 'departments/d1'), { headId: 'u1' }));
+  });
+});
+
 describe('usage (website analytics counters)', () => {
   const day = { uid: 'u1', date: '2026-10-30', seconds: 60, views: 2, sessions: 1, pages: { projects: { seconds: 60, views: 2 } }, hours: { '09': 60 }, devices: { mobile: 60 } };
   beforeEach(async () => {

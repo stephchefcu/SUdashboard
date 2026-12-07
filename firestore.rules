@@ -588,6 +588,13 @@ service cloud.firestore {
             && request.resource.data.done is bool);
       allow delete: if canManageMeetingActions(resource.data.meetingId);
     }
+    // Department Telegram groups as the dashboard shows them (deptGroups.js).
+    // No chat ids here; written only by Cloud Functions. The groups themselves
+    // (tgGroups) and every other bot collection stay server-only.
+    match /tgGroupInfo/{key} {
+      allow read: if isApproved();
+      allow write: if false;
+    }
     match /settings/{docId} {
       allow read: if true;
       allow write: if isAdmin();

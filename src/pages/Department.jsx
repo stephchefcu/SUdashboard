@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useSession, usePeople, useWork } from '../context/DataContext';
 import PageHeader from '../components/PageHeader';
 import KudosList from '../components/KudosList';
+import DepartmentGroups from '../components/DepartmentGroups';
 import { birthdayOn } from '../utils/birthdays';
 import { formatDate } from '../utils/helpers';
 import { LuUsers, LuKanban, LuCalendarDays, LuHeartHandshake } from 'react-icons/lu';
@@ -53,8 +54,12 @@ export default function Department() {
     );
   }
 
-  const description = departments.find((d) => d?.name === name)?.description;
+  const dept = departments.find((d) => d?.name === name);
+  const description = dept?.description;
   const mine = currentUser?.department === name;
+  // The head (departments.headId, chosen by admins) and admins manage the department's Telegram group.
+  const isHead = !!dept?.headId && [currentUser?.id, currentUser?.uid].includes(dept.headId);
+  const canManageGroup = !!dept?.id && (isHead || currentUser?.isAdmin === true);
   return (
     <div style={{ animation: 'fadeIn 0.3s ease' }}>
       <Breadcrumb items={[{ label: 'Team', to: '/app/team' }]} current={/department$/i.test(name) ? name : `${name} department`} />
@@ -73,6 +78,7 @@ export default function Department() {
                 <span className="ui-row-title">{m.name}</span>
                 <span className="ui-row-sub">{m.role || 'Member'}</span>
               </button>
+              {dept?.headId && [m.id, m.uid].includes(dept.headId) && <Badge tone="info">Head</Badge>}
               {birthdayOn(m, Date.now()) && <Badge tone="accent">🎂 Birthday</Badge>}
             </div>
           ))}
@@ -112,6 +118,8 @@ export default function Department() {
           <SectionTitle icon={LuHeartHandshake}>Recent thanks</SectionTitle>
           <KudosList items={thanks} members={members} max={10} showRecipient empty="No thanks yet." />
         </Card>
+
+        {canManageGroup && <DepartmentGroups deptId={dept.id} canManage />}
       </div>
     </div>
   );

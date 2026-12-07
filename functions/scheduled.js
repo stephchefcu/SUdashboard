@@ -18,6 +18,7 @@ const { sendMonthlyHighlights } = require("./monthlyHighlights");
 const morning = require("./morningBrief");
 const { SITE_URL, TELEGRAM_BOT_TOKEN, escapeHtml, isArchivedMember, isStubMember, tashkentToday, tgDashboardFooter, tgSend } = require("./shared");
 const { deliver, flushHeld, sendMinutesOnce } = require("./telegram");
+const deptGroups = require("./deptGroups");
 
 /**
  * Auto-archive projects that have been "done" for at least 30 minutes.
@@ -200,7 +201,9 @@ exports.weeklyDigest = onSchedule(
       const ok = await tgSend(m.telegramChatId, sections.join("\n\n") + tgDashboardFooter("/app"), tgActions.keyboard(rows));
       if (ok) sent += 1;
     }));
-    console.log(`weeklyDigest: messaged ${sent} member(s) on Telegram.`);
+    // Each department group that wants it: "This week in …".
+    const groupsSent = await deptGroups.sendGroupSummaries(db, "digest").catch((err) => { console.warn("group digests:", err); return 0; });
+    console.log(`weeklyDigest: messaged ${sent} member(s) and ${groupsSent} department group(s) on Telegram.`);
   },
 );
 
@@ -274,6 +277,10 @@ exports.sendReminders = onSchedule(
     // Birthdays: once a day from 09:00 Tashkent — the person and their department.
     sent += await sendBirthdayGreetings({ db, send: tgSend }).catch((err) => {
       console.warn("birthday greetings failed:", err);
+      return 0;
+    });
+    sent += await deptGroups.postBirthdays(db).catch((err) => {
+      console.warn("group birthdays failed:", err);
       return 0;
     });
     // Monthly highlights: the 1st from 10:00 Tashkent, once — every linked member.
@@ -438,7 +445,8 @@ exports.morningBrief = onSchedule(
     const db = admin.firestore();
     // Last night's held messages first, then the day's brief.
     const held = await flushHeld(db).catch((err) => { console.warn("flushHeld failed:", err); return 0; });
-    const sent = held + await morning.sendMorningBriefs({ db, send: tgSend, siteUrl: SITE_URL });
+    const sent = held + await morning.sendMorningBriefs({ db, send: tgSend, siteUrl: SITE_URL })
+      + await deptGroups.sendGroupSummaries(db, "morning").catch((err) => { console.warn("group mornings:", err); return 0; });
     console.log(`morningBrief: sent ${sent} message(s).`);
   },
 );

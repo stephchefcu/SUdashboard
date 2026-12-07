@@ -112,3 +112,15 @@ export function announceRsvp(id) {
   httpsCallable(functions, 'rsvpChanged')({ id })
     .catch((err) => console.debug('rsvpChanged skipped:', err?.message || err));
 }
+
+/**
+ * Change a department Telegram group's settings (Settings → Telegram groups, a
+ * department's page): op 'post' (arg: a post kind, toggled), 'lang' (arg),
+ * 'quiet' (toggled) or 'unlink'. The server re-checks: an admin or that
+ * department's head. Throws on refusal so the UI can say so.
+ */
+export async function updateTelegramGroup(key, op, arg) {
+  if (!isFirebaseConfigured || !functions) throw new Error('Not connected.');
+  const fn = httpsCallable(functions, 'telegramGroupUpdate');
+  return (await fn({ key, op, ...(arg ? { arg } : {}) })).data;
+}

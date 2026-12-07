@@ -57,6 +57,15 @@ const BOT_COMMANDS = [
   { command: "stop", description: "Stop notifications" },
 ];
 
+// The "/" menu in groups (department groups: deptGroups.js).
+const GROUP_COMMANDS = [
+  { command: "today", description: "What's due and on today in the department" },
+  { command: "week", description: "The department's week ahead" },
+  { command: "tasks", description: "The department's open tasks" },
+  { command: "setup", description: "Set me up for this group (department head or admin)" },
+  { command: "settings", description: "Change what I post here (department head or admin)" },
+];
+
 /* ---------- 1. Approve / deny proposals ---------- */
 
 const COL_CODE = { projects: "p", events: "e", meetings: "m", announcements: "n" };
@@ -530,7 +539,7 @@ function parseBotCallback(data) {
 }
 
 module.exports = {
-  ID_RE, GUIDE_PATH, parseCommand, HELP_TEXT, BOT_COMMANDS,
+  ID_RE, GUIDE_PATH, parseCommand, HELP_TEXT, BOT_COMMANDS, GROUP_COMMANDS,
   COL_CODE, LIVE_STATUS, DENY_STATUS, approvalButtons, showApprovalButtons, decideApproval, approvalResultText,
   REPLY_MAP_TTL_MS, chatReplyDenial, CHAT_REPLY_REFUSAL, chatReplyMessage,
   ideaSuggestion, handleOf, findThanksTarget, thanksKudos, thanksPickButtons,

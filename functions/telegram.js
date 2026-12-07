@@ -21,6 +21,8 @@ const social = require("./social");
 const morning = require("./morningBrief");
 const { NON_ADMIN_RECIPIENT_CAP, SITE_URL, TELEGRAM_BOT_TOKEN, TELEGRAM_LINK_TTL_DELIVERED_MS, TELEGRAM_LINK_TTL_SELF_MS, TELEGRAM_WEBHOOK_SECRET, allowedRecipientsFor, createTelegramLink, escapeHtml, findOwnMemberDoc, isArchivedMember, isStubMember, requireAdmin, sanitizeTgHtml, settleMsgs, tashkentToday, tgCall, tgDashboardFooter, tgSend, tgSendMsg, writeAudit } = require("./shared");
 const { approveApplicant } = require("./members");
+const deptGroups = require("./deptGroups");
+const groups = require("./groups");
 
 /* ============================================================================
    TELEGRAM NOTIFICATIONS (per-member direct messages)
@@ -143,6 +145,14 @@ async function flushHeld(db, now = Date.now()) {
       return cur.data().items || [];
     });
     if (!items || !items.length) continue;
+    // A department group that asked for quiet nights: each message as it was.
+    if (d.id.startsWith("group_")) {
+      for (const x of items) {
+        // eslint-disable-next-line no-await-in-loop
+        if (await tgSendMsg(d.id.slice(6), x.text, x.markup ? JSON.parse(x.markup) : undefined) !== null) sent += 1;
+      }
+      continue;
+    }
     // eslint-disable-next-line no-await-in-loop
     const ms = await db.collection("members").doc(d.id).get();
     const member = ms.exists ? ms.data() : null;
@@ -184,10 +194,13 @@ async function refreshEventPost(db, eventId) {
   if (!tgActions.ID_RE.test(String(eventId || ""))) return;
   const [ev, rec] = await Promise.all([db.collection("events").doc(String(eventId)).get(), db.collection("tgMessages").doc(`event_${eventId}`).get()]);
   const group = rec.exists ? rec.data().group : null;
-  if (!ev.exists || !group) return;
+  const deptPosts = (rec.exists && rec.data().groups) || [];
+  if (!ev.exists || (!group && !deptPosts.length)) return;
   const e = { id: ev.id, ...ev.data() };
-  const markup = tgActions.isRsvpOpen(e, tashkentToday()) ? bot.rsvpCountKeyboard(e, (e.going || []).length) : { inline_keyboard: [] };
-  await tgCall("editMessageReplyMarkup", { chat_id: group.c, message_id: group.m, reply_markup: markup });
+  const open = tgActions.isRsvpOpen(e, tashkentToday());
+  await Promise.all([...(group ? [group] : []), ...deptPosts].map((x) => tgCall("editMessageReplyMarkup", {
+    chat_id: x.c, message_id: x.m, reply_markup: open ? bot.rsvpCountKeyboard(e, (e.going || []).length, x.l || "en") : { inline_keyboard: [] },
+  })));
 }
 
 /** A cancelled event: every announcement of it says so, and loses its button. */
@@ -195,8 +208,8 @@ async function markEventCancelled(db, event) {
   const ref = db.collection("tgMessages").doc(`event_${event.id}`);
   const snap = await ref.get();
   if (!snap.exists) return;
-  const { msgs = [], group } = snap.data();
-  await Promise.all([...msgs, ...(group ? [group] : [])].map((x) => {
+  const { msgs = [], group, groups: deptPosts = [] } = snap.data();
+  await Promise.all([...msgs, ...(group ? [group] : []), ...deptPosts].map((x) => {
     const { text, markup } = delivery.footerToButton(bot.eventCancelledText(event, SITE_URL, x.l || "en"), null, x.c, SITE_URL, x.l || "en");
     return tgCall("editMessageText", {
       chat_id: x.c, message_id: x.m, text: sanitizeTgHtml(text), parse_mode: "HTML", disable_web_page_preview: true, reply_markup: markup,
@@ -244,7 +257,7 @@ function dropPressedButton(cq) {
 
 async function handleTelegramPress(db, cq) {
   const answer = (text) => tgCall("answerCallbackQuery", { callback_query_id: cq.id, text });
-  const parsed = tgActions.parseCallbackData(cq.data) || bot.parseBotCallback(cq.data);
+  const parsed = tgActions.parseCallbackData(cq.data) || bot.parseBotCallback(cq.data) || groups.parseGroupCallback(cq.data);
   if (!parsed) return answer("Sorry, that button isn't supported.");
   const fromId = cq.from && cq.from.id;
   if (!fromId) return answer(tgActions.REFUSAL_REPLY["not-linked"]);
@@ -253,6 +266,7 @@ async function handleTelegramPress(db, cq) {
   if (ctx.refusal) return answer(tgActions.REFUSAL_REPLY[ctx.refusal]);
   const member = ctx.member;
 
+  if (parsed.action === "group") return deptGroups.handlePress(db, cq, parsed, ctx, answer);
   if (parsed.action === "done") return handleTaskDonePress(db, cq, parsed, member, answer);
   if (parsed.action === "actionDone") return handleActionDonePress(db, cq, parsed, member, answer);
   if (parsed.action === "approve") return handleApprovalPress(db, cq, parsed, ctx, answer);
@@ -509,6 +523,7 @@ async function handleApprovalPress(db, cq, parsed, ctx, answer) {
   await settleMsgs(db, `approval_${parsed.col}_${parsed.id}`, (l) => i18n.t(l, parsed.approve ? "set.approvedBy" : "set.declinedBy", { name: by }), route).catch(() => {});
   if (parsed.approve && parsed.col === "events") await announceEventOnce(db, parsed.id, member.id, isAdmin).catch((e) => console.warn("announce:", e));
   if (parsed.approve && parsed.col === "announcements") await postAnnouncementToGroupOnce(db, parsed.id, member.id, isAdmin).catch((e) => console.warn("group post:", e));
+  if (parsed.approve && parsed.col !== "events") await deptGroups.postByIdOnce(db, parsed.col, parsed.id).catch((e) => console.warn("dept groups:", e));
   if (item.proposedBy && item.proposedBy !== member.id) {
     const ps = await db.collection("members").doc(String(item.proposedBy)).get();
     const p = ps.exists ? ps.data() : null;
@@ -545,6 +560,7 @@ async function createThanks(db, from, to, message) {
   if (to.telegramChatId && !isArchivedMember(to) && bot.wants(to, "social")) {
     await deliver(db, to.id, to, social.kudosText(k.data, i18n.langOf(to)) + tgDashboardFooter("/app/profile"), null, { key: `kudos_${k.id}` });
   }
+  await deptGroups.postKudos(db, k.data).catch((e) => console.warn("group kudos:", e));
   return `🙏 Thanks sent to <b>${escapeHtml(to.name || "your teammate")}</b>!`;
 }
 
@@ -608,14 +624,15 @@ async function handleChatReply(db, msg, ctx, reply) {
 }
 
 // setMyCommands once per bot-command version (the "/" menu in Telegram).
-const BOT_COMMANDS_VERSION = 4;
+const BOT_COMMANDS_VERSION = 5;
 let botCommandsChecked = false;
 async function ensureBotCommands(db) {
   if (botCommandsChecked) return;
   botCommandsChecked = true;
   const ref = db.collection("botState").doc("botCommands");
   if (((await ref.get()).data() || {}).version === BOT_COMMANDS_VERSION) return;
-  const ok = await tgCall("setMyCommands", { commands: bot.BOT_COMMANDS });
+  const ok = await tgCall("setMyCommands", { commands: bot.BOT_COMMANDS })
+    && await tgCall("setMyCommands", { commands: bot.GROUP_COMMANDS, scope: { type: "all_group_chats" } });
   // The button left of the message box opens the dashboard as a Mini App.
   const menu = await tgCall("setChatMenuButton", { menu_button: { type: "web_app", text: "Dashboard", web_app: { url: `${SITE_URL}/tg` } } });
   if (ok && menu) await ref.set({ version: BOT_COMMANDS_VERSION });
@@ -660,13 +677,23 @@ async function handlePrivateMessage(db, msg) {
 }
 
 /**
- * In a group: only /linkgroup and /unlinkgroup, and only from an admin (by
- * claim) whose Telegram is linked. Everything else is ignored — the bot never
- * chats in groups.
+ * In a group: commands only — the bot never reads the chat. /linkgroup and
+ * /unlinkgroup (admins: the main SU group), /setup /settings /unlink (a
+ * department head or an admin: a department group, deptGroups.js) and
+ * /today /week /tasks (anyone there, once the group is set up).
  */
 async function handleGroupMessage(db, msg) {
+  if (msg.migrate_to_chat_id) {
+    await deptGroups.migrate(db, msg.chat.id, msg.migrate_to_chat_id);
+    return;
+  }
   const cmd = bot.parseCommand(msg.text);
-  if (!cmd || !["linkgroup", "unlinkgroup"].includes(cmd.cmd)) return;
+  if (!cmd) return;
+  if (["setup", "settings", "unlink", "today", "week", "tasks"].includes(cmd.cmd)) {
+    await deptGroups.handleGroupCommand(db, msg, cmd, () => linkedMember(db, msg.from && msg.from.id));
+    return;
+  }
+  if (!["linkgroup", "unlinkgroup"].includes(cmd.cmd)) return;
   const ctx = await linkedMember(db, msg.from && msg.from.id);
   if (ctx.refusal || !ctx.isAdmin) {
     await tgSend(msg.chat.id, "Only a dashboard admin who has connected their Telegram can do this.");
@@ -682,6 +709,8 @@ async function handleGroupMessage(db, msg) {
     chatId: String(msg.chat.id), title: String(msg.chat.title || "").slice(0, 120), linkedBy: ctx.member.id, at: new Date().toISOString(),
   });
   await settingsRef.set({ linked: true, linkedAt: new Date().toISOString() }, { merge: true });
+  // A department group made the main SU group stops being a department group.
+  await deptGroups.saveGroup(db, msg.chat.id, { title: msg.chat.title || "", kind: "su", deptId: null, department: null, status: "active", setupBy: ctx.member.id, setupByName: ctx.member.name || "" });
   await tgSend(msg.chat.id, "✅ Linked! New events and announcements from the Student Union dashboard will be posted here. Admins can change this in the dashboard → Settings → Telegram group.");
 }
 
@@ -900,6 +929,7 @@ exports.kudosSent = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) =>
     return k;
   });
   if (!kudos) return { notified: false };
+  await deptGroups.postKudos(db, kudos).catch((e) => console.warn("group kudos:", e));
   const toSnap = await db.collection("members").doc(String(kudos.to)).get();
   const to = toSnap.exists ? toSnap.data() : null;
   if (!to || isArchivedMember(to) || !to.telegramChatId || !bot.wants(to, "social")) return { notified: false };
@@ -923,6 +953,12 @@ exports.telegramWebhook = onRequest(
       return;
     }
     try {
+      // The bot was added to / removed from a group.
+      if (req.body && req.body.my_chat_member) {
+        await deptGroups.onMembership(admin.firestore(), req.body.my_chat_member);
+        res.status(200).send("ok");
+        return;
+      }
       const cq = req.body && req.body.callback_query;
       if (cq) {
         await handleTelegramPress(admin.firestore(), cq);
@@ -1090,6 +1126,10 @@ async function announceEventOnce(db, eventId, callerUid, isAdmin) {
   const groupId = target ? await tgSendMsg(target, tgActions.eventAnnouncementText(event, SITE_URL), bot.rsvpCountKeyboard(event, (event.going || []).length)) : null;
   if (groupId !== null && target) sent += 1;
   if (groupId) await recordMsgs(db, `event_${event.id}`, [], { group: { c: target, m: groupId } });
+  // …and to the department groups it belongs to (their posts are recorded too, for "N going" and a cancellation).
+  const deptPosts = await deptGroups.postItemOnce(db, "events", event).catch((e) => { console.warn("dept groups:", e); return []; });
+  sent += deptPosts.length;
+  if (deptPosts.length) await db.collection("tgMessages").doc(`event_${event.id}`).set({ groups: FieldValue.arrayUnion(...deptPosts), at: Date.now() }, { merge: true });
   console.log(`announceEventOnce: "${event.title}" sent to ${sent} chat(s).`);
   return sent;
 }
@@ -1151,6 +1191,13 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
     }
     if (item && context.col === "events" && ["cancelled", "denied"].includes(st)) await markEventCancelled(db, item).catch(() => {});
     if (item && context.col === "meetings" && st === "completed") await sendMinutesOnce(db, item.id).catch((e) => console.warn("minutes:", e));
+    // A new live project / meeting (created live or just approved) → its department groups, once.
+    if (item && ["projects", "meetings"].includes(context.col) && ["created", "published"].includes(context.action)) {
+      await deptGroups.postItemOnce(db, context.col, item).catch((e) => console.warn("dept groups:", e));
+    }
+    if (item && context.col === "announcements" && ["created", "published"].includes(context.action) && bot.mayPostAnnouncement(item, request.auth.uid, isAdmin)) {
+      await deptGroups.postItemOnce(db, "announcements", item).catch((e) => console.warn("dept groups:", e));
+    }
   }
   // Other notices about an event that's still open carry "I'm going".
   const rsvpOpen = context && context.col === "events" && tgActions.isRsvpOpen(item, tashkentToday());

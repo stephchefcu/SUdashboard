@@ -5,12 +5,14 @@
  *   members.js    member lifecycle, admins, applications, the public directory
  *   telegram.js   the bot, notifications and the app's fire-and-forget callables
  *   scheduled.js  scheduled jobs (digest, reminders, check-ins, morning brief, …)
+ *   deptGroups.js department Telegram groups (setup, posts, dashboard controls)
  * Adding a function: write it in its module, then name it here. Removing a name
  * here deletes the deployed function (CI refuses that without --force).
  */
 const members = require("./members");
 const telegram = require("./telegram");
 const scheduled = require("./scheduled");
+const deptGroups = require("./deptGroups");
 
 // members.js
 exports.syncDirectory = members.syncDirectory;
@@ -45,3 +47,4 @@ exports.sendReminders = scheduled.sendReminders;
 exports.actionAssigned = scheduled.actionAssigned;
 exports.meetingCheckIns = scheduled.meetingCheckIns;
 exports.morningBrief = scheduled.morningBrief;
+exports.telegramGroupUpdate = deptGroups.telegramGroupUpdate;
