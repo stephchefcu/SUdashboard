@@ -128,3 +128,18 @@ describe('owner-only admin changes', () => {
     expect(adminChangeDenial({ callerUid: 'ownerA', owners, action: 'remove', targetUid: 'ownerB' })).toMatch(/Owners/);
   });
 });
+
+describe('memberOwnsAccount (whose Auth account a member doc may act as)', () => {
+  const { memberOwnsAccount } = require('./guards.js');
+  it('the doc whose id is the uid', () => {
+    expect(memberOwnsAccount('u1', 'u1', null)).toBe(true);
+  });
+  it("a legacy doc (id ≠ uid) only when that account's own doc is this one", () => {
+    expect(memberOwnsAccount('legacy-7', 'u7', 'legacy-7')).toBe(true);
+  });
+  it("never just because the doc's uid field names an account — an admin's, say", () => {
+    expect(memberOwnsAccount('mallory', 'boss', 'boss')).toBe(false);
+    expect(memberOwnsAccount('mallory', 'boss', null)).toBe(false);
+    expect(memberOwnsAccount(null, 'boss', null)).toBe(false);
+  });
+});

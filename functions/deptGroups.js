@@ -375,7 +375,8 @@ exports.telegramGroupUpdate = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (r
     findOwnMemberDoc(db, request.auth.uid, request.auth.token.email),
     loadDepartments(db),
   ]);
-  const member = memberSnap ? { id: memberSnap.id, ...memberSnap.data() } : null;
+  // uid = the caller's verified account, never the doc's own `uid` field (guards.memberOwnsAccount).
+  const member = memberSnap ? { id: memberSnap.id, ...memberSnap.data(), uid: request.auth.uid } : null;
   if (tgActions.memberDenialReason(member, userRecord)) throw new HttpsError("permission-denied", "Active members only.");
   const isAdmin = ((userRecord && userRecord.customClaims) || {}).admin === true;
   if (groups.setupDenial({ isAdmin, member, group, departments })) throw new HttpsError("permission-denied", "Only the department's head or an admin can change this group.");

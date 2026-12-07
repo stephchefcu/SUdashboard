@@ -8,7 +8,7 @@ const admin = require("firebase-admin");
 // Modular import: identical in production, and (unlike admin.firestore.FieldValue)
 // also defined inside the Functions emulator, so new code stays emulator-testable.
 const { FieldValue } = require("firebase-admin/firestore");
-const { permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial } = require("./guards");
+const { permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, memberOwnsAccount } = require("./guards");
 const tgActions = require("./telegramActions");
 const bot = require("./telegramBot");
 const tgAuth = require("./telegramAuth");
@@ -228,8 +228,24 @@ async function linkedMember(db, telegramUserId) {
   if (!telegramUserId) return { member: null, userRecord: null, isAdmin: false, refusal: "not-linked" };
   const found = await db.collection("members").where("telegramChatId", "==", String(telegramUserId)).get();
   const snap = found.docs.find((d) => !isArchivedMember(d.data())) || found.docs[0] || null;
-  const member = snap ? { id: snap.id, ...snap.data() } : null;
-  const userRecord = member ? await admin.auth().getUser(String(member.uid || member.id)).catch(() => null) : null;
+  let member = snap ? { id: snap.id, ...snap.data() } : null;
+  let userRecord = null;
+  if (member) {
+    // The account is checked against the doc, not read off it: a doc's `uid`
+    // field is data (guards.memberOwnsAccount). From here on member.uid is the
+    // VERIFIED account, so every caller (Mini App sign-in, approvals, heads,
+    // requests) acts as that account and no other.
+    const account = String(member.uid || member.id);
+    userRecord = await admin.auth().getUser(account).catch(() => null);
+    if (userRecord && account !== member.id) {
+      const own = await findOwnMemberDoc(db, userRecord.uid, userRecord.email).catch(() => null);
+      if (!memberOwnsAccount(member.id, userRecord.uid, own && own.id)) {
+        console.warn(`linkedMember: member ${member.id} names account ${account}, which isn't theirs — refused`);
+        userRecord = null;
+      }
+    }
+    if (userRecord) member = { ...member, uid: userRecord.uid };
+  }
   const claims = (userRecord && userRecord.customClaims) || {};
   return { member, userRecord, isAdmin: claims.admin === true, refusal: tgActions.memberDenialReason(member, userRecord) };
 }

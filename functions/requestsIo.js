@@ -36,7 +36,8 @@ async function callerOf(db, request) {
     admin.auth().getUser(request.auth.uid).catch(() => null),
     findOwnMemberDoc(db, request.auth.uid, request.auth.token.email),
   ]);
-  const member = snap ? { id: snap.id, ...snap.data() } : null;
+  // uid = the caller's verified account, never the doc's own `uid` field (guards.memberOwnsAccount).
+  const member = snap ? { id: snap.id, ...snap.data(), uid: request.auth.uid } : null;
   return { member, isAdmin: ((userRecord && userRecord.customClaims) || {}).admin === true, refusal: tgActions.memberDenialReason(member, userRecord) };
 }
 

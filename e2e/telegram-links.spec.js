@@ -119,3 +119,26 @@ test('meeting minutes: once, when the meeting is completed', async () => {
   await callFn('notifyTelegram', 'boss@x.com', { text: 'Meeting updated', context: { col: 'meetings', id: 'm2' } });
   expect((await read('meetings/m2')).minutesSentAt).toBeUndefined();
 });
+
+test("a member who writes an admin's uid into their own record gets nothing from it", async ({ page }) => {
+  // The rules now refuse this edit (test/firestore.rules.test.js); here it is
+  // forced with the Admin SDK — as an admin could still do — to check the
+  // server never trusts the field. Cia (chat 3) claims to be the owner.
+  await db.doc('members/c').update({ telegramChatId: '3', uid: 'boss' });
+  const res = await callFn('telegramSignIn', 'c@x.com', { initData: initData(3) });
+  expect(res.result?.token).toBeUndefined();
+  expect(res.error?.status).toBe('PERMISSION_DENIED');
+  // Nor do the admin-only bot buttons work for her (approving an application).
+  await account('w', null);
+  await db.doc('applications/w').set({ status: 'pending', name: 'Wali Applicant', email: 'w@x.com', department: 'Events', createdAt: new Date().toISOString() });
+  await press(3, 'C:w');
+  await new Promise((r) => setTimeout(r, 1500));
+  expect((await read('applications/w')).status).toBe('pending');
+  expect((await auth.getUser('w')).customClaims?.approved).toBeFalsy();
+  // In the browser, /tg refuses instead of opening the owner's dashboard.
+  await asTelegram(page, initData(3));
+  await page.goto('/tg?to=/app/settings');
+  await expect(page.getByText('Couldn’t sign you in here')).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/tg');
+  await db.doc('members/c').update({ uid: 'c' });
+});

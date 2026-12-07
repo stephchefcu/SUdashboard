@@ -293,10 +293,15 @@ service cloud.firestore {
       //                      (written only by the bot's webhook after a one-time
       //                       /start link — otherwise a member could point their
       //                       notifications at any chat id they like)
+      //  - uid / id / email  (who this record IS: server code finds a member's
+      //                       Auth account through them. Until 2026-12-07 a member
+      //                       could set `uid` to an admin's and be signed in as that
+      //                       admin by the Mini App. Email changes go through the
+      //                       admin-only changeMemberEmail callable.)
       // isApproved() (not just isOwner) so an ARCHIVED former member holding a
       // still-valid ID token can't keep editing their own record: owning the doc
       // is not the same as being entitled to write it.
-      allow update: if isAdmin() || (isApproved() && isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role', 'status', 'archivedAt', 'reportsTo', 'telegramChatId', 'telegramLinkedAt']));
+      allow update: if isAdmin() || (isApproved() && isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role', 'status', 'archivedAt', 'reportsTo', 'telegramChatId', 'telegramLinkedAt', 'uid', 'id', 'email']));
       // Deletion goes through the admin-only deleteMember Cloud Function, which
       // revokes the member's claims + Auth account BEFORE removing the doc. A
       // direct client delete would strand a live `approved` claim with no member

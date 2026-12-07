@@ -64,6 +64,14 @@ describe('members', () => {
     await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { status: 'active' }));
     await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { archivedAt: null }));
   });
+  it('the owner cannot change who the record IS: uid, id, email (account takeover via the Mini App)', async () => {
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { uid: 'boss' }));
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { id: 'boss' }));
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { email: 'boss@example.com' }));
+    await assertSucceeds(updateDoc(doc(approved('u1'), 'members/u1'), { phone: '+998 90 000 00 00' }));
+    await assertSucceeds(updateDoc(doc(admin(), 'members/u1'), { email: 'new@example.com' }));
+  });
+
   it('the owner cannot change their own reportsTo (approval routing)', async () => {
     await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { reportsTo: 'crony' }));
   });

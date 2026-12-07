@@ -115,4 +115,18 @@ function adminChangeDenial({ callerUid, owners, action, targetUid }) {
   return null;
 }
 
-module.exports = { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, parseOwnerIds, adminChangeDenial };
+/**
+ * May member doc `memberId` act as Auth account `accountUid`? A member doc's
+ * `uid` field is only data (admins can edit any field, and until 2026-12-07 a
+ * member could edit their own), never proof: trusting it let a member set
+ * `uid` to an admin's and be signed in AS that admin by the Mini App, or act
+ * with their claims through the bot. So it may only when the account IS the
+ * doc (doc id = uid), or when the doc found FROM the account (`ownDocId`, by
+ * findOwnMemberDoc) is this doc.
+ */
+function memberOwnsAccount(memberId, accountUid, ownDocId) {
+  if (!memberId || !accountUid) return false;
+  return String(memberId) === String(accountUid) || (ownDocId != null && String(ownDocId) === String(memberId));
+}
+
+module.exports = { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, parseOwnerIds, adminChangeDenial, memberOwnsAccount };
