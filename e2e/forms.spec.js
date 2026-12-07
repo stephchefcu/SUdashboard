@@ -77,6 +77,8 @@ test('profile: an empty required field is named; then it saves', async ({ page }
   await dlg.locator('input[placeholder="@username"]').fill('@aziza');
   await dlg.locator('button[type="submit"]').click();
   await expect.poll(async () => read('members/boss')).toMatchObject({ name: 'Aziza K. Karimova', username: 'aziza', telegram: '@aziza' });
+  // The public directory follows at once (memberChanged), not at the hourly syncDirectory.
+  await expect.poll(async () => (await read('directory/boss'))?.name).toBe('Aziza K. Karimova');
 });
 
 test('admin adds a member: missing fields are named, then it saves', async ({ page }) => {
@@ -94,6 +96,8 @@ test('admin adds a member: missing fields are named, then it saves', async ({ pa
   await dlg.locator('.ui-field:has(label:has-text("Branch")) select').selectOption({ index: 1 });
   await dlg.locator('button.btn-primary:has-text("Add member")').click();
   await expect.poll(async () => findOne('members', 'email', 'manual@x.com')).toMatchObject({ name: 'Manual Member', department: 'Events' });
+  const added = await findOne('members', 'email', 'manual@x.com');
+  await expect.poll(async () => read(`directory/${added.id}`)).toEqual({ id: String(added.id), name: 'Manual Member', role: 'Volunteer', department: 'Events' });
 });
 
 test('announcement and suggestion save', async ({ page }) => {

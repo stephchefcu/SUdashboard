@@ -22,6 +22,7 @@ const social = require("./social");
 const { sendBirthdayGreetings } = require("./birthdayGreetings");
 const { sendMonthlyHighlights } = require("./monthlyHighlights");
 const morning = require("./morningBrief");
+const directory = require("./directory");
 
 // A member with status 'archived' is a FORMER member: no notifications, no
 // directory listing. (Access itself is revoked via claims in archiveMember.)
@@ -412,80 +413,78 @@ function emailShell({ heading, bodyHtml, ctaText, ctaUrl }) {
  * full member documents (email, phone, birthDate, telegram, ...). The members
  * collection itself is locked to authenticated reads in firestore.rules.
  *
- * Runs on a schedule (rather than a Firestore trigger) because this project's
- * Firestore lives in a region where event-triggered functions aren't
- * available; a scheduled function runs in us-central1 and reaches Firestore
- * cross-region via the Admin SDK. It reconciles members added/edited/removed
- * via client writes (e.g. Team → Add Member).
+ * Event-triggered functions aren't available in this project's Firestore
+ * region, so changes are pushed instead: the app calls `memberChanged` after it
+ * writes a member doc, and approve / archive / restore / delete write the entry
+ * themselves. This scheduled reconcile is only the backstop (console edits,
+ * a failed call), so it runs hourly — it used to poll every 5 minutes, reading
+ * the whole members + directory collections 288 times a day. The decisions live
+ * in functions/directory.js (unit-tested).
  *
- * Cadence is every 5 minutes, not every minute: each run reads the whole
- * members + directory collections (≈2×N doc reads) regardless of whether
- * anything changed, so a 1-minute cadence costs ~2880×N reads/day — enough to
- * blow past the free tier for a modest org. Approvals don't wait on this poll
- * (approveMember mirrors the directory entry inline), so the only thing that
- * lags a few minutes is a name/role/department edit or a deletion — acceptable
- * for a picker. Lower the interval again if directory staleness ever bites.
- *
- * Note: uses a single batch (500-write limit); fine for this org's size.
+ * The orphaned-account check (a full listUsers sweep) rides along once a day.
  */
-exports.syncDirectory = onSchedule("every 5 minutes", async () => {
+exports.syncDirectory = onSchedule({ schedule: "17 * * * *", timeZone: "Asia/Tashkent" }, async () => {
   const db = admin.firestore();
   const [membersSnap, directorySnap] = await Promise.all([
     db.collection("members").get(),
     db.collection("directory").get(),
   ]);
-
-  // Index existing directory entries so we only write the ones that actually
-  // changed. This runs on a schedule, so unconditionally rewriting every doc
-  // would be pure churn (and write cost) that scales with the member count.
-  const existing = new Map();
-  directorySnap.forEach((d) => existing.set(d.id, d.data() || {}));
-
-  const memberIds = new Set();
-  const batch = db.batch();
-  let writes = 0;
-
-  membersSnap.forEach((docSnap) => {
-    const m = docSnap.data() || {};
-    // Former members are dropped from the public directory: by not adding them
-    // to memberIds, the deletion pass below removes any stale entry they had.
-    if (isArchivedMember(m)) return;
-    memberIds.add(docSnap.id);
-    const entry = {
-      id: docSnap.id,
-      name: m.name || "",
-      role: m.role || "Member",
-      department: m.department || "General",
-    };
-    const prev = existing.get(docSnap.id);
-    if (!prev || prev.name !== entry.name || prev.role !== entry.role || prev.department !== entry.department) {
-      batch.set(db.collection("directory").doc(docSnap.id), entry);
-      writes += 1;
-    }
-  });
-
-  // Remove directory entries whose member no longer exists.
-  directorySnap.forEach((docSnap) => {
-    if (!memberIds.has(docSnap.id)) {
-      batch.delete(docSnap.ref);
-      writes += 1;
-    }
-  });
+  const members = new Map(membersSnap.docs.map((d) => [d.id, d.data() || {}]));
+  const existing = new Map(directorySnap.docs.map((d) => [d.id, d.data() || {}]));
+  const { sets, deletes } = directory.planDirectorySync(members, existing);
 
   // Idle runs (nothing changed) do no writes at all — just the two reads.
-  if (writes > 0) {
+  const writes = [
+    ...sets.map((entry) => (b) => b.set(db.collection("directory").doc(entry.id), entry)),
+    ...deletes.map((id) => (b) => b.delete(db.collection("directory").doc(id))),
+  ];
+  for (let i = 0; i < writes.length; i += 400) {
+    const batch = db.batch();
+    writes.slice(i, i + 400).forEach((w) => w(batch));
     await batch.commit();
-    console.log(`syncDirectory: reconciled ${writes} change(s) across ${membersSnap.size} member(s).`);
+  }
+  if (writes.length > 0) {
+    console.log(`syncDirectory: reconciled ${writes.length} change(s) across ${membersSnap.size} member(s).`);
   }
 
+  if (!directory.isOrphanCheckHour()) return;
   // Piggy-backed integrity check — see reportOrphanedAccounts. Wrapped so a
   // failure here can never stop the directory itself from syncing.
   try {
-    const allMemberIds = new Set(membersSnap.docs.map((d) => d.id));
-    await reportOrphanedAccounts(db, allMemberIds);
+    await reportOrphanedAccounts(db, new Set(members.keys()));
   } catch (err) {
     console.warn("syncDirectory: orphan check failed (directory sync unaffected):", err);
   }
+});
+
+/**
+ * The app just wrote these member docs: bring their directory entries in step
+ * now instead of waiting for the hourly syncDirectory. Any active member may
+ * call it, because it only mirrors what the member docs already say — a forged
+ * or repeated call re-copies the same public fields and changes nothing else.
+ */
+exports.memberChanged = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  if (request.auth.token.approved !== true && request.auth.token.admin !== true) {
+    throw new HttpsError("permission-denied", "Not an active member.");
+  }
+  const ids = directory.cleanMemberIds((request.data || {}).ids);
+  if (!ids) throw new HttpsError("invalid-argument", `Pass 1–${directory.MAX_IDS} member ids.`);
+  const db = admin.firestore();
+  const memberRefs = ids.map((id) => db.collection("members").doc(id));
+  const dirRefs = ids.map((id) => db.collection("directory").doc(id));
+  const snaps = await db.getAll(...memberRefs, ...dirRefs);
+  const batch = db.batch();
+  let changed = 0;
+  ids.forEach((id, i) => {
+    const m = snaps[i].exists ? snaps[i].data() : undefined;
+    const prev = snaps[ids.length + i].exists ? snaps[ids.length + i].data() : undefined;
+    const change = directory.directoryChange(id, m, prev);
+    if (change && change.set) { batch.set(dirRefs[i], change.set); changed += 1; }
+    if (change && change.delete) { batch.delete(dirRefs[i]); changed += 1; }
+  });
+  if (changed > 0) await batch.commit();
+  return { changed };
 });
 
 /**
@@ -507,7 +506,7 @@ exports.syncDirectory = onSchedule("every 5 minutes", async () => {
  * so claim + application + no member doc means one went missing.
  *
  * Audit entries use a deterministic id (`orphan-<uid>-<date>`) so a persisting
- * problem records at most one entry per account per day rather than 288.
+ * problem records at most one entry per account per day.
  */
 async function reportOrphanedAccounts(db, allMemberIds) {
   const orphans = [];

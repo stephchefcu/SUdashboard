@@ -2,7 +2,7 @@
 // member record (see CLAUDE.md, "Telegram linking"). Runs the real Cloud
 // Functions in the emulator.
 import { test, expect } from '@playwright/test';
-import { resetEmulators, account, db, FUNCTIONS, idToken } from './helpers.js';
+import { resetEmulators, account, db, FUNCTIONS, idToken, callFn } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -59,4 +59,19 @@ test('a code for an account with no member record creates nothing', async () => 
   await start('legacycode123', 222);
   await expect.poll(async () => (await db.doc('telegramLinks/legacycode123').get()).exists).toBe(false);
   expect((await db.doc('members/stranger').get()).exists).toBe(false);
+});
+
+// memberChanged only mirrors the member docs into the public directory, so any
+// active member may call it — but not a registered-unapproved account.
+test('memberChanged: members only, and it only copies what the member docs say', async () => {
+  const refused = await callFn('memberChanged', 'stranger@x.com', { ids: ['mem'] });
+  expect(refused.error?.status).toBe('PERMISSION_DENIED');
+  expect((await callFn('memberChanged', 'mem@x.com', { ids: 'mem' })).error?.status).toBe('INVALID_ARGUMENT');
+
+  await db.doc('directory/old').set({ id: 'old', name: 'Old', role: 'Member', department: 'General' });
+  const r = await callFn('memberChanged', 'mem@x.com', { ids: ['mem', 'old', 'nobody'] });
+  expect(r.result).toEqual({ changed: 2 });
+  expect(await data('directory/mem')).toEqual({ id: 'mem', name: 'Real Member', role: 'Member', department: 'General' });
+  expect(await data('directory/old')).toBeUndefined(); // archived: dropped
+  expect((await callFn('memberChanged', 'mem@x.com', { ids: ['mem'] })).result).toEqual({ changed: 0 });
 });

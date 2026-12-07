@@ -26,6 +26,7 @@ import {
   addDoc,
   limitToLast,
 } from 'firebase/firestore';
+import { announceMemberChange, touchesDirectory } from '../firebase/directory';
 import { defaultMeetings } from '../data/meetingsData';
 import { defaultTasksByProject } from '../data/tasksData';
 import { generateId, isArchivedMember } from '../utils/helpers';
@@ -608,6 +609,7 @@ export function DataProvider({ children }) {
       );
       return;
     }
+    if (colName === 'members' && touchesDirectory(live, optimistic)) announceMemberChange([item.id]);
     // Telegram DM to the people involved (fire-and-forget). Built from the full
     // resulting item so the notice can describe it, not just the changed fields.
     if (!opts.silent) {
@@ -1401,6 +1403,9 @@ export function DataProvider({ children }) {
           batch.update(doc(db, colName, String(item.id)), ...toUpdateArgs(patch, { FieldPath, deleteField }));
         });
         await batch.commit();
+        if (colName === 'members') {
+          announceMemberChange(writes.filter((w) => touchesDirectory(w.live, byId.get(w.item.id))).map((w) => w.item.id));
+        }
       } catch (err) {
         console.error(`Error batch updating ${colName}:`, err);
         // The batch is atomic: nothing was written, so restore the live copies.
