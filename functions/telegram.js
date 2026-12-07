@@ -1095,8 +1095,10 @@ exports.notifyNewRegistration = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async 
   });
   if (!a) return { sent: 0 };
 
-  const who = escapeHtml(a.name || a.email || "Someone");
-  const dept = a.department ? ` (${escapeHtml(a.department)})` : "";
+  // The applicant wrote these (no size limit in the rules): clipped, so an
+  // oversized name can't push the notice past Telegram's limit and lose it.
+  const who = escapeHtml(String(a.name || a.email || "Someone").slice(0, 100));
+  const dept = a.department ? ` (${escapeHtml(String(a.department).slice(0, 80))})` : "";
   const text = `📝 <b>New registration:</b> ${who}${dept}\n⏳ Awaiting review in Applications.`
     + tgDashboardFooter("/app/applications");
 

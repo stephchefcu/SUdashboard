@@ -301,7 +301,15 @@ service cloud.firestore {
       // isApproved() (not just isOwner) so an ARCHIVED former member holding a
       // still-valid ID token can't keep editing their own record: owning the doc
       // is not the same as being entitled to write it.
-      allow update: if isAdmin() || (isApproved() && isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role', 'status', 'archivedAt', 'reportsTo', 'telegramChatId', 'telegramLinkedAt', 'uid', 'id', 'email']));
+      //  - an oversized avatar: every member's browser loads every member doc,
+      //    so one huge photo would slow the app for everyone (the profile form
+      //    stores ~50 KB; 300K chars leaves room). Checked only when the avatar
+      //    changes, so an older large photo never blocks other profile edits.
+      allow update: if isAdmin() || (isApproved() && isOwner(uid)
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role', 'status', 'archivedAt', 'reportsTo', 'telegramChatId', 'telegramLinkedAt', 'uid', 'id', 'email'])
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatar'])
+                        || !(request.resource.data.get('avatar', '') is string)
+                        || request.resource.data.get('avatar', '').size() <= 300000));
       // Deletion goes through the admin-only deleteMember Cloud Function, which
       // revokes the member's claims + Auth account BEFORE removing the doc. A
       // direct client delete would strand a live `approved` claim with no member

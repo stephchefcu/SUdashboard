@@ -100,12 +100,13 @@ export function NotificationProvider({ children }) {
     setDialog(null);
   };
 
-  // Escape cancels the confirm/prompt dialog (dialog behaviour for keyboard users).
+  // Escape cancels the confirm/prompt dialog (dialog behaviour for keyboard users)
+  // — only it: caught first and stopped, so the dialog it opened from stays open.
   useEffect(() => {
     if (!dialog) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') settle(dialog.kind === 'prompt' ? null : false); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); settle(dialog.kind === 'prompt' ? null : false); } };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dialog]);
 

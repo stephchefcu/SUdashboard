@@ -72,6 +72,18 @@ describe('members', () => {
     await assertSucceeds(updateDoc(doc(admin(), 'members/u1'), { email: 'new@example.com' }));
   });
 
+  it('the owner cannot store an oversized avatar (everyone loads every member doc)', async () => {
+    await assertSucceeds(updateDoc(doc(approved('u1'), 'members/u1'), { avatar: 'data:image/jpeg;base64,' + 'A'.repeat(60000) }));
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { avatar: 'data:image/jpeg;base64,' + 'A'.repeat(400000) }));
+    await assertSucceeds(updateDoc(doc(approved('u1'), 'members/u1'), { avatar: '' }));
+  });
+  it('an older large avatar never blocks other profile edits', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'members/u1'), { avatar: 'x'.repeat(400000) });
+    });
+    await assertSucceeds(updateDoc(doc(approved('u1'), 'members/u1'), { phone: '+998 90 111 11 11' }));
+  });
+
   it('the owner cannot change their own reportsTo (approval routing)', async () => {
     await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { reportsTo: 'crony' }));
   });

@@ -59,9 +59,10 @@ function MessageSheet({ message, canDelete, onCopy, onDelete, onClose }) {
   const firstRef = useRef(null);
   useEffect(() => {
     firstRef.current?.focus();
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    // Caught first and stopped: Esc closes the menu, not the dialog behind it.
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
   }, [onClose]);
   return createPortal(
     <div className="chat-sheet-backdrop" onClick={onClose}>
@@ -107,6 +108,9 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
   const [mentionIndex, setMentionIndex] = useState(0);
   const [attachOpen, setAttachOpen] = useState(false);
   const [sheetFor, setSheetFor] = useState(null);
+  // Stable, so the viewer / menu don't re-run their focus handling on every new message.
+  const closeLightbox = useCallback(() => setLightbox(''), []);
+  const closeSheet = useCallback(() => setSheetFor(null), []);
   const rootRef = useRef(null);
   const listRef = useRef(null);
   const inputRef = useRef(null);
@@ -554,9 +558,9 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
         </div>
       </div>
 
-      {lightbox && <Lightbox src={lightbox} onClose={() => setLightbox('')} />}
+      {lightbox && <Lightbox src={lightbox} onClose={closeLightbox} />}
       {sheetFor && (
-        <MessageSheet message={sheetFor} canDelete={canDeleteMsg(sheetFor)} onCopy={() => copy(sheetFor)} onDelete={() => remove(sheetFor)} onClose={() => setSheetFor(null)} />
+        <MessageSheet message={sheetFor} canDelete={canDeleteMsg(sheetFor)} onCopy={() => copy(sheetFor)} onDelete={() => remove(sheetFor)} onClose={closeSheet} />
       )}
     </div>
   );

@@ -611,6 +611,10 @@ in v3/v5/v6 when `buf` is passed). It arrives transitively via
 `functions/` is on `firebase-admin@13.10`, and even `@14` (the root devDependency) still
 pulls `uuid@9`. Leave it; re-check when Google bumps uuid.
 
+2026-12-07: in-range `npx npm@11 update` of `websocket-driver` 0.7.5 → 0.8.3 in `functions/`
+(via `firebase-admin` → `@firebase/database` → `faye-websocket`; the Realtime Database client,
+unused here) and `fast-xml-parser` → 5.12.1 at the root (via `@google-cloud/storage`).
+
 2026-11-11: in-range `npm audit fix` (npm 11) in both folders, then `npx npm@11 update
 gaxios` in `functions/` because the fix again tried 6.7.1 → 6.3.0. The root still reports
 `@grpc/grpc-js` <1.13.6 under `firebase` → `@firebase/firestore` (pinned there, the only
