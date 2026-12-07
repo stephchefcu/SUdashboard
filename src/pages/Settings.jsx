@@ -183,7 +183,7 @@ export default function Settings() {
         
         {/* 1. Cities Collection */}
         <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <CardHeader icon={LuMapPin} subtitle={<>Registration City Dropdown</>}>Allowed Cities</CardHeader>
+          <CardHeader icon={LuMapPin} subtitle={<>Cities in the sign-up form</>}>Allowed cities</CardHeader>
 
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
             <input
@@ -214,7 +214,7 @@ export default function Settings() {
                   style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
                   onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
                   onMouseLeave={(e) => e.currentTarget.style.opacity = 0.7}
-                  title="Remove City"
+                  title="Remove city"
                 >
                   <LuTrash2 size={16} />
                 </button>
@@ -228,7 +228,7 @@ export default function Settings() {
 
         {/* 2. Branches / Campuses Collection */}
         <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <CardHeader icon={LuBuilding2} subtitle={<>Registration Branch Dropdown</>}>Branches &amp; Campuses</CardHeader>
+          <CardHeader icon={LuBuilding2} subtitle={<>Campuses in the sign-up form</>}>Branches &amp; campuses</CardHeader>
 
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
             <input
@@ -259,7 +259,7 @@ export default function Settings() {
                   style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
                   onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
                   onMouseLeave={(e) => e.currentTarget.style.opacity = 0.7}
-                  title="Remove Branch"
+                  title="Remove branch"
                 >
                   <LuTrash2 size={16} />
                 </button>
@@ -316,7 +316,7 @@ export default function Settings() {
                   style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
                   onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
                   onMouseLeave={(e) => e.currentTarget.style.opacity = 0.7}
-                  title="Remove Department"
+                  title="Remove department"
                 >
                   <LuTrash2 size={16} />
                 </button>

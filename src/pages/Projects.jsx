@@ -193,7 +193,7 @@ export default function Projects() {
         title="Projects"
         subtitle="Track and manage all Student Union Team projects and initiatives. Click any card to view its task board."
         actions={viewMode === 'active' && currentUser && (
-          <button onClick={openAdd} className="btn-primary"><LuPlus /> {isProposer ? 'Propose Project' : 'Add Project'}</button>
+          <button onClick={openAdd} className="btn-primary"><LuPlus /> {isProposer ? 'Propose project' : 'Add project'}</button>
         )}
       />
 
@@ -231,7 +231,7 @@ export default function Projects() {
                     onClick={() => saveProjectCtx({ ...project, status: 'todo' })}
                     style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', padding: '6px 12px', fontSize: '0.78rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-primary)' }}
                   >
-                    <LuRotateCcw size={14} /> Restore Project
+                    <LuRotateCcw size={14} /> Restore project
                   </button>
                 )}
               </div>
@@ -358,7 +358,7 @@ export default function Projects() {
           <div className="ui-form-actions">
             <button className="btn-secondary" onClick={() => { setModalOpen(false); resetForm(); }}>Cancel</button>
             <button className="btn-primary" onClick={handleSave} disabled={!(form.title || '').trim()}>
-              {editingItem ? 'Save Changes' : (isProposer ? 'Submit Proposal' : 'Add Project')}
+              {editingItem ? 'Save changes' : (isProposer ? 'Submit proposal' : 'Add project')}
             </button>
           </div>
         </div>
@@ -368,7 +368,7 @@ export default function Projects() {
       <Modal
         isOpen={!!deleteConfirm}
         onClose={() => setDeleteConfirm(null)}
-        title="Confirm Delete"
+        title="Delete?"
       >
         <div className="confirm-dialog">
           <div className="confirm-dialog-icon"><LuTriangleAlert /></div>

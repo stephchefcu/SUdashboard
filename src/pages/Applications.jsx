@@ -343,7 +343,7 @@ export default function Applications() {
                   />
                 </th>
               )}
-              <th>Full Name</th>
+              <th>Full name</th>
               <th>City</th>
               <th>Branch</th>
               <th>Department</th>
@@ -442,7 +442,7 @@ export default function Applications() {
                             alignItems: 'center',
                             gap: '4px'
                           }}
-                          title="Approve Applicant"
+                          title="Approve applicant"
                         >
                           <LuCheck size={14} /> Approve
                         </button>
@@ -464,7 +464,7 @@ export default function Applications() {
                             alignItems: 'center',
                             gap: '4px'
                           }}
-                          title="Reject Request"
+                          title="Reject request"
                         >
                           <LuX size={14} /> {rejectingId === app.id ? 'Rejecting…' : 'Reject'}
                         </button>
@@ -514,15 +514,15 @@ export default function Applications() {
               <Detail label="Username" value={selectedApp.username ? `@${String(selectedApp.username).replace(/^@/, '')}` : ''} />
               <Detail label="Telegram" value={selectedApp.telegram ? `@${String(selectedApp.telegram).replace(/^@/, '')}` : ''} />
               <Detail label="Phone" value={selectedApp.phone} />
-              <Detail label="Birth Date" value={formatDate(selectedApp.birthDate)} />
+              <Detail label="Birth date" value={formatDate(selectedApp.birthDate)} />
               <Detail label="City" value={selectedApp.city} />
               <Detail label="Branch" value={selectedApp.branch} />
               <Detail label="Department" value={selectedApp.department} />
               <Detail label="Role" value={selectedApp.role} />
-              <Detail label="Reports To" value={getMemberName(selectedApp.reportsTo)} />
-              <Detail label="Current School" value={selectedApp.currentSchool} />
-              <Detail label="Dream University" value={selectedApp.dreamUniversity} />
-              <Detail label="Major / Faculty" value={selectedApp.major || selectedApp.faculty} />
+              <Detail label="Reports to" value={getMemberName(selectedApp.reportsTo)} />
+              <Detail label="Current school" value={selectedApp.currentSchool} />
+              <Detail label="Dream university" value={selectedApp.dreamUniversity} />
+              <Detail label="Major / faculty" value={selectedApp.major || selectedApp.faculty} />
               <Detail label="Submitted" value={formatDate(selectedApp.date)} />
               <Detail
                 label="Status"

@@ -70,7 +70,7 @@ test('Analytics: meeting attendance from check-ins, by department', async ({ pag
 test('a weekly meeting: three dates in one go; later repeats can be deleted', async ({ page }) => {
   await signIn(page, 'boss');
   await go(page, '/app/meetings');
-  await page.click('button.btn-primary:has-text("Schedule Meeting")');
+  await page.click('button.btn-primary:has-text("Schedule meeting")');
   const dlg = dialog(page);
   await dlg.locator('input[placeholder="e.g. Budget review"]').fill('Weekly 1:1');
   await dlg.locator('input[type="date"]').fill(day(1));

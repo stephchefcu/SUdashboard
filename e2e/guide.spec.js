@@ -125,7 +125,7 @@ test('manager and admin screens', async ({ page }) => {
 
   await go(page, '/app/meetings');
   await page.waitForTimeout(800);
-  await page.click('button.btn-primary:has-text("Schedule Meeting")');
+  await page.click('button.btn-primary:has-text("Schedule meeting")');
   await page.locator('.modal-content input[placeholder="e.g. Budget review"]').fill('Weekly team sync');
   await mark(page, '.modal-content select', 0);
   await el(page, '06-meeting-form', '.modal-content');
@@ -139,7 +139,7 @@ test('manager and admin screens', async ({ page }) => {
 
   await go(page, '/app/applications');
   await page.waitForTimeout(900);
-  await mark(page, 'button[title="Approve Applicant"]');
+  await mark(page, 'button[title="Approve applicant"]');
   await region(page, '10-applications', null, 330);
 
   await go(page, '/app/team?health=1');

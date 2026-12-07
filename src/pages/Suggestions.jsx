@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { LuTrash2, LuCalendarDays, LuMessageSquare, LuImage, LuPlus } from 'react-icons/lu';
-import { Field, Toolbar, SearchBox } from '../components/ui';
+import { Field, Toolbar, SearchBox, Segmented } from '../components/ui';
+import { useRememberedView } from '../hooks/useRememberedView';
 import Modal from '../components/Modal';
 import { useSession, usePeople, useActions } from '../context/DataContext';
 import { compressImage } from '../utils/helpers';
@@ -11,6 +12,8 @@ export default function Suggestions() {
   const { suggestions = [] } = usePeople();
   const { deleteSuggestion, saveSuggestion } = useActions();
   const [search, setSearch] = useState('');
+  // Admins see everyone's; "Mine" narrows to their own (members only ever see theirs).
+  const [scope, setScope] = useRememberedView('suggestions:scope', 'all', ['all', 'mine']);
   const [selectedSuggestion, setSelectedSuggestion] = useState(null);
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
   const [sugForm, setSugForm] = useState({ title: '', message: '', photo: '' });
@@ -61,9 +64,8 @@ export default function Suggestions() {
     const list = Array.isArray(suggestions) ? suggestions : [];
     return list.filter((sug) => {
       if (!sug) return false;
-      if (!currentUser?.isAdmin && sug.email !== currentUser?.email && sug.author !== currentUser?.id) {
-        return false;
-      }
+      const mine = sug.email === currentUser?.email || sug.author === currentUser?.id;
+      if (!mine && (!currentUser?.isAdmin || scope === 'mine')) return false;
       const matchesSearch =
         (sug.name || '').toLowerCase().includes(search.toLowerCase()) ||
         (sug.email || '').toLowerCase().includes(search.toLowerCase()) ||
@@ -71,7 +73,7 @@ export default function Suggestions() {
         (sug.message || '').toLowerCase().includes(search.toLowerCase());
       return matchesSearch;
     }).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-  }, [suggestions, search, currentUser]);
+  }, [suggestions, search, currentUser, scope]);
 
   const formatDateTime = (dateStr) => {
     if (!dateStr) return '';
@@ -103,7 +105,12 @@ export default function Suggestions() {
         actions={<button onClick={() => setSubmitModalOpen(true)} className="btn-primary"><LuPlus /> Make a suggestion</button>}
       />
 
-      <Toolbar search={<SearchBox value={search} onChange={setSearch} placeholder="Search suggestions…" />} />
+      <Toolbar search={<SearchBox value={search} onChange={setSearch} placeholder="Search suggestions…" />}>
+        {currentUser?.isAdmin && (
+          <Segmented label="Whose suggestions" value={scope} onChange={setScope}
+            options={[{ value: 'all', label: 'All suggestions' }, { value: 'mine', label: 'My suggestions' }]} />
+        )}
+      </Toolbar>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         {filtered.map((sug) => (
@@ -188,7 +195,7 @@ export default function Suggestions() {
       <Modal
         isOpen={!!selectedSuggestion}
         onClose={() => setSelectedSuggestion(null)}
-        title="Student Suggestion"
+        title="Suggestion"
       >
         {selectedSuggestion && (
           <div className="modal-body" style={{ minWidth: '320px', maxWidth: '480px' }}>
@@ -270,7 +277,7 @@ export default function Suggestions() {
       <Modal
         isOpen={!!deleteConfirm}
         onClose={() => setDeleteConfirm(null)}
-        title="Confirm Delete"
+        title="Delete?"
       >
         <div style={{ padding: '10px 0', textAlign: 'center' }}>
           <p style={{ fontSize: '0.92rem', color: 'var(--text-secondary)', marginBottom: '24px' }}>

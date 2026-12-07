@@ -16,20 +16,20 @@ export function IdentityCard({ member }) {
   return (
     <InfoCard icon={LuUser} title="About">
       <FieldRow>
-        <Field label="Full Name" value={member.name} />
+        <Field label="Full name" value={member.name} />
         <Field label="Telegram" value={member.telegram && `@${handleOf(member.telegram)}`} />
       </FieldRow>
       <FieldRow columns={1} divided>
-        <Field label="Email Address" value={member.email} breakAll />
+        <Field label="Email address" value={member.email} breakAll />
       </FieldRow>
       <FieldRow divided>
-        <Field label="Phone Number" value={member.phone} />
-        <Field label="Birth Date" value={member.birthDate && formatDate(member.birthDate)} />
+        <Field label="Phone number" value={member.phone} />
+        <Field label="Birth date" value={member.birthDate && formatDate(member.birthDate)} />
       </FieldRow>
 
       {(member.telegram || linkedin || instagram) && (
         <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', fontSize: '0.9rem', display: 'flex', flexDirection: 'column', gap: '10px', marginTop: 'auto' }}>
-          <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Social &amp; Contact Links</div>
+          <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Social &amp; contact Links</div>
           {member.telegram && (
             <a href={`https://t.me/${handleOf(member.telegram)}`} target="_blank" rel="noopener noreferrer" style={linkStyle}>
               <LuMessageSquare style={{ color: 'var(--telegram)', fontSize: '1.1rem' }} /> @{handleOf(member.telegram)}
@@ -42,7 +42,7 @@ export function IdentityCard({ member }) {
           )}
           {instagram && (
             <a href={safeUrl(socialLink('instagram', instagram))} target="_blank" rel="noopener noreferrer" style={{ ...linkStyle, wordBreak: 'break-all' }}>
-              <LuShare2 style={{ color: '#e1306c', fontSize: '1.1rem' }} /> Instagram Profile
+              <LuShare2 style={{ color: '#e1306c', fontSize: '1.1rem' }} /> Instagram profile
             </a>
           )}
         </div>
@@ -91,11 +91,11 @@ export function AssignmentCard({ member }) {
     <InfoCard icon={LuBuilding} title="Role in the SU">
       <FieldRow>
         <Field label="Department" value={member.department || 'General'} />
-        <Field label="Union Title / Role" value={member.role} />
+        <Field label="Union title / role" value={member.role} />
       </FieldRow>
       <FieldRow divided>
         <Field label="City" value={member.city} />
-        <Field label="Branch / Campus" value={member.branch} />
+        <Field label="Branch / campus" value={member.branch} />
       </FieldRow>
 
       {(reportsTo || directReports.length > 0) && (
@@ -128,16 +128,16 @@ export function BackgroundCard({ member, canEdit, onEdit }) {
   return (
     <InfoCard icon={LuGraduationCap} title="Studies and interests">
       <FieldRow>
-        <Field label="Current School / College" value={member.currentSchool} />
-        <Field label="Dream University / Ambition" value={member.dreamUniversity} />
+        <Field label="Current school / college" value={member.currentSchool} />
+        <Field label="Dream university / ambition" value={member.dreamUniversity} />
       </FieldRow>
       <FieldRow columns={1} divided>
-        <Field label="Major / Faculty" value={member.major || member.faculty} />
+        <Field label="Major / faculty" value={member.major || member.faculty} />
       </FieldRow>
 
       {interestsList.length > 0 && (
         <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px' }}>
-          <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>Interests &amp; Hobbies</div>
+          <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>Interests &amp; hobbies</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             {interestsList.map((interest, idx) => (
               <span key={idx} style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-subtle)', padding: '5px 12px', borderRadius: 'var(--radius-lg)', fontSize: '0.8rem', color: 'var(--text-primary)', fontWeight: 600 }}>
@@ -149,7 +149,7 @@ export function BackgroundCard({ member, canEdit, onEdit }) {
       )}
 
       <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', marginTop: 'auto' }}>
-        <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>Skills &amp; Competencies</div>
+        <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>Skills &amp; competencies</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           {skillsList.length === 0 && (
             canEdit ? (

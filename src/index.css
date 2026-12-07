@@ -1231,6 +1231,39 @@ input, select, textarea {
   color: white;
 }
 
+/* Project page header: actions row, progress box, team row. */
+.project-detail-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.project-detail-actions:empty { display: none; }
+.project-progress-box {
+  flex: 0 1 280px; min-width: 240px; background: var(--bg-secondary); padding: 16px;
+  border-radius: var(--radius-card); border: 1px solid var(--border-subtle);
+}
+.project-team-row { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; min-width: 0; }
+.project-team-label { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+@media (max-width: 768px) {
+  .project-progress-box { flex: 1 1 100%; min-width: 0; }
+  .project-team-row { flex-direction: column; align-items: flex-start; }
+}
+
+/* The To do / In progress / Done switch on a project card. */
+.project-status-switch {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 14px 0 10px;
+  background: var(--bg-secondary); padding: 5px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);
+}
+.project-status-switch button {
+  padding: 6px 4px; border-radius: var(--radius-sm); border: none; font-size: 0.72rem; font-weight: 650;
+  cursor: pointer; transition: all 0.15s ease; background: transparent; color: var(--text-secondary);
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: inherit;
+}
+.project-status-switch button.is-current { color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+.project-status-switch button.is-current.is-todo { background: var(--neutral-solid); }
+.project-status-switch button.is-current.is-in-progress { background: var(--info-solid); }
+.project-status-switch button.is-current.is-done { background: var(--success-solid); }
+.project-card-locked {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
+  font-size: 0.72rem; font-weight: 600; color: var(--text-muted);
+}
+
 .project-card-desc {
   font-size: 0.78rem;
   color: var(--text-secondary);

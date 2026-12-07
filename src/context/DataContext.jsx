@@ -34,6 +34,7 @@ import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateA
 import { toUsageWrite } from '../utils/usage';
 import { chatKey, isChatMember, isUnread, CHAT_PAGE } from '../utils/chat';
 import { kudosId as makeKudosId } from '../utils/kudos';
+import { progressFromTasks } from '../utils/projectProgress';
 import { WINDOWED, liveQueries, historyCollections, windowStart, mergeSources } from '../utils/liveWindow';
 
 /*
@@ -960,16 +961,37 @@ export function DataProvider({ children }) {
   // edit can't revert what someone else changed meanwhile. A field merely
   // missing from `task` is left alone (the edit form doesn't carry every field,
   // e.g. the reminder stamp); `field: undefined` deletes it. No base = create.
+  // A project's progress follows its tasks wherever one is ticked, added or
+  // removed — the dashboard's "Done" included, not only on the project page —
+  // so every screen shows the same number. Skipped for a manual override
+  // (progressManual), and quietly if the caller may not edit the project.
+  const projectsRef = useRef(projects);
+  useEffect(() => { projectsRef.current = projects; }, [projects]);
+  const refreshProgress = useCallback(async (projectId) => {
+    const project = (projectsRef.current || []).find((p) => String(p.id) === String(projectId));
+    if (!project || project.progressManual) return;
+    try {
+      const snap = await getDocs(collection(db, 'projects', String(projectId), 'tasks'));
+      const progress = progressFromTasks(snap.docs.map((d) => d.data()));
+      if (progress === null || progress === project.progress) return;
+      await updateDoc(doc(db, 'projects', String(projectId)), { progress });
+    } catch (err) {
+      console.warn('progress not updated:', err.message);
+    }
+  }, []);
+
   const saveTask = useCallback(async (projectId, task, opts = {}) => {
     const docRef = doc(db, 'projects', String(projectId), 'tasks', String(task.id));
     if (opts.base) {
       const patch = computeSavePatch(opts.base, task);
       if (isEmptyPatch(patch)) return;
       await updateDoc(docRef, ...toUpdateArgs(patch, { FieldPath, deleteField }));
+      if ((opts.base.status || '') !== (task.status || '')) refreshProgress(projectId);
     } else {
       await setDoc(docRef, withoutUndefined(task));
+      refreshProgress(projectId);
     }
-  }, []);
+  }, [refreshProgress]);
 
   /** Turn an action item into a task on a project's board (and remember the link). */
   const sendActionToProject = useCallback(async (action, project) => {
@@ -986,7 +1008,8 @@ export function DataProvider({ children }) {
 
   const deleteTask = useCallback(async (projectId, taskId) => {
     await deleteDoc(doc(db, 'projects', String(projectId), 'tasks', String(taskId)));
-  }, []);
+    refreshProgress(projectId);
+  }, [refreshProgress]);
 
   // Every task assigned to `uid` across all projects (for the "My Work" view).
   // Uses a collection-group query, so it needs the collection-group `tasks`

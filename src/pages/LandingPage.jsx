@@ -164,7 +164,7 @@ export default function LandingPage() {
                 App.jsx redirects '/' to '/app' whenever currentUser exists, so
                 an authenticated visitor never reaches this page. */}
             <form className="landing-form" onSubmit={handleLandingLogin} style={{ display: 'flex', flexDirection: 'column', gap: '20px', textAlign: 'left' }}>
-              <Field label="Email Address" htmlFor="login-email">
+              <Field label="Email address" htmlFor="login-email">
                 <input
                   id="login-email"
                   type="email"

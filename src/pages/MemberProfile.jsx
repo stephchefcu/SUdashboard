@@ -29,7 +29,7 @@ export default function MemberProfile() {
   // than always saying "Team Directory". Fall back sensibly when opened directly.
   const backTo = location.state?.from || (isMyProfile
     ? { label: 'Overview', path: '/app' }
-    : { label: 'Team Directory', path: '/app/team' });
+    : { label: 'Team', path: '/app/team' });
 
   const member = useMemo(() => {
     if (isMyProfile) {
@@ -60,7 +60,7 @@ export default function MemberProfile() {
         <h3>Member not found</h3>
         <p style={{ color: 'var(--text-secondary)' }}>The member profile you are looking for does not exist or was removed.</p>
         <button className="btn-primary" onClick={() => navigate('/app/team')} style={{ marginTop: '16px' }}>
-          Back to Team Directory
+          Back to Team
         </button>
       </div>
     );

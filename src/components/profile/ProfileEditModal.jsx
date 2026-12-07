@@ -102,7 +102,7 @@ export default function ProfileEditModal({ member, onClose, onSaved }) {
     // blocking on a value the user can't edit would trap anyone whose stored
     // email is legacy/malformed.
     const missing = getMissingFields(form, [
-      { key: 'name', label: 'Full Name' },
+      { key: 'name', label: 'Full name' },
       { key: 'username', label: 'Username' },
       { key: 'telegram', label: 'Telegram' },
       { key: 'department', label: 'Department' },

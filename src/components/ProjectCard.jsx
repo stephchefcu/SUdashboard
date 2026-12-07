@@ -25,14 +25,6 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
       title={locked ? "You can only open projects you're assigned to" : undefined}
       style={{ cursor: onClick ? 'pointer' : 'default', position: 'relative', transition: 'transform 0.2s ease, box-shadow 0.2s ease' }}
     >
-      {locked && (
-        <div
-          style={{ position: 'absolute', top: '10px', right: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)', zIndex: 5 }}
-          title="You can only open projects you're assigned to"
-        >
-          <LuLock style={{ fontSize: '0.72rem' }} /> View only
-        </div>
-      )}
       {(onEdit || onDelete || onArchive) && (
         <div className="card-actions" style={{ position: 'absolute', top: '8px', right: '8px', display: 'flex', gap: '4px', zIndex: 10 }}>
           {onEdit && (
@@ -54,7 +46,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
                 onArchive(project);
               }}
               className="card-action-btn"
-              title="Archive Project"
+              title="Archive project"
             >
               <LuArchive style={{ fontSize: '0.8rem' }} />
             </button>
@@ -104,47 +96,20 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
         />
       </div>
 
-      {/* Quick Status Buttons */}
+      {/* Quick status switch — three columns on every screen size. */}
       {onStatusChange && (
-        <div 
-          onClick={(e) => e.stopPropagation()} 
-          style={{ 
-            display: 'grid', 
-            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', 
-            gap: '6px', 
-            margin: '14px 0 10px',
-            background: 'var(--bg-secondary)', 
-            padding: '5px', 
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border-subtle)'
-          }}
-        >
-          {['todo', 'in-progress', 'done'].map((st) => {
+        <div className="project-status-switch" role="group" aria-label="Status" onClick={(e) => e.stopPropagation()}>
+          {[['todo', 'To do'], ['in-progress', 'In progress'], ['done', 'Done']].map(([st, label]) => {
             const isCurrent = (project?.status || 'todo').toLowerCase() === st;
-            const labels = { 'todo': 'To Do', 'in-progress': 'In Progress', 'done': 'Done' };
-            const activeColors = { 'todo': 'var(--neutral-solid)', 'in-progress': 'var(--info-solid)', 'done': 'var(--success-solid)' };
             return (
               <button
                 key={st}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onStatusChange(project, st);
-                }}
-                style={{
-                  padding: '6px 4px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: 'none',
-                  fontSize: '0.72rem',
-                  fontWeight: 650,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  background: isCurrent ? activeColors[st] : 'transparent',
-                  color: isCurrent ? '#ffffff' : 'var(--text-secondary)',
-                  boxShadow: isCurrent ? '0 1px 3px rgba(0,0,0,0.15)' : 'none',
-                  textAlign: 'center'
-                }}
+                type="button"
+                className={`is-${st}${isCurrent ? ' is-current' : ''}`}
+                aria-pressed={isCurrent}
+                onClick={(e) => { e.stopPropagation(); onStatusChange(project, st); }}
               >
-                {labels[st]}
+                {label}
               </button>
             );
           })}
@@ -168,7 +133,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
       {/* Actions, on the same footer as the event and meeting cards: Approve /
           Deny on a proposal (for its approver), else Join — passed only for a
           running project the user isn't on yet. */}
-      {((isProposed && (onApprove || onDeny)) || onJoin) && (
+      {((isProposed && (onApprove || onDeny)) || onJoin || locked) && (
         <div className="ui-item-card-footer" onClick={(e) => e.stopPropagation()}>
           <span className="ui-item-card-action">
             {isProposed && onApprove && (
@@ -187,6 +152,12 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
               </button>
             )}
           </span>
+          {/* In the footer, not pinned to a corner: there it sat on the priority badge on phones. */}
+          {locked && (
+            <span className="project-card-locked" title="You can only open projects you're assigned to">
+              <LuLock aria-hidden="true" /> View only
+            </span>
+          )}
         </div>
       )}
     </div>

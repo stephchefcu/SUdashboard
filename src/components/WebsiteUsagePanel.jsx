@@ -145,9 +145,9 @@ export default function WebsiteUsagePanel() {
       ) : (
         <>
           <div className="ui-stat-grid" style={{ marginBottom: '16px' }}>
-            <StatTile label="Active today" value={t.activeToday} hint={`of ${t.members} members`} />
-            <StatTile label="Active this week" value={t.active7} hint={t.members ? `${Math.round((t.active7 / t.members) * 100)}% of members` : ''} />
-            <StatTile label={`Active in ${days} days`} value={t.activeRange} hint={t.members ? `${Math.round((t.activeRange / t.members) * 100)}% of members` : ''} />
+            <StatTile label="Used it today" value={t.activeToday} hint={`of ${t.members} members`} />
+            <StatTile label="Used it this week" value={t.active7} hint={t.members ? `${Math.round((t.active7 / t.members) * 100)}% of members` : ''} />
+            <StatTile label={`Used it in ${days} days`} value={t.activeRange} hint={t.members ? `${Math.round((t.activeRange / t.members) * 100)}% of members` : ''} />
             <StatTile label="Total time" value={formatDuration(t.seconds)} hint={`${t.sessions} visit${t.sessions === 1 ? '' : 's'}`} />
             <StatTile label="Time per day of use" value={formatDuration(t.avgSecondsPerActiveDay)} hint="average, per member" />
             <StatTile label="Average visit" value={formatDuration(t.avgSessionSeconds)} />

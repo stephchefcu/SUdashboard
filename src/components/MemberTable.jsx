@@ -30,7 +30,7 @@ export default function MemberTable({ members, currentUser, onRowClick, onEdit, 
             <th style={{ padding: '14px 16px', fontWeight: 600, width: '17%' }}>Email</th>
             <th style={{ padding: '14px 16px', fontWeight: 600, width: '12%' }}>Number</th>
             <th style={{ padding: '14px 16px', fontWeight: 600, width: '10%' }}>Major</th>
-            <th style={{ padding: '14px 16px', fontWeight: 600, width: '10%' }}>Dream Uni</th>
+            <th style={{ padding: '14px 16px', fontWeight: 600, width: '10%' }}>Dream uni</th>
             <th style={{ padding: '14px 16px', fontWeight: 600, textAlign: 'right', width: '150px' }}>Actions</th>
           </tr>
         </thead>
@@ -129,7 +129,7 @@ export default function MemberTable({ members, currentUser, onRowClick, onEdit, 
                       )}
                     </div>
                   ) : (
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>View Only</span>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>View only</span>
                   )}
                 </td>
               </tr>

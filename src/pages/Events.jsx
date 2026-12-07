@@ -331,7 +331,7 @@ export default function Events() {
         title="Events"
         subtitle="What's on, and who's going."
         actions={currentUser && (
-          <button onClick={openAddEvent} className="btn-primary"><LuPlus /> {currentUser.isAdmin || !needsApproval(settings, 'events') ? 'Add Event' : 'Propose Event'}</button>
+          <button onClick={openAddEvent} className="btn-primary"><LuPlus /> {currentUser.isAdmin || !needsApproval(settings, 'events') ? 'Add event' : 'Propose event'}</button>
         )}
       />
 
@@ -453,14 +453,14 @@ export default function Events() {
           <div className="ui-form-actions">
             <button className="btn-secondary" onClick={closeEventModal}>Cancel</button>
             <button className="btn-primary" onClick={handleSaveEvent} disabled={!(eventForm.title || '').trim()}>
-              {editingEvent ? 'Save Changes' : (currentUser?.isAdmin || !needsApproval(settings, 'events') ? 'Add Event' : 'Submit Proposal')}
+              {editingEvent ? 'Save changes' : (currentUser?.isAdmin || !needsApproval(settings, 'events') ? 'Add event' : 'Submit proposal')}
             </button>
           </div>
         </div>
       </Modal>
 
       {/* Delete Event Confirmation Modal */}
-      <Modal isOpen={!!deleteEventConfirm} onClose={() => setDeleteEventConfirm(null)} title="Confirm Delete">
+      <Modal isOpen={!!deleteEventConfirm} onClose={() => setDeleteEventConfirm(null)} title="Delete?">
         <div className="confirm-dialog">
           <div className="confirm-dialog-icon"><LuTriangleAlert /></div>
           <h3>Are you sure?</h3>
@@ -476,11 +476,11 @@ export default function Events() {
       </Modal>
 
       {/* Conflict Warning Modal */}
-      <Modal isOpen={conflictModalOpen} onClose={() => setConflictModalOpen(false)} title="Scheduling Conflict Warning">
+      <Modal isOpen={conflictModalOpen} onClose={() => setConflictModalOpen(false)} title="Scheduling conflict">
         <div className="modal-body" style={{ minWidth: '320px', maxWidth: '440px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', textAlign: 'center', padding: '10px 0' }}>
             <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--accent-soft)', color: 'var(--accent-text)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto', fontSize: '1.5rem', fontWeight: 700 }}><LuTriangleAlert aria-hidden="true" /></div>
-            <h3 className="ui-detail-title" style={{ margin: 0 }}>Overlapping Event Detected</h3>
+            <h3 className="ui-detail-title" style={{ margin: 0 }}>Overlapping event</h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
               The selected time overlaps with one or more existing events on <strong>{eventForm.date}</strong>.
             </p>
@@ -494,18 +494,18 @@ export default function Events() {
             </div>
           </div>
           <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', marginTop: '16px' }}>
-            <button className="btn-secondary" onClick={() => setConflictModalOpen(false)} style={{ flex: 1 }}>Change Time</button>
-            <button className="btn-primary" onClick={forceSaveEvent} style={{ flex: 1, background: 'var(--accent-start)', color: 'white', border: 'none' }}>Submit Anyway</button>
+            <button className="btn-secondary" onClick={() => setConflictModalOpen(false)} style={{ flex: 1 }}>Change time</button>
+            <button className="btn-primary" onClick={forceSaveEvent} style={{ flex: 1, background: 'var(--accent-start)', color: 'white', border: 'none' }}>Submit anyway</button>
           </div>
         </div>
       </Modal>
 
-      {/* Event Details Modal (opened by clicking a card) */}
-      <Modal isOpen={!!detailEvent} onClose={() => setDetailEvent(null)} title="Event Details">
+      {/* Event details Modal (opened by clicking a card) */}
+      <Modal isOpen={!!detailEvent} onClose={() => setDetailEvent(null)} title="Event details">
         {detailEvent && (
           <div className="modal-body" style={{ minWidth: '300px', maxWidth: '520px' }}>
             <h3 className="ui-detail-title">
-              {detailEvent.title || 'Untitled Event'}
+              {detailEvent.title || 'Untitled event'}
             </h3>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
               <Badge status={(detailEvent.status || 'upcoming').toLowerCase()}>{eventStatusLabels[(detailEvent.status || 'upcoming').toLowerCase()] || 'Upcoming'}</Badge>
@@ -518,11 +518,11 @@ export default function Events() {
               <Detail label="City" value={detailEvent.city} />
               <Detail label="Branch" value={detailEvent.branch} />
               <Detail label="Location" value={detailEvent.location} />
-              <Detail label="Organizer" value={memberName(detailEvent.organizer)} />
+              <Detail label="Organiser" value={memberName(detailEvent.organizer)} />
               {(detailEvent.status || '').toLowerCase() === 'proposed' && (
-                <Detail label="Proposed By" value={memberName(detailEvent.proposedBy)} />
+                <Detail label="Proposed by" value={memberName(detailEvent.proposedBy)} />
               )}
-              <Detail label="From Project" value={detailEvent.linkedProjectTitle} />
+              <Detail label="From project" value={detailEvent.linkedProjectTitle} />
             </div>
 
             {detailEvent.description && (

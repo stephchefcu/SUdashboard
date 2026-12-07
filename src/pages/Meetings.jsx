@@ -256,7 +256,7 @@ export default function Meetings() {
 
   const getMemberName = (id) => {
     const found = members.find((m) => m.id === id);
-    return found ? found.name : 'Unknown Member';
+    return found ? found.name : 'Unknown member';
   };
 
   return (
@@ -265,7 +265,7 @@ export default function Meetings() {
       <PageHeader
         title="Meetings"
         subtitle="Schedule department syncs, set rooms, and manage attendees."
-        actions={<button onClick={handleOpenNew} className="btn-primary"><LuPlus /> {mustPropose ? 'Propose Meeting' : 'Schedule Meeting'}</button>}
+        actions={<button onClick={handleOpenNew} className="btn-primary"><LuPlus /> {mustPropose ? 'Propose meeting' : 'Schedule meeting'}</button>}
       />
 
       <Toolbar search={<SearchBox value={search} onChange={setSearch} placeholder="Search meetings…" />}>
@@ -305,9 +305,11 @@ export default function Meetings() {
                     title={m.title}
                     description={m.description}
                     meta={[
-                      { icon: LuClock, text: [m.startTime, m.endTime].filter(Boolean).join(' – ') },
+                      // Same "Wed 9 Dec · 15:00 – 16:00" line as an event card.
+                      { icon: LuClock, text: [m.date && new Date(m.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }), [m.startTime, m.endTime].filter(Boolean).join(' – ')].filter(Boolean).join(' · ') },
                       { icon: LuMapPin, text: [[m.city, m.branch].filter(Boolean).join(' · '), m.location].filter(Boolean).join(' — ') },
-                      { icon: LuUser, text: m.organizer && <>Organiser: <strong {...clickable((e) => { e?.stopPropagation?.(); navigate(`/app/profile/${m.organizer}`, { state: { from: { label: 'Meetings', path: '/app/meetings' } } }); })} className="ui-inline-link" title="View organiser's profile">{getMemberName(m.organizer)}</strong></> },
+                      // Plain text like the rest of the card (the card opens the details; the profile is a tap away there).
+                      { icon: LuUser, text: m.organizer && `Organiser: ${getMemberName(m.organizer)}` },
                     ]}
                     people={(m.attendees || []).map((id) => members.find((x) => x && x.id === id) || { id, name: getMemberName(id) })}
                     peopleLabel="Attendees"
@@ -431,12 +433,12 @@ export default function Meetings() {
         </form>
       </Modal>
 
-      {/* Meeting Details Modal (opened by clicking a card) */}
-      <Modal isOpen={!!detailMeeting} onClose={() => setDetailMeeting(null)} title="Meeting Details">
+      {/* Meeting details Modal (opened by clicking a card) */}
+      <Modal isOpen={!!detailMeeting} onClose={() => setDetailMeeting(null)} title="Meeting details">
         {detailMeeting && (
           <div className="modal-body" style={{ minWidth: '300px', maxWidth: '540px' }}>
             <h3 className="ui-detail-title">
-              {detailMeeting.title || 'Untitled Meeting'}
+              {detailMeeting.title || 'Untitled meeting'}
             </h3>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
               <Badge status={detailMeeting.status || 'upcoming'} />
@@ -450,7 +452,11 @@ export default function Meetings() {
               <Detail label="City" value={detailMeeting.city} />
               <Detail label="Branch" value={detailMeeting.branch} />
               <Detail label="Room" value={detailMeeting.location} />
-              <Detail label="Organizer" value={getMemberName(detailMeeting.organizer)} />
+              <Detail label="Organiser" value={detailMeeting.organizer && (
+                <span {...clickable(() => { setDetailMeeting(null); navigate(`/app/profile/${detailMeeting.organizer}`, { state: { from: { label: 'Meetings', path: '/app/meetings' } } }); })} className="ui-inline-link" title="View organiser's profile">
+                  {getMemberName(detailMeeting.organizer)}
+                </span>
+              )} />
             </div>
 
             {detailMeeting.description && (

@@ -61,10 +61,10 @@ test('switching project approval off approves what is waiting; members then add 
   const member = await (await browser.newContext()).newPage();
   await signIn(member, 'b');
   await go(member, '/app/projects');
-  await member.click('button.btn-primary:has-text("Add Project")');
+  await member.click('button.btn-primary:has-text("Add project")');
   const dlg = member.locator('.modal-content');
   await dlg.locator('input[placeholder="Project title"]').fill('Direct by Bek');
-  await dlg.locator('button.btn-primary:has-text("Add Project")').click();
+  await dlg.locator('button.btn-primary:has-text("Add project")').click();
   await expect.poll(async () => findOne('projects', 'title', 'Direct by Bek')).toMatchObject({ status: 'todo', proposedBy: 'b' });
   expect((await findOne('projects', 'title', 'Direct by Bek')).proposedTo ?? null).toBeNull();
   await member.context().close();
@@ -140,8 +140,8 @@ test('search finds old items; a project page reached by URL loads an old project
   await page.getByPlaceholder('Search members, projects, events…').fill('Ancient');
   await expect(page.getByText('Ancient Disco').first()).toBeVisible();
   // b isn't on that project: once history is in, the page knows it exists and
-  // says so ("Access Denied") instead of "Project Not Found".
+  // says so ("Access denied") instead of "Project not found".
   await page.evaluate(() => window.location.assign('/app/projects/old1'));
-  await expect(page.getByRole('heading', { name: 'Access Denied' })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Project Not Found')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Project not found')).toHaveCount(0);
 });

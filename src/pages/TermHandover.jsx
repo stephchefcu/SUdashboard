@@ -116,7 +116,7 @@ export default function TermHandover() {
             <input type="date" className="form-input" value={from} onChange={(e) => setFrom(e.target.value)} style={{ margin: 0 }} aria-label="From" />
             <span style={{ color: 'var(--text-muted)' }}>to</span>
             <input type="date" className="form-input" value={to} onChange={(e) => setTo(e.target.value)} style={{ margin: 0 }} aria-label="To" />
-            <button type="button" className="btn-primary" onClick={() => window.print()}>Print / Save PDF</button>
+            <button type="button" className="btn-primary" onClick={() => window.print()}>Print / save PDF</button>
           </div>
         </div>
         <div className="ui-stat-grid" style={{ marginBottom: '16px' }}>

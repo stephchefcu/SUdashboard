@@ -105,10 +105,14 @@ export default function MemberActivityPanel() {
         <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', padding: '8px 0' }}>Loading member activity…</div>
       ) : (
         <>
+          {/* Says what it counts: Website usage above counts time on the pages, of every member. */}
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
+            Sign-ins to member accounts (the website or the Telegram app). Website usage above counts time spent on the pages, out of all members.
+          </p>
           <div className="ui-stat-grid" style={{ marginBottom: '16px' }}>
-            <StatTile label="Members" value={t.members} />
-            <StatTile label="Active this week" value={t.active7} hint={t.members ? `${Math.round((t.active7 / t.members) * 100)}%` : ''} />
-            <StatTile label="Active this month" value={t.active30} hint={t.members ? `${Math.round((t.active30 / t.members) * 100)}%` : ''} />
+            <StatTile label="With an account" value={t.members} hint="members who can sign in" />
+            <StatTile label="Signed in this week" value={t.active7} hint={t.members ? `${Math.round((t.active7 / t.members) * 100)}% of accounts` : ''} />
+            <StatTile label="Signed in this month" value={t.active30} hint={t.members ? `${Math.round((t.active30 / t.members) * 100)}% of accounts` : ''} />
             <StatTile label="Never came back" value={t.neverReturned} hint="after signing up" tone={t.neverReturned ? 'warning' : undefined} />
             <StatTile label="Telegram linked" value={`${t.telegramLinked}/${t.members}`} hint="reachable by the bot" />
           </div>

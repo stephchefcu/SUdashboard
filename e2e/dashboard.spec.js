@@ -47,11 +47,11 @@ test('links open the exact item', async ({ page }) => {
 test('quick add: title only, sent to the manager while approval is on', async ({ page }) => {
   await signIn(page, 'b');
   await go(page, '/app/projects');
-  await page.click('button.btn-primary:has-text("Propose Project")');
+  await page.click('button.btn-primary:has-text("Propose project")');
   const dlg = page.locator('.modal-content');
   await expect(dlg.locator('button.ui-more-details')).toHaveCount(1);
   await expect(dlg.locator('textarea')).toHaveCount(0);
-  const save = dlg.locator('button.btn-primary:has-text("Submit Proposal")');
+  const save = dlg.locator('button.btn-primary:has-text("Submit proposal")');
   await expect(save).toBeDisabled();
   await dlg.locator('input[placeholder="Project title"]').fill('Quick one');
   await save.click();

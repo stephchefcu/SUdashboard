@@ -1,4 +1,5 @@
 import { givenName } from '../utils/names';
+import { progressFromTasks } from '../utils/projectProgress';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { toneOf, priorityTone, toneStyle, statusLabel } from '../utils/tones';
@@ -31,12 +32,12 @@ import {
 } from 'react-icons/lu';
 
 const taskColumns = [
-  { key: 'todo', label: 'To Do', color: 'var(--neutral-solid)' },
-  { key: 'in-progress', label: 'In Progress', color: 'var(--info)' },
+  { key: 'todo', label: 'To do', color: 'var(--neutral-solid)' },
+  { key: 'in-progress', label: 'In progress', color: 'var(--info)' },
   { key: 'done', label: 'Done', color: 'var(--success)' },
 ];
 
-const STATUS_LABEL = { 'todo': 'To Do', 'in-progress': 'In Progress', 'done': 'Done', 'archived': 'Archived', 'proposed': 'Proposed', 'denied': 'Denied' };
+const STATUS_LABEL = { 'todo': 'To do', 'in-progress': 'In progress', 'done': 'Done', 'archived': 'Archived', 'proposed': 'Proposed', 'denied': 'Denied' };
 const statusStyleOf = (status) => {
   const key = STATUS_LABEL[status] ? status : 'todo';
   const t = toneStyle(toneOf(key));
@@ -99,8 +100,7 @@ export default function ProjectDetail() {
   // effect re-ran, so the override never stuck for projects that have tasks.
   useEffect(() => {
     if (!project || tasks.length === 0 || editingProgress || project.progressManual) return;
-    const doneCount = tasks.filter((t) => t.status === 'done').length;
-    const autoProgress = Math.round((doneCount / tasks.length) * 100);
+    const autoProgress = progressFromTasks(tasks);
     if (project.progress !== autoProgress) {
       saveProject({ ...project, progress: autoProgress }, { silent: true });
     }
@@ -114,7 +114,7 @@ export default function ProjectDetail() {
       <div className="admin-page animate-fade-in" style={{ padding: '48px', textAlign: 'center', maxWidth: '800px', margin: '0 auto' }}>
         <div className="glass-panel" style={{ padding: '48px', borderRadius: 'var(--radius-lg)' }}>
           <LuCircleAlert style={{ fontSize: '3rem', color: 'var(--color-urgent)', marginBottom: '16px' }} />
-          <h2 style={{ margin: '0 0 12px', color: 'var(--text-primary)' }}>Project Not Found</h2>
+          <h2 style={{ margin: '0 0 12px', color: 'var(--text-primary)' }}>Project not found</h2>
           <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>
             The project you are looking for does not exist or you do not have permission to view it.
           </p>
@@ -140,7 +140,7 @@ export default function ProjectDetail() {
           <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: 'var(--danger-bg)', color: 'var(--danger)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: '28px' }}>
             <LuLock aria-hidden="true" />
           </div>
-          <h2 className="ui-detail-title" style={{ marginBottom: '12px' }}>Access Denied</h2>
+          <h2 className="ui-detail-title" style={{ marginBottom: '12px' }}>Access denied</h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: 1.6, margin: '0 0 24px' }}>
             You do not have permission to view this project because you are not assigned to it.
           </p>
@@ -247,7 +247,7 @@ export default function ProjectDetail() {
 
   // Revert to task-driven progress: clear the manual pin and recompute now.
   const handleUseAutoProgress = () => {
-    const auto = tasks.length ? Math.round((tasks.filter((t) => t.status === 'done').length / tasks.length) * 100) : 0;
+    const auto = progressFromTasks(tasks) ?? 0;
     saveProject({ ...project, progress: auto, progressManual: false }, { silent: true });
     setEditingProgress(false);
   };
@@ -267,66 +267,69 @@ export default function ProjectDetail() {
 
   return (
     <div className="admin-page animate-fade-in">
-      <Breadcrumb items={[{ label: 'Projects & Events', to: '/app/projects' }]} current={project.title || 'Project'} />
+      <Breadcrumb items={[{ label: 'Projects & events', to: '/app/projects' }]} current={project.title || 'Project'} />
 
       {/* Project Banner Card */}
       <div className="glass-panel" style={{ padding: '28px', borderRadius: 'var(--radius-lg)', marginBottom: '28px', position: 'relative', overflow: 'hidden' }}>
         {/* Gradient accent strip */}
         <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '5px', background: 'var(--accent-start)' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '16px', marginTop: '6px' }}>
-          <div>
+          <div style={{ flex: '1 1 320px', minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
               <Badge tone={priorityTone(project.priority || 'medium')}>{statusLabel(project.priority || 'medium')} priority</Badge>
               <Badge tone={toneOf(project.status || 'todo')}>{statusStyle.label}</Badge>
-              {/* Leave: for a member on the team who didn't create it (e.g. joined by mistake). */}
-              {(project.assignedMembers || []).includes(currentUser?.uid || currentUser?.id) && project.createdBy !== (currentUser?.uid || currentUser?.id) && (
-                <button
-                  onClick={async () => {
-                    const ok = await confirm({ title: 'Leave this project?', message: `You'll be removed from “${project.title}”. You can join again any time while it's running.`, confirmText: 'Leave' });
-                    if (ok && await leaveProject(project)) { notify('You left the project.', 'success'); navigate('/app/projects'); }
-                  }}
-                  className="btn-secondary ui-btn-sm"
-                >
-                  Leave project
-                </button>
-              )}
-              {/* Admins: reuse this project's task list next time ("Freshers week"…). */}
-              {currentUser?.isAdmin && saveTemplate && (
-                <button
-                  onClick={async () => {
-                    const t = templateFromProject(project, tasks);
-                    const ok = await confirm({
-                      title: 'Save as a template?',
-                      message: `“${t.name}” with its ${t.tasks.length} task${t.tasks.length === 1 ? '' : 's'} (titles, descriptions, and due dates relative to the project's) becomes a template anyone can start a new project from. Assignees aren't copied.`,
-                      confirmText: 'Save template',
-                    });
-                    if (!ok) return;
-                    try { await saveTemplate({ ...t, sourceProjectId: project.id }); notify(`Saved “${t.name}” as a template.`, 'success'); }
-                    catch (err) { console.error(err); notify('Could not save the template.', 'error'); }
-                  }}
-                  title="Save this project's tasks as a reusable template"
-                  className="btn-secondary ui-btn-sm"
-                >
-                  Save as template
-                </button>
-              )}
             </div>
             <h1 className="page-title" style={{ margin: '0 0 6px' }}>{project.title}</h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', maxWidth: '800px', margin: 0, lineHeight: 1.5 }}>
               {project.description}
             </p>
+            {/* Actions on their own row — not among the status badges, where they read as badges. */}
+            <div className="project-detail-actions">
+                {/* Leave: for a member on the team who didn't create it (e.g. joined by mistake). */}
+                {(project.assignedMembers || []).includes(currentUser?.uid || currentUser?.id) && project.createdBy !== (currentUser?.uid || currentUser?.id) && (
+                  <button
+                    onClick={async () => {
+                      const ok = await confirm({ title: 'Leave this project?', message: `You'll be removed from “${project.title}”. You can join again any time while it's running.`, confirmText: 'Leave' });
+                      if (ok && await leaveProject(project)) { notify('You left the project.', 'success'); navigate('/app/projects'); }
+                    }}
+                    className="btn-secondary ui-btn-sm"
+                  >
+                    Leave project
+                  </button>
+                )}
+                {/* Admins: reuse this project's task list next time ("Freshers week"…). */}
+                {currentUser?.isAdmin && saveTemplate && (
+                  <button
+                    onClick={async () => {
+                      const t = templateFromProject(project, tasks);
+                      const ok = await confirm({
+                        title: 'Save as a template?',
+                        message: `“${t.name}” with its ${t.tasks.length} task${t.tasks.length === 1 ? '' : 's'} (titles, descriptions, and due dates relative to the project's) becomes a template anyone can start a new project from. Assignees aren't copied.`,
+                        confirmText: 'Save template',
+                      });
+                      if (!ok) return;
+                      try { await saveTemplate({ ...t, sourceProjectId: project.id }); notify(`Saved “${t.name}” as a template.`, 'success'); }
+                      catch (err) { console.error(err); notify('Could not save the template.', 'error'); }
+                    }}
+                    title="Save this project's tasks as a reusable template"
+                    className="btn-secondary ui-btn-sm"
+                  >
+                    Save as template
+                  </button>
+                )}
+            </div>
           </div>
 
           {/* Progress Section */}
-          <div style={{ minWidth: '240px', background: 'var(--bg-secondary)', padding: '16px', borderRadius: 'var(--radius-card)', border: '1px solid var(--border-subtle)' }}>
+          <div className="project-progress-box">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Overall Progress</span>
+              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Progress</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)' }}>{project.progress || 0}%</span>
                 {canEdit && (
                   <button
                     onClick={() => { setManualProgress(project.progress || 0); setEditingProgress(!editingProgress); }}
-                    title="Override Progress Manually"
+                    title="Set the progress by hand" aria-label="Set the progress by hand"
                     style={{ background: 'none', border: 'none', color: 'var(--accent-text)', cursor: 'pointer', padding: '2px', fontSize: '0.85rem' }}
                   >
                     <LuPencil />
@@ -355,9 +358,10 @@ export default function ProjectDetail() {
                 )}
                 <button
                   onClick={() => setEditingProgress(false)}
-                  style={{ padding: '4px 8px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-primary)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)', fontSize: '0.75rem', cursor: 'pointer' }}
+                  type="button"
+                  className="ui-pill-btn"
                 >
-                  X
+                  Cancel
                 </button>
               </div>
             ) : (
@@ -366,16 +370,16 @@ export default function ProjectDetail() {
               </div>
             )}
             <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginTop: '6px' }}>
-              {project.progressManual ? 'Manually set (task auto-calc paused).' : 'Auto-calculated from task completion ratio.'}
+              {project.progressManual ? 'Set by hand — tasks no longer change it.' : 'Follows the tasks: the share that are done.'}
             </span>
           </div>
         </div>
 
         {/* Footer Meta */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', paddingTop: '16px', borderTop: '1px solid var(--border-subtle)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <LuUsers /> Assigned Team ({assignedMembers.length}):
+          <div className="project-team-row">
+            <span className="project-team-label">
+              <LuUsers aria-hidden="true" /> Team ({assignedMembers.length})
             </span>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {assignedMembers.map((m) => (
@@ -403,7 +407,7 @@ export default function ProjectDetail() {
 
           {project.dueDate && (
             <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
-              <LuCalendar style={{ color: 'var(--accent-text)' }} /> Due Date: <span style={{ color: 'var(--text-primary)' }}>{project.dueDate}</span>
+              <LuCalendar style={{ color: 'var(--accent-text)' }} aria-hidden="true" /> Due <span style={{ color: 'var(--text-primary)' }}>{formatDate(project.dueDate)}</span>
             </div>
           )}
         </div>
@@ -439,7 +443,7 @@ export default function ProjectDetail() {
             className="btn-primary"
             style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: 'var(--radius-md)', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', boxShadow: '0 4px 12px rgba(156, 27, 47, 0.2)' }}
           >
-            <LuPlus /> Add Task
+            <LuPlus /> Add task
           </button>
         )}
       </div>
@@ -505,14 +509,14 @@ export default function ProjectDetail() {
                           <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
                             <button
                               onClick={(e) => { e.stopPropagation(); handleEditTask(t); }}
-                              title="Edit Task"
+                              title="Edit task"
                               style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '2px' }}
                             >
                               <LuPencil size={14} />
                             </button>
                             <button
                               onClick={(e) => { e.stopPropagation(); handleDeleteTask(t); }}
-                              title="Delete Task"
+                              title="Delete task"
                               style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '2px' }}
                             >
                               <LuTrash2 size={14} />

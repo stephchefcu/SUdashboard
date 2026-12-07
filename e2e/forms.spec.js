@@ -11,7 +11,7 @@ test('meeting: needs a title; saves date, room and attendees', async ({ page }) 
   const noErrors = failOnPageErrors(page);
   await signIn(page, 'boss');
   await go(page, '/app/meetings');
-  await page.click('button.btn-primary:has-text("Schedule Meeting")');
+  await page.click('button.btn-primary:has-text("Schedule meeting")');
   const dlg = dialog(page);
   await expect(dlg.locator('button[type="submit"]')).toBeDisabled();
   await dlg.locator('input[placeholder="e.g. Budget review"]').fill('Design form test');
@@ -27,7 +27,7 @@ test('meeting: needs a title; saves date, room and attendees', async ({ page }) 
 test('event: quick add + More details + organiser picker', async ({ page }) => {
   await signIn(page, 'boss');
   await go(page, '/app/events');
-  await page.click('button.btn-primary:has-text("Add Event")');
+  await page.click('button.btn-primary:has-text("Add event")');
   const dlg = dialog(page);
   await dlg.locator('input[placeholder="e.g. Autumn Gala"]').fill('Form event');
   await dlg.locator('input[type="date"]').fill(day(3));
@@ -41,19 +41,19 @@ test('event: quick add + More details + organiser picker', async ({ page }) => {
 test('project: "+ My department" assigns the department', async ({ page }) => {
   await signIn(page, 'boss');
   await go(page, '/app/projects');
-  await page.click('button.btn-primary:has-text("Add Project")');
+  await page.click('button.btn-primary:has-text("Add project")');
   const dlg = dialog(page);
   await dlg.locator('input[placeholder="Project title"]').fill('Form project');
   await dlg.locator('button.ui-more-details').click();
   await dlg.locator('button:has-text("+ My department")').click();
-  await dlg.locator('button.btn-primary:has-text("Add Project")').click();
+  await dlg.locator('button.btn-primary:has-text("Add project")').click();
   await expect.poll(async () => (await findOne('projects', 'title', 'Form project'))?.assignedMembers || []).toContain('boss');
 });
 
 test('task: needs a title; saves assignee and due date', async ({ page }) => {
   await signIn(page, 'boss');
   await go(page, '/app/projects/p1');
-  await page.click('button.btn-primary:has-text("Add Task")');
+  await page.click('button.btn-primary:has-text("Add task")');
   const dlg = dialog(page);
   await expect(dlg.locator('button[type="submit"]')).toBeDisabled();
   await dlg.locator('input[placeholder^="e.g. Confirm"]').fill('Book photographer');
@@ -71,7 +71,7 @@ test('profile: an empty required field is named; then it saves', async ({ page }
   const dlg = dialog(page);
   await dlg.locator('input[autocomplete="name"]').fill('');
   await dlg.locator('button[type="submit"]').click();
-  await expect(dlg).toContainText('Please fill in: Full Name');
+  await expect(dlg).toContainText('Please fill in: Full name');
   await dlg.locator('input[autocomplete="name"]').fill('Aziza K. Karimova');
   await dlg.locator('.ui-field:has(label:has-text("Username")) input').first().fill('aziza');
   await dlg.locator('input[placeholder="@username"]').fill('@aziza');
@@ -84,7 +84,7 @@ test('profile: an empty required field is named; then it saves', async ({ page }
 test('admin adds a member: missing fields are named, then it saves', async ({ page }) => {
   await signIn(page, 'boss');
   await go(page, '/app/team');
-  await page.click('button.btn-primary:has-text("Add Member")');
+  await page.click('button.btn-primary:has-text("Add member")');
   const dlg = dialog(page);
   await dlg.locator('button.btn-primary:has-text("Add member")').click();
   await expect(dlg).toContainText('Please fill in all required fields');
@@ -103,7 +103,7 @@ test('admin adds a member: missing fields are named, then it saves', async ({ pa
 test('announcement and suggestion save', async ({ page }) => {
   await signIn(page, 'boss');
   await go(page, '/app/announcements');
-  await page.click('button.btn-primary:has-text("Add Announcement")');
+  await page.click('button.btn-primary:has-text("Add announcement")');
   let dlg = dialog(page);
   await dlg.locator('input[placeholder="e.g. Office hours changed"]').fill('Form announcement');
   await dlg.locator('textarea').fill('Body text');
@@ -122,7 +122,7 @@ test('announcement and suggestion save', async ({ page }) => {
 test('approving an application: the form, and the warning for the Admin role', async ({ page }) => {
   await signIn(page, 'boss');
   await go(page, '/app/applications');
-  await page.locator('button[title="Approve Applicant"]').first().click();
+  await page.locator('button[title="Approve applicant"]').first().click();
   const dlg = dialog(page);
   await expect(dlg).toContainText('Approve Zarina');
   await expect(dlg).toContainText('Nobody — reports to the board');
@@ -136,7 +136,7 @@ test.describe('registration on a phone', () => {
     await page.goto('/register');
     await page.click('button.register-submit');
     const form = page.locator('form');
-    await expect(form).toContainText('Full Name is required');
+    await expect(form).toContainText('Full name is required');
     await expect(form).toContainText('Email is required');
     await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-invalid'))).toBe('true');
     await page.fill('input[autocomplete="name"]', 'Newbie Person');

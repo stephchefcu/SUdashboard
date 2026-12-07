@@ -107,7 +107,7 @@ export default function AdminPortal() {
       (applications || []).filter(a => a.status === 'pending').forEach(a => {
         list.push({
           id: `app-${a.id}`,
-          title: 'Pending Registration',
+          title: 'Pending registration',
           message: `${a.name} applied for ${a.department}.`,
           read: readIds.includes(`app-${a.id}`),
           time: 'Pending',
@@ -132,7 +132,7 @@ export default function AdminPortal() {
     (announcements || []).slice(0, 5).forEach(ann => {
       list.push({
         id: `ann-${ann.id}`,
-        title: `Announcement: ${ann.title || 'New Notice'}`,
+        title: `Announcement: ${ann.title || 'New notice'}`,
         message: `${(ann.content || ann.message || '').substring(0, 55)}...`,
         read: readIds.includes(`ann-${ann.id}`),
         time: 'Announcement',
@@ -163,7 +163,7 @@ export default function AdminPortal() {
     (meetings || []).filter(m => m.status === 'proposed' && (currentUser?.isAdmin || m.proposedTo === currentUser?.id)).forEach(m => {
       list.push({
         id: `meetprop-${m.id}`,
-        title: 'Meeting Proposal',
+        title: 'Meeting proposal',
         message: `${m.title || 'Untitled'} — awaiting your approval`,
         read: readIds.includes(`meetprop-${m.id}`),
         time: 'Proposal',
@@ -175,7 +175,7 @@ export default function AdminPortal() {
     (projects || []).filter(p => p.status !== 'done' && (p.assignedMembers?.includes(currentUser?.id) || p.assignedMembers?.includes(currentUser?.name))).forEach(p => {
       list.push({
         id: `proj-${p.id}`,
-        title: `Assigned Project: ${p.title || 'Untitled'}`,
+        title: `Assigned project: ${p.title || 'Untitled'}`,
         message: `Status: ${p.status || 'in-progress'} • Priority: ${p.priority || 'medium'}`,
         read: readIds.includes(`proj-${p.id}`),
         time: 'Project',
@@ -187,7 +187,7 @@ export default function AdminPortal() {
     (projects || []).filter(p => p.status === 'proposed' && (currentUser?.isAdmin || p.proposedTo === currentUser?.id)).forEach(p => {
       list.push({
         id: `projprop-${p.id}`,
-        title: 'Project Proposal',
+        title: 'Project proposal',
         message: `${p.title || 'Untitled'} — awaiting your approval`,
         read: readIds.includes(`projprop-${p.id}`),
         time: 'Proposal',
@@ -199,7 +199,7 @@ export default function AdminPortal() {
     (events || []).filter(ev => ev.status === 'proposed' && (currentUser?.isAdmin || ev.proposedTo === currentUser?.id)).forEach(ev => {
       list.push({
         id: `evtprop-${ev.id}`,
-        title: 'Event Proposal',
+        title: 'Event proposal',
         message: `${ev.title || 'Untitled'} — awaiting your approval`,
         read: readIds.includes(`evtprop-${ev.id}`),
         time: 'Proposal',
@@ -462,7 +462,7 @@ export default function AdminPortal() {
                 transition: 'all 0.2s ease',
               }}
               className="hover-card-bg"
-              title="View Profile"
+              title="View profile"
             >
               <div style={{
                 width: '32px',

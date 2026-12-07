@@ -321,8 +321,8 @@ export default function Team() {
         subtitle="Everyone on the SU team — browse by department, campus or city."
         actions={currentUser?.isAdmin && (
           <>
-            <button onClick={() => setDeptModalOpen(true)} className="btn-manage-depts">Manage Departments</button>
-            <button onClick={openAdd} className="btn-primary"><LuPlus /> Add Member</button>
+            <button onClick={() => setDeptModalOpen(true)} className="btn-manage-depts">Manage departments</button>
+            <button onClick={openAdd} className="btn-primary"><LuPlus /> Add member</button>
           </>
         )}
       />
@@ -372,7 +372,7 @@ export default function Team() {
         <OrgChart
           members={activeMembers}
           currentUser={currentUser}
-          onOpenProfile={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
+          onOpenProfile={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team', path: '/app/team' } } })}
           onReassign={currentUser?.isAdmin ? handleReassignManager : undefined}
         />
       ) : sortedFiltered.length === 0 ? (
@@ -384,7 +384,7 @@ export default function Team() {
         <MemberTable
           members={sortedFiltered}
           currentUser={currentUser}
-          onRowClick={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
+          onRowClick={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team', path: '/app/team' } } })}
           onEdit={openEdit}
           onArchive={handleArchiveMember}
           onPromote={isOwner ? handlePromoteMember : undefined}
@@ -402,7 +402,7 @@ export default function Team() {
                 onArchive={!isArchiveView && currentUser?.isAdmin ? handleArchiveMember : undefined}
                 onRestore={isArchiveView && currentUser?.isAdmin ? handleRestoreMember : undefined}
                 onDelete={currentUser?.isAdmin ? setDeleteConfirm : undefined}
-                onClick={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team Directory', path: '/app/team' } } })}
+                onClick={(m) => navigate(`/app/profile/${m.id}`, { state: { from: { label: 'Team', path: '/app/team' } } })}
                 onDropMember={!isArchiveView && currentUser?.isAdmin ? handleReassignManager : undefined}
                 style={{ animationDelay: `${i * 60}ms` }}
               />
@@ -435,7 +435,7 @@ export default function Team() {
       <Modal
         isOpen={!!deleteConfirm}
         onClose={() => setDeleteConfirm(null)}
-        title="Confirm Delete"
+        title="Delete?"
       >
         <div className="confirm-dialog">
           <div className="confirm-dialog-icon"><LuTriangleAlert /></div>
@@ -457,11 +457,11 @@ export default function Team() {
         </div>
       </Modal>
 
-      {/* Manage Departments Modal */}
+      {/* Manage departments Modal */}
       <Modal
         isOpen={deptModalOpen}
         onClose={() => { setDeptModalOpen(false); setEditingDept(null); setDeptNameForm(''); }}
-        title="Manage Departments"
+        title="Manage departments"
       >
         <div className="modal-body" style={{ minWidth: '320px' }}>
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>

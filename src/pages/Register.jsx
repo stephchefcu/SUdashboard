@@ -86,7 +86,7 @@ export default function Register() {
 
   const validate = async () => {
     const newErrors = {};
-    if (!form.name.trim()) newErrors.name = 'Full Name is required';
+    if (!form.name.trim()) newErrors.name = 'Full name is required';
     // Username is optional (one is generated from the email); validate only if given.
     if (form.username.trim() && !/^[a-zA-Z0-9_.-]+$/.test(form.username.trim())) {
       newErrors.username = 'Only letters, numbers, dots, and underscores allowed';

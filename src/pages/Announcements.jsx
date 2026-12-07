@@ -6,7 +6,8 @@ import { useSession, usePeople, useWork, useActions, useHistory } from '../conte
 import { needsApproval } from '../utils/permissions';
 import { generateId, isArchivedMember } from '../utils/helpers';
 import PageHeader from '../components/PageHeader';
-import { Badge, Field, FieldRow, PastLink, LoadingPast } from '../components/ui';
+import { Badge, Field, FieldRow, PastLink, LoadingPast, Toolbar, Segmented, SearchBox } from '../components/ui';
+import { useRememberedView } from '../hooks/useRememberedView';
 
 // Admin-only "seen by X / Y" badge for an announcement. Subscribes to the
 // announcement's `reads` subcollection.
@@ -165,6 +166,16 @@ export default function Announcements() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [announcements, isAdmin, currentUser?.id]);
 
+  // The list pages' usual toolbar: All | Mine, then search.
+  const [scope, setScope] = useRememberedView('announcements:scope', 'all', ['all', 'mine']);
+  const [search, setSearch] = useState('');
+  const shownAnnouncements = useMemo(() => {
+    const me = [currentUser?.id, currentUser?.uid].filter(Boolean);
+    const q = search.trim().toLowerCase();
+    return sortedAnnouncements.filter((a) => (scope !== 'mine' || me.includes(a.author) || me.includes(a.proposedBy))
+      && (!q || `${a.title || ''} ${a.content || ''}`.toLowerCase().includes(q)));
+  }, [sortedAnnouncements, scope, search, currentUser?.id, currentUser?.uid]);
+
   // Mark each shown announcement as read for the current member (once per id per
   // session), so admins can see who has opened it.
   const markedRef = useRef(new Set());
@@ -196,12 +207,17 @@ export default function Announcements() {
         title="Announcements"
         subtitle="Important updates and official notices from the Student Union Team."
         actions={currentUser && (
-          <button onClick={openAddAnnouncement} className="btn-primary"><LuPlus /> {mustPropose ? 'Propose Announcement' : 'Add Announcement'}</button>
+          <button onClick={openAddAnnouncement} className="btn-primary"><LuPlus /> {mustPropose ? 'Propose announcement' : 'Add announcement'}</button>
         )}
       />
 
+      <Toolbar search={<SearchBox value={search} onChange={setSearch} placeholder="Search announcements…" />}>
+        <Segmented label="Whose announcements" value={scope} onChange={setScope}
+          options={[{ value: 'all', label: 'All announcements' }, { value: 'mine', label: 'My announcements' }]} />
+      </Toolbar>
+
       <div className="announcements-list" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
-        {sortedAnnouncements.map((a) => (
+        {shownAnnouncements.map((a) => (
           <div
             key={a.id}
             id={`announcement-${a.id}`}
@@ -266,10 +282,10 @@ export default function Announcements() {
             <p className="announcement-content">{a.content}</p>
           </div>
         ))}
-        {sortedAnnouncements.length === 0 && (
+        {shownAnnouncements.length === 0 && (
           <div className="empty-state">
-            <h3>{historyReady ? 'No announcements found' : 'No recent announcements'}</h3>
-            <p>Write an announcement to keep the SU team updated.</p>
+            <h3>{search || scope === 'mine' ? 'No announcements match' : historyReady ? 'No announcements found' : 'No recent announcements'}</h3>
+            <p>{search || scope === 'mine' ? 'Try another search, or switch to All announcements.' : 'Write an announcement to keep the SU team updated.'}</p>
           </div>
         )}
       </div>
@@ -336,7 +352,7 @@ export default function Announcements() {
       <Modal
         isOpen={!!deleteAnnouncementConfirm}
         onClose={() => setDeleteAnnouncementConfirm(null)}
-        title="Confirm Delete"
+        title="Delete?"
       >
         <div className="confirm-dialog">
           <div className="confirm-dialog-icon"><LuTriangleAlert /></div>

@@ -21,7 +21,7 @@ const navItems = [
   // Team: admins get a Members | Applications tab bar inside (see SectionTabs).
   { label: 'Team', icon: <LuUsers />, route: '/app/team', also: ['/app/applications'] },
   // Projects + Events as one item (tabs inside — see SectionTabs).
-  { label: 'Projects & Events', icon: <LuKanban />, route: '/app/projects', also: ['/app/events'] },
+  { label: 'Projects & events', icon: <LuKanban />, route: '/app/projects', also: ['/app/events'] },
   { label: 'Meetings', icon: <LuClock />, route: '/app/meetings' },
   { label: 'Announcements', icon: <LuMegaphone />, route: '/app/announcements' },
   { label: 'Suggestions', icon: <LuMessageSquare />, route: '/app/suggestions' },
