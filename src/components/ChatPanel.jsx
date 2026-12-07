@@ -4,7 +4,7 @@ import PollCard from './PollCard';
 import { useData } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { compressImage, getInitials } from '../utils/helpers';
-import { isChatMember, chatPeople, findMentions, formatMessageTime, MAX_TEXT } from '../utils/chat';
+import { isChatMember, chatPeople, findMentions, formatMessageTime, MAX_TEXT, PHOTO_MAX_CHARS, CHAT_PAGE } from '../utils/chat';
 
 // A project's or event's chat. Only its people can read or post (enforced by
 // the rules; isChatMember mirrors them for the UI). New messages notify the
@@ -46,10 +46,16 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
   // Retries a refused subscription a few times: right after "I'm going" / Join
   // the app already shows you in, but the server may not have the change yet.
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => { setAttempt(0); }, [kind, id, canChat]);
+  // How many of the newest messages to load; "Load earlier messages" raises it.
+  const [count, setCount] = useState(CHAT_PAGE);
+  // Set while older messages are loading, to keep the reader's place on screen.
+  const keepPlace = useRef(null);
+  useEffect(() => { setAttempt(0); setCount(CHAT_PAGE); }, [kind, id, canChat]);
+  const shownChat = useRef('');
   useEffect(() => {
     if (!canChat || !id) return undefined;
-    if (attempt === 0) setMessages(null);
+    // A different chat starts blank; loading more of this one keeps what's shown.
+    if (shownChat.current !== `${kind}/${id}`) { shownChat.current = `${kind}/${id}`; setMessages(null); }
     setLoadError('');
     let retry;
     const unsub = subscribeChat(kind, id, (list, err) => {
@@ -59,9 +65,15 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
         return;
       }
       setMessages(list || []);
-    });
+    }, count);
     return () => { clearTimeout(retry); if (unsub) unsub(); };
-  }, [kind, id, canChat, subscribeChat, attempt]);
+  }, [kind, id, canChat, subscribeChat, attempt, count]);
+  const hasEarlier = (messages?.length || 0) >= count;
+  const loadEarlier = () => {
+    const el = listRef.current;
+    if (el) keepPlace.current = { height: el.scrollHeight, top: el.scrollTop };
+    setCount((c) => c + CHAT_PAGE);
+  };
 
   // Seen = the newest message has been on screen. Re-marked as messages arrive.
   const lastId = messages?.length ? messages[messages.length - 1].id : '';
@@ -73,7 +85,12 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
   // Keep the view pinned to the newest message unless the reader scrolled up.
   useEffect(() => {
     const el = listRef.current;
-    if (el && nearBottom.current) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    if (keepPlace.current) {
+      // Older messages were added above: stay on the message the reader was at.
+      el.scrollTop = el.scrollHeight - keepPlace.current.height + keepPlace.current.top;
+      keepPlace.current = null;
+    } else if (nearBottom.current) el.scrollTop = el.scrollHeight;
   }, [messages]);
   const onScroll = () => {
     const el = listRef.current;
@@ -105,7 +122,7 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
     e.target.value = '';
     if (!file) return;
     try {
-      setPhoto(await compressImage(file, 1000, 0.75));
+      setPhoto(await compressImage(file, 1000, 0.75, { maxChars: PHOTO_MAX_CHARS }));
     } catch (err) {
       notify(err?.message || 'Could not use this photo.', 'error');
     }
@@ -203,7 +220,13 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
             <LuMessageCircle size={24} style={{ marginBottom: '6px' }} />
             <div>No messages yet. Say hi to the team — type <strong>@</strong> to mention someone.</div>
           </div>
-        ) : messages.map((m, i) => {
+        ) : (<>
+          {hasEarlier && (
+            <button type="button" className="ui-link" onClick={loadEarlier} style={{ alignSelf: 'center', margin: '0 0 8px', fontSize: '0.8rem' }}>
+              Load earlier messages
+            </button>
+          )}
+          {messages.map((m, i) => {
           const mine = m.author === currentUser?.id;
           const prev = messages[i - 1];
           const grouped = prev && prev.author === m.author && m.createdAt - prev.createdAt < GROUP_MS;
@@ -243,7 +266,8 @@ export default function ChatPanel({ kind, item, height = 420, notMemberHint, not
               )}
             </div>
           );
-        })}
+          })}
+        </>)}
       </div>
 
       <div style={{ borderTop: '1px solid var(--border-subtle)', padding: '10px', position: 'relative' }}>

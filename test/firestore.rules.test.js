@@ -570,6 +570,10 @@ describe('chat (project / event messages)', () => {
     await assertFails(addDoc(col(), msg('member', { pinned: true })));
     await assertFails(addDoc(col(), msg('member', { text: '', photo: 'https://evil.example/x.png' })));
     await assertSucceeds(addDoc(col(), msg('member', { text: '', photo: 'data:image/jpeg;base64,AAAA' })));
+    // Photos are capped at 150K characters (they download with the chat).
+    const photoOf = (n) => `data:image/jpeg;base64,${'A'.repeat(n - 23)}`;
+    await assertSucceeds(addDoc(col(), msg('member', { text: '', photo: photoOf(150000) })));
+    await assertFails(addDoc(col(), msg('member', { text: '', photo: photoOf(150001) })));
   });
   it('a message is never edited; the author or an admin may delete it', async () => {
     await assertFails(updateDoc(doc(approved('member'), 'projects/p1/messages/m1'), { text: 'edited' }));

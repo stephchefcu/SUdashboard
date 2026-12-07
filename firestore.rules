@@ -197,6 +197,9 @@ service cloud.firestore {
     // A new message is the caller's own, stamped with the server time, has text
     // and/or a photo (a compressed data URL), and nothing else. Messages are
     // never edited; the author or an admin may delete one.
+    // Photos ride inside the message and every reader downloads them with the
+    // chat, so they're capped at 150K characters (ChatPanel aims for 120K:
+    // PHOTO_MAX_CHARS in src/utils/chat.js). It was 400K until 2026-12.
     // A poll (optional): a question and 2–6 short options, as sent by ChatPanel.
     function isValidPoll(p) {
       let o = p.get('options', []);
@@ -217,7 +220,7 @@ service cloud.firestore {
         && m.createdAt == request.time
         && m.get('authorName', '') is string && m.get('authorName', '').size() <= 100
         && m.get('text', '') is string && m.get('text', '').size() <= 2000
-        && m.get('photo', '') is string && m.get('photo', '').size() <= 400000
+        && m.get('photo', '') is string && m.get('photo', '').size() <= 150000
         && (m.get('photo', '') == '' || m.get('photo', '').matches('^data:image/(jpeg|png|webp);base64,.*'))
         && (!('poll' in m) || isValidPoll(m.poll))
         && (m.get('text', '').size() > 0 || m.get('photo', '') != '' || 'poll' in m)

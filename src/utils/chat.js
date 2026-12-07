@@ -3,6 +3,12 @@
 
 export const CHAT_KINDS = ['projects', 'events'];
 export const MAX_TEXT = 2000;
+// A chat photo is stored inside its message as a data URL, and every reader
+// downloads it with the chat, so it's kept small: ~90 KB of JPEG. The rules
+// allow a little more (firestore.rules, isValidChatMessage) for headroom.
+export const PHOTO_MAX_CHARS = 120000;
+// Messages loaded when a chat opens, and each "Load earlier messages" adds as many.
+export const CHAT_PAGE = 50;
 
 export const chatKey = (kind, id) => `${kind}_${id}`;
 

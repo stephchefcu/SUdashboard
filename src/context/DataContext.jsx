@@ -34,7 +34,7 @@ import { buildTelegramNotice, buildJoinNotice, buildNudgeText, describeChanges }
 import { findOwnMember } from '../utils/permissions';
 import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateArgs } from '../utils/savePatch';
 import { toUsageWrite } from '../utils/usage';
-import { chatKey, isChatMember, isUnread } from '../utils/chat';
+import { chatKey, isChatMember, isUnread, CHAT_PAGE } from '../utils/chat';
 import { kudosId as makeKudosId } from '../utils/kudos';
 
 const DataContext = createContext();
@@ -927,10 +927,11 @@ export function DataProvider({ children }) {
   const [chatMeta, setChatMeta] = useState({});
   const [chatSeen, setChatSeen] = useState({});
 
-  const subscribeChat = useCallback((kind, id, callback) => {
+  // The newest `count` messages (the chat pages back with "Load earlier messages").
+  const subscribeChat = useCallback((kind, id, callback, count = CHAT_PAGE) => {
     const key = chatKey(kind, id);
     if (isFirebaseConfigured && db) {
-      const q = query(collection(db, kind, String(id), 'messages'), orderBy('createdAt', 'asc'), limitToLast(200));
+      const q = query(collection(db, kind, String(id), 'messages'), orderBy('createdAt', 'asc'), limitToLast(count));
       return onSnapshot(q, (snap) => {
         callback(snap.docs.map((d) => {
           const data = d.data({ serverTimestamps: 'estimate' });

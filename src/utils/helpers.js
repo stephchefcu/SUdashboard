@@ -244,11 +244,25 @@ export const photoFileProblem = (file) => {
 };
 
 /**
+ * The (longest side, JPEG quality) pairs compressImage tries, in order, when the
+ * result has to fit a size budget: lower quality first, then smaller.
+ */
+export const photoAttempts = (maxDimension, quality) => {
+  const steps = [[1, 1], [1, 0.8], [0.8, 0.8], [0.64, 0.75], [0.5, 0.7]];
+  return steps.map(([d, q]) => [Math.round(maxDimension * d), Math.round(quality * q * 100) / 100]);
+};
+
+const fitWithin = (w, h, max) => (Math.max(w, h) <= max ? [w, h]
+  : w > h ? [max, Math.round((h * max) / w)] : [Math.round((w * max) / h), max]);
+
+/**
  * Resizes and compresses an image file to a base64 JPEG data URL.
  * Ensures the image easily fits within Firestore's 1MB document size limit.
+ * With `maxChars`, it steps quality and size down (photoAttempts) until the
+ * data URL fits, so a detailed photo still goes through — just smaller.
  * Rejects with a message that can be shown to the member as-is.
  */
-export const compressImage = (file, maxDimension = 400, quality = 0.7) => {
+export const compressImage = (file, maxDimension = 400, quality = 0.7, { maxChars = Infinity } = {}) => {
   return new Promise((resolve, reject) => {
     const problem = photoFileProblem(file);
     if (problem) return reject(new Error(problem));
@@ -258,29 +272,22 @@ export const compressImage = (file, maxDimension = 400, quality = 0.7) => {
     const img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(src);
-      let width = img.width;
-      let height = img.height;
-      if (width > height) {
-        if (width > maxDimension) {
-          height = Math.round((height * maxDimension) / width);
-          width = maxDimension;
-        }
-      } else {
-        if (height > maxDimension) {
-          width = Math.round((width * maxDimension) / height);
-          height = maxDimension;
-        }
-      }
       const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
       const ctx = canvas.getContext('2d');
-      // JPEG has no transparency — paint a white background so a transparent
-      // PNG doesn't come out black.
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, width, height);
-      ctx.drawImage(img, 0, 0, width, height);
-      resolve(canvas.toDataURL('image/jpeg', quality));
+      const attempts = Number.isFinite(maxChars) ? photoAttempts(maxDimension, quality) : [[maxDimension, quality]];
+      for (const [dim, q] of attempts) {
+        const [width, height] = fitWithin(img.width, img.height, dim);
+        canvas.width = width;
+        canvas.height = height;
+        // JPEG has no transparency — paint a white background so a transparent
+        // PNG doesn't come out black.
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const url = canvas.toDataURL('image/jpeg', q);
+        if (url.length <= maxChars) return resolve(url);
+      }
+      reject(new Error('This photo is too detailed to send here. Please choose a smaller one, or a screenshot of it.'));
     };
     img.onerror = () => {
       URL.revokeObjectURL(src);

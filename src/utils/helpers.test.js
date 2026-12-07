@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { settingsOptions, isArchivedMember, getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay, isValidEmail, getMissingFields, safeUrl, socialLink, photoFileProblem, MAX_PHOTO_BYTES } from './helpers';
+import { settingsOptions, isArchivedMember, getInitials, formatDate, generateId, toList, snapToOption, buildApprovedMemberData, groupMeetingsByDay, isValidEmail, getMissingFields, safeUrl, socialLink, photoFileProblem, photoAttempts, MAX_PHOTO_BYTES } from './helpers';
 
 describe('safeUrl', () => {
   it('passes through http and https URLs', () => {
@@ -312,5 +312,17 @@ describe('settingsOptions', () => {
   it('never invents choices when Settings has none', () => {
     expect(settingsOptions({}, 'branches')).toEqual([]);
     expect(settingsOptions(undefined, 'cities')).toEqual([]);
+  });
+});
+
+describe('photoAttempts', () => {
+  it('starts at the requested size and steps quality, then size, down', () => {
+    const a = photoAttempts(1000, 0.75);
+    expect(a[0]).toEqual([1000, 0.75]);
+    expect(a[1]).toEqual([1000, 0.6]);
+    expect(a.at(-1)).toEqual([500, 0.52]);
+    for (let i = 1; i < a.length; i += 1) {
+      expect(a[i][0] <= a[i - 1][0] && a[i][1] <= a[i - 1][1]).toBe(true);
+    }
   });
 });
