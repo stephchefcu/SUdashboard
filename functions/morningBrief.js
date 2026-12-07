@@ -5,6 +5,7 @@
 // off → members.morningBrief = false). /today shows the same on demand.
 // briefFor() is pure and unit-tested; sendMorningBriefs does the I/O.
 
+const { givenName } = require("./names");
 const tgActions = require("./telegramActions");
 const { isLiveItem } = require("./scheduling");
 const { t, langOf } = require("./i18n");
@@ -38,7 +39,7 @@ function briefFor(member, data, today, siteUrl, { onDemand = false } = {}) {
 
   const lang = langOf(member);
   const when = (d) => t(lang, d < today ? "m.overdue" : "m.today");
-  const first = esc(clip(String(member.name || "").split(/\s+/)[0] || "there", 30));
+  const first = esc(clip(givenName(member.name, "there"), 30));
   const lines = [t(lang, "m.hello", { name: first })];
   if (tasks.length || actions.length) {
     lines.push("", t(lang, "m.due"));

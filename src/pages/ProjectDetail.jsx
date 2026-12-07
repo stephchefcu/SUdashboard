@@ -1,3 +1,4 @@
+import { givenName } from '../utils/names';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { toneOf, priorityTone, toneStyle, statusLabel } from '../utils/tones';
@@ -395,7 +396,7 @@ export default function ProjectDetail() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%' }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>🙏 Thank the team:</span>
               {assignedMembers.filter((m) => m.id !== currentUser?.id).map((m) => (
-                <ThankButton key={m.id} member={m} kind="projects" itemId={project.id} itemTitle={project.title} compact label={`🙏 ${String(m.name || '').split(/\s+/)[0]}`} />
+                <ThankButton key={m.id} member={m} kind="projects" itemId={project.id} itemTitle={project.title} compact label={`🙏 ${givenName(m.name)}`} />
               ))}
             </div>
           )}

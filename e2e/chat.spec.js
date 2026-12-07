@@ -108,6 +108,11 @@ test('@mentions are picked with the arrow keys; Enter sends', async ({ page }) =
   await expect(list.getByRole('option', { name: /Cia Rahimova/ })).toHaveAttribute('aria-selected', 'true');
   await input.press('Enter');
   await expect(input).toHaveValue('Thanks @Cia Rahimova ');
+  // Any word of a name finds them ("Rahi" → Cia Rahimova).
+  await input.pressSequentially('and @Rahi');
+  await expect(list.getByRole('option')).toHaveCount(1);
+  await input.press('Escape');
+  await input.fill('Thanks @Cia Rahimova ');
   await input.press('Enter');
   const mine = page.locator('.chat-row.is-mine', { hasText: 'Thanks @Cia Rahimova' });
   await expect(mine).toBeVisible();

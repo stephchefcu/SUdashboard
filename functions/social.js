@@ -1,6 +1,7 @@
 // Kudos and birthday notifications — the pure parts (texts, who gets what).
 // I/O lives in index.js (kudosSent callable, sendReminders). Unit-tested in
 // social.test.js. birthdayOn mirrors src/utils/birthdays.js.
+const { givenName } = require("./names");
 const { t, langOf } = require("./i18n");
 
 const escapeHtml = (s) => String(s == null ? "" : s)
@@ -62,7 +63,7 @@ function birthdayMessages(members, now) {
   const active = (members || []).filter(isActive);
   return active.filter((m) => birthdayOn(m, now)).map((m) => {
     const name = escapeHtml(clip(m.name || "a teammate", 60));
-    const first = escapeHtml(clip(String(m.name || "").split(/\s+/)[0] || "there", 30));
+    const first = escapeHtml(clip(givenName(m.name, "there"), 30));
     const sends = [];
     if (m.telegramChatId) {
       sends.push({ uid: m.id, chatId: m.telegramChatId, text: t(langOf(m), "b.self", { name: first }) });

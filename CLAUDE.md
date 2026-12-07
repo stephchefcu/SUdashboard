@@ -691,11 +691,15 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   `aria-label` on something whose visible text already names it (axe: the name must
   contain the visible text), and don't make a card `role="button"` when it holds other
   buttons — make its title the button (`TeamCard`).
+- **Short names:** "Shahnoza decides", "Good morning, Shahnoza" use `givenName()`
+  (`src/utils/names.js`, twin `functions/names.js`, a test keeps them identical) — never the
+  first word of `name`: names are written both ways round ("Anvarova Shahnoza"), so the first
+  word is often the surname.
 - **Line icons (`react-icons/lu`) for the interface; emoji only for celebrations and
   thanks** (🎂 🎉 🙏 in content and toasts). People in lists get an `<Avatar>`.
-- **90% on computers, true size on phones.** `--app-zoom` is 0.9 (it was 0.8, so 16px text read as
-  ~13px and members found everything too small; then 1, which felt too big). The 768px breakpoint
-  resets it to 1. Full-height surfaces use `--app-fill-height` (100vh / zoom); both are in
+- **80% on computers, true size on phones.** `--app-zoom` is 0.8 — the owner's choice (on
+  2026-12-07 it briefly went to 1, then 0.9, and back to 0.8 the same day; don't change it
+  without asking). The 768px breakpoint resets it to 1. Full-height surfaces use `--app-fill-height` (100vh / zoom); both are in
   `index.css`, so the scale is set in one place.
 - **Phones**: check new pages at 390px — nothing may scroll sideways. A wide row either
   wraps or scrolls inside itself (`.view-toggle`, `.task-board`). Avoid inline

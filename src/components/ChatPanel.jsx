@@ -225,7 +225,12 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
   const mentionOptions = useMemo(() => {
     if (mentionQuery == null) return [];
     return people
-      .filter((p) => !myIds.includes(String(p.id)) && String(p.name || '').toLowerCase().startsWith(mentionQuery))
+      .filter((p) => {
+        if (myIds.includes(String(p.id))) return false;
+        // "@Shah" finds "Anvarova Shahnoza": the whole name or any word of it.
+        const name = String(p.name || '').toLowerCase();
+        return name.startsWith(mentionQuery) || name.split(/\s+/).some((w) => w.startsWith(mentionQuery));
+      })
       .slice(0, 6);
   }, [mentionQuery, people, myIds]);
   const insertMention = (p) => {

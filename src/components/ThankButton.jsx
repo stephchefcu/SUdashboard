@@ -1,3 +1,4 @@
+import { givenName } from '../utils/names';
 import { useState } from 'react';
 import { useSession, useWork, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
@@ -22,7 +23,7 @@ export default function ThankButton({ member, kind, itemId, itemTitle = '', comp
   if (!canThank(currentUser, member) || !sendKudos) return null;
   const id = kudosId(currentUser.id, member.id, kind, itemId);
   const done = kudos.some((k) => k.id === id);
-  const first = String(member.name || 'them').split(/\s+/)[0];
+  const first = givenName(member.name, 'them');
 
   const send = async () => {
     setSending(true);

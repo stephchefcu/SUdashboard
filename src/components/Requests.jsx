@@ -5,6 +5,7 @@ import { useSession, usePeople, useWork, useActions } from '../context/DataConte
 import { useNotify } from '../context/NotificationContext';
 import { tashkentDate } from '../utils/usage';
 import { canRequest, slotLabel, slotsOf, requestFormErrors, sentRequests, resultRoute } from '../utils/requests';
+import { givenName } from '../utils/names';
 import Modal from './Modal';
 import { Card, SectionTitle, Badge, Field, FieldRow, FormSection, Segmented, Avatar } from './ui';
 
@@ -14,7 +15,7 @@ import { Card, SectionTitle, Badge, Field, FieldRow, FormSection, Segmented, Ava
 // name, live or as a proposal to their manager when approval is on
 // (functions/requests.js). So nobody can put work in someone else's name.
 
-const firstName = (m) => String(m?.name || 'them').trim().split(/\s+/)[0];
+const firstName = (m) => givenName(m?.name, 'them');
 const byAccount = (members, id) => members.find((m) => m && (String(m.uid || '') === String(id) || String(m.id) === String(id)));
 const EMPTY_SLOT = { date: '', startTime: '', endTime: '' };
 

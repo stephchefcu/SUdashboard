@@ -112,14 +112,14 @@
   --sidebar-collapsed-width: 72px;
   --header-height: 0px;
 
-  /* Global platform scale (body { zoom }) on computers: 90%. It was 80% until
-     2026-12-07 (16px text read as ~13px, the small labels ~9px — members found
-     everything too small), then briefly 100%. Because zoom shrinks the viewport
+  /* Global platform scale (body { zoom }) on computers: 80%. On 2026-12-07 it
+     went to 100% (16px text reads as ~13px at 80%), then 90%; the owner asked
+     for 80% back the same day — it's their call. Because zoom shrinks the viewport
      too, full-height surfaces use --app-fill-height = 100vh / --app-zoom so they
      still fill the screen. Phones stay at true size (the 768px breakpoint resets
      both). Both live here so the scale is set in one place. */
-  --app-zoom: 0.9;
-  --app-fill-height: calc(100vh / 0.9);
+  --app-zoom: 0.8;
+  --app-fill-height: calc(100vh / 0.8);
 
   /* Transitions */
   --transition-fast: 150ms ease;

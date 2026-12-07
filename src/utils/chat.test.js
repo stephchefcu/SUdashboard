@@ -105,3 +105,16 @@ describe('chat layout helpers', () => {
     expect(messageParts('@Bekzod hi', [{ name: 'Bek Tursunov' }])).toEqual([{ type: 'text', value: '@Bekzod hi' }]);
   });
 });
+
+describe('mentions by given name', () => {
+  it('"@Shahnoza" finds "Anvarova Shahnoza", and is highlighted', () => {
+    const people = [{ id: 'a', name: 'Anvarova Shahnoza' }, { id: 'b', name: 'Bek Tursunov' }];
+    expect(findMentions('thanks @Shahnoza!', people)).toEqual(['a']);
+    expect(findMentions('thanks @anvarova', people)).toEqual(['a']);
+    expect(messageParts('hi @Shahnoza', [{ name: 'Anvarova Shahnoza', me: true }])[1]).toEqual({ type: 'mention', value: '@Shahnoza', me: true });
+  });
+  it('a given name two people share is never guessed', () => {
+    const people = [{ id: 'a', name: 'Anvarova Shahnoza' }, { id: 'c', name: 'Shahnoza Karimova' }];
+    expect(findMentions('@Shahnoza hi', people)).toEqual([]);
+  });
+});

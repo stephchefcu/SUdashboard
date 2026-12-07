@@ -201,7 +201,8 @@ function findThanksTarget(members, args, selfId) {
   for (let k = Math.min(4, words.length); k >= 1; k -= 1) {
     const name = lc(words.slice(0, k).join(" ").replace(/[,:;!.]+$/, ""));
     let found = people.filter((m) => lc(m.name) === name);
-    if (!found.length && k === 1) found = people.filter((m) => lc(String(m.name).split(/\s+/)[0]) === name);
+    // "/thanks Shahnoza" finds "Anvarova Shahnoza" too: any one word of the name.
+    if (!found.length && k === 1) found = people.filter((m) => String(m.name || "").split(/\s+/).some((w) => lc(w) === name));
     if (found.length) return { candidates: found.slice(0, 5), message: words.slice(k).join(" ") };
   }
   return { candidates: [], message: "" };

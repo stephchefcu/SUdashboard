@@ -3,6 +3,7 @@
  * chat replies), quiet-hours delivery and the app's fire-and-forget callables.
  * Split out of index.js, which only re-exports the functions.
  */
+const { givenName } = require("./names");
 const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
 // Modular import: identical in production, and (unlike admin.firestore.FieldValue)
@@ -538,7 +539,7 @@ async function handleApprovalPress(db, cq, parsed, ctx, answer) {
   const myLang = i18n.langOf(member);
   await settleButtons(cq, i18n.t(myLang, parsed.approve ? "set.approved" : "set.declined"), route, myLang);
   // Everyone else who got this proposal with buttons sees the decision too.
-  const by = String(member.name || "").split(/\s+/)[0] || "—";
+  const by = givenName(member.name, "—");
   await settleMsgs(db, `approval_${parsed.col}_${parsed.id}`, (l) => i18n.t(l, parsed.approve ? "set.approvedBy" : "set.declinedBy", { name: by }), route).catch(() => {});
   if (parsed.approve && parsed.col === "events") await announceEventOnce(db, parsed.id, member.id, isAdmin).catch((e) => console.warn("announce:", e));
   if (parsed.approve && parsed.col === "announcements") await postAnnouncementToGroupOnce(db, parsed.id, member.id, isAdmin).catch((e) => console.warn("group post:", e));

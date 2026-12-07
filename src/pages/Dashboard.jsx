@@ -1,3 +1,4 @@
+import { givenName } from '../utils/names';
 import { useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -131,7 +132,7 @@ export default function Dashboard() {
   const myThanks = receivedBy(kudos, currentUser?.id).slice(0, 3);
   const highlights = monthlyHighlights({ members, projects, events, kudos });
   const who = (list, max) => list.slice(0, max).map((m) => m.name).join(', ') + (list.length > max ? ` +${list.length - max}` : '');
-  const firstName = currentUser?.name ? String(currentUser.name).trim().split(/\s+/)[0] : '';
+  const firstName = givenName(currentUser?.name);
 
   return (
     <div className="ui-stack">

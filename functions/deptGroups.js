@@ -11,6 +11,7 @@
 // projects, meetings, announcements), sendGroupSummaries (08:00 morning post,
 // Monday digest), postBirthdays / postKudos, and /today /tasks /week.
 
+const { givenName } = require("./names");
 const crypto = require("crypto");
 const admin = require("firebase-admin");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
@@ -218,7 +219,7 @@ async function handleGroupCommand(db, msg, cmd, getCtx) {
     if (!group) group = await saveGroup(db, chatId, { title: msg.chat.title || "", status: "pending", addedAt: new Date().toISOString() });
     const menu = groups.setupMenu(group, departments, { isAdmin: ctx.isAdmin, member: ctx.member });
     const id = await tgSendMsg(ctx.member.telegramChatId, menu.text, menu.markup);
-    const name = escapeHtml(String(ctx.member.name || "").split(/\s+/)[0] || "you");
+    const name = escapeHtml(givenName(ctx.member.name, "you"));
     return tgSendMsg(chatId, id === null ? "I couldn't message you — open a private chat with me, press Start, then try again." : `⚙️ I've sent the settings to ${name} in a private chat.`);
   }
 

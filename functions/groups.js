@@ -8,6 +8,7 @@
 // A press carries no authority: every one is re-checked here against the
 // presser's own linked member (setupDenial), like every other bot button.
 
+const { givenName } = require("./names");
 const { t, LANGS, LANG_NAME, fmtDate } = require("./i18n");
 const { isLiveItem } = require("./scheduling");
 
@@ -19,7 +20,7 @@ const clip = (s, n) => {
   return x.length > n ? `${x.slice(0, n - 1).trimEnd()}…` : x;
 };
 const lc = (s) => String(s == null ? "" : s).trim().toLowerCase();
-const first = (name) => String(name || "").trim().split(/\s+/)[0] || "—";
+const first = (name) => givenName(name, "—");
 
 /** What a department group can get. Missing in `posts` = on. */
 const POSTS = [

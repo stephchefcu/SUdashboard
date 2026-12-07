@@ -1,7 +1,7 @@
 // Pure, framework-free builder for the Telegram notices the app sends on a
 // CRUD action. Extracted from DataContext so the message text — the part users
 // actually read — lives in one unit-tested place instead of being inlined in
-// the data hub. No imports on purpose: it stays trivially testable and can be
+// the data hub. Only pure imports: it stays trivially testable and can be
 // dry-rendered without pulling in React or Firebase.
 //
 // The bot sends with parse_mode "HTML" and the Cloud Function's sanitiser keeps
@@ -10,6 +10,7 @@
 // destination; a disguised <a href> would be stripped). Everything dynamic is
 // HTML-escaped: an unescaped <, & or > makes Telegram reject the whole message
 // and the notification silently fails.
+import { givenName } from './names';
 
 // Production dashboard. Hard-coded rather than read from window.location so a
 // message composed in dev/preview still deep-links members to the real app.
@@ -223,7 +224,7 @@ export function buildJoinNotice(project = {}, memberName = 'Someone') {
  * activity to a member who hasn't opened the dashboard in a while.
  */
 export function buildNudgeText(name = '') {
-  const first = String(name || '').trim().split(/\s+/)[0];
+  const first = givenName(name);
   return `👋 Hi${first ? ` <b>${escTg(first)}</b>` : ''}! It's been a while since you opened the SU dashboard.\n`
     + `There are events coming up and projects looking for people — and you can now join a project or say "I'm going" in one tap.`
     + `\n\n🔗 <b>Open in dashboard</b>\n${SU_SITE_URL}/app`;

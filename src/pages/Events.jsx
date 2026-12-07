@@ -1,3 +1,4 @@
+import { givenName } from '../utils/names';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LuPlus, LuTriangleAlert } from 'react-icons/lu';
@@ -554,7 +555,7 @@ export default function Events() {
                 <div style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>🙏 Thank the organisers:</span>
                   {people.map((m) => (
-                    <ThankButton key={m.id} member={m} kind="events" itemId={liveDetail.id} itemTitle={liveDetail.title} compact label={`🙏 ${String(m.name || '').split(/\s+/)[0]}`} />
+                    <ThankButton key={m.id} member={m} kind="events" itemId={liveDetail.id} itemTitle={liveDetail.title} compact label={`🙏 ${givenName(m.name)}`} />
                   ))}
                 </div>
               );

@@ -1,5 +1,6 @@
 // Chat inside a project or event (projects/{id}/messages, events/{id}/messages).
 // Pure helpers shared by the chat UI, unread badges and tests.
+import { givenName } from './names';
 
 export const CHAT_KINDS = ['projects', 'events'];
 export const MAX_TEXT = 2000;
@@ -38,7 +39,7 @@ export function chatPeople(kind, item, members = []) {
 
 /**
  * Which of `people` are @mentioned in `text`? Matches "@Full Name" or
- * "@FirstName" (case-insensitive), longest names first so "@Ali Valiyev"
+ * "@FirstName" / "@GivenName" (case-insensitive), longest names first so "@Ali Valiyev"
  * isn't read as "@Ali". Returns member ids, each once.
  */
 export function findMentions(text, people = []) {
@@ -46,17 +47,20 @@ export function findMentions(text, people = []) {
   if (!s.includes('@')) return [];
   const out = new Set();
   const fulls = people.map((p) => String(p.name || '').trim().toLowerCase());
-  const firstOf = (full) => full.split(/\s+/)[0];
+  // Short forms: the first word and the given name ("Anvarova Shahnoza" →
+  // "@Anvarova" and "@Shahnoza").
+  const shortsOf = (full) => [...new Set([full.split(/\s+/)[0], givenName(full)])].filter((w) => w && w !== full);
   const candidates = [];
   people.forEach((p, i) => {
     const full = fulls[i];
     if (!full) return;
     candidates.push({ id: p.id, name: full });
-    // "@Ali" for Ali Valiyev — only when no one else is called Ali (by first
+    // "@Ali" for Ali Valiyev — only when no one else is called Ali (by a short
     // or full name), so a shared first name is never guessed.
-    const first = firstOf(full);
-    const shared = fulls.some((f, j) => j !== i && (f === first || firstOf(f) === first));
-    if (first !== full && !shared) candidates.push({ id: p.id, name: first });
+    shortsOf(full).forEach((short) => {
+      const shared = fulls.some((f, j) => j !== i && (f === short || shortsOf(f).includes(short)));
+      if (!shared) candidates.push({ id: p.id, name: short });
+    });
   });
   candidates.sort((a, b) => b.name.length - a.name.length);
   let rest = s;
@@ -145,7 +149,7 @@ export function messageParts(text, mentions = []) {
   mentions.forEach(({ name, me }) => {
     const full = String(name || '').trim();
     if (!full) return;
-    [full, full.split(/\s+/)[0]].forEach((n) => {
+    [full, full.split(/\s+/)[0], givenName(full)].forEach((n) => {
       const key = n.toLowerCase();
       if (!names.has(key) || me) names.set(key, !!me);
     });

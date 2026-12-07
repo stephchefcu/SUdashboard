@@ -9,6 +9,7 @@
 // routed to THEIR manager (invariant 5). So a request can never be used to
 // skip the approval workflow or to put work in someone's name without them.
 
+const { givenName } = require("./names");
 const { t, fmtDate, LANGS } = require("./i18n");
 
 const ID_RE = /^[A-Za-z0-9_-]{1,60}$/;
@@ -22,7 +23,7 @@ const clip = (s, n) => {
   const x = String(s || "").replace(/\s+/g, " ").trim();
   return x.length > n ? `${x.slice(0, n - 1).trimEnd()}…` : x;
 };
-const first = (name) => String(name || "").trim().split(/\s+/)[0] || "—";
+const first = (name) => givenName(name, "—");
 const lang = (l) => (LANGS.includes(l) ? l : "en");
 
 /** The usable time slots of a meeting request (bad ones dropped). */
