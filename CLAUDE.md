@@ -669,8 +669,9 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   buttons — make its title the button (`TeamCard`).
 - **Line icons (`react-icons/lu`) for the interface; emoji only for celebrations and
   thanks** (🎂 🎉 🙏 in content and toasts). People in lists get an `<Avatar>`.
-- **True size, no zoom.** `--app-zoom` is 1 (it was 0.8 on desktop, so 16px text read as ~13px and
-  members found everything too small). Full-height surfaces use `--app-fill-height`; both are in
+- **90% on computers, true size on phones.** `--app-zoom` is 0.9 (it was 0.8, so 16px text read as
+  ~13px and members found everything too small; then 1, which felt too big). The 768px breakpoint
+  resets it to 1. Full-height surfaces use `--app-fill-height` (100vh / zoom); both are in
   `index.css`, so the scale is set in one place.
 - **Phones**: check new pages at 390px — nothing may scroll sideways. A wide row either
   wraps or scrolls inside itself (`.view-toggle`, `.task-board`). Avoid inline

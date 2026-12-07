@@ -43,9 +43,9 @@
   <table class="facts">
     <tr><td>Website</td><td><b>su-dashboard-e7250.web.app</b></td></tr>
     <tr><td>Telegram bot</td><td><b>@student_union_team_bot</b></td></tr>
-    <tr><td>Steps 1 to 10</td><td>Every member</td></tr>
-    <tr><td>Step 11</td><td>Managers</td></tr>
-    <tr><td>Steps 12 to 14</td><td>Admins</td></tr>
+    <tr><td>Steps 1 to 11</td><td>Every member</td></tr>
+    <tr><td>Steps 12 and 13</td><td>Managers and department heads</td></tr>
+    <tr><td>Steps 14 to 16</td><td>Admins</td></tr>
   </table>
   <p class="legend" style="margin-top:10mm"><span></span>Red box = the part to tap</p>
 </section>
@@ -149,7 +149,36 @@
 
 <section class="page">
   <div class="topic">
-    <h2><span class="n">9</span>On your phone</h2>
+    <h2><span class="n">9</span>Ask someone for a meeting or a project</h2>
+    <p class="why">Need time with someone, or want them to take on a project? Ask them. They decide, and nothing is added to their work until they accept.</p>
+    <div class="side">
+      <img class="shot" src="shots/16-request-form.png" style="width:82mm">
+      <ul>
+        <li>Open their profile and tap <b>Ask for a meeting or project</b>. On a department page, tap <b>Ask the head</b>.</li>
+        <li><b>A meeting</b>: offer up to three times. They pick one.</li>
+        <li><b>A project</b>: say what it is. A due date is optional.</li>
+        <li>Tap <b>Send request</b>. They see it in <b>Needs you</b> and on Telegram.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="topic">
+    <h2>When someone asks you</h2>
+    <div class="side">
+      <img class="shot" src="shots/17-request-answer.png" style="width:82mm">
+      <ul>
+        <li>Tap <b>Answer</b> in <b>Needs you</b>, or a time button in Telegram.</li>
+        <li>Pick a time and tap <b>Accept</b>. The meeting or project is created in your name, with them on it.</li>
+        <li>If approvals are on, your manager approves it first.</li>
+        <li><b>Decline…</b> lets you say why. They are told either way.</li>
+        <li>Requests you sent are under <b>Your requests</b> on your dashboard. <b>Withdraw</b> one while it waits.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="topic">
+    <h2><span class="n">10</span>On your phone</h2>
     <p class="why">The dashboard works in your phone's browser. No app to install.</p>
     <div class="side">
       <img class="shot" src="shots/15-phone.png" style="width:56mm">
@@ -161,7 +190,7 @@
     </div>
   </div>
   <div class="topic">
-    <h2><span class="n">10</span>The Telegram bot</h2>
+    <h2><span class="n">11</span>The Telegram bot</h2>
     <p class="why">The bot is @student_union_team_bot. It sends you what concerns you, and you can answer from Telegram.</p>
     <table>
       <tr><th>Type this</th><th>It does this</th></tr>
@@ -175,14 +204,14 @@
       <li><b>Dashboard</b> button (next to the message box): opens the website inside Telegram, already signed in.</li>
       <li><b>📱 Open</b> under a message opens that item. <b>⏰ Remind me tomorrow</b> and <b>🙅 Can't come</b> do what they say.</li>
     </ul>
-    <p class="note" style="margin-top:4mm">Buttons in bot messages work: <b>I'm going</b>, <b>Join</b>, <b>Done</b>, <b>I'm here</b>, <b>Approve</b>.<br>To answer a chat, <b>reply</b> to the bot's chat message.</p>
+    <p class="note" style="margin-top:4mm">Buttons in bot messages work: <b>I'm going</b>, <b>Join</b>, <b>Done</b>, <b>I'm here</b>, <b>Approve</b>, <b>Accept</b>.<br>To answer a chat, <b>reply</b> to the bot's chat message.<br>In a department's Telegram group, anyone can send <code>/today</code>, <code>/week</code> or <code>/tasks</code> for that department (see step 13).</p>
   </div>
 </section>
 
 <section class="page">
-  <div class="part">Managers</div>
+  <div class="part">Managers and department heads</div>
   <div class="topic">
-    <h2><span class="n">11</span>Approve proposals</h2>
+    <h2><span class="n">12</span>Approve proposals</h2>
     <p class="why">When a member of your team proposes a project, event or meeting, it waits for your decision before it goes live.</p>
     <img class="shot" src="shots/09-approve.png">
     <ul>
@@ -190,9 +219,35 @@
       <li>Or tap <b>✅ Approve</b> / <b>❌ Deny</b> in Telegram. The proposer is told.</li>
     </ul>
   </div>
+</section>
+
+<section class="page">
+  <div class="topic">
+    <h2><span class="n">13</span>Your department's Telegram group</h2>
+    <p class="why">The bot can post your department's news in its own Telegram group. Only the department's head, or an admin, sets it up.</p>
+    <div class="side">
+      <img class="shot" src="shots/18-dept-group.png" style="width:62mm">
+      <ol>
+        <li>An admin makes you the head (step 16).</li>
+        <li>Connect your own Telegram (step 8).</li>
+        <li>Add <b>@student_union_team_bot</b> to your department's group.</li>
+        <li>Tap <b>⚙️ Set up</b> in the group. The bot sends you the settings in a private chat.</li>
+        <li>Choose your department, what to post, the language and quiet nights. Tap <b>Save and start</b>.</li>
+      </ol>
+    </div>
+    <ul style="margin-top:3mm">
+      <li>In the group, anyone can send <code>/today</code>, <code>/week</code> or <code>/tasks</code> to see the department's work.</li>
+      <li>It posts new events, projects, meetings with 3 or more people, announcements, a morning summary, the Monday digest, birthdays and thanks. One-to-one meetings stay private.</li>
+      <li>Change it any time on your department page, as in the picture.</li>
+      <li>To stop it, tap <b>Stop posting to this group</b>, or remove the bot from the group.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="page">
   <div class="part">Admins</div>
   <div class="topic">
-    <h2><span class="n">12</span>New members</h2>
+    <h2><span class="n">14</span>New members</h2>
     <p class="why">New people register on the website. They can sign in only after an admin approves them.</p>
     <img class="shot" src="shots/10-applications.png">
     <ul>
@@ -200,11 +255,8 @@
       <li>Or tap <b>✅ Approve</b> / <b>❌ Reject</b> in Telegram, then confirm. This makes them a Member.</li>
     </ul>
   </div>
-</section>
-
-<section class="page">
   <div class="topic">
-    <h2><span class="n">13</span>Data health</h2>
+    <h2><span class="n">15</span>Data health</h2>
     <p class="why">A checklist of records that need fixing, such as a member with no department or a manager who left.</p>
     <img class="shot" src="shots/11-data-health.png" style="width:150mm">
     <ul>
@@ -212,17 +264,23 @@
       <li><b>Edit</b> fixes a member. <b>Copy link</b> sends a Telegram invite.</li>
     </ul>
   </div>
+</section>
+
+<section class="page">
   <div class="topic">
-    <h2><span class="n">14</span>Settings</h2>
-    <p class="why">Settings control the lists on forms, the approval rules, the admins and the Telegram group.</p>
+    <h2><span class="n">16</span>Settings</h2>
+    <p class="why">Settings control the lists on forms, the department heads, the approval rules, the admins and the Telegram groups.</p>
     <div class="side">
-      <img class="shot" src="shots/12-settings-approvals.png" style="width:72mm">
-      <img class="shot" src="shots/13-settings-admins.png" style="width:72mm">
+      <img class="shot" src="shots/14-settings-heads.png" style="width:56mm">
+      <img class="shot" src="shots/12-settings-approvals.png" style="width:56mm">
+      <img class="shot" src="shots/13-settings-admins.png" style="width:56mm">
     </div>
     <ul style="margin-top:3mm">
+      <li><b>Departments</b>: choose each department's <b>head</b>. The head sets up the department's Telegram group (step 13), and members can ask them for meetings or projects.</li>
       <li><b>Approvals</b>: untick a type, and members publish it without approval.</li>
       <li><b>Admins</b>: only the owner adds or removes admins.</li>
       <li><b>Telegram group</b>: add the bot to the SU group, then send <code>/linkgroup@student_union_team_bot</code> there.</li>
+      <li><b>Department Telegram groups</b>: every department group the bot is in. Change what each one gets here.</li>
     </ul>
   </div>
 </section>
@@ -240,6 +298,8 @@
       <tr><td>Can't open a project</td><td>Only its team can. Tap <b>Join</b> or ask to be added.</td></tr>
       <tr><td>No <b>Repeats</b> option</td><td>It appears only when your meeting needs no approval.</td></tr>
       <tr><td><code>/thanks @name</code> finds no one</td><td>Use their full name.</td></tr>
+      <tr><td><b>⚙️ Set up</b> in a group says no</td><td>Only the department's head or an admin can. Ask an admin to make you head (Settings → Departments), and connect your Telegram.</td></tr>
+      <tr><td>No <b>Ask for a meeting or project</b> button</td><td>It's on other people's profiles, not your own.</td></tr>
     </table>
     <p class="note" style="margin-top:5mm">Still stuck? Send <code>/idea</code> with the problem, or ask an admin.</p>
   </div>

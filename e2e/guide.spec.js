@@ -46,6 +46,18 @@ test.beforeAll(async () => {
   for (const id of ['p2', 'p3', 'p4']) await db.doc(`projects/${id}`).update({ description: 'Plan, budget and volunteers for this initiative.' });
   await db.doc('meetings/m1').update({ present: ['boss', 'b'], checkInSentAt: 'x' });
   await db.doc('members/x').set({ id: 'x', uid: 'x', email: 'x@x.com', name: 'Jasur Nazarov', department: 'Old Dept', reportsTo: 'g', status: 'active' });
+  // Bek heads Events, whose Telegram group is set up; Cia has asked him for a meeting.
+  await db.doc('departments/dept-2').update({ headId: 'b' });
+  await db.doc('tgGroupInfo/guide0000000000').set({
+    title: 'SU Events team', kind: 'dept', status: 'active', deptId: 'dept-2', department: 'Events',
+    posts: { digest: false }, lang: 'en', quiet: true, setupByName: 'Bek Tursunov', updatedAt: new Date().toISOString(),
+  });
+  const day = (d) => new Date(Date.now() + 5 * 3600e3 + d * 864e5).toISOString().slice(0, 10);
+  await db.doc('requests/rq-guide').set({
+    id: 'rq-guide', kind: 'meeting', from: 'c', to: 'b', title: 'Volunteer rota for the fair', note: 'Twenty minutes to agree who covers which stall.',
+    slots: [{ date: day(2), startTime: '15:00', endTime: '15:30' }, { date: day(3), startTime: '11:00', endTime: '11:30' }],
+    location: 'SU office', status: 'pending', createdAt: new Date(),
+  });
 });
 
 test.use({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 2 });
@@ -75,6 +87,29 @@ test('member screens', async ({ page }) => {
   await page.waitForTimeout(800);
   await mark(page, "button:has-text(\"I'm going\")");
   await region(page, '05-events', '.ui-item-card');
+
+  await go(page, '/app/team/c');
+  await page.waitForTimeout(900);
+  await page.getByRole('button', { name: 'Ask for a meeting or project' }).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('What about').fill('Posters for the fair');
+  await form.getByLabel('Option 1 · day').fill(new Date(Date.now() + 5 * 3600e3 + 4 * 864e5).toISOString().slice(0, 10));
+  await form.getByLabel('Starts').first().fill('14:00');
+  await page.evaluate(() => document.activeElement?.blur());
+  await mark(page, '.modal-content button:has-text("Send request")');
+  await el(page, '16-request-form', '.modal-content');
+  await page.keyboard.press('Escape');
+
+  await go(page, '/app?request=rq-guide');
+  await page.waitForTimeout(900);
+  await mark(page, '.modal-content button:has-text("Accept")');
+  await el(page, '17-request-answer', '.modal-content');
+  await page.keyboard.press('Escape');
+
+  await go(page, '/app/departments/Events');
+  await page.waitForTimeout(1000);
+  await mark(page, 'section[aria-label="Telegram group SU Events team"] input[type="checkbox"]', 0);
+  await el(page, '18-dept-group', '.ui-card:has(section[aria-label="Telegram group SU Events team"])');
 
   await go(page, '/app/profile');
   await page.waitForTimeout(900);
@@ -118,6 +153,8 @@ test('manager and admin screens', async ({ page }) => {
   await card('Approvals').scrollIntoViewIfNeeded();
   await card('Approvals').screenshot({ path: `${OUT}/12-settings-approvals.png` });
   await card('Admins').screenshot({ path: `${OUT}/13-settings-admins.png` });
+  await mark(page, 'select[aria-label="Head of Events"]');
+  await card('Departments').screenshot({ path: `${OUT}/14-settings-heads.png` });
 });
 
 test.describe('phone', () => {
