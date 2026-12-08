@@ -159,6 +159,8 @@ test('a photo goes to Cloud Storage: the message holds only its path, and deleti
   const inline = (await db.collection('projects/p1/messages').where('text', '==', 'Inline photo').get()).docs[0].data();
   expect(inline.photoPath).toBeUndefined();
   expect(inline.photo.length).toBeLessThanOrEqual(120000);
+  // Leave the chat as the later tests expect it (one photo).
+  await (await db.collection('projects/p1/messages').where('text', '==', 'Inline photo').get()).docs[0].ref.delete();
   done();
 });
 
