@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { isChunkLoadError, reloadForNewVersion } from '../utils/chunkReload';
 
 /**
  * Top-level error boundary. Catches render/lifecycle errors anywhere in the
@@ -10,11 +11,17 @@ export default class ErrorBoundary extends Component {
     this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error) {
+    return { hasError: true, updating: isChunkLoadError(error) };
   }
 
   componentDidCatch(error, info) {
+    // A page file from the previous deploy is gone: load the new version
+    // instead of reporting a crash (src/utils/chunkReload.js).
+    if (isChunkLoadError(error)) {
+      if (reloadForNewVersion()) return;
+      this.setState({ updating: false }); // it failed again: show the crash screen
+    }
     console.error('Uncaught UI error:', error, info);
     // Report to Sentry only if it's configured; loaded lazily so the SDK isn't
     // in the initial bundle. Never let reporting throw.
@@ -31,6 +38,9 @@ export default class ErrorBoundary extends Component {
   };
 
   render() {
+    if (this.state.hasError && this.state.updating) {
+      return <p role="status" style={{ padding: '48px', textAlign: 'center', fontFamily: 'system-ui, sans-serif' }}>Loading the new version…</p>;
+    }
     if (this.state.hasError) {
       return (
         <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', fontFamily: 'system-ui, sans-serif', background: '#f8fafc' }}>

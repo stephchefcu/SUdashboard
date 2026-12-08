@@ -594,7 +594,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 85 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 86 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram
@@ -812,6 +812,12 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   (the profile banner) trapped the backdrop under the side menu, which stayed sharp and
   clickable. A new full-screen overlay portals too (`e2e/requests.spec.js` checks the menu is covered).
   "Are you sure?" opens from inside dialogs, so it is `.modal-overlay.is-confirm` (z-index above them).
+- **Pages load with `lazyPage`, not `React.lazy`** (`src/utils/chunkReload.js`, since 2026-12-08).
+  Each deploy replaces the hashed page files, so a tab still open on the old version failed on its
+  next page change ("TypeError: Importing a module script failed." in Sentry, the crash screen for
+  the member). Now that failure — and Vite's `vite:preloadError` (`main.jsx`), and the same error
+  reaching `ErrorBoundary` — reloads the tab once into the new version; a second failure within
+  30 s goes through as a real error (no loop). `e2e/new-version.spec.js`.
 - **Forms are `noValidate`** (registration, profile edit, meetings): the page's own
   check shows each message next to its field (`<Field error>`) and focuses the first
   one; the browser's bubbles used to pop up on a field scrolled out of view.

@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
+import { lazyPage } from './utils/chunkReload';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useSession } from './context/DataContext';
 import { isFirebaseConfigured } from './firebase/config';
@@ -7,9 +8,9 @@ import LandingPage from './pages/LandingPage';
 // Keep the landing/login page eager (it's the common entry point). The heavy
 // registration form and the whole authenticated app shell load on demand so
 // they stay out of the initial bundle.
-const AdminPortal = lazy(() => import('./pages/AdminPortal'));
-const Register = lazy(() => import('./pages/Register'));
-const TelegramEntry = lazy(() => import('./pages/TelegramEntry'));
+const AdminPortal = lazyPage(() => import('./pages/AdminPortal'));
+const Register = lazyPage(() => import('./pages/Register'));
+const TelegramEntry = lazyPage(() => import('./pages/TelegramEntry'));
 
 const RouteFallback = () => (
   <div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: 600 }}>

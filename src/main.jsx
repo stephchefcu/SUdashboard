@@ -6,6 +6,13 @@ import App from './App.jsx'
 import { DataProvider } from './context/DataContext.jsx'
 import { NotificationProvider } from './context/NotificationContext.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
+import { reloadForNewVersion } from './utils/chunkReload.js'
+
+// A tab still on the previous version asks for files the last deploy removed:
+// reload once into the new version instead of failing (src/utils/chunkReload.js).
+window.addEventListener('vite:preloadError', (event) => {
+  if (reloadForNewVersion()) event.preventDefault()
+})
 
 // Error monitoring — active only when a Sentry DSN is configured. Loaded lazily
 // so the ~Sentry SDK stays out of the initial critical bundle.

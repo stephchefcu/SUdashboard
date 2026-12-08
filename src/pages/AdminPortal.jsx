@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, Suspense } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { LuBell, LuMenu, LuKanban, LuCalendarDays, LuUsers, LuUserCheck } from 'react-icons/lu';
 import { getInitials, clickable } from '../utils/helpers';
@@ -11,22 +11,23 @@ import { useSession, usePeople, useWork, useActions } from '../context/DataConte
 import SectionTabs from '../components/SectionTabs';
 import OrphanAlert from '../components/OrphanAlert';
 import { PageSkeleton } from '../components/ui';
+import { lazyPage } from '../utils/chunkReload';
 
 // Lazy-load route pages so they are code-split out of the initial bundle.
-const Dashboard = lazy(() => import('./Dashboard'));
-const Team = lazy(() => import('./Team'));
-const Projects = lazy(() => import('./Projects'));
-const Events = lazy(() => import('./Events'));
-const Announcements = lazy(() => import('./Announcements'));
-const Applications = lazy(() => import('./Applications'));
-const Suggestions = lazy(() => import('./Suggestions'));
-const MemberProfile = lazy(() => import('./MemberProfile'));
-const Meetings = lazy(() => import('./Meetings'));
-const Department = lazy(() => import('./Department'));
-const TermHandover = lazy(() => import('./TermHandover'));
-const ProjectDetail = lazy(() => import('./ProjectDetail'));
-const Settings = lazy(() => import('./Settings'));
-const Analytics = lazy(() => import('./Analytics'));
+const Dashboard = lazyPage(() => import('./Dashboard'));
+const Team = lazyPage(() => import('./Team'));
+const Projects = lazyPage(() => import('./Projects'));
+const Events = lazyPage(() => import('./Events'));
+const Announcements = lazyPage(() => import('./Announcements'));
+const Applications = lazyPage(() => import('./Applications'));
+const Suggestions = lazyPage(() => import('./Suggestions'));
+const MemberProfile = lazyPage(() => import('./MemberProfile'));
+const Meetings = lazyPage(() => import('./Meetings'));
+const Department = lazyPage(() => import('./Department'));
+const TermHandover = lazyPage(() => import('./TermHandover'));
+const ProjectDetail = lazyPage(() => import('./ProjectDetail'));
+const Settings = lazyPage(() => import('./Settings'));
+const Analytics = lazyPage(() => import('./Analytics'));
 
 // Projects and Events: one menu item ("Projects & Events") with tabs.
 const PROJECT_TABS = [
