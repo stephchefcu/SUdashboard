@@ -170,8 +170,10 @@ test('declined from a link with a note; a pending one can be withdrawn', async (
   const row = page.getByRole('region', { name: 'Your requests' }).locator('.ui-row', { hasText: 'Never mind' });
   await row.getByRole('button', { name: 'Withdraw' }).click();
   await expect(row).toHaveCount(0);
-  const withdrawn = (await requestsBy('c')).find((r) => r.title === 'Never mind');
-  expect(withdrawn.status).toBe('cancelled');
+  // The row leaves at once (local write); wait for the server to have it.
+  const neverMind = async () => (await requestsBy('c')).find((r) => r.title === 'Never mind');
+  await expect.poll(async () => (await neverMind())?.status).toBe('cancelled');
+  const withdrawn = await neverMind();
   const late = await callFn('requestDecide', 'b@x.com', { id: withdrawn.id, accept: true, slot: 0 });
   expect(late.error?.status).toBe('FAILED_PRECONDITION');
 });
