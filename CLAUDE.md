@@ -381,6 +381,11 @@ scrollbar) — a scroll the browser causes as a photo loads must not unpin it, o
 opens above its last message (`overflow-anchor: none` for the same reason); scrolled up,
 "↓ N new messages" jumps back. Phones: one "+" for poll / photo, and a long press on a
 message opens Copy / Delete (the bin stays in the DOM for screen readers).
+**Make a task** (project chats, since 2026-12-08): a hover icon or the long-press menu on a text
+message calls `onMakeTask` — the project page opens its own task form filled in (title = first
+line, details = the message, assignee = its author if on the project) and the saved task keeps
+`fromMessage`; `ChatPanel` gets the board's `tasks` and shows a "Task · name" chip under that
+message. No rules change: the chat's people are exactly who may write the project's tasks.
 
 ## Data loading — recent items, history on request (since 2026-12-07)
 
@@ -589,7 +594,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 84 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 90 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram

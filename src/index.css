@@ -3278,10 +3278,17 @@ button.ui-row-main { background: none; border: none; padding: 0; text-align: lef
   opacity: 0;
   transition: opacity 0.15s ease;
 }
-.chat-row:hover .chat-delete, .chat-delete:focus-visible { opacity: 1; }
+/* "Make a task" (project chats) sits beside it, the same way. */
+.chat-act { align-self: center; padding: 6px; border: none; background: none; color: var(--text-muted); cursor: pointer; border-radius: var(--radius-sm); opacity: 0; transition: opacity 0.15s ease; }
+.chat-row:hover .chat-delete, .chat-delete:focus-visible, .chat-row:hover .chat-act, .chat-act:focus-visible { opacity: 1; }
 .chat-delete:hover { color: var(--danger); }
+.chat-act:hover { color: var(--accent-text); }
+/* Under a message that became a task. */
+.chat-task-chip { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; padding: 2px 9px; border-radius: var(--radius-full); border: 1px solid var(--info-border); background: var(--info-bg); color: var(--text-secondary); font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+.chat-row.is-mine .chat-task-chip { align-self: flex-end; }
+.chat-task-chip.is-done { border-color: var(--success-border); background: var(--success-bg); }
 @media (hover: none) {
-  .chat-delete:not(:focus-visible) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .chat-delete:not(:focus-visible), .chat-act:not(:focus-visible) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
   /* Long press opens the message menu instead of selecting text. */
   .chat-bubble { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }

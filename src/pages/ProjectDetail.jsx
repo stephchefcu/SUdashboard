@@ -76,6 +76,7 @@ export default function ProjectDetail() {
   const [taskStatus, setTaskStatus] = useState('todo');
   const [taskAssignee, setTaskAssignee] = useState('');
   const [taskDue, setTaskDue] = useState(''); // YYYY-MM-DD; drives the Telegram "due tomorrow" reminder
+  const [taskFromMessage, setTaskFromMessage] = useState(''); // the chat message a new task was made from
 
   // Manual Progress Override Modal/State
   const [editingProgress, setEditingProgress] = useState(false);
@@ -123,7 +124,7 @@ export default function ProjectDetail() {
             className="btn-primary"
             style={{ padding: '10px 20px', borderRadius: 'var(--radius-md)', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
           >
-            <LuArrowLeft /> Back to Projects
+            <LuArrowLeft /> Back to projects
           </button>
         </div>
       </div>
@@ -149,7 +150,7 @@ export default function ProjectDetail() {
             className="btn-primary"
             style={{ padding: '10px 20px', borderRadius: 'var(--radius-md)', background: 'var(--accent-start)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
           >
-            <LuArrowLeft /> Back to Projects
+            <LuArrowLeft /> Back to projects
           </button>
         </div>
       </div>
@@ -160,6 +161,7 @@ export default function ProjectDetail() {
   const canEdit = isAssignedToUser;
 
   const handleOpenNewTask = (defaultStatus = 'todo') => {
+    setTaskFromMessage('');
     setEditingTask(null);
     setTaskTitle('');
     setTaskDesc('');
@@ -169,7 +171,23 @@ export default function ProjectDetail() {
     setShowTaskModal(true);
   };
 
+  // Chat → "Make a task": the same form, filled in from the message. The task
+  // keeps the message id (fromMessage), so the chat can show it became a task.
+  const handleTaskFromMessage = (message, authorName) => {
+    const text = String(message.text || '').trim();
+    const firstLine = text.split('\n').find((l) => l.trim()) || text;
+    setEditingTask(null);
+    setTaskFromMessage(String(message.id));
+    setTaskTitle(firstLine.length > 120 ? `${firstLine.slice(0, 117).trimEnd()}…` : firstLine);
+    setTaskDesc(`From the chat${authorName ? ` (${authorName})` : ''}:\n${text}`.slice(0, 2000));
+    setTaskStatus('todo');
+    setTaskAssignee(assignedMembers.some((m) => String(m.id) === String(message.author)) ? String(message.author) : '');
+    setTaskDue('');
+    setShowTaskModal(true);
+  };
+
   const handleEditTask = (t) => {
+    setTaskFromMessage('');
     setEditingTask(t);
     setTaskTitle(t.title || '');
     setTaskDesc(t.description || '');
@@ -195,6 +213,7 @@ export default function ProjectDetail() {
       dueDate: taskDue || undefined,
       order: editingTask ? (editingTask.order || 1) : tasks.length + 1,
       createdAt: editingTask ? (editingTask.createdAt || new Date().toISOString()) : new Date().toISOString(),
+      ...(!editingTask && taskFromMessage ? { fromMessage: taskFromMessage } : {}),
     };
     // A new due date (or assignee) is a new reminder to send: clear the
     // server's "already reminded" stamp, as meetings do on reschedule.
@@ -208,6 +227,7 @@ export default function ProjectDetail() {
       // base = the task as the form opened it: only changed fields are written.
       await saveTask(projectId, newTask, editingTask ? { base: editingTask } : undefined);
       setShowTaskModal(false);
+      if (!editingTask && taskFromMessage) notify(`Task added to the board${taskAssignee ? ` for ${getMemberName(taskAssignee)}` : ''}.`, 'success');
     } finally {
       setSavingTask(false);
     }
@@ -424,7 +444,8 @@ export default function ProjectDetail() {
       {tab === 'events' ? (
         <ProjectEvents project={project} />
       ) : tab === 'chat' ? (
-        <ChatPanel kind="projects" item={project} fill />
+        <ChatPanel kind="projects" item={project} fill tasks={tasks}
+          onMakeTask={canEdit ? handleTaskFromMessage : undefined} onOpenTasks={() => setTab('tasks')} />
       ) : tab === 'resources' ? (
         <ProjectResources project={project} canEdit={canEdit} />
       ) : (
@@ -565,7 +586,7 @@ export default function ProjectDetail() {
 
       {/* Add / edit task */}
       <Modal isOpen={showTaskModal} onClose={() => !savingTask && setShowTaskModal(false)}
-        title={editingTask ? 'Edit task' : 'Add a task'} subtitle={project.title}>
+        title={editingTask ? 'Edit task' : 'Add a task'} subtitle={taskFromMessage && !editingTask ? `${project.title} · from a chat message` : project.title}>
         <form onSubmit={handleSaveTask} noValidate className="ui-form">
           <Field label="Title" required>
             <input type="text" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder="e.g. Confirm the DJ booking" className="form-input" autoFocus={!editingTask} />

@@ -6,7 +6,7 @@
 // Seed: p1 "Freshers Fair" with boss (Aziza, admin), b (Bek, has a photo) and c (Cia).
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { resetEmulators, seedStandard, db, signIn, go, Timestamp, PHONE, failOnPageErrors } from './helpers.js';
+import { resetEmulators, seedStandard, db, signIn, go, findOne, Timestamp, PHONE, failOnPageErrors } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -119,6 +119,30 @@ test('@mentions are picked with the arrow keys; Enter sends', async ({ page }) =
   await expect(mine.locator('.chat-mention')).toHaveText('@Cia Rahimova');
 });
 
+test('a message becomes a task: the form is filled in, the board gets it, the message shows it', async ({ page }) => {
+  const done = failOnPageErrors(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signIn(page, 'boss');
+  await go(page, '/app/projects/p1?tab=chat');
+  const chat = page.locator('.chat-panel');
+  const row = chat.locator('.chat-row', { hasText: 'Morning all' });
+  await row.hover();
+  await row.getByRole('button', { name: 'Make a task' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Add a task' });
+  await expect(dlg.getByRole('textbox', { name: 'Title' })).toHaveValue('Morning all');
+  await expect(dlg.getByRole('combobox', { name: 'Assignee' })).toHaveValue('c'); // who wrote it, if they're on the project
+  await expect(dlg.getByRole('textbox', { name: 'Details' })).toHaveValue(/From the chat \(Cia Rahimova\):\nMorning all/);
+  await dlg.getByRole('textbox', { name: 'Title' }).fill('Plan the morning briefing');
+  await dlg.getByRole('button', { name: 'Add task' }).click();
+  await expect.poll(async () => findOne('projects/p1/tasks', 'fromMessage', 't1')).toMatchObject({ title: 'Plan the morning briefing', assignedTo: 'c', status: 'todo' });
+  const chip = row.getByRole('button', { name: /Task · Cia Rahimova/ });
+  await expect(chip).toBeVisible();
+  await chip.click();
+  await expect(page).toHaveURL(/\/app\/projects\/p1$/);
+  await expect(page.getByText('Plan the morning briefing')).toBeVisible();
+  done();
+});
+
 test('a photo goes to Cloud Storage: the message holds only its path, and deleting the message removes the file', async ({ page }) => {
   const done = failOnPageErrors(page);
   await signIn(page, 'boss');
@@ -200,6 +224,7 @@ test.describe('on a phone', () => {
     await bubble.dispatchEvent('pointerup', point);
     const sheet = page.getByRole('dialog', { name: 'Message' });
     await expect(sheet.getByRole('button', { name: 'Copy text' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Make a task' })).toBeVisible();
     expect(await axeIssues(page, '.chat-sheet')).toEqual([]);
     await sheet.getByRole('button', { name: 'Delete message' }).click();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();

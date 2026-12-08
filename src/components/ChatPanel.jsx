@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useId } from 'react';
 import { createPortal } from 'react-dom';
-import { LuSend, LuImage, LuTrash2, LuX, LuMessageCircle, LuChartBar, LuPlus, LuArrowDown, LuCopy } from 'react-icons/lu';
+import { LuSend, LuImage, LuTrash2, LuX, LuMessageCircle, LuChartBar, LuPlus, LuArrowDown, LuCopy, LuListPlus, LuSquareCheck } from 'react-icons/lu';
 import PollCard from './PollCard';
 import { Avatar } from './ui';
 import { useSession, usePeople, useActions } from '../context/DataContext';
@@ -21,6 +21,9 @@ import {
 // height (px of the message list) or fill (the panel fills the screen height —
 // the project's Chat tab), notMemberHint (what to tell someone who isn't in it,
 // e.g. "Join the project…"), notMemberAction (optional button: { label, onClick }).
+// Projects only: tasks (the board's tasks), onMakeTask(message, authorName)
+// ("Make a task" on a message — the page opens its task form) and onOpenTasks
+// (the "Task" chip under a message that became one, via task.fromMessage).
 
 const GROUP_MS = 5 * 60 * 1000;
 const LONG_PRESS_MS = 450;
@@ -78,7 +81,7 @@ function Lightbox({ src, onClose }) {
 }
 
 /** Phones: what a long press on a message offers. */
-function MessageSheet({ message, canDelete, onCopy, onDelete, onClose }) {
+function MessageSheet({ message, canDelete, onCopy, onDelete, onMakeTask, onClose }) {
   const firstRef = useRef(null);
   useEffect(() => {
     firstRef.current?.focus();
@@ -91,6 +94,7 @@ function MessageSheet({ message, canDelete, onCopy, onDelete, onClose }) {
     <div className="chat-sheet-backdrop" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label="Message" className="chat-sheet" onClick={(e) => e.stopPropagation()}>
         {message.text && <button ref={firstRef} type="button" className="chat-sheet-item" onClick={onCopy}><LuCopy size={18} /> Copy text</button>}
+        {onMakeTask && <button type="button" className="chat-sheet-item" onClick={onMakeTask}><LuListPlus size={18} /> Make a task</button>}
         {canDelete && <button ref={message.text ? undefined : firstRef} type="button" className="chat-sheet-item is-danger" onClick={onDelete}><LuTrash2 size={18} /> Delete message</button>}
         <button type="button" className="chat-sheet-item is-cancel" onClick={onClose}>Cancel</button>
       </div>
@@ -99,7 +103,7 @@ function MessageSheet({ message, canDelete, onCopy, onDelete, onClose }) {
   );
 }
 
-export default function ChatPanel({ kind, item, height = 420, fill = false, notMemberHint, notMemberAction }) {
+export default function ChatPanel({ kind, item, height = 420, fill = false, notMemberHint, notMemberAction, tasks, onMakeTask, onOpenTasks }) {
   const { currentUser } = useSession();
   const { members = [] } = usePeople();
   const { subscribeChat, sendChatMessage, deleteChatMessage, markChatSeen } = useActions();
@@ -115,6 +119,8 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
     return (accountId) => map.get(String(accountId));
   }, [members]);
   const nameOf = (m) => { const who = memberOf(m.author); return who?.name || (who ? '' : m.authorName) || ''; };
+  // Messages that became a task (task.fromMessage), for the "Task" chip.
+  const taskFor = useMemo(() => new Map((tasks || []).filter((t) => t?.fromMessage).map((t) => [String(t.fromMessage), t])), [tasks]);
   const me = memberOf(currentUser?.id);
   const myIds = useMemo(() => [currentUser?.id, me?.id].filter(Boolean).map(String), [currentUser?.id, me?.id]);
 
@@ -379,6 +385,8 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
   const press = useRef(null);
   const pressed = useRef(false);
   const canDeleteMsg = (m) => !m.pending && (myIds.includes(String(m.author)) || currentUser?.isAdmin === true);
+  const canTask = (m) => !!onMakeTask && !m.pending && !!m.text;
+  const makeTask = (m) => { setSheetFor(null); onMakeTask(m, nameOf(m)); };
   const hasMenu = (m) => !m.pending && (!!m.text || canDeleteMsg(m));
   const pressHandlers = (m) => (hasMenu(m) ? {
     onPointerDown: (e) => {
@@ -488,7 +496,24 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
                         {m.poll && <PollCard kind={kind} chatId={id} message={m} />}
                         {m.text && <span className="chat-text"><MessageText text={m.text} mentions={mentionsOf(m)} /></span>}
                       </div>
+                      {taskFor.get(String(m.id)) && (() => {
+                        const t = taskFor.get(String(m.id));
+                        const who = t.assignedTo ? (memberOf(t.assignedTo)?.name || '') : '';
+                        const isDone = String(t.status || '').toLowerCase() === 'done';
+                        return (
+                          <button type="button" className={isDone ? 'chat-task-chip is-done' : 'chat-task-chip'} onClick={onOpenTasks}
+                            title={`Task: ${t.title}`}>
+                            <LuSquareCheck size={13} aria-hidden="true" />
+                            {isDone ? 'Task done' : 'Task'}{who ? ` · ${who}` : ''}
+                          </button>
+                        );
+                      })()}
                     </div>
+                    {canTask(m) && (
+                      <button type="button" className="chat-act" onClick={() => makeTask(m)} title="Make a task" aria-label="Make a task">
+                        <LuListPlus size={15} />
+                      </button>
+                    )}
                     {canDeleteMsg(m) && (
                       <button type="button" className="chat-delete" onClick={() => remove(m)} title="Delete message" aria-label="Delete message">
                         <LuTrash2 size={14} />
@@ -600,7 +625,8 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
 
       {lightbox && <Lightbox src={lightbox} onClose={closeLightbox} />}
       {sheetFor && (
-        <MessageSheet message={sheetFor} canDelete={canDeleteMsg(sheetFor)} onCopy={() => copy(sheetFor)} onDelete={() => remove(sheetFor)} onClose={closeSheet} />
+        <MessageSheet message={sheetFor} canDelete={canDeleteMsg(sheetFor)} onCopy={() => copy(sheetFor)} onDelete={() => remove(sheetFor)}
+          onMakeTask={canTask(sheetFor) ? () => makeTask(sheetFor) : undefined} onClose={closeSheet} />
       )}
     </div>
   );

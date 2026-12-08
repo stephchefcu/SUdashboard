@@ -2,7 +2,7 @@
 // `npm run guide` — never in CI. The app runs on the emulators with the
 // made-up seed data, so no real member appears in the book.
 import { test, expect } from '@playwright/test';
-import { resetEmulators, seedStandard, signIn, go, db, PHONE } from './helpers.js';
+import { resetEmulators, seedStandard, signIn, go, db, PHONE, Timestamp } from './helpers.js';
 
 test.skip(!process.env.GUIDE, 'guide screenshots: run with npm run guide');
 test.describe.configure({ mode: 'serial' });
@@ -58,6 +58,13 @@ test.beforeAll(async () => {
     slots: [{ date: day(2), startTime: '15:00', endTime: '15:30' }, { date: day(3), startTime: '11:00', endTime: '11:30' }],
     location: 'SU office', status: 'pending', createdAt: new Date(),
   });
+  // A little chat on the fair, for "Make a task".
+  const now = Date.now();
+  await db.doc('projects/p1/messages/g1').set({ author: 'c', authorName: 'x', text: 'Can someone print the welcome-pack flyers by Friday?', photo: '', mentions: [], createdAt: Timestamp.fromMillis(now - 40 * 60e3) });
+  await db.doc('projects/p1/messages/g2').set({ author: 'boss', authorName: 'x', text: 'Good idea — 200 copies should do.', photo: '', mentions: [], createdAt: Timestamp.fromMillis(now - 35 * 60e3) });
+  // Something Data health can fix in one go.
+  await db.doc('meetings/m9').set({ id: 'm9', title: 'Stall rota', date: day(1), startTime: '16:00', status: 'upcoming', organizer: 'boss', attendees: ['Cia Rahimova', 'b'] });
+  await db.doc('events/e9').set({ id: 'e9', title: 'Quiz night', date: day(5), status: 'upcoming', organizer: 'Bek Tursunov', assignedMembers: [], createdBy: 'boss' });
 });
 
 test.use({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 2 });
@@ -87,6 +94,24 @@ test('member screens', async ({ page }) => {
   await page.waitForTimeout(800);
   await mark(page, "button:has-text(\"I'm going\")");
   await region(page, '05-events', '.ui-item-card');
+
+  await go(page, '/app/events?open=e1');
+  await page.waitForTimeout(900);
+  await mark(page, '.modal-content .ui-add-calendar');
+  await el(page, '20-add-calendar', '.modal-content');
+  await page.keyboard.press('Escape');
+
+  await go(page, '/app/projects/p1?tab=chat');
+  await page.waitForTimeout(1200);
+  const row = page.locator('.chat-row', { hasText: 'welcome-pack flyers' });
+  await row.hover();
+  await row.getByRole('button', { name: 'Make a task' }).evaluate((b) => { b.style.opacity = '1'; b.style.outline = '3px solid #e11d48'; b.style.outlineOffset = '2px'; });
+  await page.waitForTimeout(300);
+  const box = await page.locator('.chat-panel').boundingBox();
+  await page.screenshot({ path: `${OUT}/19-chat-task.png`, clip: { x: box.x, y: box.y, width: Math.min(box.width, 640), height: 200 } });
+  await row.getByRole('button', { name: 'Make a task' }).click();
+  await page.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: 'Add task' }).click();
+  await page.waitForTimeout(800);
 
   await go(page, '/app/team/c');
   await page.waitForTimeout(900);
@@ -144,7 +169,7 @@ test('manager and admin screens', async ({ page }) => {
 
   await go(page, '/app/team?health=1');
   await page.waitForTimeout(1200);
-  await mark(page, '#data-health');
+  await mark(page, '#data-health button:has-text("Fix all")');
   await el(page, '11-data-health', '#data-health');
 
   await go(page, '/app/settings');
@@ -155,6 +180,14 @@ test('manager and admin screens', async ({ page }) => {
   await card('Admins').screenshot({ path: `${OUT}/13-settings-admins.png` });
   await mark(page, 'select[aria-label="Head of Events"]');
   await card('Departments').screenshot({ path: `${OUT}/14-settings-heads.png` });
+});
+
+test('not on Telegram yet', async ({ page }) => {
+  await page.addInitScript(() => { window.__SU_PUSH_TEST__ = true; });
+  await signIn(page, 'c');
+  await ready(page);
+  await mark(page, '[aria-label="Getting started"] .ui-tg-reminder button');
+  await el(page, '21-reminder', '[aria-label="Getting started"]');
 });
 
 test.describe('phone', () => {
