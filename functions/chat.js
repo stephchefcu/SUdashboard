@@ -65,6 +65,16 @@ function shouldNotify({ uid, authorId, member, mentioned, lastNotifiedAt, seenAt
   return !(lastNotifiedAt && now - lastNotifiedAt < NOTIFY_GAP_MS);
 }
 
+/**
+ * Worth reading this member's records at all? Only answers false where
+ * shouldNotify() would too (the author, or pinged within NOTIFY_GAP_MS and not
+ * @mentioned) — so a busy chat doesn't re-read everyone for every message.
+ */
+function worthReading({ uid, authorId, mentioned, lastNotifiedAt, now }) {
+  if (!uid || uid === authorId) return false;
+  return !!mentioned || !(lastNotifiedAt && now - lastNotifiedAt < NOTIFY_GAP_MS);
+}
+
 /** Where "Open chat" leads. */
 const chatRoute = (kind, id) => (kind === "projects" ? `/app/projects/${id}?tab=chat` : `/app/events?chat=${id}`);
 
@@ -89,6 +99,6 @@ function badChatRef({ kind, id, msgId }) {
 }
 
 module.exports = {
-  CHAT_KINDS, NOTIFY_GAP_MS, SEEN_RECENTLY_MS, FRESH_MS,
+  CHAT_KINDS, NOTIFY_GAP_MS, SEEN_RECENTLY_MS, FRESH_MS, worthReading,
   chatMemberIds, emailRefs, shouldNotify, chatRoute, chatNotifyText, badChatRef,
 };

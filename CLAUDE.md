@@ -353,8 +353,8 @@ everyone in `going`; admins can open any. That set is enforced by `canUseChat()`
 in `firestore.rules`, mirrored for the UI by `isChatMember()` (`src/utils/chat.js`
 — uid/email only, **no** legacy name matching, or the UI would show a chat the rules
 refuse) and for notifications by `chatMemberIds()` (`functions/chat.js`). Change one,
-change all three, and the rules tests. Messages are never edited; the author or an
-admin deletes. `chatMessageSent` is a callable (not a Firestore trigger, so it runs
+change all three, and the rules tests. Messages are never edited (only reactions and
+pins change on one, below); the author or an admin deletes. `chatMessageSent` is a callable (not a Firestore trigger, so it runs
 in us-central1 whatever the database's region); it acts only on the caller's own,
 fresh, not-yet-processed message, so replays and forged calls do nothing.
 A chat opens with its newest `CHAT_PAGE` (50) messages; "Load earlier messages" raises
@@ -386,6 +386,29 @@ message calls `onMakeTask` — the project page opens its own task form filled i
 line, details = the message, assignee = its author if on the project) and the saved task keeps
 `fromMessage`; `ChatPanel` gets the board's `tasks` and shows a "Task · name" chip under that
 message. No rules change: the chat's people are exactly who may write the project's tasks.
+**Reactions, replies, pins, search** (since 2026-12-08, `e2e/chat-more.spec.js`):
+- *Reactions* live on the message: `reactions.{uid}` = up to 6 of `REACTIONS` (`src/utils/chat.js`,
+  the same list as `isOwnReaction()` in the rules — a unit test compares them); a member changes only
+  their own key. They arrive with the messages already loaded — no extra listener, no Telegram ping.
+- *Replies* store `replyTo: { id, author, text ≤ 200 }` at create (`isValidReplyTo`); the quote is a
+  snapshot, so it survives the original's deletion.
+- *Pins* are `pinnedAt` / `pinnedBy` on the message (`isPinChange`): server time, your own name, by
+  the item's people (`isPartyTo`) or an admin — **not** an event's goers. The bar reads them with
+  its own `orderBy('pinnedAt')` query (docs without the field never match), so an old pin shows
+  without loading the chat back to it.
+- *Search* (header 🔍) raises the loaded window to `SEARCH_LOAD` (500) and filters on the client
+  (`searchMessages`: every word, accents ignored). A quote / pin / result that's further back loads
+  older pages up to 1000 messages (`jumpTo`). Firestore has no full-text search; don't add a
+  per-keystroke query.
+- *Paste / drop a photo* goes through the same path as the photo button (`takePhotoFile`); a paste
+  that also carries text stays a text paste.
+**Unread** (`notificationState/{uid}`: `chatSeen` = when, `chatSeenN` = `chatMeta.count` then):
+cards, the Chat tab and Needs you show "N new messages" (`unreadCount`; a dot when the count isn't
+known), and the chat draws "New messages" above the first message from someone else since then.
+`chatMeta` is read **only for the member's own chats**, by id in chunks of 30 (`myChatKeys`) — it
+used to listen to the whole collection (every chat ever) on every visit. On the server,
+`notifyChatMessage` reads only members who could still get a ping (`worthReading`: not pinged in
+the last 10 min unless @mentioned) and "last seen" only for those on Telegram.
 
 ## Data loading — recent items, history on request (since 2026-12-07)
 
@@ -594,7 +617,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 86 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 94 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram

@@ -47,6 +47,9 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
   sidebar, and a Telegram notification with an "Open chat" button (at most one per chat
   per 10 minutes each; @mentions always).
 - **Chat polls** — "📊" in any chat: a question with 2–6 options, live counts, change or take back your vote.
+- **In a chat** — react (👍 ✅ ❤️ 😂 🎉 🙏), reply with a quote, pin messages to the top (the item's
+  people), search the chat, paste or drop a screenshot, turn a message into a task; "3 new messages"
+  on cards, the Chat tab and Needs you, and a "New messages" line where you left off.
 - **Project resources** — a Resources tab on each project for the links the team needs (Drive, posters, budgets).
 - **Project templates** — admins save a project as a template ("Save as template"); anyone can start a new project
   from it, with its tasks and due dates relative to the new project's due date. Managed in Settings.

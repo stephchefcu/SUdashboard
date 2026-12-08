@@ -1,3 +1,4 @@
+import { newMessagesText } from '../utils/chat';
 import { LuCalendarDays, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX, LuLock, LuUserPlus, LuMessageCircle } from 'react-icons/lu';
 import { formatDate } from '../utils/helpers';
 import { priorityTone, statusLabel } from '../utils/tones';
@@ -72,7 +73,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
         <Badge tone={priorityTone(project.priority || 'medium')}>{statusLabel(project.priority || 'medium')}</Badge>
       </div>
 
-      {unreadChat && <span className="chat-new-chip"><LuMessageCircle aria-hidden="true" /> New messages</span>}
+      {unreadChat && <span className="chat-new-chip"><LuMessageCircle aria-hidden="true" /> {newMessagesText(unreadChat)}</span>}
 
       {(isProposed || isDenied) && (
         <div style={{ margin: '4px 0 8px' }}>

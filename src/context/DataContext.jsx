@@ -26,13 +26,14 @@ import {
   serverTimestamp,
   addDoc,
   limitToLast,
+  documentId,
 } from 'firebase/firestore';
 import { generateId, isArchivedMember } from '../utils/helpers';
 import { buildTelegramNotice, buildJoinNotice, buildNudgeText, describeChanges } from '../utils/telegramMessage';
 import { findOwnMember } from '../utils/permissions';
 import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateArgs } from '../utils/savePatch';
 import { toUsageWrite } from '../utils/usage';
-import { chatKey, isChatMember, isUnread, CHAT_PAGE } from '../utils/chat';
+import { chatKey, isChatMember, isUnread, unreadCount, myChatKeys, CHAT_PAGE } from '../utils/chat';
 import { kudosId as makeKudosId } from '../utils/kudos';
 import { progressFromTasks } from '../utils/projectProgress';
 import { WINDOWED, liveQueries, historyCollections, windowStart, mergeSources } from '../utils/liveWindow';
@@ -695,10 +696,14 @@ export function DataProvider({ children }) {
   /* ---------------- Chat (projects/{id}/messages, events/{id}/messages) ----------------
      Who can read/post is enforced by canUseChat() in firestore.rules; the UI
      gates on isChatMember() (utils/chat.js), which mirrors it. Unread badges
-     come from chatMeta/{kind}_{id} (stamped by the chatMessageSent function)
-     compared with notificationState/{uid}.chatSeen. */
+     come from chatMeta/{kind}_{id} (stamped by the chatMessageSent function:
+     lastAt, lastBy, count) compared with notificationState/{uid}.chatSeen
+     (when you last looked) and .chatSeenN (the count then). */
   const [chatMeta, setChatMeta] = useState({});
   const [chatSeen, setChatSeen] = useState({});
+  const [chatSeenN, setChatSeenN] = useState({});
+  const chatMetaRef = useRef({});
+  useEffect(() => { chatMetaRef.current = chatMeta; }, [chatMeta]);
 
   // The newest `count` messages (the chat pages back with "Load earlier messages").
   const subscribeChat = useCallback((kind, id, callback, count = CHAT_PAGE) => {
@@ -714,7 +719,7 @@ export function DataProvider({ children }) {
     });
   }, []);
 
-  const sendChatMessage = useCallback(async (kind, id, { text = '', photo = '', photoPath = '', mentions = [], poll = null }) => {
+  const sendChatMessage = useCallback(async (kind, id, { text = '', photo = '', photoPath = '', mentions = [], poll = null, replyTo = null }) => {
     const me = userRef.current;
     if (!me?.id) throw new Error('Sign in to chat.');
     const message = {
@@ -727,6 +732,8 @@ export function DataProvider({ children }) {
       mentions: Array.isArray(mentions) ? mentions.slice(0, 20) : [],
       // Optional poll: { question, options[2..6] } — votes live in .../votes/{uid}.
       ...(poll ? { poll: { question: String(poll.question).trim(), options: poll.options.map((o) => String(o).trim()) } } : {}),
+      // Answering an earlier message: { id, author, text snippet } (utils/chat.js replyRef).
+      ...(replyTo?.id ? { replyTo } : {}),
     };
     const ref = await addDoc(collection(db, kind, String(id), 'messages'), { ...message, createdAt: serverTimestamp() });
     announceChatMessage(kind, String(id), ref.id);
@@ -748,33 +755,80 @@ export function DataProvider({ children }) {
     else await setDoc(ref, { option, at: serverTimestamp() });
   }, []);
 
+  /** Your reactions on a message: the whole list after a tap ([] takes them all back). */
+  const setMyReactions = useCallback(async (kind, id, msgId, list) => {
+    const uid = userRef.current?.id;
+    if (!uid) return;
+    await updateDoc(doc(db, kind, String(id), 'messages', String(msgId)),
+      { [`reactions.${uid}`]: Array.isArray(list) && list.length ? list : deleteField() });
+  }, []);
+
+  /** Pin or unpin a message (the item's people or an admin — firestore.rules isPinChange). */
+  const setMessagePinned = useCallback(async (kind, id, msgId, pinned) => {
+    const uid = userRef.current?.id;
+    if (!uid) return;
+    await updateDoc(doc(db, kind, String(id), 'messages', String(msgId)), pinned
+      ? { pinnedAt: serverTimestamp(), pinnedBy: String(uid) }
+      : { pinnedAt: deleteField(), pinnedBy: deleteField() });
+  }, []);
+
+  /** A chat's pinned messages, newest pin first (only pinned docs are read). */
+  const subscribePinned = useCallback((kind, id, callback) => onSnapshot(
+    query(collection(db, kind, String(id), 'messages'), orderBy('pinnedAt', 'desc'), limit(10)),
+    (snap) => callback(snap.docs.map((d) => {
+      const data = d.data({ serverTimestamps: 'estimate' });
+      return { ...data, id: d.id, createdAt: data.createdAt?.toMillis?.() ?? Date.now() };
+    })),
+    (err) => { console.warn('pinned messages subscription failed:', err.message); callback([]); },
+  ), []);
+
   /** Delete a message, and its stored photo if it has one (after the doc). */
   const deleteChatMessage = useCallback(async (kind, id, msgId, photoPath = '') => {
     await deleteDoc(doc(db, kind, String(id), 'messages', String(msgId)));
     if (photoPath) await deleteChatPhoto(photoPath);
   }, []);
 
-  // Unread state: chatMeta (all chats' last-message stamps; no text) and this
-  // member's own seen-times.
+  // Unread state: the last-message stamps (no text) of this member's own chats
+  // only — asked for by id, 30 at a time — and their own seen-times. (It used
+  // to listen to the whole chatMeta collection: every chat ever, on every visit.)
+  const chatKeysWanted = useMemo(() => myChatKeys(projects, events, currentUser).join('|'), [projects, events, currentUser]);
+  useEffect(() => {
+    if (!db || !authState?.approved || !authState?.uid || !chatKeysWanted) { setChatMeta({}); return undefined; }
+    const keys = chatKeysWanted.split('|');
+    const parts = new Map();
+    const unsubs = [];
+    for (let i = 0; i < keys.length; i += 30) {
+      const chunk = keys.slice(i, i + 30);
+      unsubs.push(onSnapshot(query(collection(db, 'chatMeta'), where(documentId(), 'in', chunk)), (snap) => {
+        parts.set(i, snap.docs.map((d) => [d.id, d.data()]));
+        setChatMeta(Object.fromEntries([...parts.values()].flat()));
+      }, (err) => console.warn('chatMeta subscription failed:', err.message)));
+    }
+    return () => unsubs.forEach((u) => u());
+  }, [authState?.approved, authState?.uid, chatKeysWanted]);
   useEffect(() => {
     if (!db || !authState?.approved || !authState?.uid) return undefined;
-    const unsubMeta = onSnapshot(collection(db, 'chatMeta'), (snap) => {
-      setChatMeta(Object.fromEntries(snap.docs.map((d) => [d.id, d.data()])));
-    }, (err) => console.warn('chatMeta subscription failed:', err.message));
-    const unsubSeen = onSnapshot(doc(db, 'notificationState', String(authState.uid)), (snap) => {
-      setChatSeen((snap.exists() && snap.data().chatSeen) || {});
+    return onSnapshot(doc(db, 'notificationState', String(authState.uid)), (snap) => {
+      const data = snap.exists() ? snap.data() : {};
+      setChatSeen(data.chatSeen || {});
+      setChatSeenN(data.chatSeenN || {});
     }, (err) => console.warn('chatSeen subscription failed:', err.message));
-    return () => { unsubMeta(); unsubSeen(); };
   }, [authState?.approved, authState?.uid]);
 
+  // Seen now, and how many messages the chat had (for "3 new" next time).
+  // Written only when something changed, so an open chat costs one write per new message.
   const markChatSeen = useCallback((kind, id) => {
     const uid = userRef.current?.id;
     if (!uid) return;
     const key = chatKey(kind, id);
     const now = Date.now();
+    const n = Number(chatMetaRef.current[key]?.count);
     setChatSeen((s) => ({ ...s, [key]: now }));
-    setDoc(doc(db, 'notificationState', String(uid)), { chatSeen: { [key]: now } }, { merge: true })
-      .catch((err) => console.warn('markChatSeen failed:', err.message));
+    if (Number.isFinite(n)) setChatSeenN((s) => ({ ...s, [key]: n }));
+    setDoc(doc(db, 'notificationState', String(uid)), {
+      chatSeen: { [key]: now },
+      ...(Number.isFinite(n) ? { chatSeenN: { [key]: n } } : {}),
+    }, { merge: true }).catch((err) => console.warn('markChatSeen failed:', err.message));
   }, []);
 
   // Chats with something new for this member. Admins can open every chat, but
@@ -787,12 +841,15 @@ export function DataProvider({ children }) {
     const scan = (kind, list) => (Array.isArray(list) ? list : []).forEach((item) => {
       if (!item?.id) return;
       const key = chatKey(kind, item.id);
-      if (chatMeta[key] && isChatMember(kind, item, me) && isUnread(chatMeta[key], chatSeen[key], currentUser.id)) out[key] = true;
+      // The number of new messages when it's known, else true (a dot).
+      if (chatMeta[key] && isChatMember(kind, item, me) && isUnread(chatMeta[key], chatSeen[key], currentUser.id)) {
+        out[key] = unreadCount(chatMeta[key], chatSeenN[key]) || true;
+      }
     });
     scan('projects', projects);
     scan('events', events);
     return out;
-  }, [currentUser, projects, events, chatMeta, chatSeen]);
+  }, [currentUser, projects, events, chatMeta, chatSeen, chatSeenN]);
 
   /* ---------------- Meeting action items (actions/{id}) ----------------
      { meetingId, meetingTitle, text, assignee, dueDate, done, doneAt,
@@ -1218,7 +1275,7 @@ export function DataProvider({ children }) {
     subscribeAuditLog, subscribeMeetingActions, subscribeMyActions, saveAction, setActionDone, deleteAction,
     sendActionToProject, addProjectResource, removeProjectResource,
     saveTemplate, deleteTemplate, sendKudos, deleteKudos, sendRequest, cancelRequest, decideRequest,
-    subscribeChat, subscribeVotes, castVote, sendChatMessage, deleteChatMessage, markChatSeen,
+    subscribeChat, subscribeVotes, castVote, sendChatMessage, deleteChatMessage, markChatSeen, setMyReactions, setMessagePinned, subscribePinned,
     recordUsage, fetchUsage, subscribeOrphanAlerts, subscribeApplicationDecisions,
     batchUpdateMembers, batchUpdateEvents,
     login, register, signUp: register, logout, approveMember, rejectApplication, resetPassword, changePassword,
@@ -1233,7 +1290,7 @@ export function DataProvider({ children }) {
     subscribeAuditLog, subscribeMeetingActions, subscribeMyActions, saveAction, setActionDone, deleteAction,
     sendActionToProject, addProjectResource, removeProjectResource, saveTemplate, deleteTemplate, sendKudos, deleteKudos,
     sendRequest, cancelRequest, decideRequest,
-    subscribeChat, subscribeVotes, castVote, sendChatMessage, deleteChatMessage, markChatSeen,
+    subscribeChat, subscribeVotes, castVote, sendChatMessage, deleteChatMessage, markChatSeen, setMyReactions, setMessagePinned, subscribePinned,
     recordUsage, fetchUsage, subscribeOrphanAlerts, subscribeApplicationDecisions, batchUpdateMembers, batchUpdateEvents,
     login, register, logout, approveMember, rejectApplication, resetPassword, changePassword,
     checkPasswordPolicy, getMinPasswordLength, changeMemberEmail, connectTelegram, loginWithGoogle, adminTelegramLink,
@@ -1388,7 +1445,10 @@ export function DataProvider({ children }) {
  * @property {(kind: string, id: string, msg: {text?: string, photo?: string, photoPath?: string, mentions?: string[]}) => Promise<void>} sendChatMessage
  * @property {(kind: string, id: string, msgId: string, photoPath?: string) => Promise<void>} deleteChatMessage  Author or admin (rules); removes its stored photo too.
  * @property {(kind: string, id: string) => void} markChatSeen
- * @property {Object<string, true>} unreadChats  chatKey -> true for chats with unseen messages the member is part of.
+ * @property {(kind: string, id: string, msgId: string, list: string[]) => Promise<void>} setMyReactions
+ * @property {(kind: string, id: string, msgId: string, pinned: boolean) => Promise<void>} setMessagePinned
+ * @property {(kind: string, id: string, callback: Function) => Function} subscribePinned
+ * @property {Object<string, number|true>} unreadChats  chatKey -> how many new messages (or true when the count is unknown), for chats the member is part of.
  * @property {(uid: string, date: string, day: Object) => Promise<void>} recordUsage  Add a day's usage batch to usage/{uid}_{date}.
  * @property {(fromDate: string) => Promise<Object[]>} fetchUsage  Admin-only: usage docs from a date on.
  * @property {(cb: (entries: Object[]) => void) => () => void} subscribeOrphanAlerts  Admin-only: syncDirectory's orphaned-account audit entries.

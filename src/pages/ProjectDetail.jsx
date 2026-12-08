@@ -437,7 +437,7 @@ export default function ProjectDetail() {
       <Tabs label="Project sections" value={tab} onChange={setTab} tabs={[
         { value: 'tasks', label: 'Tasks', icon: <LuKanban size={14} /> },
         { value: 'events', label: 'Events', icon: <LuCalendarDays size={14} /> },
-        { value: 'chat', label: 'Chat', icon: <LuMessageCircle size={14} />, dot: !!unreadChats[chatKey('projects', project.id)] && tab !== 'chat' },
+        { value: 'chat', label: 'Chat', icon: <LuMessageCircle size={14} />, ...(() => { const u = tab !== 'chat' && unreadChats[chatKey('projects', project.id)]; return typeof u === 'number' ? { badge: u } : { dot: !!u }; })() },
         { value: 'resources', label: `Resources${Array.isArray(project.resources) && project.resources.length > 0 ? ` (${project.resources.length})` : ''}`, icon: <LuLink size={14} /> },
       ]} />
 

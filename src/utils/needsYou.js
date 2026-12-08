@@ -2,6 +2,7 @@
 // should act on now, each with a one-tap action. Pure; the dashboard supplies
 // the data and performs the actions. Dates are Tashkent days.
 
+import { newMessagesText } from './chat';
 import { canApproveProposal } from './permissions';
 
 const DAY = 864e5;
@@ -109,7 +110,7 @@ export function needsYou({
     if (!item) return;
     out.push({
       key: `chat-${key}`, kind: 'chat', tone: 'info', rank: 2, sort: '',
-      title: item.title || 'Chat', detail: 'New messages',
+      title: item.title || 'Chat', detail: newMessagesText(unreadChats[key]),
       action: 'open', item, to: kind === 'projects' ? `/app/projects/${id}?tab=chat` : `/app/events?chat=${id}`,
     });
   });

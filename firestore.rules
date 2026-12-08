@@ -196,7 +196,8 @@ service cloud.firestore {
     }
     // A new message is the caller's own, stamped with the server time, has text
     // and/or a photo (a compressed data URL), and nothing else. Messages are
-    // never edited; the author or an admin may delete one.
+    // never edited (reactions and pins aside, below); the author or an admin
+    // may delete one.
     // Photos ride inside the message and every reader downloads them with the
     // chat, so they're capped at 150K characters (ChatPanel aims for 120K:
     // PHOTO_MAX_CHARS in src/utils/chat.js). It was 400K until 2026-12.
@@ -217,7 +218,7 @@ service cloud.firestore {
     // under this same chat (storage.rules lets only the author write there).
     function isValidNewMessage(kind, docId) {
       let m = request.resource.data;
-      return m.keys().hasOnly(['author', 'authorName', 'text', 'photo', 'photoPath', 'mentions', 'poll', 'createdAt'])
+      return m.keys().hasOnly(['author', 'authorName', 'text', 'photo', 'photoPath', 'mentions', 'poll', 'replyTo', 'createdAt'])
         && m.author == request.auth.uid
         && m.createdAt == request.time
         && m.get('authorName', '') is string && m.get('authorName', '').size() <= 100
@@ -227,8 +228,39 @@ service cloud.firestore {
         && (!('photoPath' in m) || (m.photoPath is string
               && m.photoPath.matches('^chats/' + kind + '/' + docId + '/' + request.auth.uid + '/[A-Za-z0-9]{12,40}[.]jpg$')))
         && (!('poll' in m) || isValidPoll(m.poll))
+        && (!('replyTo' in m) || isValidReplyTo(m.replyTo))
         && (m.get('text', '').size() > 0 || m.get('photo', '') != '' || 'photoPath' in m || 'poll' in m)
         && m.get('mentions', []) is list && m.get('mentions', []).size() <= 20;
+    }
+    // A reply quotes the message it answers: its id, author and a short snippet
+    // (shown above the reply; the original may since have been deleted).
+    function isValidReplyTo(r) {
+      return r is map && r.keys().hasOnly(['id', 'author', 'text'])
+        && r.get('id', '') is string && r.get('id', '').size() > 0 && r.get('id', '').size() <= 128
+        && r.get('author', '') is string && r.get('author', '').size() <= 128
+        && r.get('text', '') is string && r.get('text', '').size() <= 200;
+    }
+    // Messages are never edited — only two things change on one later:
+    // - reactions: reactions.{uid} = up to 6 of the fixed emoji, and a member
+    //   changes only their own entry (src/utils/chat.js REACTIONS);
+    // - pinning: pinnedAt / pinnedBy, set (server time, yourself) or removed,
+    //   by the item's people or an admin — not by an event's goers.
+    function isOwnReaction() {
+      let before = resource.data.get('reactions', {});
+      let after = request.resource.data.get('reactions', {});
+      let mine = after.get(request.auth.uid, []);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+        && after is map && after.size() <= 300
+        && after.diff(before).affectedKeys().hasOnly([request.auth.uid])
+        && mine is list && mine.size() <= 6
+        && mine.hasOnly(['👍', '✅', '❤️', '😂', '🎉', '🙏']);
+    }
+    function isPinChange(kind, docId) {
+      let d = request.resource.data;
+      return (isAdmin() || isPartyTo(get(/databases/$(database)/documents/$(kind)/$(docId)).data))
+        && d.diff(resource.data).affectedKeys().hasOnly(['pinnedAt', 'pinnedBy'])
+        && ((!('pinnedAt' in d) && !('pinnedBy' in d))
+            || (d.get('pinnedAt', null) == request.time && d.get('pinnedBy', '') == request.auth.uid));
     }
     // A vote on a poll message: your own (doc id = your uid), one option index
     // that exists in that poll, server-stamped. Changing it is an overwrite;
@@ -506,7 +538,7 @@ service cloud.firestore {
       match /messages/{msgId} {
         allow read: if canUseChat('projects', docId);
         allow create: if canUseChat('projects', docId) && isValidNewMessage('projects', docId);
-        allow update: if false;
+        allow update: if canUseChat('projects', docId) && (isOwnReaction() || isPinChange('projects', docId));
         allow delete: if isAdmin() || (isApproved() && resource.data.author == request.auth.uid);
 
         match /votes/{voterId} {
@@ -537,7 +569,7 @@ service cloud.firestore {
       match /messages/{msgId} {
         allow read: if canUseChat('events', docId);
         allow create: if canUseChat('events', docId) && isValidNewMessage('events', docId);
-        allow update: if false;
+        allow update: if canUseChat('events', docId) && (isOwnReaction() || isPinChange('events', docId));
         allow delete: if isAdmin() || (isApproved() && resource.data.author == request.auth.uid);
 
         match /votes/{voterId} {

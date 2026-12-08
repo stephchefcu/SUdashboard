@@ -853,19 +853,26 @@ async function notifyChatMessage(db, kind, id, msgId, uid) {
     const q = await db.collection("members").where("email", "in", emails.slice(i, i + 30)).get();
     q.docs.forEach((d) => emailToId.set(String(d.data().email || "").toLowerCase(), d.id));
   }
-  const ids = chat.chatMemberIds(kind, item, emailToId).filter((x) => x !== uid && /^[A-Za-z0-9_-]{1,128}$/.test(x));
-  if (ids.length === 0) return { notified: 0 };
-  const memberSnaps = await db.getAll(...ids.map((x) => db.collection("members").doc(x)));
-  const seenSnaps = await db.getAll(...ids.map((x) => db.collection("notificationState").doc(x)));
   const notifyRef = db.collection("chatNotify").doc(`${kind}_${id}`); // server-only (rules deny all)
   const lastNotified = (await notifyRef.get()).data() || {};
   const key = `${kind}_${id}`;
   const mentions = new Set(Array.isArray(message.mentions) ? message.mentions : []);
+  // Read only who could still get a ping: not someone pinged in the last few
+  // minutes (unless @mentioned), and "last seen" only for those on Telegram.
+  const ids = chat.chatMemberIds(kind, item, emailToId)
+    .filter((x) => /^[A-Za-z0-9_-]{1,128}$/.test(x))
+    .filter((x) => chat.worthReading({ uid: x, authorId: uid, mentioned: mentions.has(x), lastNotifiedAt: lastNotified[x], now }));
+  if (ids.length === 0) return { notified: 0 };
+  const memberSnaps = await db.getAll(...ids.map((x) => db.collection("members").doc(x)));
+  const linked = ids.filter((x, i) => memberSnaps[i].exists && memberSnaps[i].data().telegramChatId);
+  const seenSnaps = linked.length ? await db.getAll(...linked.map((x) => db.collection("notificationState").doc(x))) : [];
+  const seenOf = new Map(linked.map((x, i) => [x, seenSnaps[i]]));
 
   const recipients = [];
   ids.forEach((rid, i) => {
     const member = memberSnaps[i].exists ? memberSnaps[i].data() : null;
-    const seenAt = seenSnaps[i].exists ? Number(((seenSnaps[i].data() || {}).chatSeen || {})[key]) || 0 : 0;
+    const seenSnap = seenOf.get(rid);
+    const seenAt = seenSnap && seenSnap.exists ? Number(((seenSnap.data() || {}).chatSeen || {})[key]) || 0 : 0;
     if (!mentions.has(rid) && !bot.wants(member, "chats")) return;
     if (chat.shouldNotify({ uid: rid, authorId: uid, member, mentioned: mentions.has(rid), lastNotifiedAt: lastNotified[rid], seenAt, now })) {
       recipients.push({ rid, member, mentioned: mentions.has(rid) });

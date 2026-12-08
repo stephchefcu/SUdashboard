@@ -15,7 +15,7 @@ import {
   assertFails,
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, getDoc, deleteDoc, arrayUnion, arrayRemove, serverTimestamp, addDoc, collection, getDocs, Timestamp, query, where } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, getDoc, deleteDoc, arrayUnion, arrayRemove, serverTimestamp, addDoc, collection, getDocs, Timestamp, query, where, deleteField, orderBy, limit, documentId } from 'firebase/firestore';
 import { ownMeetingQueries } from '../src/utils/liveWindow.js';
 
 let testEnv;
@@ -686,10 +686,49 @@ describe('chat (project / event messages)', () => {
     await assertSucceeds(deleteDoc(doc(approved('member'), 'projects/p1/messages/m1')));
     await assertSucceeds(deleteDoc(doc(admin(), 'events/e1/messages/m1')));
   });
+  it('a reply quotes its message: id, author and a short snippet only', async () => {
+    const col = () => collection(approved('member'), 'projects/p1/messages');
+    await assertSucceeds(addDoc(col(), msg('member', { replyTo: { id: 'm1', author: 'member', text: 'hi' } })));
+    await assertFails(addDoc(col(), msg('member', { replyTo: { id: 'm1', author: 'member', text: 'x'.repeat(201) } })));
+    await assertFails(addDoc(col(), msg('member', { replyTo: { id: '', author: 'member', text: 'hi' } })));
+    await assertFails(addDoc(col(), msg('member', { replyTo: { id: 'm1', author: 'member', text: 'hi', html: '<b>' } })));
+    await assertFails(addDoc(col(), msg('member', { replyTo: 'm1' })));
+  });
+  it('reactions: anyone in the chat changes only their own, from the fixed set', async () => {
+    const m1 = (uid) => doc(approved(uid), 'projects/p1/messages/m1');
+    await assertSucceeds(updateDoc(m1('lead'), { 'reactions.lead': ['👍', '🎉'] }));
+    await assertSucceeds(updateDoc(m1('member'), { 'reactions.member': ['❤️'] }));
+    await assertSucceeds(updateDoc(m1('member'), { 'reactions.member': deleteField() }));       // take it back
+    await assertFails(updateDoc(m1('member'), { 'reactions.lead': [] }));                        // someone else's
+    await assertFails(updateDoc(m1('member'), { 'reactions.member': ['🍕'] }));                  // not in the set
+    await assertFails(updateDoc(m1('member'), { 'reactions.member': '👍' }));                    // not a list
+    await assertFails(updateDoc(m1('member'), { 'reactions.member': ['👍'], text: 'edited' }));  // and an edit
+    await assertFails(updateDoc(m1('outsider'), { 'reactions.outsider': ['👍'] }));              // not in the chat
+    await assertFails(updateDoc(m1('gone'), { 'reactions.gone': ['👍'] }));
+    // an event's goers react too
+    await assertSucceeds(updateDoc(doc(approved('goer'), 'events/e1/messages/m1'), { 'reactions.goer': ['✅'] }));
+  });
+  it("pinning: the item's people or an admin, server-stamped in their own name; goers can't", async () => {
+    const m1 = (db, path = 'projects/p1/messages/m1') => doc(db, path);
+    await assertSucceeds(updateDoc(m1(approved('member')), { pinnedAt: serverTimestamp(), pinnedBy: 'member' }));
+    await assertSucceeds(updateDoc(m1(approved('lead')), { pinnedAt: deleteField(), pinnedBy: deleteField() }));
+    await assertFails(updateDoc(m1(approved('member')), { pinnedAt: serverTimestamp(), pinnedBy: 'lead' }));       // someone else's name
+    await assertFails(updateDoc(m1(approved('member')), { pinnedAt: Timestamp.fromMillis(0), pinnedBy: 'member' })); // not server time
+    await assertFails(updateDoc(m1(approved('member')), { pinnedAt: serverTimestamp(), pinnedBy: 'member', text: 'x' }));
+    await assertFails(updateDoc(m1(approved('outsider')), { pinnedAt: serverTimestamp(), pinnedBy: 'outsider' }));
+    await assertFails(updateDoc(m1(approved('goer'), 'events/e1/messages/m1'), { pinnedAt: serverTimestamp(), pinnedBy: 'goer' }));
+    await assertSucceeds(updateDoc(m1(approved('lead'), 'events/e1/messages/m1'), { pinnedAt: serverTimestamp(), pinnedBy: 'lead' }));
+    await assertSucceeds(updateDoc(m1(admin(), 'events/e1/messages/m1'), { pinnedAt: deleteField(), pinnedBy: deleteField() }));
+    // The app's pinned-messages query (newest pins first) is allowed for the chat's people.
+    await assertSucceeds(getDocs(query(collection(approved('goer'), 'events/e1/messages'), orderBy('pinnedAt', 'desc'), limit(10))));
+    await assertFails(getDocs(query(collection(approved('outsider'), 'events/e1/messages'), orderBy('pinnedAt', 'desc'), limit(10))));
+  });
   it('chatMeta is readable by members and written only by the server', async () => {
     await seed('chatMeta/projects_p1', { lastAt: Timestamp.now(), lastBy: 'member', count: 1 });
     await assertSucceeds(getDoc(doc(approved('outsider'), 'chatMeta/projects_p1')));
     await assertFails(setDoc(doc(approved('member'), 'chatMeta/projects_p1'), { lastAt: Timestamp.now() }));
+    // The app asks only for its own chats' stamps, by id.
+    await assertSucceeds(getDocs(query(collection(approved('member'), 'chatMeta'), where(documentId(), 'in', ['projects_p1', 'events_e1']))));
     await assertFails(getDoc(doc(unapproved('x'), 'chatMeta/projects_p1')));
     // who was notified when: server-only
     await assertFails(getDoc(doc(admin(), 'chatNotify/projects_p1')));

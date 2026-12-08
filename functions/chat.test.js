@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const {
-  chatMemberIds, emailRefs, shouldNotify, chatRoute, chatNotifyText, badChatRef, NOTIFY_GAP_MS, SEEN_RECENTLY_MS,
+  chatMemberIds, emailRefs, shouldNotify, worthReading, chatRoute, chatNotifyText, badChatRef, NOTIFY_GAP_MS, SEEN_RECENTLY_MS,
 } = require('./chat.js');
 
 describe('chatMemberIds (mirrors canUseChat)', () => {
@@ -62,5 +62,26 @@ describe('text and routes', () => {
     expect(badChatRef({ kind: 'projects', id: 'p1', msgId: 'm1' })).toBeNull();
     expect(badChatRef({ kind: 'members', id: 'p1', msgId: 'm1' })).toBeTruthy();
     expect(badChatRef({ kind: 'events', id: '../x', msgId: 'm1' })).toBeTruthy();
+  });
+});
+
+describe('worthReading (who the server reads before deciding)', () => {
+  it('never skips someone shouldNotify would ping', () => {
+    const now = Date.now();
+    const member = { telegramChatId: '1', status: 'active' };
+    for (const mentioned of [true, false]) {
+      for (const lastNotifiedAt of [undefined, now - 1000, now - NOTIFY_GAP_MS - 1]) {
+        for (const uid of ['a', 'author']) {
+          const would = shouldNotify({ uid, authorId: 'author', member, mentioned, lastNotifiedAt, seenAt: 0, now });
+          if (would) expect(worthReading({ uid, authorId: 'author', mentioned, lastNotifiedAt, now })).toBe(true);
+        }
+      }
+    }
+  });
+  it('skips the author and anyone pinged a moment ago (unless mentioned)', () => {
+    const now = Date.now();
+    expect(worthReading({ uid: 'x', authorId: 'x', now })).toBe(false);
+    expect(worthReading({ uid: 'a', authorId: 'x', lastNotifiedAt: now - 1000, now })).toBe(false);
+    expect(worthReading({ uid: 'a', authorId: 'x', lastNotifiedAt: now - 1000, mentioned: true, now })).toBe(true);
   });
 });

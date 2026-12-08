@@ -118,3 +118,73 @@ describe('mentions by given name', () => {
     expect(findMentions('@Shahnoza hi', people)).toEqual([]);
   });
 });
+
+describe('unread counts', () => {
+  it('new messages since you last looked; null when not known', async () => {
+    const { unreadCount, unreadLabel } = await import('./chat');
+    expect(unreadCount({ count: 12 }, 9)).toBe(3);
+    expect(unreadCount({ count: 12 }, 15)).toBe(0);
+    expect(unreadCount({ count: 12 }, undefined)).toBe(null);
+    expect(unreadCount({}, 3)).toBe(null);
+    expect(unreadLabel(3)).toBe('3');
+    expect(unreadLabel(10)).toBe('9+');
+    expect(unreadLabel(null)).toBe('');
+    expect(unreadLabel(0)).toBe('');
+  });
+  it('your chats among the loaded items — admins only where they take part', async () => {
+    const { myChatKeys } = await import('./chat');
+    const projects = [{ id: 'p1', assignedMembers: ['u1'] }, { id: 'p2', createdBy: 'x' }];
+    const events = [{ id: 'e1', going: ['u1'] }, { id: 'e2', organizer: 'x' }];
+    expect(myChatKeys(projects, events, { id: 'u1', isAdmin: true })).toEqual(['events_e1', 'projects_p1']);
+    expect(myChatKeys(projects, events, null)).toEqual([]);
+  });
+});
+
+describe('reactions', () => {
+  it('the app offers exactly the emoji the rules accept', async () => {
+    const { REACTIONS } = await import('./chat');
+    const { readFileSync } = await import('node:fs');
+    const rules = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8');
+    const list = /mine\.hasOnly\(\[([^\]]+)\]\)/.exec(rules)[1].split(',').map((x) => x.trim().replace(/^'|'$/g, ''));
+    expect(list).toEqual(REACTIONS);
+  });
+  it('chips per emoji, yours marked; unknown emoji ignored', async () => {
+    const { reactionSummary } = await import('./chat');
+    const s = reactionSummary({ a: ['👍', '🎉'], b: ['👍'], c: ['🍕'] }, ['b']);
+    expect(s).toEqual([
+      { emoji: '👍', count: 2, mine: true, who: ['a', 'b'] },
+      { emoji: '🎉', count: 1, mine: false, who: ['a'] },
+    ]);
+    expect(reactionSummary(undefined)).toEqual([]);
+  });
+  it('a tap adds or takes back', async () => {
+    const { toggleReaction } = await import('./chat');
+    expect(toggleReaction(undefined, '👍')).toEqual(['👍']);
+    expect(toggleReaction(['👍', '🎉'], '👍')).toEqual(['🎉']);
+  });
+});
+
+describe('replies and search', () => {
+  it('a reply quotes the first words, a poll or a photo', async () => {
+    const { replySnippet, replyRef } = await import('./chat');
+    expect(replySnippet({ text: '  Bring   the\nflyers ' })).toBe('Bring the flyers');
+    expect(replySnippet({ text: 'x'.repeat(200) })).toHaveLength(140);
+    expect(replySnippet({ poll: { question: 'Which day?' } })).toBe('Poll: Which day?');
+    expect(replySnippet({ photoPath: 'chats/x.jpg' })).toBe('Photo');
+    expect(replyRef({ id: 7, author: 'u1', text: 'hi' })).toEqual({ id: '7', author: 'u1', text: 'hi' });
+  });
+  it('finds every word in text, polls or the author, newest first', async () => {
+    const { searchMessages } = await import('./chat');
+    const msgs = [
+      { id: 1, author: 'a', text: 'Budget for the café' },
+      { id: 2, author: 'b', poll: { question: 'Which day?', options: ['Monday', 'Friday'] } },
+      { id: 3, author: 'a', text: 'Final budget sent' },
+    ];
+    const nameOf = (m) => (m.author === 'a' ? 'Ali Valiyev' : 'Bek');
+    expect(searchMessages(msgs, 'budget').map((m) => m.id)).toEqual([3, 1]);
+    expect(searchMessages(msgs, 'cafe budget').map((m) => m.id)).toEqual([1]);
+    expect(searchMessages(msgs, 'friday').map((m) => m.id)).toEqual([2]);
+    expect(searchMessages(msgs, 'ali final', nameOf).map((m) => m.id)).toEqual([3]);
+    expect(searchMessages(msgs, '  ')).toEqual([]);
+  });
+});

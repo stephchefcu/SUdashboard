@@ -81,6 +81,89 @@ export function isUnread(meta, seenMs, uid) {
   return last > (Number(seenMs) || 0) && meta.lastBy !== uid;
 }
 
+/**
+ * How many new messages, for a badge: chatMeta.count (every message the server
+ * counted) minus the count when this member last looked (chatSeenN). null when
+ * it isn't known (seen before counts were remembered) — show a dot then.
+ */
+export function unreadCount(meta, seenN) {
+  const total = Number(meta?.count);
+  const seen = Number(seenN);
+  if (!Number.isFinite(total) || seenN == null || !Number.isFinite(seen)) return null;
+  return Math.max(0, total - seen);
+}
+/** A card's line: "3 new messages", or "New messages" when the count isn't known. */
+export const newMessagesText = (v) => (typeof v === 'number' && v > 0 ? `${v} new message${v === 1 ? '' : 's'}` : 'New messages');
+/** A badge's text: "3", "9+", or '' for "something new, count unknown". */
+export const unreadLabel = (n) => (typeof n === 'number' && n > 0 ? (n > 9 ? '9+' : String(n)) : '');
+
+/**
+ * The reactions anyone can add — the same list, in the same order, as
+ * isOwnReaction() in firestore.rules (a test compares them).
+ */
+export const REACTIONS = ['👍', '✅', '❤️', '😂', '🎉', '🙏'];
+
+/**
+ * A message's reactions as chips: [{ emoji, count, mine, who: [accountIds] }],
+ * in REACTIONS order. `reactions` is { [accountId]: [emoji…] }.
+ */
+export function reactionSummary(reactions, myIds = []) {
+  const by = new Map();
+  Object.entries(reactions && typeof reactions === 'object' ? reactions : {}).forEach(([who, list]) => {
+    (Array.isArray(list) ? list : []).forEach((e) => {
+      if (!REACTIONS.includes(e)) return;
+      if (!by.has(e)) by.set(e, []);
+      by.get(e).push(who);
+    });
+  });
+  return REACTIONS.filter((e) => by.has(e)).map((emoji) => {
+    const who = by.get(emoji);
+    return { emoji, count: who.length, mine: who.some((w) => myIds.includes(String(w))), who };
+  });
+}
+
+/** Your reactions after tapping `emoji`: added, or taken back if you had it. */
+export function toggleReaction(current, emoji) {
+  const list = (Array.isArray(current) ? current : []).filter((e) => REACTIONS.includes(e));
+  return list.includes(emoji) ? list.filter((e) => e !== emoji) : [...list, emoji].slice(0, REACTIONS.length);
+}
+
+/** What a reply quotes: the message's first words, or what it holds. */
+export function replySnippet(m) {
+  if (!m) return '';
+  const text = String(m.text || '').replace(/\s+/g, ' ').trim();
+  if (text) return text.length > 140 ? `${text.slice(0, 139).trimEnd()}…` : text;
+  if (m.poll?.question) return `Poll: ${String(m.poll.question).slice(0, 120)}`;
+  if (m.photo || m.photoPath) return 'Photo';
+  return 'Message';
+}
+/** The replyTo stored on a new message (rules: isValidReplyTo). */
+export const replyRef = (m) => ({ id: String(m.id), author: String(m.author || '').slice(0, 128), text: replySnippet(m).slice(0, 200) });
+
+/**
+ * Messages matching a search, newest first: every word must appear in the
+ * text, the poll or the author's name (case and accents ignored).
+ */
+export function searchMessages(messages, query, nameOf = () => '') {
+  const fold = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return (Array.isArray(messages) ? messages : []).filter((m) => {
+    const hay = fold([m.text, m.poll?.question, ...(m.poll?.options || []), nameOf(m)].join(' '));
+    return words.every((w) => hay.includes(w));
+  }).reverse();
+}
+
+/** The chats a member belongs to among the loaded items (for unread stamps). */
+export function myChatKeys(projects = [], events = [], user) {
+  if (!user?.id) return [];
+  const me = { ...user, isAdmin: false }; // admins open every chat, but only theirs count
+  const keys = [];
+  (Array.isArray(projects) ? projects : []).forEach((p) => { if (p?.id && isChatMember('projects', p, me)) keys.push(chatKey('projects', p.id)); });
+  (Array.isArray(events) ? events : []).forEach((e) => { if (e?.id && isChatMember('events', e, me)) keys.push(chatKey('events', e.id)); });
+  return keys.sort();
+}
+
 /** "14:05" today, "Yesterday 14:05", else "3 Nov 14:05". */
 export function formatMessageTime(ms, now = Date.now()) {
   if (!ms) return '';

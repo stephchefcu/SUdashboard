@@ -309,7 +309,7 @@ export default function Events() {
     // "I'm going": anyone, on an event that's on and not in the past.
     isGoing: Array.isArray(event.going) && event.going.includes(myUid),
     onToggleGoing: canRsvp(event) ? handleToggleGoing : undefined,
-    unreadChat: !!unreadChats[chatKey('events', event.id)],
+    unreadChat: unreadChats[chatKey('events', event.id)] || false,
   });
 
 

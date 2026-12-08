@@ -269,7 +269,7 @@ export default function Projects() {
               onDeny={proposed && canApprove ? handleDenyProposal : undefined}
               onJoin={canJoin ? handleJoin : undefined}
               // New chat messages: open straight on the Chat tab.
-              unreadChat={canOpen && !!unreadChats[chatKey('projects', project.id)]}
+              unreadChat={canOpen ? (unreadChats[chatKey('projects', project.id)] || false) : false}
               onClick={canOpen ? () => navigate(`/app/projects/${project.id}${unreadChats[chatKey('projects', project.id)] ? '?tab=chat' : ''}`) : undefined}
               locked={!canOpen}
             />

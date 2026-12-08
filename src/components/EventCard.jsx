@@ -1,3 +1,4 @@
+import { newMessagesText } from '../utils/chat';
 import { LuCalendarDays, LuMapPin, LuMessageCircle, LuCircleCheck, LuArchive, LuKanban, LuUsers, LuRotateCcw } from 'react-icons/lu';
 import { categoryColors } from '../utils/helpers';
 import { Badge } from './ui';
@@ -52,7 +53,7 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
       title={event.title || 'Untitled event'}
       notes={[
         isProposed && proposer && `Proposed by ${proposer.name}`,
-        unreadChat && <span key="chat" className="chat-new-chip"><LuMessageCircle aria-hidden="true" /> New messages</span>,
+        unreadChat && <span key="chat" className="chat-new-chip"><LuMessageCircle aria-hidden="true" /> {newMessagesText(unreadChat)}</span>,
       ]}
       description={event.description}
       meta={[
