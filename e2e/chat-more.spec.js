@@ -240,4 +240,29 @@ test.describe('on a phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     done();
   });
+
+  test('a double tap opens the same menu, and it stays open', async ({ page }) => {
+    const done = failOnPageErrors(page);
+    await signIn(page, 'b');
+    await go(page, '/app/projects/p1?tab=chat');
+    const bubble = page.locator('.chat-panel .chat-bubble', { hasText: 'Morning all' });
+    await expect(bubble).toBeVisible();
+    const sheet = page.getByRole('dialog', { name: 'Message' });
+    const at = await bubble.boundingBox();
+    const [x, y] = [at.x + 12, at.y + at.height / 2];
+    // One tap does nothing.
+    await page.touchscreen.tap(x, y);
+    await page.waitForTimeout(500);
+    await expect(sheet).toHaveCount(0);
+    // Two quick taps open the menu; the click that ends the second tap doesn't close it.
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+    await expect(sheet.getByRole('button', { name: 'Reply' })).toBeVisible();
+    await page.waitForTimeout(600);
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Reply' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator('.chat-reply-draft')).toContainText('Morning all');
+    done();
+  });
 });

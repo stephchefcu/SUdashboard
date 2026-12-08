@@ -36,6 +36,8 @@ const GROUP_MS = 5 * 60 * 1000;
 // Messages loaded to search, or to find an older one a reply / pin points at.
 const SEARCH_LOAD = 500;
 const LONG_PRESS_MS = 450;
+// Two taps on a message within this long (and close together) open its menu too.
+const DOUBLE_TAP_MS = 350;
 const AVATARS_SHOWN = 5;
 
 // A photo kept in Cloud Storage goes up at this size; an inline one (no
@@ -92,6 +94,9 @@ function Lightbox({ src, onClose }) {
 /** Phones: what a long press on a message offers. */
 function MessageSheet({ message, canDelete, onCopy, onDelete, onMakeTask, onReply, onPin, pinned, myReactions = [], onReact, onClose }) {
   const firstRef = useRef(null);
+  // The click that ends the tap (or press) which opened the menu lands on the
+  // backdrop just drawn over the message: it mustn't close the menu again.
+  const openedAt = useRef(Date.now());
   useEffect(() => {
     firstRef.current?.focus();
     // Caught first and stopped: Esc closes the menu, not the dialog behind it.
@@ -100,7 +105,7 @@ function MessageSheet({ message, canDelete, onCopy, onDelete, onMakeTask, onRepl
     return () => document.removeEventListener('keydown', onKey, true);
   }, [onClose]);
   return createPortal(
-    <div className="chat-sheet-backdrop" onClick={onClose}>
+    <div className="chat-sheet-backdrop" onClick={() => { if (Date.now() - openedAt.current > 400) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label="Message" className="chat-sheet" onClick={(e) => e.stopPropagation()}>
         {onReact && (
           <div className="chat-sheet-reactions" role="group" aria-label="React">
@@ -537,19 +542,36 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
   const canTask = (m) => !!onMakeTask && !m.pending && !!m.text;
   const makeTask = (m) => { setSheetFor(null); onMakeTask(m, nameOf(m)); };
   const hasMenu = (m) => !m.pending;
+  // Phones: a long press or a double tap opens the message's menu. A tap on a
+  // link, photo, quote or poll inside the message does its own thing instead.
+  const lastTap = useRef(null);
+  const openMenu = (m) => { pressed.current = true; navigator.vibrate?.(10); setSheetFor(m); };
   const pressHandlers = (m) => (hasMenu(m) ? {
     onPointerDown: (e) => {
       if (e.pointerType !== 'touch') return;
       pressed.current = false;
       const start = { x: e.clientX, y: e.clientY };
       clearTimeout(press.current?.timer);
-      press.current = { start, timer: setTimeout(() => { pressed.current = true; navigator.vibrate?.(10); setSheetFor(m); }, LONG_PRESS_MS) };
+      press.current = { start, timer: setTimeout(() => openMenu(m), LONG_PRESS_MS) };
     },
     onPointerMove: (e) => {
       const p = press.current;
       if (p && Math.hypot(e.clientX - p.start.x, e.clientY - p.start.y) > 10) { clearTimeout(p.timer); press.current = null; }
     },
-    onPointerUp: () => { clearTimeout(press.current?.timer); press.current = null; },
+    onPointerUp: (e) => {
+      const p = press.current;
+      clearTimeout(p?.timer);
+      press.current = null;
+      if (e.pointerType !== 'touch' || !p || pressed.current || e.target.closest?.('a, button, input, label')) return;
+      const tap = { id: String(m.id), at: Date.now(), x: e.clientX, y: e.clientY };
+      const prev = lastTap.current;
+      if (prev && prev.id === tap.id && tap.at - prev.at < DOUBLE_TAP_MS && Math.hypot(tap.x - prev.x, tap.y - prev.y) < 30) {
+        lastTap.current = null;
+        openMenu(m);
+      } else {
+        lastTap.current = tap;
+      }
+    },
     onPointerCancel: () => { clearTimeout(press.current?.timer); press.current = null; },
     onContextMenu: (e) => { if (window.matchMedia?.('(hover: none)').matches) e.preventDefault(); },
     onClickCapture: (e) => { if (pressed.current) { pressed.current = false; e.preventDefault(); e.stopPropagation(); } },

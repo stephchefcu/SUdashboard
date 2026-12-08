@@ -379,8 +379,10 @@ links — never any other scheme — and mentions of you are highlighted. The li
 pinned to the newest message until **the reader** scrolls (wheel / touch / keys /
 scrollbar) — a scroll the browser causes as a photo loads must not unpin it, or the chat
 opens above its last message (`overflow-anchor: none` for the same reason); scrolled up,
-"↓ N new messages" jumps back. Phones: one "+" for poll / photo, and a long press on a
-message opens Copy / Delete (the bin stays in the DOM for screen readers).
+"↓ N new messages" jumps back. Phones: one "+" for poll / photo, and a double tap or long press on a
+message opens its menu — react, Reply, Copy, Pin, Make a task, Delete (the bin stays in the DOM for
+screen readers); a tap on a link, photo or quote in it does its own thing. A message has
+`touch-action: manipulation`, so a double tap never zooms.
 **Make a task** (project chats, since 2026-12-08): a hover icon or the long-press menu on a text
 message calls `onMakeTask` — the project page opens its own task form filled in (title = first
 line, details = the message, assignee = its author if on the project) and the saved task keeps
@@ -617,7 +619,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 94 tests: the
+so the real rules and the real Cloud Functions run, with no credentials. 95 tests: the
 dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram
