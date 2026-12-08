@@ -36,6 +36,7 @@ import { chatKey, isChatMember, isUnread, CHAT_PAGE } from '../utils/chat';
 import { kudosId as makeKudosId } from '../utils/kudos';
 import { progressFromTasks } from '../utils/projectProgress';
 import { WINDOWED, liveQueries, historyCollections, windowStart, mergeSources } from '../utils/liveWindow';
+import { deleteChatPhoto } from '../firebase/chatPhotos';
 
 /*
  * The app's data hub: Firestore subscriptions, auth, and every write.
@@ -713,7 +714,7 @@ export function DataProvider({ children }) {
     });
   }, []);
 
-  const sendChatMessage = useCallback(async (kind, id, { text = '', photo = '', mentions = [], poll = null }) => {
+  const sendChatMessage = useCallback(async (kind, id, { text = '', photo = '', photoPath = '', mentions = [], poll = null }) => {
     const me = userRef.current;
     if (!me?.id) throw new Error('Sign in to chat.');
     const message = {
@@ -721,6 +722,8 @@ export function DataProvider({ children }) {
       authorName: String(me.name || me.email || 'Member').slice(0, 100),
       text: String(text).trim(),
       photo: photo || '',
+      // A photo in Cloud Storage (src/firebase/chatPhotos.js) instead of inline.
+      ...(photoPath ? { photoPath: String(photoPath) } : {}),
       mentions: Array.isArray(mentions) ? mentions.slice(0, 20) : [],
       // Optional poll: { question, options[2..6] } — votes live in .../votes/{uid}.
       ...(poll ? { poll: { question: String(poll.question).trim(), options: poll.options.map((o) => String(o).trim()) } } : {}),
@@ -745,8 +748,10 @@ export function DataProvider({ children }) {
     else await setDoc(ref, { option, at: serverTimestamp() });
   }, []);
 
-  const deleteChatMessage = useCallback(async (kind, id, msgId) => {
+  /** Delete a message, and its stored photo if it has one (after the doc). */
+  const deleteChatMessage = useCallback(async (kind, id, msgId, photoPath = '') => {
     await deleteDoc(doc(db, kind, String(id), 'messages', String(msgId)));
+    if (photoPath) await deleteChatPhoto(photoPath);
   }, []);
 
   // Unread state: chatMeta (all chats' last-message stamps; no text) and this
@@ -1380,8 +1385,8 @@ export function DataProvider({ children }) {
  * @property {(uid: string, data: {readIds?:string[],clearedIds?:string[]}) => Promise<void>} saveNotificationState
  * @property {(cb: (entries: Object[]) => void, max?: number) => () => void} subscribeAuditLog  Admin-only audit trail.
  * @property {(kind: 'projects'|'events', id: string, cb: (msgs: Object[]|null, err?: Error) => void) => () => void} subscribeChat  Live messages of a project/event chat: the newest `count` (4th argument, default 50).
- * @property {(kind: string, id: string, msg: {text?: string, photo?: string, mentions?: string[]}) => Promise<void>} sendChatMessage
- * @property {(kind: string, id: string, msgId: string) => Promise<void>} deleteChatMessage  Author or admin (rules).
+ * @property {(kind: string, id: string, msg: {text?: string, photo?: string, photoPath?: string, mentions?: string[]}) => Promise<void>} sendChatMessage
+ * @property {(kind: string, id: string, msgId: string, photoPath?: string) => Promise<void>} deleteChatMessage  Author or admin (rules); removes its stored photo too.
  * @property {(kind: string, id: string) => void} markChatSeen
  * @property {Object<string, true>} unreadChats  chatKey -> true for chats with unseen messages the member is part of.
  * @property {(uid: string, date: string, day: Object) => Promise<void>} recordUsage  Add a day's usage batch to usage/{uid}_{date}.

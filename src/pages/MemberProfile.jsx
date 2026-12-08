@@ -8,6 +8,7 @@ import ProfileHero from '../components/profile/ProfileHero';
 import { IdentityCard, AssignmentCard, BackgroundCard } from '../components/profile/ProfileInfoCards';
 import ProfileStats from '../components/profile/ProfileStats';
 import NotifySettingsCard from '../components/profile/NotifySettingsCard';
+import TelegramReminder from '../components/TelegramReminder';
 import ProfileEditModal from '../components/profile/ProfileEditModal';
 import ChangePasswordModal from '../components/profile/ChangePasswordModal';
 
@@ -83,6 +84,7 @@ export default function MemberProfile() {
       <ProfileStats member={member} isMyProfile={isMyProfile} />
 
       {isMyProfile && member.telegramChatId && <NotifySettingsCard member={member} />}
+      {isMyProfile && !member.telegramChatId && <TelegramReminder />}
 
       {isEditing && <ProfileEditModal member={member} onClose={() => setIsEditing(false)} onSaved={handleSaved} />}
 

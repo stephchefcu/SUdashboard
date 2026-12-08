@@ -5,15 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:emu": "node e2e/emulator-env.mjs && npx --yes firebase-tools@15.34.2 emulators:exec --config firebase.e2e.json --only auth,firestore,functions --project=demo-su-e2e \"node scripts/dev-emu.mjs\"",
+    "dev:emu": "node e2e/emulator-env.mjs && npx --yes firebase-tools@15.34.2 emulators:exec --config firebase.e2e.json --only auth,firestore,functions,storage --project=demo-su-e2e \"node scripts/dev-emu.mjs\"",
     "build": "vite build",
     "lint": "oxlint && node scripts/check-theme-colors.mjs",
     "lint:theme": "node scripts/check-theme-colors.mjs",
     "test": "vitest run",
-    "test:rules": "npx --yes firebase-tools emulators:exec --only firestore --project=demo-su-rules \"vitest run --config vitest.rules.config.js\"",
+    "test:rules": "npx --yes firebase-tools emulators:exec --only firestore,storage --project=demo-su-rules \"vitest run --config vitest.rules.config.js\"",
     "preview": "vite preview",
     "guide": "GUIDE=1 E2E_ARGS=e2e/guide.spec.js npm run test:e2e && node docs/guide/build-pdf.cjs",
-    "test:e2e": "node e2e/emulator-env.mjs && npx --yes firebase-tools@15.34.2 emulators:exec --config firebase.e2e.json --only auth,firestore,functions --project=demo-su-e2e \"npx playwright test $E2E_ARGS\""
+    "test:e2e": "node e2e/emulator-env.mjs && npx --yes firebase-tools@15.34.2 emulators:exec --config firebase.e2e.json --only auth,firestore,functions,storage --project=demo-su-e2e \"npx playwright test $E2E_ARGS\""
   },
   "dependencies": {
     "@sentry/react": "^10.63.0",

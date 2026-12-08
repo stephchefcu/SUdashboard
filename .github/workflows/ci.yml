@@ -160,22 +160,23 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           if [ "$FORCE" = "true" ]; then
-            echo "rules=true" >> "$GITHUB_OUTPUT"; echo "functions=true" >> "$GITHUB_OUTPUT"
+            echo "rules=true" >> "$GITHUB_OUTPUT"; echo "functions=true" >> "$GITHUB_OUTPUT"; echo "storage=true" >> "$GITHUB_OUTPUT"
             echo "Manual run with deploy_backend: deploying rules and functions."; exit 0
           fi
           if [ "${{ github.event_name }}" != "push" ]; then echo "Not a push: hosting only."; exit 0; fi
           # Unknown previous commit (first push, force-push): deploy both to be safe.
           if [ -z "$BEFORE" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-            echo "rules=true" >> "$GITHUB_OUTPUT"; echo "functions=true" >> "$GITHUB_OUTPUT"
+            echo "rules=true" >> "$GITHUB_OUTPUT"; echo "functions=true" >> "$GITHUB_OUTPUT"; echo "storage=true" >> "$GITHUB_OUTPUT"
             echo "Can't tell what changed: deploying rules and functions."; exit 0
           fi
           changed="$(git diff --name-only "$BEFORE" "$GITHUB_SHA")"
           echo "$changed"
           if echo "$changed" | grep -qx 'firestore.rules'; then echo "rules=true" >> "$GITHUB_OUTPUT"; fi
           if echo "$changed" | grep -q '^functions/'; then echo "functions=true" >> "$GITHUB_OUTPUT"; fi
+          if echo "$changed" | grep -qx 'storage.rules'; then echo "storage=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Google credentials for the CLI
-        if: steps.changes.outputs.rules == 'true' || steps.changes.outputs.functions == 'true'
+        if: steps.changes.outputs.rules == 'true' || steps.changes.outputs.functions == 'true' || steps.changes.outputs.storage == 'true'
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         # Same handling as the hosting action, which reads this secret through
@@ -225,6 +226,25 @@ jobs:
           (cd functions && npm ci)
           # No --force: if a function would be DELETED, fail and let a human decide.
           npx --yes "$FIREBASE_TOOLS" deploy --only functions --project su-dashboard-e7250 --non-interactive
+
+      # Storage rules (chat photos), last so a problem here can't hold up
+      # rules or functions. Until Storage is switched on in the console
+      # there's no bucket to deploy to: warn, don't fail — the app sends photos
+      # inline meanwhile.
+      - name: Deploy Storage rules
+        if: steps.changes.outputs.storage == 'true'
+        run: |
+          set +e
+          out="$(npx --yes "$FIREBASE_TOOLS" deploy --only storage --project su-dashboard-e7250 --non-interactive 2>&1)"
+          code=$?
+          echo "$out"
+          if [ $code -ne 0 ]; then
+            if echo "$out" | grep -qiE 'not been set up|has not been initialized|Get Started|no default bucket|bucket.*not (found|exist)'; then
+              echo "::warning::Cloud Storage isn't switched on for the project yet (Firebase console → Storage → Get started). Chat photos stay inline until it is; storage.rules will deploy on the next run that changes them, or a manual run with deploy_backend."
+              exit 0
+            fi
+            exit $code
+          fi
 
       - name: Remove credentials
         if: always()

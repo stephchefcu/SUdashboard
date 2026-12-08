@@ -91,6 +91,19 @@ test('data health: admins see what to tidy, and fix a by-name assignment in one 
 
   await card.locator('section', { hasText: 'No valid department' }).getByRole('button', { name: /Edit/ }).click();
   await expect.poll(() => page.locator('.modal-content input').evaluateAll((els) => els.some((e) => e.value === 'Xurshid Lost'))).toBe(true);
+  await page.keyboard.press('Escape');
+
+  // Meetings are checked too, and "Fix all" mends every safe one at once.
+  const today = new Date().toISOString().slice(0, 10);
+  await db.doc('meetings/m8').set({ id: 'm8', title: 'Name-only meeting', date: today, startTime: '18:00', status: 'upcoming', organizer: 'boss', attendees: ['Cia Rahimova', 'b'] });
+  await db.doc('events/e8').set({ id: 'e8', title: 'Name-only event', date: today, status: 'upcoming', organizer: 'Bek Tursunov', assignedMembers: [], createdBy: 'boss' });
+  await expect(card).toContainText('Data health · 4 to fix');
+  await expect(card.locator('.ui-row', { hasText: 'Name-only meeting' })).toContainText('Cia Rahimova is listed by name');
+  await card.getByRole('button', { name: 'Fix all 2' }).click();
+  await expect.poll(async () => (await read('meetings/m8'))?.attendees).toEqual(['c', 'b']);
+  await expect.poll(async () => (await read('events/e8'))?.organizer).toBe('b');
+  await expect(card).toContainText('Data health · 2 to fix');
+  await expect(card.getByRole('button', { name: /Fix all/ })).toHaveCount(0);
 });
 
 test('a chat opens with its newest 50 messages and loads earlier ones on request', async ({ page }) => {

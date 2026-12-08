@@ -238,8 +238,10 @@ Every press / command is re-authorised from the presser's **own linked chat id**
   `createCustomToken(uid)` — the same account and claims as a normal sign-in. Any failure falls
   back to the normal sign-in page. `createCustomToken` needs the functions' runtime service account
   to hold **Service Account Token Creator** (`iam.serviceAccounts.signBlob`) in production.
-  Telegram **Web** can't show it (Hosting sends `X-Frame-Options: DENY`); the phone and desktop
-  apps can. `?to=` only accepts `/app…` paths.
+  Telegram **Web** can show it too (since 2026-12-08): instead of `X-Frame-Options: DENY`,
+  Hosting sends an *enforced* `Content-Security-Policy: frame-ancestors 'self' https://web.telegram.org`
+  (X-Frame-Options can't name a site); every other site still can't frame the dashboard
+  (`src/securityHeaders.test.js` pins it). `?to=` only accepts `/app…` paths.
 - `e2e/telegram.spec.js` and `e2e/telegram-links.spec.js` drive all of this through the emulated
   webhook and callables.
 
@@ -356,9 +358,18 @@ admin deletes. `chatMessageSent` is a callable (not a Firestore trigger, so it r
 in us-central1 whatever the database's region); it acts only on the caller's own,
 fresh, not-yet-processed message, so replays and forged calls do nothing.
 A chat opens with its newest `CHAT_PAGE` (50) messages; "Load earlier messages" raises
-the limit. Photos are stored inline as data URLs, so `compressImage` shrinks them until
-they fit `PHOTO_MAX_CHARS` (120K, `src/utils/chat.js`) and the rules cap a message's
-`image` at 150K — a few large photos used to make one busy chat megabytes to open.
+the limit. **Photos are files in Cloud Storage** (since 2026-12-08, `src/firebase/chatPhotos.js`):
+the message holds only `photoPath` = `chats/{projects|events}/{itemId}/{uid}/{random}.jpg`, which
+the rules pin to the author's own folder under the same chat (`isValidNewMessage(kind, docId)`);
+`storage.rules` lets only that author create there (a JPEG < 3 MB, no overwrite), approved/admin
+claims read, the author or an admin delete (the app removes the file after the message). Uploads
+are up to 1600px. **Fallback:** with no bucket in the build or a failed upload (Storage not switched
+on yet — Firebase console → Storage → Get started — or a network error; the SDK's retries are cut
+to 10 s) the photo goes inline as before: a data URL in `photo`, shrunk by `compressImage` to
+`PHOTO_MAX_CHARS` (120K, `src/utils/chat.js`), capped at 150K by the rules — old messages keep theirs.
+Storage rules have no member-doc (archive) check: claims only, and a path reaches only people who
+can read the chat. `e2e/chat.spec.js` covers both ways; the e2e and rules runs start the Storage
+emulator (port 9199).
 **How it looks and scrolls** (`ChatPanel`, styles under "CHAT" in `index.css`,
 `e2e/chat.spec.js`): the project's Chat tab fills the screen height (`fill`); the event
 dialog keeps a fixed `height`. Day dividers, bubbles grouped per author (5 min, same day),
@@ -444,14 +455,41 @@ an older local Node still works). Keep it free of Node/browser-only APIs.
 
 `src/utils/dataHealth.js` (pure, unit-tested) finds, from data the app already loads: members
 with no / a deleted department, managers who left (their proposals then need an admin),
-people on live projects/events listed **by name or an old id** (the UI shows them the item but
-the rules — uid/email only — refuse it), proposals routed to a former member, two records with
-one email; and, informational only, no manager / not on Telegram. `DataHealth` renders it on
-Team for admins (Edit opens the member editor; Fix rewrites the reference to the member's
-account id `uid || id` via a field-level `saveProject`/`saveEvent` patch; Copy link is the
-admin Telegram link). Admins also get one "N things to tidy" row in Needs you
+people on live projects / events / open meetings listed **by name or an old id** (the UI shows
+them the item but the rules — uid/email only — refuse it; a meeting they can't even see, as
+meetings are private) in `assignedMembers` / `attendees` / `createdBy` / `organizer` /
+`proposedBy` (`PEOPLE_FIELDS`; `proposedTo` is left alone, it's pinned while proposed), proposals
+routed to a former member, two records with one email; and, informational only, no manager / not
+on Telegram. `DataHealth` renders it on Team for admins (Edit opens the member editor; Fix
+rewrites the reference to the member's account id `uid || id` via a field-level
+`saveProject` / `saveEvent` / `saveMeeting` patch, and **Fix all N** runs every safe fix in turn;
+Copy link is the admin Telegram link). Action items aren't checked: admins don't load them all. Admins also get one "N things to tidy" row in Needs you
 (`/app/team?health=1`). Never use `isAdmin` doc fields here for anything but hiding admins
 from "No manager" — it's a hint list, not authorization.
+
+## Browser reminders — only "connect Telegram" (since 2026-12-08)
+
+Web push exists for one message: reminding a member who hasn't connected Telegram to do it.
+Everything else goes through the bot — don't add other pushes. `TelegramReminder` ("Remind me in
+this browser", under Getting started's Telegram step and on your own profile while not linked;
+hidden where the browser has no web push, e.g. inside Telegram) asks permission, registers
+`public/firebase-messaging-sw.js` (dependency-free: shows data-only pushes, a tap opens a link
+on this site only) and stores the FCM token in `pushSubs/{uid}` (`src/firebase/push.js`; rules:
+own doc, keys `tokens` (1–5) + `updatedAt`). `pushNudges` (daily 11:20 Tashkent, `scheduled.js`)
+decides with `functions/pushNudge.js` (pure, unit-tested): first 2 days after opting in, then
+weekly, **3 at most**; linked to Telegram, archived or no member doc → the subscription is deleted.
+What it sent is in `pushNudges/{uid}`, server-only, so a client can't reset its count. Dead tokens
+are dropped. `VITE_FIREBASE_VAPID_KEY` (optional) — else the SDK's default key. In the emulators
+there's no FCM: `window.__SU_PUSH_TEST__` makes the opt-in store a fake token
+(`e2e/telegram-reminder.spec.js`); production builds drop that branch.
+
+## Add to calendar (since 2026-12-08)
+
+Event and meeting details offer "Google Calendar" (a template link) and "Apple / Outlook (.ics)"
+(`AddToCalendar`, `src/utils/calendar.js`, pure, unit-tested). Times are Tashkent wall-clock, so
+they're converted to UTC (`Z`) and every calendar shows them in the reader's zone; no time = all
+day, no end = an hour. Nothing for cancelled / denied / undated items; events show it only while
+upcoming, meetings not when proposed or completed.
 
 ## Comfort features — how they're meant to work
 
@@ -497,10 +535,12 @@ violations but block nothing. Reports go to the existing Sentry project's
 security endpoint (Sentry → Issues, type "CSP"), so a missed origin shows up
 there instead of breaking reCAPTCHA / Firestore / Auth for members. The listed
 origins come from what the app loads (fonts, reCAPTCHA, `telegram.org` for the Mini App script on `/tg`) and what the Firebase SDKs
-call (Firestore, Auth, App Check, the `us-central1` Functions host, Sentry); only
+call (Firestore, Auth, App Check, Storage, FCM registration / installations, the `us-central1` Functions host, Sentry); only
 the page load could be exercised in a sandbox, so **watch Sentry for a week or two
 before enforcing**. To enforce: rename the header to `Content-Security-Policy`,
-after fixing any reported origins. `index.html`'s inline theme script is allowed
+after fixing any reported origins. One directive *is* enforced, in its own header:
+`frame-ancestors 'self' https://web.telegram.org` (the Mini App in Telegram Web; it replaced
+`X-Frame-Options: DENY`). `index.html`'s inline theme script is allowed
 by hash — `src/securityHeaders.test.js` fails (printing the new hash) if the
 script changes without the policy.
 
@@ -508,7 +548,8 @@ script changes without the policy.
 
 - **CI deploys everything from `main`** (since 2026-10-31; verified end to end by a manual run — rules + all 18 functions): hosting on every push,
   `firestore.rules` when it changed in the push, Cloud Functions when anything under
-  `functions/` changed. A manual run (Actions → CI → Run workflow, tick
+  `functions/` changed, `storage.rules` when it changed (last; until Storage is switched on in
+  the console the step only warns). A manual run (Actions → CI → Run workflow, tick
   *deploy_backend*) deploys rules + functions regardless. Functions need the
   `FUNCTIONS_ENV` secret (the contents of `functions/.env`: `MAIL_USER`, `MAIL_FROM`,
   `OWNER_UIDS`);

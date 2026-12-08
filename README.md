@@ -38,9 +38,12 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
   past events behind "See past events"; dated events finish on their own the night after
   (`finishPastEvents`). Event types are managed in Settings.
 - **Meetings** — its own menu item: attendees, rooms, reminders and minutes.
+- **Add to calendar** — event and meeting details link to Google Calendar or download an .ics file
+  (Apple Calendar, Outlook, phones).
 - **Chat** — every project and event has its own chat (Chat tab on a project;
   in an event's details). Only its people can read or post — for an event, the
-  organisers and everyone going. @mentions, photos, unread markers on cards and in the
+  organisers and everyone going. @mentions, photos (stored in Cloud Storage; inline if Storage
+  isn't switched on), unread markers on cards and in the
   sidebar, and a Telegram notification with an "Open chat" button (at most one per chat
   per 10 minutes each; @mentions always).
 - **Chat polls** — "📊" in any chat: a question with 2–6 options, live counts, change or take back your vote.
@@ -69,7 +72,11 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
 - **Proposals** — any member can *propose* a project/event/meeting/announcement; it stays
   `proposed` until a manager (their `reportsTo`) or an admin approves it.
 - **Telegram-first** — new events are announced to every linked member once, and the
-  bot's messages carry one-tap **"✅ I'm going"** / **"🙋 Join"** buttons.
+  bot's messages carry one-tap **"✅ I'm going"** / **"🙋 Join"** buttons. Members who haven't
+  connected it can ask for a browser reminder to (at most three; the only browser notification
+  the dashboard sends). The dashboard also opens as a Mini App in Telegram (phone, desktop, Web).
+- **Data health** (Team, admins) — what to tidy in members, projects, events and meetings, with a
+  one-tap Fix (or Fix all) where it's safe.
 
 ## Architecture
 
@@ -153,6 +160,7 @@ VITE_FIREBASE_APP_ID=...
 VITE_RECAPTCHA_SITE_KEY=...        # optional; enables App Check
 VITE_SENTRY_DSN=...                # optional; error monitoring
 VITE_TELEGRAM_BOT_USERNAME=...     # optional; bot username without @, for deep links
+VITE_FIREBASE_VAPID_KEY=...        # optional; web-push key (Cloud Messaging → Web configuration)
 ```
 
 These are compile-time (`import.meta.env.*`). `vite build` **fails fast** if
@@ -202,7 +210,8 @@ npm run test:e2e   # Playwright browser tests against the emulators, incl. axe a
   Tashkent: archives live events dated before today, and gives legacy projects/events
   with no `status` their default so the app's recent-items queries find them), `weeklyDigest` (Mon 08:00 Tashkent),
   `sendReminders` (hourly; 24h-before meeting reminders, task and meeting-action "due tomorrow"
-  reminders, birthday greetings once a day)
+  reminders, birthday greetings once a day), `pushNudges` (11:20 Tashkent: the browser reminders
+  to connect Telegram)
 
 Email is reserved for approvals; everything else goes through the Telegram bot.
 

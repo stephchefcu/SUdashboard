@@ -6,6 +6,7 @@ import { Avatar } from './ui';
 import { useSession, usePeople, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { compressImage } from '../utils/helpers';
+import { storageReady, uploadChatPhoto, chatPhotoUrl, deleteChatPhoto } from '../firebase/chatPhotos';
 import {
   isChatMember, chatPeople, findMentions, messageParts, dayLabel, sameDay, clockTime, fullTime,
   MAX_TEXT, PHOTO_MAX_CHARS, CHAT_PAGE,
@@ -24,6 +25,28 @@ import {
 const GROUP_MS = 5 * 60 * 1000;
 const LONG_PRESS_MS = 450;
 const AVATARS_SHOWN = 5;
+
+// A photo kept in Cloud Storage goes up at this size; an inline one (no
+// Storage, or the upload failed) must fit PHOTO_MAX_CHARS.
+const STORED_PHOTO = [1600, 0.82, { maxChars: 2400000 }];
+const INLINE_PHOTO = [1000, 0.75, { maxChars: PHOTO_MAX_CHARS }];
+
+/** A stored chat photo: looks up its URL (cached), then shows it. */
+function StoredPhoto({ path, onOpen, onLoad }) {
+  const [src, setSrc] = useState('');
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    chatPhotoUrl(path).then((u) => { if (live) setSrc(u); }, () => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [path]);
+  if (failed) return <span className="chat-photo is-missing">Photo unavailable</span>;
+  return (
+    <button type="button" className="chat-photo" onClick={() => src && onOpen(src)} aria-label="Open photo" disabled={!src}>
+      {src ? <img src={src} alt="Shared photo" onLoad={onLoad} /> : <span className="chat-photo-wait" aria-hidden="true" />}
+    </button>
+  );
+}
 
 /** A message's text: links clickable, @mentions bold, mentions of you highlighted. */
 function MessageText({ text, mentions }) {
@@ -115,6 +138,7 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const fileRef = useRef(null);
+  const photoFile = useRef(null); // the original, to make a smaller inline copy if the upload fails
   const nearBottom = useRef(true);
   const [atBottom, setAtBottom] = useState(true);
   // The newest message the reader has seen at the bottom; anything after it
@@ -256,7 +280,8 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
     e.target.value = '';
     if (!file) return;
     try {
-      setPhoto(await compressImage(file, 1000, 0.75, { maxChars: PHOTO_MAX_CHARS }));
+      setPhoto(await compressImage(file, ...(storageReady() ? STORED_PHOTO : INLINE_PHOTO)));
+      photoFile.current = file;
     } catch (err) {
       notify(err?.message || 'Could not use this photo.', 'error');
     }
@@ -268,19 +293,32 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
     const body = text.trim();
     if ((!body && !photo) || sending) return;
     setSending(true);
+    let photoPath = '';
     try {
       nearBottom.current = true;
-      await sendChatMessage(kind, id, { text: body, photo, mentions: findMentions(body, people.filter((p) => !myIds.includes(String(p.id)))) });
+      let inline = photo;
+      if (photo && storageReady()) {
+        try {
+          photoPath = await uploadChatPhoto(kind, id, currentUser?.id, photo);
+          inline = '';
+        } catch (err) {
+          console.warn('photo upload failed, sending it inline:', err?.code || err?.message || err);
+          if (photo.length > PHOTO_MAX_CHARS) inline = await compressImage(photoFile.current, ...INLINE_PHOTO);
+        }
+      }
+      await sendChatMessage(kind, id, { text: body, photo: inline, photoPath, mentions: findMentions(body, people.filter((p) => !myIds.includes(String(p.id)))) });
       setText('');
       setPhoto('');
+      photoFile.current = null;
       setMentionQuery(null);
     } catch (err) {
+      if (photoPath) deleteChatPhoto(photoPath); // the message wasn't posted — don't leave its photo behind
       console.error('send chat message failed:', err);
       notify(err?.code === 'permission-denied' ? "You can't post in this chat." : 'Message not sent. Check your connection and try again.', 'error');
     } finally {
       setSending(false);
     }
-  }, [text, photo, sending, sendChatMessage, kind, id, people, myIds, notify]);
+  }, [text, photo, sending, sendChatMessage, kind, id, currentUser?.id, people, myIds, notify]);
 
   const pollOptions = (pollDraft?.options || []).map((o) => o.trim()).filter(Boolean);
   const pollReady = !!pollDraft && pollDraft.question.trim() !== '' && pollOptions.length >= 2;
@@ -327,7 +365,7 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
     const ok = await confirm({ title: 'Delete this message?', message: 'It will be removed for everyone in the chat.', confirmText: 'Delete' });
     if (!ok) return;
     try {
-      await deleteChatMessage(kind, id, m.id);
+      await deleteChatMessage(kind, id, m.id, m.photoPath);
     } catch {
       notify('Could not delete the message.', 'error');
     }
@@ -440,7 +478,9 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
                         </div>
                       )}
                       <div className={bubbleClass} title={runStart ? undefined : fullTime(m.createdAt)} {...pressHandlers(m)}>
-                        {m.photo && (
+                        {m.photoPath ? (
+                          <StoredPhoto path={m.photoPath} onOpen={setLightbox} onLoad={stayAtBottom} />
+                        ) : m.photo && (
                           <button type="button" className="chat-photo" onClick={() => setLightbox(m.photo)} aria-label="Open photo">
                             <img src={m.photo} alt="Shared photo" onLoad={stayAtBottom} />
                           </button>
@@ -512,7 +552,7 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
         {photo && (
           <div className="chat-photo-preview">
             <img src={photo} alt="Photo to send" />
-            <button type="button" onClick={() => setPhoto('')} aria-label="Remove photo"><LuX size={12} /></button>
+            <button type="button" onClick={() => { setPhoto(''); photoFile.current = null; }} aria-label="Remove photo"><LuX size={12} /></button>
           </div>
         )}
         <div className="chat-compose-row">

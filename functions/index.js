@@ -49,6 +49,7 @@ exports.sendReminders = scheduled.sendReminders;
 exports.actionAssigned = scheduled.actionAssigned;
 exports.meetingCheckIns = scheduled.meetingCheckIns;
 exports.morningBrief = scheduled.morningBrief;
+exports.pushNudges = scheduled.pushNudges;
 exports.telegramGroupUpdate = deptGroups.telegramGroupUpdate;
 exports.requestSent = requestsIo.requestSent;
 exports.requestDecide = requestsIo.requestDecide;

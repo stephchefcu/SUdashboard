@@ -33,6 +33,8 @@ export default defineConfig(({ command, mode }) => {
                 if (id.includes('/auth') || id.includes('@firebase/auth')) return 'firebase-auth';
                 if (id.includes('functions')) return 'firebase-functions';
                 if (id.includes('app-check')) return 'firebase-appcheck';
+                if (id.includes('@firebase/storage')) return 'firebase-storage';
+                if (id.includes('@firebase/messaging')) return 'firebase-messaging';
                 return 'firebase-core';
               }
               if (id.includes('react-icons')) return 'icons';

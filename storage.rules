@@ -1,0 +1,35 @@
+rules_version = '2';
+
+// Cloud Storage holds chat photos only (since 2026-12-08; src/firebase/chatPhotos.js):
+//   chats/{projects|events}/{itemId}/{uid}/{random}.jpg
+// A message names its photo by path, and firestore.rules pins that path to the
+// author's own folder under the same chat. Privilege comes from custom claims
+// (CLAUDE.md invariant 1). Reading needs an approved/admin claim; the paths are
+// random and only reach the people who can read the chat's messages, so
+// knowing one is the real gate. Everything else in the bucket is closed.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function member() {
+      return request.auth != null
+        && (request.auth.token.get('approved', false) == true || request.auth.token.get('admin', false) == true);
+    }
+
+    match /chats/{kind}/{itemId}/{uid}/{file} {
+      allow read: if member() && kind in ['projects', 'events'];
+      // Only the author, into their own folder: a JPEG under 3 MB, never an overwrite.
+      allow create: if member()
+        && resource == null
+        && request.auth.uid == uid
+        && kind in ['projects', 'events']
+        && file.matches('[A-Za-z0-9]{12,40}[.]jpg')
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.size < 3 * 1024 * 1024;
+      // The author or an admin, when the message goes.
+      allow delete: if member() && (request.auth.uid == uid || request.auth.token.get('admin', false) == true);
+    }
+
+    match /{everything=**} {
+      allow read, write: if false;
+    }
+  }
+}

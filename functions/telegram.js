@@ -884,7 +884,7 @@ async function notifyChatMessage(db, kind, id, msgId, uid) {
     const lang = i18n.langOf(member);
     const text = chat.chatNotifyText({
       kind, itemTitle: item.title || item.name, authorName,
-      text: message.text, hasPhoto: !!message.photo, mentioned, lang,
+      text: message.text, hasPhoto: !!(message.photo || message.photoPath), mentioned, lang,
       pollQuestion: message.poll && message.poll.question,
     }) + `\n\n${i18n.t(lang, "c.reply")}` + tgDashboardFooter(chat.chatRoute(kind, id));
     // Overnight, the newest message of each chat waits for the morning (a reply

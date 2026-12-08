@@ -6,6 +6,7 @@ import { groupMeetingsByDay, clickable, settingsOptions } from '../utils/helpers
 import { canApproveProposal, needsApproval } from '../utils/permissions';
 import { Avatar, Badge, FormSection, Field, FieldRow, MemberPicker, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList, LoadingPast } from '../components/ui';
 import ItemCard from '../components/ItemCard';
+import AddToCalendar from '../components/AddToCalendar';
 import Modal from '../components/Modal';
 import {
   LuPlus,
@@ -458,6 +459,8 @@ export default function Meetings() {
                 </span>
               )} />
             </div>
+
+            {!['completed', 'proposed'].includes(String(detailMeeting.status || '').toLowerCase()) && <AddToCalendar kind="meetings" item={detailMeeting} />}
 
             {detailMeeting.description && (
               <div style={{ marginBottom: '16px' }}>

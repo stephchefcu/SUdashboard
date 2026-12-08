@@ -1231,6 +1231,10 @@ input, select, textarea {
   color: white;
 }
 
+/* "Add to calendar" row in event / meeting details. */
+.ui-add-calendar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.ui-add-calendar .ui-pill-btn { text-decoration: none; }
+
 /* Project page header: actions row, progress box, team row. */
 .project-detail-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .project-detail-actions:empty { display: none; }
@@ -3249,6 +3253,9 @@ button.ui-row-main { background: none; border: none; padding: 0; text-align: lef
 .chat-link { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .chat-photo { display: block; padding: 0; border: none; background: none; cursor: zoom-in; }
 .chat-photo + .chat-text, .chat-photo + div { display: block; margin-top: 6px; }
+/* A stored photo while its address loads, or when it's gone. */
+.chat-photo-wait { display: block; width: 200px; height: 140px; border-radius: var(--radius-md); background: var(--bg-tertiary); }
+.chat-photo.is-missing { cursor: default; font-size: 0.85em; color: var(--text-muted); font-style: italic; }
 .chat-photo img {
   display: block;
   /* A fixed cap, not a percentage: inside a shrink-to-fit bubble a % cap
@@ -3531,6 +3538,7 @@ button.ui-row-main { background: none; border: none; padding: 0; text-align: lef
 
 /* Data health (Team page, admins) */
 .ui-health-group + .ui-health-group { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-subtle); }
+.ui-health-fixall { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--success-bg); border: 1px solid var(--success-border); }
 .ui-health-head { display: flex; align-items: center; gap: 8px; }
 .ui-health-head .ui-row-title { white-space: normal; }
 
@@ -3716,3 +3724,9 @@ a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 .ui-hero-btn.is-light:hover:not(:disabled) { background: #ffffff; transform: translateY(-1px); }
 .ui-hero-btn.is-telegram { background: rgba(34, 158, 217, 0.14); border: 1.5px solid var(--telegram); }
 .ui-hero-btn.is-telegram.is-on { background: var(--telegram-solid); }
+
+/* "Remind me in this browser" (TelegramReminder) — members without Telegram */
+.ui-tg-reminder { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radius-card); background: var(--info-bg); border: 1px solid var(--info-border); margin-top: 16px; }
+.ui-tg-reminder.is-compact { margin: 4px 0 8px; padding: 8px 12px; border-radius: var(--radius-md); font-size: 0.85rem; }
+.ui-tg-reminder-icon { color: var(--info); flex-shrink: 0; }
+.ui-tg-reminder-text { flex: 1 1 200px; min-width: 0; color: var(--text-secondary); }

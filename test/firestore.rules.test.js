@@ -668,6 +668,18 @@ describe('chat (project / event messages)', () => {
     await assertSucceeds(addDoc(col(), msg('member', { text: '', photo: photoOf(150000) })));
     await assertFails(addDoc(col(), msg('member', { text: '', photo: photoOf(150001) })));
   });
+  it('a stored photo (photoPath) must be in your own folder under this same chat', async () => {
+    const col = () => collection(approved('member'), 'projects/p1/messages');
+    const file = 'abcdefghij0123456789.jpg';
+    await assertSucceeds(addDoc(col(), msg('member', { text: '', photoPath: `chats/projects/p1/member/${file}` })));
+    await assertFails(addDoc(col(), msg('member', { text: '', photoPath: `chats/projects/p1/lead/${file}` })));   // someone else's folder
+    await assertFails(addDoc(col(), msg('member', { text: '', photoPath: `chats/projects/p2/member/${file}` })));  // another chat
+    await assertFails(addDoc(col(), msg('member', { text: '', photoPath: `chats/events/p1/member/${file}` })));    // another kind
+    await assertFails(addDoc(col(), msg('member', { text: '', photoPath: 'https://evil.example/x.jpg' })));
+    await assertFails(addDoc(col(), msg('member', { text: '', photoPath: `chats/projects/p1/member/../lead/${file}` })));
+    await assertFails(addDoc(col(), msg('member', { text: '', photoPath: 7 })));
+    await assertSucceeds(addDoc(collection(approved('goer'), 'events/e1/messages'), msg('goer', { photoPath: `chats/events/e1/goer/${file}` })));
+  });
   it('a message is never edited; the author or an admin may delete it', async () => {
     await assertFails(updateDoc(doc(approved('member'), 'projects/p1/messages/m1'), { text: 'edited' }));
     await assertFails(deleteDoc(doc(approved('lead'), 'projects/p1/messages/m1')));
@@ -681,6 +693,36 @@ describe('chat (project / event messages)', () => {
     await assertFails(getDoc(doc(unapproved('x'), 'chatMeta/projects_p1')));
     // who was notified when: server-only
     await assertFails(getDoc(doc(admin(), 'chatNotify/projects_p1')));
+  });
+});
+
+describe('browser reminders to connect Telegram (pushSubs)', () => {
+  beforeEach(async () => {
+    for (const id of ['a', 'b']) await seed(`members/${id}`, { id, name: id, status: 'active' });
+    await seed('members/gone', { id: 'gone', name: 'gone', status: 'archived' });
+  });
+  const sub = (extra = {}) => ({ tokens: ['tok-1'], updatedAt: serverTimestamp(), ...extra });
+  it('your own tokens only, bounded, server-stamped', async () => {
+    await assertSucceeds(setDoc(doc(approved('a'), 'pushSubs/a'), sub()));
+    await assertSucceeds(getDoc(doc(approved('a'), 'pushSubs/a')));
+    await assertFails(getDoc(doc(approved('b'), 'pushSubs/a')));
+    await assertFails(setDoc(doc(approved('b'), 'pushSubs/a'), sub()));
+    await assertFails(setDoc(doc(approved('a'), 'pushSubs/a'), sub({ sent: 0 })));           // no server fields
+    await assertFails(setDoc(doc(approved('a'), 'pushSubs/a'), sub({ tokens: [] })));
+    await assertFails(setDoc(doc(approved('a'), 'pushSubs/a'), sub({ tokens: ['1', '2', '3', '4', '5', '6'] })));
+    await assertFails(setDoc(doc(approved('a'), 'pushSubs/a'), sub({ tokens: ['x'.repeat(401)] })));
+    await assertFails(setDoc(doc(approved('a'), 'pushSubs/a'), sub({ updatedAt: Timestamp.fromMillis(0) })));
+    await assertSucceeds(deleteDoc(doc(approved('a'), 'pushSubs/a')));
+  });
+  it('archived and unapproved accounts cannot subscribe', async () => {
+    await assertFails(setDoc(doc(approved('gone'), 'pushSubs/gone'), sub()));
+    await assertFails(setDoc(doc(unapproved('c'), 'pushSubs/c'), sub()));
+  });
+  it("the server's count is server-only", async () => {
+    await seed('pushNudges/a', { sent: 1 });
+    await assertFails(getDoc(doc(approved('a'), 'pushNudges/a')));
+    await assertFails(setDoc(doc(approved('a'), 'pushNudges/a'), { sent: 0 }));
+    await assertFails(deleteDoc(doc(admin(), 'pushNudges/a')));
   });
 });
 

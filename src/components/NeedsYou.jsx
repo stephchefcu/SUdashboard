@@ -50,8 +50,8 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
   }, [members]);
 
   const dataToFix = useMemo(
-    () => (currentUser?.isAdmin ? dataHealth({ members, departments, projects, events }).toFix : 0),
-    [currentUser?.isAdmin, members, departments, projects, events],
+    () => (currentUser?.isAdmin ? dataHealth({ members, departments, projects, events, meetings }).toFix : 0),
+    [currentUser?.isAdmin, members, departments, projects, events, meetings],
   );
   const items = useMemo(() => needsYou({
     user: currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats, dataToFix, requests, nameOf,

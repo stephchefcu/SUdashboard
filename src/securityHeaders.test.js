@@ -10,7 +10,8 @@ import { describe, it, expect } from 'vitest';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const firebase = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8'));
 const headers = firebase.hosting.headers.flatMap((h) => h.headers);
-const csp = (headers.find((h) => /^Content-Security-Policy(-Report-Only)?$/.test(h.key)) || {}).value || '';
+const csp = (headers.find((h) => h.key === 'Content-Security-Policy-Report-Only') || {}).value || '';
+const enforced = (headers.find((h) => h.key === 'Content-Security-Policy') || {}).value || '';
 
 describe('Content-Security-Policy (firebase.json)', () => {
   it('is configured', () => {
@@ -28,5 +29,18 @@ describe('Content-Security-Policy (firebase.json)', () => {
     const scriptSrc = csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('script-src')) || '';
     expect(scriptSrc).not.toContain("'unsafe-inline'");
     expect(scriptSrc).not.toContain("'unsafe-eval'");
+  });
+});
+
+// Framing: only our own pages and Telegram Web (the Mini App opens the site in
+// an iframe there). Enforced, unlike the rest of the policy — X-Frame-Options
+// can't name an allowed site, so it's gone and frame-ancestors does its job.
+describe('who may show the site in a frame', () => {
+  it('is only the site itself and Telegram Web, and it is enforced', () => {
+    expect(enforced).toBe("frame-ancestors 'self' https://web.telegram.org");
+    expect(headers.some((h) => h.key === 'X-Frame-Options')).toBe(false);
+  });
+  it('the report-only policy says the same', () => {
+    expect(csp).toContain("frame-ancestors 'self' https://web.telegram.org;");
   });
 });

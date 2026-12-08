@@ -6,6 +6,8 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const admin = require("firebase-admin");
+const { FieldValue } = require("firebase-admin/firestore");
+const { getMessaging } = require("firebase-admin/messaging");
 const { isLiveItem, isPastLiveEvent, missingStatusFill } = require("./scheduling");
 const tgActions = require("./telegramActions");
 const bot = require("./telegramBot");
@@ -16,7 +18,8 @@ const { sendTaskReminders, sendActionReminders } = require("./taskReminders");
 const { sendBirthdayGreetings } = require("./birthdayGreetings");
 const { sendMonthlyHighlights } = require("./monthlyHighlights");
 const morning = require("./morningBrief");
-const { SITE_URL, TELEGRAM_BOT_TOKEN, escapeHtml, isArchivedMember, isStubMember, tashkentToday, tgDashboardFooter, tgSend } = require("./shared");
+const { SITE_URL, TELEGRAM_BOT_TOKEN, escapeHtml, findOwnMemberDoc, isArchivedMember, isStubMember, tashkentToday, tgDashboardFooter, tgSend } = require("./shared");
+const pushNudge = require("./pushNudge");
 const { deliver, flushHeld, sendMinutesOnce } = require("./telegram");
 const deptGroups = require("./deptGroups");
 
@@ -450,3 +453,57 @@ exports.morningBrief = onSchedule(
     console.log(`morningBrief: sent ${sent} message(s).`);
   },
 );
+
+// Browser reminders to connect Telegram — the only thing web pushes are used
+// for (functions/pushNudge.js decides; members opt in from the dashboard).
+// 11:20 Tashkent: daytime, and away from the morning brief.
+exports.pushNudges = onSchedule({ schedule: "20 11 * * *", timeZone: "Asia/Tashkent" }, async () => {
+  const db = admin.firestore();
+  const subs = await db.collection("pushSubs").get();
+  if (subs.empty) return;
+  const msg = pushNudge.nudgeMessage(SITE_URL);
+  const now = Date.now();
+  let sent = 0;
+  let dropped = 0;
+  for (const subDoc of subs.docs) {
+    const uid = subDoc.id;
+    const sub = subDoc.data();
+    const stateRef = db.collection("pushNudges").doc(uid);
+    const drop = () => Promise.all([subDoc.ref.delete(), stateRef.delete()]).then(() => { dropped += 1; });
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const [memberDoc, stateSnap] = await Promise.all([findOwnMemberDoc(db, uid, null), stateRef.get()]);
+      const state = stateSnap.exists ? stateSnap.data() : {};
+      if (!stateSnap.exists) {
+        // First time we see it: remember when it started, so re-saving tokens
+        // later doesn't move the first reminder.
+        // eslint-disable-next-line no-await-in-loop
+        await stateRef.set({ sent: 0, startedAt: sub.updatedAt || FieldValue.serverTimestamp() });
+        state.startedAt = sub.updatedAt;
+      }
+      const member = memberDoc ? memberDoc.data() : null;
+      const { action } = pushNudge.nudgeDecision({ member, sub, state, now });
+      if (action === "drop") { await drop(); continue; } // eslint-disable-line no-await-in-loop
+      if (action !== "send") continue;
+      const tokens = sub.tokens.filter((x) => typeof x === "string" && x).slice(0, 5);
+      // Data only: the dashboard's service worker shows it and opens the link.
+      // eslint-disable-next-line no-await-in-loop
+      const res = await getMessaging().sendEachForMulticast({
+        tokens,
+        data: { title: msg.title, body: msg.body, link: msg.link, tag: "connect-telegram" },
+        webpush: { headers: { TTL: String(2 * 86400), Urgency: "normal" } },
+      });
+      const dead = tokens.filter((_, i) => !res.responses[i].success && pushNudge.isDeadToken(res.responses[i].error?.code));
+      if (res.successCount > 0) {
+        sent += 1;
+        // eslint-disable-next-line no-await-in-loop
+        await stateRef.set({ sent: (Number(state.sent) || 0) + 1, lastSentAt: FieldValue.serverTimestamp() }, { merge: true });
+      }
+      if (dead.length === tokens.length) await drop(); // eslint-disable-line no-await-in-loop
+      else if (dead.length) await subDoc.ref.update({ tokens: tokens.filter((x) => !dead.includes(x)) }); // eslint-disable-line no-await-in-loop
+    } catch (err) {
+      console.warn(`pushNudges: ${uid} skipped:`, err?.code || err?.message || err);
+    }
+  }
+  console.log(`pushNudges: sent ${sent}, dropped ${dropped} of ${subs.size}.`);
+});

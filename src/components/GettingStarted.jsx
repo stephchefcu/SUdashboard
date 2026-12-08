@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LuCircleCheck, LuCircle, LuX, LuRocket } from 'react-icons/lu';
 import { Card, SectionTitle } from './ui';
 import { useSession, useWork, useActions } from '../context/DataContext';
 import { gettingStartedSteps } from '../utils/gettingStarted';
+import TelegramReminder from './TelegramReminder';
 
 // One checklist instead of separate "complete your profile" and "connect
 // Telegram" banners. Steps tick themselves off; it disappears when all four are
@@ -66,7 +67,8 @@ export default function GettingStarted() {
         <div style={{ width: `${(done / steps.length) * 100}%`, height: '100%', background: 'var(--accent-start)', borderRadius: 'var(--radius-full)', transition: 'width 0.3s' }} />
       </div>
       {steps.map((s) => (
-        <div key={s.key} className="ui-row">
+        <Fragment key={s.key}>
+        <div className="ui-row">
           <span style={{ color: s.done ? 'var(--success)' : 'var(--text-muted)', fontSize: '1.2rem', display: 'flex', flexShrink: 0 }}>
             {s.done ? <LuCircleCheck /> : <LuCircle />}
           </span>
@@ -81,6 +83,8 @@ export default function GettingStarted() {
             </button>
           )}
         </div>
+        {s.key === 'telegram' && !s.done && <TelegramReminder compact />}
+        </Fragment>
       ))}
     </Card>
   );

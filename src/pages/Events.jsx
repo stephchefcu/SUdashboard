@@ -3,6 +3,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LuPlus, LuTriangleAlert } from 'react-icons/lu';
 import EventCard from '../components/EventCard';
+import AddToCalendar from '../components/AddToCalendar';
 import Modal from '../components/Modal';
 import { useSession, usePeople, useWork, useChatState, useActions, useHistory } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
@@ -525,6 +526,8 @@ export default function Events() {
               <Detail label="From project" value={detailEvent.linkedProjectTitle} />
             </div>
 
+            {['upcoming'].includes(String(detailEvent.status || 'upcoming').toLowerCase()) && <AddToCalendar kind="events" item={detailEvent} />}
+
             {detailEvent.description && (
               <div style={{ marginBottom: '16px' }}>
                 <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>Description</div>
@@ -535,7 +538,7 @@ export default function Events() {
             {assignedNames(detailEvent).length > 0 && (
               <div style={{ marginBottom: '16px' }}>
                 <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>
-                  Assigned Members ({assignedNames(detailEvent).length})
+                  Assigned members ({assignedNames(detailEvent).length})
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {assignedNames(detailEvent).map((n, i) => (

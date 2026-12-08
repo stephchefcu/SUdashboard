@@ -34,7 +34,7 @@ export default defineConfig({
       VITE_FIREBASE_AUTH_DOMAIN: 'demo-su-e2e.firebaseapp.com',
       VITE_FIREBASE_PROJECT_ID: 'demo-su-e2e',
       VITE_FIREBASE_APP_ID: '1:1:web:1',
-      VITE_FIREBASE_STORAGE_BUCKET: '',
+      VITE_FIREBASE_STORAGE_BUCKET: 'demo-su-e2e.appspot.com',
       VITE_FIREBASE_MESSAGING_SENDER_ID: '',
       VITE_SENTRY_DSN: '',
       VITE_RECAPTCHA_SITE_KEY: '',

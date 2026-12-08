@@ -3,6 +3,7 @@ import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import { initializeFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import { getAuth, connectAuthEmulator } from 'firebase/auth';
 import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
+import { getStorage, connectStorageEmulator } from 'firebase/storage';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -26,6 +27,9 @@ let app;
 let db = null;
 let auth = null;
 let functions = null;
+// Cloud Storage holds chat photos. Null when the build has no bucket: the chat
+// then keeps sending photos inline, as before (src/firebase/chatPhotos.js).
+let storage = null;
 
 if (isFirebaseConfigured) {
   try {
@@ -54,15 +58,23 @@ if (isFirebaseConfigured) {
     db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
     auth = getAuth(app);
     functions = getFunctions(app);
+    if (firebaseConfig.storageBucket) {
+      storage = getStorage(app);
+      // The SDK retries a failing upload for up to 10 minutes; give up sooner
+      // and send the photo inline instead (src/firebase/chatPhotos.js).
+      storage.maxUploadRetryTime = 10000;
+      storage.maxOperationRetryTime = 10000;
+    }
 
     if (useEmulators) {
       connectFirestoreEmulator(db, '127.0.0.1', 8080);
       connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
       connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+      if (storage) connectStorageEmulator(storage, '127.0.0.1', 9199);
     }
   } catch (err) {
     console.error('Firebase initialization error:', err);
   }
 }
 
-export { db, auth, functions };
+export { app, db, auth, functions, storage, useEmulators };

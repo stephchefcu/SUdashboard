@@ -119,6 +119,49 @@ test('@mentions are picked with the arrow keys; Enter sends', async ({ page }) =
   await expect(mine.locator('.chat-mention')).toHaveText('@Cia Rahimova');
 });
 
+test('a photo goes to Cloud Storage: the message holds only its path, and deleting the message removes the file', async ({ page }) => {
+  const done = failOnPageErrors(page);
+  await signIn(page, 'boss');
+  await go(page, '/app/projects/p1?tab=chat');
+  const chat = page.locator('.chat-panel');
+  // A small red PNG, as a phone would pick it.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGO4o6ZGEmIY1TCqYfhqAAATqigQ9JeO5gAAAABJRU5ErkJggg==', 'base64');
+  await chat.locator('input[type="file"]').setInputFiles({ name: 'red.png', mimeType: 'image/png', buffer: png });
+  await expect(chat.locator('.chat-photo-preview img')).toBeVisible();
+  await chat.getByRole('textbox', { name: 'Message' }).fill('Stored photo');
+  await chat.getByRole('button', { name: 'Send' }).click();
+
+  const bubble = chat.locator('.chat-bubble', { hasText: 'Stored photo' });
+  await expect(bubble.locator('.chat-photo img')).toBeVisible();
+  const snap = await db.collection('projects/p1/messages').where('text', '==', 'Stored photo').get();
+  const message = snap.docs[0].data();
+  expect(message.photo).toBe('');
+  expect(message.photoPath).toMatch(/^chats\/projects\/p1\/boss\/[a-z0-9]{20}\.jpg$/);
+  // The file is in the bucket ("Bearer owner" is the emulator's rules bypass).
+  const object = `http://127.0.0.1:9199/v0/b/demo-su-e2e.appspot.com/o/${encodeURIComponent(message.photoPath)}`;
+  const head = async () => (await fetch(object, { headers: { Authorization: 'Bearer owner' } })).status;
+  expect(await head()).toBe(200);
+  await expect(bubble.locator('.chat-photo img')).toHaveAttribute('src', /127\.0\.0\.1:9199/);
+
+  await bubble.hover();
+  await chat.locator('.chat-row', { hasText: 'Stored photo' }).getByRole('button', { name: 'Delete message' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(chat.getByText('Stored photo')).toHaveCount(0);
+  await expect.poll(head).toBe(404);
+
+  // No Storage (not switched on yet, or the upload fails): the photo still goes, inline.
+  // (Production's answer before Storage is switched on is a 404.)
+  await page.route('**/127.0.0.1:9199/**', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":{"code":404,"message":"Not Found."}}' }));
+  await chat.locator('input[type="file"]').setInputFiles({ name: 'red.png', mimeType: 'image/png', buffer: png });
+  await chat.getByRole('textbox', { name: 'Message' }).fill('Inline photo');
+  await chat.getByRole('button', { name: 'Send' }).click();
+  await expect(chat.locator('.chat-bubble', { hasText: 'Inline photo' }).locator('.chat-photo img')).toHaveAttribute('src', /^data:image\/jpeg/);
+  const inline = (await db.collection('projects/p1/messages').where('text', '==', 'Inline photo').get()).docs[0].data();
+  expect(inline.photoPath).toBeUndefined();
+  expect(inline.photo.length).toBeLessThanOrEqual(120000);
+  done();
+});
+
 test.describe('on a phone', () => {
   test.use({ ...PHONE });
 

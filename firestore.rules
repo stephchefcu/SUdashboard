@@ -213,17 +213,21 @@ service cloud.firestore {
         && (o.size() <= 4 || (o[4] is string && o[4].size() > 0 && o[4].size() <= 80))
         && (o.size() <= 5 || (o[5] is string && o[5].size() > 0 && o[5].size() <= 80));
     }
-    function isValidNewMessage() {
+    // photoPath: a photo in Cloud Storage, only ever in the author's own folder
+    // under this same chat (storage.rules lets only the author write there).
+    function isValidNewMessage(kind, docId) {
       let m = request.resource.data;
-      return m.keys().hasOnly(['author', 'authorName', 'text', 'photo', 'mentions', 'poll', 'createdAt'])
+      return m.keys().hasOnly(['author', 'authorName', 'text', 'photo', 'photoPath', 'mentions', 'poll', 'createdAt'])
         && m.author == request.auth.uid
         && m.createdAt == request.time
         && m.get('authorName', '') is string && m.get('authorName', '').size() <= 100
         && m.get('text', '') is string && m.get('text', '').size() <= 2000
         && m.get('photo', '') is string && m.get('photo', '').size() <= 150000
         && (m.get('photo', '') == '' || m.get('photo', '').matches('^data:image/(jpeg|png|webp);base64,.*'))
+        && (!('photoPath' in m) || (m.photoPath is string
+              && m.photoPath.matches('^chats/' + kind + '/' + docId + '/' + request.auth.uid + '/[A-Za-z0-9]{12,40}[.]jpg$')))
         && (!('poll' in m) || isValidPoll(m.poll))
-        && (m.get('text', '').size() > 0 || m.get('photo', '') != '' || 'poll' in m)
+        && (m.get('text', '').size() > 0 || m.get('photo', '') != '' || 'photoPath' in m || 'poll' in m)
         && m.get('mentions', []) is list && m.get('mentions', []).size() <= 20;
     }
     // A vote on a poll message: your own (doc id = your uid), one option index
@@ -373,6 +377,23 @@ service cloud.firestore {
     // usage; the shape is fixed and bounded so the doc can't be used as storage.
     // Approved-only, like every other write, so an archived member's lingering
     // token adds nothing. Never client-deleted.
+    // Browser reminders to connect Telegram (functions/pushNudge.js): your own
+    // browser push tokens, nothing else, at most 5. Read / remove your own. The
+    // server's count of what it sent (pushNudges) is server-only, so a client
+    // can't reset it.
+    match /pushSubs/{uid} {
+      allow read, delete: if isApproved() && request.auth.uid == uid;
+      allow create, update: if isApproved() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tokens', 'updatedAt'])
+        && request.resource.data.tokens is list
+        && request.resource.data.tokens.size() >= 1 && request.resource.data.tokens.size() <= 5
+        && request.resource.data.tokens[0] is string && request.resource.data.tokens[0].size() <= 400
+        && request.resource.data.updatedAt == request.time;
+    }
+    match /pushNudges/{uid} {
+      allow read, write: if false;
+    }
+
     match /usage/{docId} {
       allow read: if isAdmin();
       allow create, update: if isApproved()
@@ -484,7 +505,7 @@ service cloud.firestore {
       // Project chat — the project's people only (see canUseChat).
       match /messages/{msgId} {
         allow read: if canUseChat('projects', docId);
-        allow create: if canUseChat('projects', docId) && isValidNewMessage();
+        allow create: if canUseChat('projects', docId) && isValidNewMessage('projects', docId);
         allow update: if false;
         allow delete: if isAdmin() || (isApproved() && resource.data.author == request.auth.uid);
 
@@ -515,7 +536,7 @@ service cloud.firestore {
       // Event chat — the event's people and everyone going (see canUseChat).
       match /messages/{msgId} {
         allow read: if canUseChat('events', docId);
-        allow create: if canUseChat('events', docId) && isValidNewMessage();
+        allow create: if canUseChat('events', docId) && isValidNewMessage('events', docId);
         allow update: if false;
         allow delete: if isAdmin() || (isApproved() && resource.data.author == request.auth.uid);
 

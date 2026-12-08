@@ -63,6 +63,29 @@ describe('dataHealth', () => {
     expect(group(r, 'stuck').items.map((i) => i.title)).toEqual(['Podcast']);
   });
 
+  it('checks open meetings too: attendees by name, organiser by email', () => {
+    const r = dataHealth({
+      members: [boss, m('a', { name: 'Ali' }), m('b')], departments,
+      meetings: [
+        { id: 'm1', title: 'Sync', status: 'upcoming', organizer: 'b@x.com', attendees: ['Ali', 'b', 'a@x.com'] },
+        { id: 'm2', title: 'Done', status: 'completed', organizer: 'b@x.com', attendees: ['Ali'] },
+      ],
+    });
+    const items = group(r, 'references').items;
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ title: 'Sync', to: '/app/meetings?open=m1', fix: { col: 'meetings', patch: { organizer: 'b', attendees: ['a', 'b', 'a@x.com'] } } });
+  });
+
+  it('a proposer by name is flagged; a stuck meeting proposal too', () => {
+    const r = dataHealth({
+      members: [boss, m('gone', { status: 'archived' }), m('a', { name: 'Ali' })], departments,
+      events: [{ id: 'e1', title: 'Gala', status: 'upcoming', proposedBy: 'Ali', assignedMembers: [] }],
+      meetings: [{ id: 'm1', title: 'Ask', status: 'proposed', proposedBy: 'a', proposedTo: 'gone', organizer: 'a', attendees: [] }],
+    });
+    expect(group(r, 'references').items[0]).toMatchObject({ fix: { col: 'events', patch: { proposedBy: 'a' } } });
+    expect(group(r, 'stuck').items.map((i) => i.to)).toEqual(['/app/meetings?open=m1']);
+  });
+
   it('flags two active records with one email', () => {
     const r = dataHealth({ members: [boss, m('a'), m('a2', { email: 'A@x.com' })], departments });
     expect(group(r, 'duplicates').items.map((i) => i.member.id)).toEqual(['a', 'a2']);
