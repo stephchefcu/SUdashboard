@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LuBriefcase, LuBuilding, LuMapPin, LuPencil } from 'react-icons/lu';
+import { LuBriefcase, LuBuilding, LuMapPin, LuPencil, LuSend } from 'react-icons/lu';
 import { useSession, useActions } from '../../context/DataContext';
 import { getInitials } from '../../utils/helpers';
 import { tashkentDayKey } from '../../utils/kudos';
@@ -130,7 +130,7 @@ export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onCh
             </button>
           )}
           {!isMyProfile && (
-            <ThankButton member={member} kind="general" itemId={tashkentDayKey()} label="🙏 Say thanks" />
+            <ThankButton member={member} kind="general" itemId={tashkentDayKey()} label="🙏 Say thanks" className="ui-hero-btn is-light" />
           )}
           {!isMyProfile && <RequestButton member={member} className="ui-hero-btn is-light">Ask for a meeting or project</RequestButton>}
           {isMyProfile && (
@@ -152,8 +152,8 @@ export default function ProfileHero({ member, isMyProfile, canEdit, onEdit, onCh
             </button>
           )}
           {!isMyProfile && currentUser?.isAdmin && member.telegramChatId && (
-            <span className="ui-hero-btn is-telegram is-on">
-              ✓ Telegram connected
+            <span className="ui-hero-status" title="Gets the bot's messages on Telegram">
+              <LuSend aria-hidden="true" /> On Telegram
             </span>
           )}
         </div>

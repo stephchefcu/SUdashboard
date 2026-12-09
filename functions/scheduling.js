@@ -42,4 +42,19 @@ function missingStatusFill(col, item) {
   return item.status ? null : DEFAULT_STATUS[col];
 }
 
-module.exports = { isLiveItem, isPastLiveEvent, missingStatusFill, NOT_LIVE_STATUSES };
+/**
+ * The progress an open project should store, from its tasks — or null when it
+ * already does, has no tasks, is set by hand (progressManual) or isn't open.
+ * The app recomputes it on every task change (saveTask / deleteTask), but a
+ * project whose tasks never changed since (legacy data) kept an old number, so
+ * its card disagreed with its page; the nightly job heals it with this.
+ */
+function progressToHeal(project, tasks, progressFromTasks) {
+  if (!project || project.progressManual) return null;
+  if (!["todo", "in-progress"].includes(String(project.status || "").toLowerCase())) return null;
+  const progress = progressFromTasks(tasks || []);
+  if (progress === null || progress === project.progress) return null;
+  return progress;
+}
+
+module.exports = { isLiveItem, isPastLiveEvent, missingStatusFill, progressToHeal, NOT_LIVE_STATUSES };

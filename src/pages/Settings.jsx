@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { usePeople, useWork, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { Link } from 'react-router-dom';
-import { LuPlus, LuTrash2, LuSave, LuCheck, LuMapPin, LuBuilding2, LuBriefcase, LuLayoutTemplate, LuGraduationCap, LuShieldCheck } from 'react-icons/lu';
+import { LuPlus, LuTrash2, LuMapPin, LuBuilding2, LuBriefcase, LuLayoutTemplate, LuGraduationCap, LuShieldCheck } from 'react-icons/lu';
 import { templateSummary } from '../utils/templates';
 import { needsApproval, LIVE_STATUS } from '../utils/permissions';
 import { generateId } from '../utils/helpers';
@@ -80,8 +80,6 @@ export default function Settings() {
     ...activeMembers.filter((m) => m.department !== deptName),
   ];
 
-  const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (regSettings) {
@@ -92,38 +90,25 @@ export default function Settings() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings]);
 
-  const handleSaveAll = async () => {
-    setSaving(true);
-    setSaved(false);
-    try {
-      await saveSetting('registration', {
-        cities: cities.filter(Boolean),
-        branches: branches.filter(Boolean),
-        departments: departments.map(d => d?.name).filter(Boolean)
-      });
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
-    } catch (err) {
-      console.error('Failed to save settings:', err);
-      notify('Error saving settings: ' + err.message, 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
+  // Every list here saves the moment it changes (department names reach the
+  // sign-up form through DataContext's sync) — there is no separate Save.
+  const saveList = (patch, what) => saveSetting('registration', patch)
+    .then(() => notify(`${what} saved.`, 'success'))
+    .catch((err) => { console.error(err); notify(`Could not save ${what.toLowerCase()}. Try again.`, 'error'); });
 
   const addItem = (type) => {
     if (type === 'city' && newCity.trim()) {
       if (!cities.includes(newCity.trim())) {
         const updated = [...cities, newCity.trim()];
         setCities(updated);
-        saveSetting('registration', { cities: updated });
+        saveList({ cities: updated }, 'Cities');
       }
       setNewCity('');
     } else if (type === 'branch' && newBranch.trim()) {
       if (!branches.includes(newBranch.trim())) {
         const updated = [...branches, newBranch.trim()];
         setBranches(updated);
-        saveSetting('registration', { branches: updated });
+        saveList({ branches: updated }, 'Campuses');
       }
       setNewBranch('');
     } else if (type === 'dept' && newDepartment.trim()) {
@@ -145,11 +130,11 @@ export default function Settings() {
     if (type === 'city') {
       const updated = cities.filter(c => c !== item);
       setCities(updated);
-      saveSetting('registration', { cities: updated });
+      saveList({ cities: updated }, 'Cities');
     } else if (type === 'branch') {
       const updated = branches.filter(b => b !== item);
       setBranches(updated);
-      saveSetting('registration', { branches: updated });
+      saveList({ branches: updated }, 'Campuses');
     } else if (type === 'dept') {
       const found = departments.find(d => d && (d.id === item || d.name === item));
       if (found && deleteDepartment) {
@@ -164,18 +149,7 @@ export default function Settings() {
       {/* Page Header */}
       <PageHeader
         title="Settings"
-        subtitle="Dropdown options for registration (cities, campuses, departments) and general portal settings."
-        actions={
-          <button
-            onClick={handleSaveAll}
-            disabled={saving}
-            className="btn-primary"
-            style={saved ? { background: 'var(--success-solid)' } : undefined}
-          >
-            {saved ? <LuCheck /> : <LuSave />}
-            {saving ? 'Saving…' : saved ? 'All saved' : 'Save changes'}
-          </button>
-        }
+        subtitle="The sign-up form's options, departments and their heads, approvals, admins and Telegram. Changes save as you make them."
       />
 
       {/* 3 Grid Column Layout for Options */}
@@ -208,20 +182,14 @@ export default function Settings() {
             {cities.map((c) => (
               <div key={c} className="ui-list-item">
                 <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{c}</span>
-                <button
-                  type="button"
-                  onClick={() => removeItem('city', c)}
-                  style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
-                  onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
-                  onMouseLeave={(e) => e.currentTarget.style.opacity = 0.7}
-                  title="Remove city"
-                >
+                <button type="button" className="card-action-btn hover-danger" onClick={() => removeItem('city', c)}
+                  title="Remove city" aria-label={`Remove city ${c}`}>
                   <LuTrash2 size={16} />
                 </button>
               </div>
             ))}
             {cities.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>No cities added yet.</div>
+              <div className="ui-empty">No cities added yet.</div>
             )}
           </div>
         </div>
@@ -253,20 +221,14 @@ export default function Settings() {
             {branches.map((b) => (
               <div key={b} className="ui-list-item">
                 <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{b}</span>
-                <button
-                  type="button"
-                  onClick={() => removeItem('branch', b)}
-                  style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
-                  onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
-                  onMouseLeave={(e) => e.currentTarget.style.opacity = 0.7}
-                  title="Remove branch"
-                >
+                <button type="button" className="card-action-btn hover-danger" onClick={() => removeItem('branch', b)}
+                  title="Remove branch" aria-label={`Remove branch ${b}`}>
                   <LuTrash2 size={16} />
                 </button>
               </div>
             ))}
             {branches.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>No branches added yet.</div>
+              <div className="ui-empty">No branches added yet.</div>
             )}
           </div>
         </div>
@@ -310,20 +272,14 @@ export default function Settings() {
                     {headChoices(d.name).map((m) => <option key={m.id} value={m.id}>{m.name}{m.department && m.department !== d.name ? ` · ${m.department}` : ''}</option>)}
                   </select>
                 )}
-                <button
-                  type="button"
-                  onClick={() => removeItem('dept', d.id || d.name)}
-                  style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: 0.7, transition: 'opacity 0.2s' }}
-                  onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
-                  onMouseLeave={(e) => e.currentTarget.style.opacity = 0.7}
-                  title="Remove department"
-                >
+                <button type="button" className="card-action-btn hover-danger" onClick={() => removeItem('dept', d.id || d.name)}
+                  title="Remove department" aria-label={`Remove department ${d.name}`}>
                   <LuTrash2 size={16} />
                 </button>
               </div>
             ))}
             {departments.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>No departments added yet.</div>
+              <div className="ui-empty">No departments added yet.</div>
             )}
           </div>
         </div>
@@ -385,7 +341,7 @@ export default function Settings() {
               </div>
             ))}
             {templates.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>No templates yet.</div>
+              <div className="ui-empty">No templates yet.</div>
             )}
           </div>
         </div>

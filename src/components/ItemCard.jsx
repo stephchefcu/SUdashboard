@@ -71,8 +71,8 @@ export default function ItemCard({ status = 'upcoming', tags = [], title, notes 
           <span className="ui-item-card-action">
             {showApproval ? (
               <>
-                {onApprove && <button type="button" className="ui-pill-btn is-success" onClick={stop(onApprove)}><LuCircleCheck aria-hidden="true" /> Approve</button>}
-                {onDeny && <button type="button" className="ui-pill-btn is-danger" onClick={stop(onDeny)}><LuCircleX aria-hidden="true" /> Deny</button>}
+                {onApprove && <button type="button" className="ui-pill-btn is-primary" onClick={stop(onApprove)}><LuCircleCheck aria-hidden="true" /> Approve</button>}
+                {onDeny && <button type="button" className="ui-pill-btn" onClick={stop(onDeny)}><LuCircleX aria-hidden="true" /> Deny</button>}
               </>
             ) : action}
           </span>

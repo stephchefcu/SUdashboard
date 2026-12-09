@@ -6,7 +6,7 @@ import { useNotify } from '../context/NotificationContext';
 import { isParty } from '../utils/permissions';
 import { formatDate } from '../utils/helpers';
 
-const sectionLabel = { fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' };
+const sectionLabel = { marginBottom: '6px' };
 
 /**
  * A meeting's minutes: free-text notes, and action items — "who does what by
@@ -103,7 +103,7 @@ export default function MeetingMinutes({ meeting }) {
   return (
     <div style={{ marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div>
-        <div style={sectionLabel}>Notes</div>
+        <div className="ui-field-label" style={sectionLabel}>Notes</div>
         {canManage ? (
           <>
             <textarea className="form-textarea" rows={5} value={notes} maxLength={20000} onChange={(e) => setNotes(e.target.value)}
@@ -122,7 +122,7 @@ export default function MeetingMinutes({ meeting }) {
       </div>
 
       <div>
-        <div style={sectionLabel}>Action items {open.length > 0 && `(${open.length} open)`}</div>
+        <div className="ui-field-label" style={sectionLabel}>Action items {open.length > 0 && `(${open.length} open)`}</div>
         {actions.length === 0 && <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '8px' }}>None yet — add who does what, and by when.</div>}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           {[...open, ...done].map((a) => {

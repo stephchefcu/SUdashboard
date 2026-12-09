@@ -74,6 +74,7 @@ test('a weekly meeting: three dates in one go; later repeats can be deleted', as
   const dlg = dialog(page);
   await dlg.locator('input[placeholder="e.g. Budget review"]').fill('Weekly 1:1');
   await dlg.locator('input[type="date"]').fill(day(1));
+  await dlg.locator('button.ui-more-details').click();   // repeats sit under "More details"
   await dlg.locator('select:near(:text("Repeats"))').first().selectOption('weekly');
   await dlg.locator('input[type="number"]').fill('3');
   await dlg.locator('button[type="submit"]').click();

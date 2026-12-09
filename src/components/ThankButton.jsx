@@ -11,7 +11,7 @@ import { kudosId, canThank, MAX_KUDOS_MESSAGE } from '../utils/kudos';
  * Props: member, kind ('projects'|'tasks'|'events'|'general'), itemId,
  * itemTitle, compact (small pill for cards), label.
  */
-export default function ThankButton({ member, kind, itemId, itemTitle = '', compact = false, label }) {
+export default function ThankButton({ member, kind, itemId, itemTitle = '', compact = false, label, className }) {
   const { currentUser } = useSession();
   const { kudos = [] } = useWork();
   const { sendKudos } = useActions();
@@ -41,7 +41,7 @@ export default function ThankButton({ member, kind, itemId, itemTitle = '', comp
 
   return (
     <>
-      <button type="button" className={`ui-pill-btn${compact ? ' is-compact' : ''}`} disabled={done}
+      <button type="button" className={className || `ui-pill-btn${compact ? ' is-compact' : ''}`} disabled={done}
         onClick={(e) => { e.stopPropagation(); setOpen(true); }}
         title={done ? `You thanked ${first}` : `Thank ${first}${itemTitle ? ` for ${itemTitle}` : ''}`}>
         {done ? 'Thanked ✓' : (label || '🙏 Thank')}

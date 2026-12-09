@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LuPencil, LuTrash2, LuTag } from 'react-icons/lu';
+import { LuPencil, LuTrash2, LuTag, LuPlus, LuCheck } from 'react-icons/lu';
 import { usePeople, useWork, useActions } from '../context/DataContext';
 import { generateId } from '../utils/helpers';
 import { CardHeader } from './ui';
@@ -36,8 +36,6 @@ export default function EventTypesSettings() {
     if (editing?.id === et.id) reset();
   };
 
-  const iconBtn = { background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' };
-
   return (
     <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
       <CardHeader icon={LuTag} subtitle="Offered in the event form">Event types</CardHeader>
@@ -51,7 +49,9 @@ export default function EventTypesSettings() {
           placeholder={editing ? 'New name' : 'Add event type (e.g. Social)...'}
           style={{ margin: 0, flex: 1, minWidth: 0, fontSize: '0.88rem' }}
         />
-        <button type="button" className="btn-primary" onClick={handleSave}>{editing ? 'Save' : 'Add'}</button>
+        <button type="button" className="btn-primary ui-icon-btn" onClick={handleSave} aria-label={editing ? 'Save the new name' : 'Add'}>
+          {editing ? <LuCheck size={18} /> : <LuPlus size={18} />}
+        </button>
         {editing && <button type="button" className="btn-secondary" onClick={reset}>Cancel</button>}
       </div>
 
@@ -60,17 +60,17 @@ export default function EventTypesSettings() {
           <div key={et.id} className="ui-list-item">
             <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{et.name}</span>
             <div style={{ display: 'flex', gap: '6px' }}>
-              <button type="button" style={iconBtn} title="Rename" aria-label={`Rename ${et.name}`} onClick={() => { setEditing(et); setName(et.name); }}>
+              <button type="button" className="card-action-btn" title="Rename" aria-label={`Rename ${et.name}`} onClick={() => { setEditing(et); setName(et.name); }}>
                 <LuPencil size={14} />
               </button>
-              <button type="button" style={iconBtn} title="Delete" aria-label={`Delete ${et.name}`} onClick={() => handleDelete(et)}>
+              <button type="button" className="card-action-btn hover-danger" title="Delete" aria-label={`Delete ${et.name}`} onClick={() => handleDelete(et)}>
                 <LuTrash2 size={14} />
               </button>
             </div>
           </div>
         ))}
         {eventTypes.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>No event types yet.</div>
+          <div className="ui-empty">No event types yet.</div>
         )}
       </div>
     </div>

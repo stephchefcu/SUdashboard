@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
-import { LuShieldCheck } from 'react-icons/lu';
+import { LuShieldCheck, LuBuilding2, LuHistory } from 'react-icons/lu';
 import { useSession, usePeople, useWork, useActions, useHistory } from '../context/DataContext';
 import PageHeader from '../components/PageHeader';
 import MemberActivityPanel from '../components/MemberActivityPanel';
@@ -33,11 +33,11 @@ const AUDIT_LABELS = {
 const auditLabel = (action) => AUDIT_LABELS[action]
   || String(action || 'Unknown action').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
-function Panel({ title, children, right }) {
+function Panel({ title, icon: Icon, children, right }) {
   return (
     <div className="ui-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-        <h3 className="ui-section-title" style={{ margin: 0 }}>{title}</h3>
+        <h3 className="ui-section-title" style={{ margin: 0 }}>{Icon && <Icon aria-hidden="true" />} {title}</h3>
         {right}
       </div>
       {children}
@@ -86,7 +86,7 @@ export default function Analytics() {
 
       {/* The team at a glance */}
       <div style={{ marginTop: '20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '20px' }}>
-        <Panel title="Members by department">
+        <Panel title="Members by department" icon={LuBuilding2}>
           {staffing.length === 0 ? <Empty text="No departments yet." /> : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {staffing.map((d) => (
@@ -103,7 +103,7 @@ export default function Analytics() {
             </div>
           )}
         </Panel>
-        <Panel title="Recent activity">
+        <Panel title="Recent activity" icon={LuHistory}>
           {activity.length === 0 ? <Empty text="Nothing yet." /> : (
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               {activity.map((a, i) => (
@@ -134,7 +134,7 @@ export default function Analytics() {
 
       {/* Recent admin activity (audit trail) */}
       <div style={{ marginTop: '20px' }}>
-        <Panel title="Recent admin activity" right={<span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><LuShieldCheck size={14} /> {audit.length} recent</span>}>
+        <Panel title="Recent admin activity" icon={LuShieldCheck} right={<span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><LuShieldCheck size={14} /> {audit.length} recent</span>}>
           {audit.length === 0 ? (
             <Empty text="No recorded admin actions yet. Approvals, rejections, promotions, archives, deletions and email changes appear here." />
           ) : (

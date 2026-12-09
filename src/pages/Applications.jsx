@@ -15,7 +15,7 @@ function Detail({ label, value }) {
   if (value === undefined || value === null || value === '' || value === '—') return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{label}</span>
+      <span className="ui-field-label">{label}</span>
       <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: 500, wordBreak: 'break-word' }}>{value}</span>
     </div>
   );
@@ -426,47 +426,13 @@ export default function Applications() {
                   <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
                     {app.status === 'pending' && (
                       <>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); openApproveModal(app); }}
-                          style={{
-                            background: 'var(--accent-start)',
-                            color: '#ffffff',
-                            border: 'none',
-                            padding: '6px 12px',
-                            borderRadius: 'var(--radius-sm)',
-                            fontWeight: 600,
-                            fontSize: '0.78rem',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px'
-                          }}
-                          title="Approve applicant"
-                        >
-                          <LuCheck size={14} /> Approve
+                        <button type="button" className="ui-pill-btn is-primary" title="Approve applicant"
+                          onClick={(e) => { e.stopPropagation(); openApproveModal(app); }}>
+                          <LuCheck size={14} aria-hidden="true" /> Approve
                         </button>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); handleReject(app); }}
-                          disabled={rejectingId === app.id}
-                          style={{
-                            background: 'var(--bg-card)',
-                            color: 'var(--text-secondary)',
-                            border: '1px solid var(--border-subtle)',
-                            padding: '6px 12px',
-                            borderRadius: 'var(--radius-sm)',
-                            fontWeight: 600,
-                            fontSize: '0.78rem',
-                            cursor: rejectingId === app.id ? 'not-allowed' : 'pointer',
-                            opacity: rejectingId === app.id ? 0.6 : 1,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px'
-                          }}
-                          title="Reject request"
-                        >
-                          <LuX size={14} /> {rejectingId === app.id ? 'Rejecting…' : 'Reject'}
+                        <button type="button" className="ui-pill-btn" title="Reject request" disabled={rejectingId === app.id}
+                          onClick={(e) => { e.stopPropagation(); handleReject(app); }}>
+                          <LuX size={14} aria-hidden="true" /> {rejectingId === app.id ? 'Rejecting…' : 'Reject'}
                         </button>
                       </>
                     )}
@@ -538,7 +504,7 @@ export default function Applications() {
 
             {selectedApp.status === 'rejected' && (
               <div style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', borderLeft: '3px solid var(--color-urgent)', background: 'var(--bg-secondary)' }}>
-                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '4px' }}>Rejection reason</div>
+                <div className="ui-field-label" style={{ marginBottom: '4px' }}>Rejection reason</div>
                 <div style={{ fontSize: '0.85rem', color: selectedApp.rejectionReason ? 'var(--text-primary)' : 'var(--text-muted)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                   {selectedApp.rejectionReason || 'No reason recorded.'}
                 </div>
@@ -552,7 +518,7 @@ export default function Applications() {
                   if (items.length === 0) return null;
                   return (
                     <div key={label}>
-                      <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>{label}</div>
+                      <div className="ui-field-label" style={{ marginBottom: '6px' }}>{label}</div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         {items.map((it, i) => (
                           <span key={i} style={{ fontSize: '0.75rem', background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', padding: '3px 10px', borderRadius: 'var(--radius-full)', fontWeight: 500 }}>{it}</span>
@@ -579,37 +545,11 @@ export default function Applications() {
               <button className="btn-secondary" onClick={() => setSelectedApp(null)}>Close</button>
               {selectedApp.status === 'pending' && (
                 <div style={{ display: 'flex', gap: '8px' }}>
-                  <button
-                    onClick={() => handleReject(selectedApp)}
-                    disabled={rejectingId === selectedApp.id}
-                    style={{
-                      background: 'var(--bg-card)',
-                      color: 'var(--color-urgent)',
-                      border: '1px solid var(--border-subtle)',
-                      padding: '8px 16px',
-                      borderRadius: 'var(--radius-sm)',
-                      fontWeight: 600,
-                      fontSize: '0.85rem',
-                      cursor: rejectingId === selectedApp.id ? 'not-allowed' : 'pointer',
-                      opacity: rejectingId === selectedApp.id ? 0.6 : 1
-                    }}
-                  >
+                  <button type="button" className="btn-secondary" onClick={() => handleReject(selectedApp)} disabled={rejectingId === selectedApp.id}>
                     {rejectingId === selectedApp.id ? 'Rejecting…' : 'Reject'}
                   </button>
-                  <button
-                    onClick={() => openApproveModal(selectedApp)}
-                    style={{
-                      background: 'var(--accent-start)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '8px 16px',
-                      borderRadius: 'var(--radius-sm)',
-                      fontWeight: 600,
-                      fontSize: '0.85rem',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Approve Request
+                  <button type="button" className="btn-primary" onClick={() => openApproveModal(selectedApp)}>
+                    <LuCheck size={14} aria-hidden="true" /> Approve
                   </button>
                 </div>
               )}

@@ -15,6 +15,12 @@ import { useRememberedView } from '../hooks/useRememberedView';
 
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
 
+// A status switch on the card changes the status only: progress follows the
+// tasks (saveTask, the project page, the nightly heal), so a guessed number here
+// ("In progress" = 50%) only made the card disagree with the page. "Done" is
+// the one exception: a finished project reads 100%.
+const withStatus = (p, status) => (status === 'done' ? { ...p, status, progress: 100 } : { ...p, status });
+
 export default function Projects() {
   const { currentUser } = useSession();
   const { members, activeMembers = [], templates = [], settings = {} } = usePeople();
@@ -218,8 +224,7 @@ export default function Projects() {
                 members={members}
                 onDelete={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? setDeleteConfirm : undefined}
                 onStatusChange={(currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id)) ? (p, newStatus) => {
-                  const newProgress = newStatus === 'done' ? 100 : (newStatus === 'in-progress' ? Math.max(50, p.progress || 50) : (newStatus === 'todo' ? 0 : (p.progress || 0)));
-                  saveProjectCtx({ ...p, status: newStatus, progress: newProgress });
+                  saveProjectCtx(withStatus(p, newStatus));
                 } : undefined}
                 onClick={isUserAssigned(project) ? () => navigate(`/app/projects/${project.id}`) : undefined}
                 locked={!isUserAssigned(project)}
@@ -262,8 +267,7 @@ export default function Projects() {
               onDelete={canManage ? setDeleteConfirm : undefined}
               onArchive={!proposed && canManage ? (p) => saveProjectCtx({ ...p, status: 'archived' }) : undefined}
               onStatusChange={!proposed && canManage ? (p, newStatus) => {
-                const newProgress = newStatus === 'done' ? 100 : (newStatus === 'in-progress' ? Math.max(50, p.progress || 50) : (newStatus === 'todo' ? 0 : (p.progress || 0)));
-                saveProjectCtx({ ...p, status: newStatus, progress: newProgress });
+                saveProjectCtx(withStatus(p, newStatus));
               } : undefined}
               onApprove={proposed && canApprove ? handleApproveProposal : undefined}
               onDeny={proposed && canApprove ? handleDenyProposal : undefined}

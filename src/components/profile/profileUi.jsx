@@ -2,7 +2,6 @@
 // form uses the shared form pieces in ../ui.jsx.)
 import { SectionTitle } from '../ui';
 
-const fieldLabel = { fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' };
 const fieldValue = { fontWeight: 700, color: 'var(--text-primary)' };
 
 /** One of the three read-only info cards ("About", "Role in the SU", …). */
@@ -28,7 +27,7 @@ export function FieldRow({ columns = 2, divided = false, children }) {
 export function Field({ label, value, breakAll = false }) {
   return (
     <div>
-      <div style={fieldLabel}>{label}</div>
+      <div className="ui-field-label" style={{ marginBottom: '4px' }}>{label}</div>
       <div style={{ ...fieldValue, ...(breakAll ? { wordBreak: 'break-all' } : {}) }}>{value || '—'}</div>
     </div>
   );

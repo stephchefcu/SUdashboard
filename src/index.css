@@ -582,6 +582,11 @@ input, select, textarea {
   color: var(--text-secondary);
   font-size: 0.95rem;
 }
+/* Phones: the actions always go on their own row under the text, so the main
+   button sits in the same place on every page (not beside a short title). */
+@media (max-width: 768px) {
+  .page-header-row { flex-direction: column; align-items: flex-start; }
+}
 
 /* ---------- Stat Cards ---------- */
 .stats-grid {
@@ -3881,6 +3886,10 @@ a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 .ui-hero-btn.is-light:hover:not(:disabled) { background: #ffffff; transform: translateY(-1px); }
 .ui-hero-btn.is-telegram { background: rgba(34, 158, 217, 0.14); border: 1.5px solid var(--telegram); }
 .ui-hero-btn.is-telegram.is-on { background: var(--telegram-solid); }
+/* The label above a read-only value (details dialogs, profile): sentence case. */
+.ui-field-label { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
+/* A status on the banner (someone else's), not a button: no border or fill. */
+.ui-hero-status { display: inline-flex; align-items: center; gap: 6px; color: #ffffff; font-size: 0.85rem; font-weight: 600; opacity: 0.92; }
 
 /* "Remind me in this browser" (TelegramReminder) — members without Telegram */
 .ui-tg-reminder { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radius-card); background: var(--info-bg); border: 1px solid var(--info-border); margin-top: 16px; }

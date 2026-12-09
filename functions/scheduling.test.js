@@ -3,7 +3,8 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { isLiveItem, isPastLiveEvent, missingStatusFill } = require('./scheduling.js');
+const { isLiveItem, isPastLiveEvent, missingStatusFill, progressToHeal } = require('./scheduling.js');
+const { progressFromTasks } = require('./telegramActions.js');
 
 describe('isLiveItem', () => {
   it('treats upcoming / active work as live', () => {
@@ -55,5 +56,19 @@ describe('missingStatusFill', () => {
     expect(missingStatusFill('projects', { status: 'archived' })).toBeNull();
     expect(missingStatusFill('meetings', {})).toBeNull();
     expect(missingStatusFill('events', null)).toBeNull();
+  });
+});
+
+describe('progressToHeal', () => {
+  const tasks = [{ status: 'done' }, { status: 'todo' }];
+  it('brings an open project in line with its tasks', () => {
+    expect(progressToHeal({ status: 'in-progress', progress: 40 }, tasks, progressFromTasks)).toBe(50);
+    expect(progressToHeal({ status: 'todo', progress: 40 }, [{ status: 'todo' }], progressFromTasks)).toBe(0);
+  });
+  it('leaves it alone when it already matches, has no tasks, is manual or not open', () => {
+    expect(progressToHeal({ status: 'in-progress', progress: 50 }, tasks, progressFromTasks)).toBeNull();
+    expect(progressToHeal({ status: 'in-progress', progress: 40 }, [], progressFromTasks)).toBeNull();
+    expect(progressToHeal({ status: 'in-progress', progress: 40, progressManual: true }, tasks, progressFromTasks)).toBeNull();
+    expect(progressToHeal({ status: 'done', progress: 100 }, tasks, progressFromTasks)).toBeNull();
   });
 });

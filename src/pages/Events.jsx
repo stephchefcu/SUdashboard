@@ -23,7 +23,7 @@ function Detail({ label, value }) {
   if (value === undefined || value === null || value === '' || value === '—') return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{label}</span>
+      <span className="ui-field-label">{label}</span>
       <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: 500, wordBreak: 'break-word' }}>{value}</span>
     </div>
   );
@@ -539,14 +539,14 @@ export default function Events() {
 
             {detailEvent.description && (
               <div style={{ marginBottom: '16px' }}>
-                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>Description</div>
+                <div className="ui-field-label" style={{ marginBottom: '6px' }}>Description</div>
                 <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>{detailEvent.description}</p>
               </div>
             )}
 
             {assignedPeople(detailEvent).length > 0 && (
               <div style={{ marginBottom: '16px' }}>
-                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>
+                <div className="ui-field-label" style={{ marginBottom: '6px' }}>
                   Assigned members ({assignedPeople(detailEvent).length})
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -570,7 +570,7 @@ export default function Events() {
             })()}
 
             <div ref={chatRef} style={{ marginBottom: '16px', scrollMarginTop: '12px' }}>
-              <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>
+              <div className="ui-field-label" style={{ marginBottom: '6px' }}>
                 Event chat
               </div>
               <ChatPanel

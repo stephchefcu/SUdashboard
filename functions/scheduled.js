@@ -8,7 +8,7 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const admin = require("firebase-admin");
 const { FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
-const { isLiveItem, isPastLiveEvent, missingStatusFill } = require("./scheduling");
+const { isLiveItem, isPastLiveEvent, missingStatusFill, progressToHeal } = require("./scheduling");
 const tgActions = require("./telegramActions");
 const bot = require("./telegramBot");
 const i18n = require("./i18n");
@@ -64,6 +64,7 @@ exports.archiveCompletedProjects = onSchedule("every 15 minutes", async () => {
 exports.finishPastEvents = onSchedule({ schedule: "15 0 * * *", timeZone: "Asia/Tashkent" }, async () => {
   const db = admin.firestore();
   await fillMissingStatus(db);
+  await healProgress(db);
   const today = tashkentToday();
   // Single-field range query (automatic index); status is checked in code so
   // legacy events with no status are included.
@@ -76,6 +77,21 @@ exports.finishPastEvents = onSchedule({ schedule: "15 0 * * *", timeZone: "Asia/
   }
   console.log(`finishPastEvents: finished ${due.length} event(s).`);
 });
+
+/** See progressToHeal (functions/scheduling.js): open projects' tasks, once a night. */
+async function healProgress(db) {
+  const snap = await db.collection("projects").where("status", "in", ["todo", "in-progress"]).get();
+  let healed = 0;
+  for (const d of snap.docs) {
+    if (d.data().progressManual) continue;
+    const tasks = await d.ref.collection("tasks").get();
+    const progress = progressToHeal(d.data(), tasks.docs.map((t) => t.data()), tgActions.progressFromTasks);
+    if (progress === null) continue;
+    await d.ref.update({ progress });
+    healed += 1;
+  }
+  if (healed) console.log(`finishPastEvents: brought ${healed} project(s)' progress in line with their tasks.`);
+}
 
 /** See missingStatusFill (functions/scheduling.js). Reads projects + events once a night. */
 async function fillMissingStatus(db) {

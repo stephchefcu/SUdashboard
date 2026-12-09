@@ -4,6 +4,7 @@ import { useSession, usePeople, useWork, useActions, useHistory } from '../conte
 import { useNotify } from '../context/NotificationContext';
 import { groupMeetingsByDay, clickable, settingsOptions } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
+import MoreDetails from '../components/MoreDetails';
 import { PersonChip, Badge, FormSection, Field, FieldRow, MemberPicker, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList, LoadingPast } from '../components/ui';
 import ItemCard from '../components/ItemCard';
 import AddToCalendar from '../components/AddToCalendar';
@@ -26,7 +27,7 @@ function Detail({ label, value }) {
   if (value === undefined || value === null || value === '' || value === '—') return null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{label}</span>
+      <span className="ui-field-label">{label}</span>
       <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: 500, wordBreak: 'break-word' }}>{value}</span>
     </div>
   );
@@ -316,7 +317,7 @@ export default function Meetings() {
                     from={{ label: 'Meetings', path: '/app/meetings' }}
                     peopleLabel="Attendees"
                     action={isOrganizer && !['completed', 'cancelled', 'proposed'].includes(m.status) && (
-                      <button type="button" className="ui-pill-btn is-success" title="Mark this meeting completed" onClick={(e) => { e.stopPropagation(); saveMeeting({ ...m, status: 'completed' }); }}>
+                      <button type="button" className="ui-pill-btn is-primary" title="Mark this meeting completed" onClick={(e) => { e.stopPropagation(); saveMeeting({ ...m, status: 'completed' }); }}>
                         <LuCircleCheck aria-hidden="true" /> Complete
                       </button>
                     )}
@@ -359,72 +360,77 @@ export default function Meetings() {
                 <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="form-input" />
               </Field>
             </FieldRow>
-            {canRepeat && (
-              <FieldRow min={160}>
-                <Field label="Repeats">
-                  <select value={repeat} onChange={(e) => setRepeat(e.target.value)} className="form-select">
-                    {REPEATS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-                  </select>
-                </Field>
-                {repeat !== 'none' && (
-                  <Field label="How many times" hint={(() => { const d = repeatDates(date, repeat, repeatCount); return d.length > 1 ? `Last one: ${fmtMeetingDate(d[d.length - 1])}` : undefined; })()}>
-                    <input type="number" min={2} max={MAX_REPEATS} value={repeatCount} onChange={(e) => setRepeatCount(e.target.value)} className="form-input" />
-                  </Field>
-                )}
-              </FieldRow>
-            )}
-            <Field label="Agenda" optional>
-              <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is this meeting about?" rows={2} className="form-textarea" />
-            </Field>
-            <FieldRow>
-              <Field label="For" hint="Which part of the union this meeting is for.">
-                <select value={section} onChange={(e) => setSection(e.target.value)} className="form-select">
-                  <option value="General">General</option>
-                  <option value="All Departments">All departments</option>
-                  {departments.map((dep) => {
-                    const depName = typeof dep === 'object' ? (dep.name || dep.title || String(dep.id)) : dep;
-                    if (depName === 'General' || depName === 'All Departments') return null;
-                    return <option key={depName} value={depName}>{depName}</option>;
-                  })}
-                </select>
-              </Field>
-              {(currentUser?.isAdmin || editingMeeting) && (
-                <Field label="Status">
-                  <select value={status} onChange={(e) => setStatus(e.target.value)} disabled={!currentUser?.isAdmin && !editingMeeting} className="form-select">
-                    <option value="proposed">Proposed (needs approval)</option>
-                    <option value="upcoming">Upcoming</option>
-                    <option value="completed">Completed</option>
-                    <option value="cancelled">Cancelled</option>
-                  </select>
-                </Field>
-              )}
-            </FieldRow>
-          </FormSection>
-
-          <FormSection title="Where">
-            <FieldRow min={150}>
-              <Field label="City" optional>
-                <select value={city} onChange={(e) => setCity(e.target.value)} className="form-select">
-                  <option value="">Choose a city</option>
-                  {cityOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </Field>
-              <Field label="Branch" optional>
-                <select value={branch} onChange={(e) => setBranch(e.target.value)} className="form-select">
-                  <option value="">Choose a branch</option>
-                  {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
-                </select>
-              </Field>
-              <Field label="Room" optional>
-                <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Room 204" className="form-input" />
-              </Field>
-            </FieldRow>
           </FormSection>
 
           <FormSection title="Who" description="Only the people invited see this meeting.">
             <MemberPicker label="Attendees" members={activeMembers} value={attendees} onChange={setAttendees}
               myDepartment={currentUser?.department} allowAll={!!currentUser?.isAdmin} />
           </FormSection>
+
+          <MoreDetails open={!!editingMeeting} hint="agenda, repeats and place, all optional">
+            <FormSection title="Details">
+              {canRepeat && (
+                <FieldRow min={160}>
+                  <Field label="Repeats">
+                    <select value={repeat} onChange={(e) => setRepeat(e.target.value)} className="form-select">
+                      {REPEATS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                    </select>
+                  </Field>
+                  {repeat !== 'none' && (
+                    <Field label="How many times" hint={(() => { const d = repeatDates(date, repeat, repeatCount); return d.length > 1 ? `Last one: ${fmtMeetingDate(d[d.length - 1])}` : undefined; })()}>
+                      <input type="number" min={2} max={MAX_REPEATS} value={repeatCount} onChange={(e) => setRepeatCount(e.target.value)} className="form-input" />
+                    </Field>
+                  )}
+                </FieldRow>
+              )}
+              <Field label="Agenda" optional>
+                <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is this meeting about?" rows={2} className="form-textarea" />
+              </Field>
+              <FieldRow>
+                <Field label="For" hint="Which part of the union this meeting is for.">
+                  <select value={section} onChange={(e) => setSection(e.target.value)} className="form-select">
+                    <option value="General">General</option>
+                    <option value="All Departments">All departments</option>
+                    {departments.map((dep) => {
+                      const depName = typeof dep === 'object' ? (dep.name || dep.title || String(dep.id)) : dep;
+                      if (depName === 'General' || depName === 'All Departments') return null;
+                      return <option key={depName} value={depName}>{depName}</option>;
+                    })}
+                  </select>
+                </Field>
+                {editingMeeting && (
+                  <Field label="Status">
+                    <select value={status} onChange={(e) => setStatus(e.target.value)} disabled={!currentUser?.isAdmin && !editingMeeting} className="form-select">
+                      <option value="proposed">Proposed (needs approval)</option>
+                      <option value="upcoming">Upcoming</option>
+                      <option value="completed">Completed</option>
+                      <option value="cancelled">Cancelled</option>
+                    </select>
+                  </Field>
+                )}
+              </FieldRow>
+            </FormSection>
+
+            <FormSection title="Where">
+              <FieldRow min={150}>
+                <Field label="City" optional>
+                  <select value={city} onChange={(e) => setCity(e.target.value)} className="form-select">
+                    <option value="">Choose a city</option>
+                    {cityOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </Field>
+                <Field label="Branch" optional>
+                  <select value={branch} onChange={(e) => setBranch(e.target.value)} className="form-select">
+                    <option value="">Choose a branch</option>
+                    {branchOptions.map((b) => <option key={b} value={b}>{b}</option>)}
+                  </select>
+                </Field>
+                <Field label="Room" optional>
+                  <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Room 204" className="form-input" />
+                </Field>
+              </FieldRow>
+            </FormSection>
+          </MoreDetails>
 
           <div className="ui-form-actions">
             <button type="button" className="btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
@@ -465,7 +471,7 @@ export default function Meetings() {
 
             {detailMeeting.description && (
               <div style={{ marginBottom: '16px' }}>
-                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>Description</div>
+                <div className="ui-field-label" style={{ marginBottom: '6px' }}>Description</div>
                 <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>{detailMeeting.description}</p>
               </div>
             )}
@@ -475,7 +481,7 @@ export default function Meetings() {
               const present = new Set((meetings.find((m) => m.id === detailMeeting.id) || detailMeeting).present || []);
               return (
                 <div style={{ marginBottom: '16px' }}>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>
+                  <div className="ui-field-label" style={{ marginBottom: '6px' }}>
                     Attendees ({detailMeeting.attendees.length}){present.size > 0 && ` · ${present.size} checked in`}
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>

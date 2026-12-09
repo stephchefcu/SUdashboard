@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { LuFileText, LuArchive, LuArrowRightLeft } from 'react-icons/lu';
 import { useSession, usePeople, useWork, useActions, useHistory } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import PageHeader from '../components/PageHeader';
-import { StatTile, LoadingPast } from '../components/ui';
+import { StatTile, LoadingPast, Breadcrumb } from '../components/ui';
 import { termSummary, archivePlan, rolePassPlan } from '../utils/handover';
 
 // Settings → End of term (admins). Three steps, each showing exactly what it
@@ -94,8 +94,10 @@ export default function TermHandover() {
   };
 
   const header = (
-    <PageHeader title="End of term" subtitle="Summarise the term, tidy up finished work, and hand roles to the new board."
-      actions={<Link to="/app/settings" className="btn-secondary no-print" style={{ textDecoration: 'none' }}>← Settings</Link>} />
+    <>
+      <div className="no-print"><Breadcrumb items={[{ to: '/app/settings', label: 'Settings' }]} current="End of term" /></div>
+      <PageHeader title="End of term" subtitle="Summarise the term, tidy up finished work, and hand roles to the new board." />
+    </>
   );
   // The summary and "archive finished work" cover the whole term (and older
   // leftovers), so they wait for the full history.
@@ -109,7 +111,7 @@ export default function TermHandover() {
       <div style={card} className="ui-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
           <div>
-            <h3 style={h} className="ui-section-title">1. Term summary</h3>
+            <h3 style={h} className="ui-section-title"><LuFileText aria-hidden="true" /> 1. Term summary</h3>
             <p style={sub}>What the union did between these dates. Print it or save it as a PDF for the handover.</p>
           </div>
           <div className="no-print" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -145,7 +147,7 @@ export default function TermHandover() {
 
       {/* 2. Archive */}
       <div style={card} className="ui-card no-print">
-        <h3 style={h} className="ui-section-title">2. Archive finished work</h3>
+        <h3 style={h} className="ui-section-title"><LuArchive aria-hidden="true" /> 2. Archive finished work</h3>
         <p style={sub}>Moves done projects and past events to the archive, and marks past meetings completed, so the new board starts with a clean board. Nothing is deleted.</p>
         {plan.length === 0 ? <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Nothing to archive — everything finished is already archived.</div> : (
           <>
@@ -163,7 +165,7 @@ export default function TermHandover() {
 
       {/* 3. Pass on a role */}
       <div style={card} className="ui-card no-print">
-        <h3 style={h} className="ui-section-title">3. Pass on a role</h3>
+        <h3 style={h} className="ui-section-title"><LuArrowRightLeft aria-hidden="true" /> 3. Pass on a role</h3>
         <p style={sub}>The new person takes the role title (and place in the org chart); the people who reported to the old one now report to them. Repeat for each role.</p>
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '10px' }}>
           <select className="form-select" value={outId} onChange={(e) => setOutId(e.target.value)} style={{ margin: 0, flex: '1 1 220px' }} aria-label="Outgoing">

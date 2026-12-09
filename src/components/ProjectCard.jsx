@@ -117,19 +117,21 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
         </div>
       )}
 
-      <div className="project-card-footer">
-        <div className="project-card-avatars">
-          <AvatarLinks people={visibleMembers} max={MAX_AVATARS} size={28} className="" from={{ label: 'Projects', path: '/app/projects' }} />
-          {overflow > 0 && <span className="project-card-overflow">+{overflow}</span>}
-        </div>
-
-        {project.dueDate && (
-          <span className="project-card-date">
-            <LuCalendarDays />
-            {formatDate(project.dueDate)}
+      {/* Due date and people laid out like the event and meeting cards (ItemCard). */}
+      {project.dueDate && (
+        <ul className="ui-item-card-meta" style={{ marginTop: '12px' }}>
+          <li><LuCalendarDays aria-hidden="true" /><span>Due {formatDate(project.dueDate)}</span></li>
+        </ul>
+      )}
+      {assignedMembers.length > 0 && (
+        <div className="ui-item-card-people" style={{ marginTop: '10px' }}>
+          <span className="ui-item-card-people-label">Team ({assignedMembers.length})</span>
+          <span className="ui-item-card-avatars">
+            <AvatarLinks people={visibleMembers} max={MAX_AVATARS} from={{ label: 'Projects', path: '/app/projects' }} />
+            {overflow > 0 && <span className="ui-avatar-more">+{overflow}</span>}
           </span>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Actions, on the same footer as the event and meeting cards: Approve /
           Deny on a proposal (for its approver), else Join — passed only for a
@@ -138,12 +140,12 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
         <div className="ui-item-card-footer" onClick={(e) => e.stopPropagation()}>
           <span className="ui-item-card-action">
             {isProposed && onApprove && (
-              <button type="button" className="ui-pill-btn is-success" onClick={(e) => { e.stopPropagation(); onApprove(project); }}>
+              <button type="button" className="ui-pill-btn is-primary" onClick={(e) => { e.stopPropagation(); onApprove(project); }}>
                 <LuCircleCheck aria-hidden="true" /> Approve
               </button>
             )}
             {isProposed && onDeny && (
-              <button type="button" className="ui-pill-btn is-danger" onClick={(e) => { e.stopPropagation(); onDeny(project); }}>
+              <button type="button" className="ui-pill-btn" onClick={(e) => { e.stopPropagation(); onDeny(project); }}>
                 <LuCircleX aria-hidden="true" /> Deny
               </button>
             )}

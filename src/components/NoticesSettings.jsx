@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LuPencil, LuTrash2, LuMegaphone, LuSend } from 'react-icons/lu';
+import { LuPencil, LuTrash2, LuMegaphone, LuSend, LuPlus } from 'react-icons/lu';
 import { useWork, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { CardHeader, Badge } from './ui';
@@ -28,8 +28,10 @@ export default function NoticesSettings() {
 
   return (
     <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-      <CardHeader icon={LuMegaphone} subtitle="Messages at the top of everyone’s dashboard"
-        action={<button type="button" className="btn-primary" onClick={() => setEditing(null)}>Post a notice</button>}>Dashboard notices</CardHeader>
+      <CardHeader icon={LuMegaphone} subtitle="Messages at the top of everyone’s dashboard">Dashboard notices</CardHeader>
+      <button type="button" className="btn-primary" style={{ alignSelf: 'flex-start', marginBottom: '16px' }} onClick={() => setEditing(null)}>
+        <LuPlus aria-hidden="true" /> Post a notice
+      </button>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
         {list.length === 0 && <div className="ui-empty">No notices yet.</div>}
         {list.map((n) => {
