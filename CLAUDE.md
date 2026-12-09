@@ -239,7 +239,7 @@ Every press / command is re-authorised from the presser's **own linked chat id**
   back to the normal sign-in page. `createCustomToken` needs the functions' runtime service account
   to hold **Service Account Token Creator** (`iam.serviceAccounts.signBlob`) in production.
   Telegram **Web** can show it too (since 2026-12-08): instead of `X-Frame-Options: DENY`,
-  Hosting sends an *enforced* `Content-Security-Policy: frame-ancestors 'self' https://web.telegram.org`
+  Hosting's enforced `Content-Security-Policy` has `frame-ancestors 'self' https://web.telegram.org`
   (X-Frame-Options can't name a site); every other site still can't frame the dashboard
   (`src/securityHeaders.test.js` pins it). `?to=` only accepts `/app…` paths.
 - `e2e/telegram.spec.js` and `e2e/telegram-links.spec.js` drive all of this through the emulated
@@ -630,21 +630,25 @@ only admins read. Don't swap in Google Analytics — it can't tell members or
 departments apart, is blocked by ad blockers, and would put tracking cookies on
 students.
 
-## Content-Security-Policy — report-only (since 2026-10-07)
+## Content-Security-Policy — enforced (since 2026-12-09)
 
-`firebase.json` sends `Content-Security-Policy-Report-Only`: browsers **report**
-violations but block nothing. Reports go to the existing Sentry project's
-security endpoint (Sentry → Issues, type "CSP"), so a missed origin shows up
-there instead of breaking reCAPTCHA / Firestore / Auth for members. The listed
-origins come from what the app loads (fonts, reCAPTCHA, `telegram.org` for the Mini App script on `/tg`) and what the Firebase SDKs
-call (Firestore, Auth, App Check, Storage, FCM registration / installations, the `us-central1` Functions host, Sentry); only
-the page load could be exercised in a sandbox, so **watch Sentry for a week or two
-before enforcing**. To enforce: rename the header to `Content-Security-Policy`,
-after fixing any reported origins. One directive *is* enforced, in its own header:
-`frame-ancestors 'self' https://web.telegram.org` (the Mini App in Telegram Web; it replaced
-`X-Frame-Options: DENY`). `index.html`'s inline theme script is allowed
-by hash — `src/securityHeaders.test.js` fails (printing the new hash) if the
-script changes without the policy.
+`firebase.json` sends one enforced `Content-Security-Policy` (report-only from 2026-10-07 until
+then). Anything it doesn't list is **blocked** for members, and still reported to the Sentry
+project's security endpoint (`report-uri` / `report-to`, Sentry → Issues, type "CSP"). The origins
+come from what the app loads (fonts, reCAPTCHA, `telegram.org` for the Mini App script on `/tg`)
+and what the Firebase SDKs call (Firestore, Auth, App Check, Storage, FCM registration /
+installations, the `us-central1` Functions host, Sentry); `frame-ancestors 'self'
+https://web.telegram.org` (the Mini App in Telegram Web) replaced `X-Frame-Options: DENY`.
+- **A new origin must be added to the policy first**, or it breaks in production. `e2e/csp.spec.js`
+  runs sign-in, registration, `/tg` and every page (admin and member, a chat photo) under the
+  enforced policy and fails on any block — add new pages / flows there. It adds only the emulators'
+  origins and Vite's own dev scripts. What it can't exercise (production only): reCAPTCHA / App
+  Check, Google sign-in's popup and frame, FCM, Sentry — check Sentry's CSP issues after changing those.
+- `index.html`'s inline theme script is allowed by hash — `src/securityHeaders.test.js` fails
+  (printing the new hash) if the script changes without the policy. No `'unsafe-eval'`, no
+  `'unsafe-inline'` scripts (inline *styles* are allowed: React's `style={…}`).
+- To roll back fast: rename the header to `Content-Security-Policy-Report-Only` and add a separate
+  enforced `Content-Security-Policy: frame-ancestors 'self' https://web.telegram.org`.
 
 ## Deploy
 
