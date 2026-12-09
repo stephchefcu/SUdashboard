@@ -111,23 +111,23 @@ function memberDenialReason(member, userRecord) {
  * or null when nothing should be written; reply is the short text shown to the
  * presser (answerCallbackQuery).
  */
-function decidePress({ action, item, memberId, todayStr }) {
-  if (!item) return { change: null, reply: "That's no longer available." };
+function decidePress({ action, item, memberId, todayStr, lang = "en" }) {
+  if (!item) return { change: null, reply: t(lang, "r.gone") };
   if (action === "rsvp") {
-    if (!isRsvpOpen(item, todayStr)) return { change: null, reply: "This event isn't open for RSVPs any more." };
+    if (!isRsvpOpen(item, todayStr)) return { change: null, reply: t(lang, "r.rsvpClosed") };
     const going = Array.isArray(item.going) && item.going.includes(memberId);
     return going
-      ? { change: { field: "going", op: "remove" }, reply: `OK — you're no longer going to ${shortTitle(item.title, 40)}.` }
-      : { change: { field: "going", op: "add" }, reply: `✅ You're going to ${shortTitle(item.title, 40)}!` };
+      ? { change: { field: "going", op: "remove" }, reply: t(lang, "r.notGoing", { title: shortTitle(item.title, 40) }) }
+      : { change: { field: "going", op: "add" }, reply: t(lang, "r.going", { title: shortTitle(item.title, 40) }) };
   }
   if (action === "join") {
-    if (!JOINABLE.includes(String(item.status || "").toLowerCase())) return { change: null, reply: "This project isn't open to join right now." };
+    if (!JOINABLE.includes(String(item.status || "").toLowerCase())) return { change: null, reply: t(lang, "r.joinClosed") };
     if (Array.isArray(item.assignedMembers) && item.assignedMembers.includes(memberId)) {
-      return { change: null, reply: "You're already on this project 👍" };
+      return { change: null, reply: t(lang, "r.alreadyOn") };
     }
-    return { change: { field: "assignedMembers", op: "add" }, reply: `🙋 You joined ${shortTitle(item.title, 40)}!` };
+    return { change: { field: "assignedMembers", op: "add" }, reply: t(lang, "r.joined", { title: shortTitle(item.title, 40) }) };
   }
-  return { change: null, reply: "Sorry, that button isn't supported." };
+  return { change: null, reply: t(lang, "r.unsupported") };
 }
 
 const esc = (v) => String(v == null ? "" : v).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
@@ -185,14 +185,14 @@ function isProjectParty(project, uid) {
  * project must be running and the task not already done.
  * @returns {{ done: boolean, reply: string }}
  */
-function decideTaskDone({ task, project, memberId }) {
-  if (!task || !project) return { done: false, reply: "That task is no longer available." };
-  if (!JOINABLE.includes(String(project.status || "").toLowerCase())) return { done: false, reply: "This project isn't active any more." };
-  if (String(task.status || "").toLowerCase() === "done") return { done: false, reply: "Already done ✔️" };
+function decideTaskDone({ task, project, memberId, lang = "en" }) {
+  if (!task || !project) return { done: false, reply: t(lang, "r.taskGone") };
+  if (!JOINABLE.includes(String(project.status || "").toLowerCase())) return { done: false, reply: t(lang, "r.projectInactive") };
+  if (String(task.status || "").toLowerCase() === "done") return { done: false, reply: t(lang, "r.alreadyDone") };
   if (task.assignedTo !== memberId && !isProjectParty(project, memberId)) {
-    return { done: false, reply: "Only the person it's assigned to — or the project's team — can tick this off." };
+    return { done: false, reply: t(lang, "r.taskNotYours") };
   }
-  return { done: true, reply: `✔️ Marked “${shortTitle(task.title, 40)}” done — nice work!` };
+  return { done: true, reply: t(lang, "r.markedDone", { title: shortTitle(task.title, 40) }) };
 }
 
 /* ---------- Meeting action items ---------- */
@@ -228,14 +228,14 @@ function actionReminderText(action, siteUrl, lang = "en", { snoozed = false } = 
  * one of the meeting's people (organizer, proposer, creator) — the same set the
  * rules let edit it, minus attendees, who can still tick it in the app.
  */
-function decideActionDone({ action, meeting, memberId }) {
-  if (!action) return { done: false, reply: "That action item is no longer available." };
-  if (action.done) return { done: false, reply: "Already done ✔️" };
+function decideActionDone({ action, meeting, memberId, lang = "en" }) {
+  if (!action) return { done: false, reply: t(lang, "r.actionGone") };
+  if (action.done) return { done: false, reply: t(lang, "r.alreadyDone") };
   const party = meeting && [meeting.organizer, meeting.proposedBy, meeting.createdBy].includes(memberId);
   if (action.assignee !== memberId && !party) {
-    return { done: false, reply: "Only the person it's assigned to — or the meeting's organiser — can tick this off." };
+    return { done: false, reply: t(lang, "r.actionNotYours") };
   }
-  return { done: true, reply: `✔️ Marked “${shortTitle(action.text, 40)}” done — nice work!` };
+  return { done: true, reply: t(lang, "r.markedDone", { title: shortTitle(action.text, 40) }) };
 }
 
 /** Project progress from its tasks — the same formula ProjectDetail uses. */
@@ -253,14 +253,14 @@ function mayAnnounce(event, callerUid, isAdmin) {
     || (Array.isArray(event.assignedMembers) && event.assignedMembers.includes(callerUid));
 }
 
-const REFUSAL_REPLY = {
-  "not-linked": "Link your Telegram first: open the dashboard → your profile → Connect Telegram.",
-  inactive: "Your account isn't active, so this button can't be used.",
-};
+const REFUSAL_KEY = { "not-linked": "r.notLinked", inactive: "r.inactive" };
+/** The refusal for an unlinked / inactive presser, in their language. */
+const refusalReply = (reason, lang = "en") => t(lang, REFUSAL_KEY[reason] || "r.notLinked");
+const REFUSAL_REPLY = { "not-linked": refusalReply("not-linked"), inactive: refusalReply("inactive") };
 
 module.exports = {
   parseCallbackData, isRsvpOpen, rsvpButton, joinButton, keyboard, snoozeButton,
-  memberDenialReason, decidePress, REFUSAL_REPLY, JOINABLE,
+  memberDenialReason, decidePress, REFUSAL_REPLY, refusalReply, JOINABLE,
   eventAnnouncementText, mayAnnounce, ID_RE,
   taskDoneButton, shouldRemindTask, taskReminderText, isProjectParty, decideTaskDone, progressFromTasks,
   actionDoneButton, shouldRemindAction, actionReminderText, decideActionDone,

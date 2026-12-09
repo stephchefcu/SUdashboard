@@ -223,5 +223,12 @@ describe('meeting action items', () => {
     expect(decideActionDone({ action: { assignee: 'u', text: 'x' }, meeting, memberId: 'z' }).done).toBe(false);
     expect(decideActionDone({ action: { assignee: 'u', done: true }, meeting, memberId: 'u' }).reply).toMatch(/Already/);
     expect(decideActionDone({ action: null, meeting, memberId: 'u' }).done).toBe(false);
+    expect(decideActionDone({ action: { assignee: 'u', text: 'Book hall' }, meeting, memberId: 'u', lang: 'ru' }).reply).toBe('✔️ «Book hall» выполнено — отличная работа!');
+  });
+  it('buttons answer in the presser\'s language', () => {
+    const ev = { id: 'e1', title: 'Gala', status: 'upcoming', date: '2099-01-01' };
+    expect(decidePress({ action: 'rsvp', item: ev, memberId: 'u', todayStr: '2026-11-13', lang: 'uz' }).reply).toBe('✅ Siz boryapsiz: Gala!');
+    expect(decidePress({ action: 'rsvp', item: ev, memberId: 'u', todayStr: '2026-11-13' }).reply).toBe("✅ You're going to Gala!");
+    expect(decideTaskDone({ task: { status: 'done' }, project: { status: 'in-progress' }, memberId: 'u', lang: 'ru' }).reply).toBe('Уже выполнено ✔️');
   });
 });

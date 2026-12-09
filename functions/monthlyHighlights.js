@@ -6,6 +6,7 @@
 // highlights.mjs is shared with the dashboard, so it's ESM: loaded with import().
 
 const { wants } = require("./telegramBot");
+const { langOf } = require("./i18n");
 
 const tashkent = (ms) => new Date(ms + 5 * 3600e3);
 
@@ -24,11 +25,11 @@ async function sendMonthlyHighlights({ db, send, now = Date.now(), siteUrl = "" 
   const [members, projects, events, kudos] = await Promise.all(["members", "projects", "events", "kudos"].map(all));
   const h = monthlyHighlights({ members, projects, events, kudos }, now, month);
   if (h.empty) return 0;
-  const text = highlightsText(h, siteUrl);
   // Active, named members only (a nameless doc is a stub, not a member).
   const recipients = members.filter((m) => String(m.status || "").toLowerCase() !== "archived"
     && String(m.name || "").trim() && m.telegramChatId && wants(m, "digest"));
-  const results = await Promise.all(recipients.map((m) => send(m.telegramChatId, text)));
+  // Each in their own language (members.lang, missing = English).
+  const results = await Promise.all(recipients.map((m) => send(m.telegramChatId, highlightsText(h, siteUrl, langOf(m)), undefined, langOf(m))));
   return results.filter(Boolean).length;
 }
 

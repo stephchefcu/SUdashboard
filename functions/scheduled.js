@@ -184,27 +184,30 @@ exports.weeklyDigest = onSchedule(
       // happening" message is worse than quiet.
       if (!hasPersonal && events.length === 0 && unownedProjects.length === 0) return;
 
+      // In the member's language (members.lang); dates as "Mon 16 Nov".
+      const lang = i18n.langOf(m);
+      const L = (key, vars) => i18n.t(lang, key, vars);
+      const when = (date, time) => escapeHtml(i18n.fmtWhen(lang, date, time));
+      const due = (date) => escapeHtml(L("dg.due", { date: i18n.fmtDate(lang, date) }));
       const sections = [
-        `Hi ${escapeHtml(m.name) || "there"} 👋`,
-        hasPersonal
-          ? `Here's your week ahead at the Student Union.`
-          : `Here's what's happening at the Student Union this week.`,
+        L("dg.hi", { name: escapeHtml(m.name) || "there" }),
+        L(hasPersonal ? "dg.yourWeek" : "dg.thisWeek"),
       ];
       if (myMeetings.length) {
-        sections.push(`<b>Your meetings</b>\n` + tgList(myMeetings, (mt) => `${escapeHtml(mt.title)} — ${escapeHtml(mt.date)}${mt.startTime ? " " + escapeHtml(mt.startTime) : ""}`));
+        sections.push(`${L("dg.meetings")}\n` + tgList(myMeetings, (mt) => `${escapeHtml(mt.title)} — ${when(mt.date, mt.startTime)}`));
       }
       if (myDeadlines.length) {
-        sections.push(`<b>Your project deadlines</b>\n` + tgList(myDeadlines, (p) => `${escapeHtml(p.title)} — due ${escapeHtml(p.dueDate)}`));
+        sections.push(`${L("dg.deadlines")}\n` + tgList(myDeadlines, (p) => `${escapeHtml(p.title)} — ${due(p.dueDate)}`));
       }
       if (events.length) {
-        sections.push(`<b>Upcoming events</b>\n` + tgList(events.slice(0, 6), (e) => `${escapeHtml(e.title)} — ${escapeHtml(e.date)}${e.location ? " · " + escapeHtml(e.location) : ""}`));
+        sections.push(`${L("dg.events")}\n` + tgList(events.slice(0, 6), (e) => `${escapeHtml(e.title)} — ${when(e.date)}${e.location ? " · " + escapeHtml(e.location) : ""}`));
       }
       // Only pitch open work to members who have none of their own — someone
       // already loaded up doesn't need recruiting.
       if (!hasPersonal && unownedProjects.length) {
-        sections.push(`<b>Projects looking for people</b>\n`
-          + tgList(unownedProjects.slice(0, 5), (p) => `${escapeHtml(p.title)}${p.dueDate ? ` — due ${escapeHtml(p.dueDate)}` : ""}`)
-          + `\n\nWant in? Tap Join below — or open the dashboard.`);
+        sections.push(`${L("dg.open")}\n`
+          + tgList(unownedProjects.slice(0, 5), (p) => `${escapeHtml(p.title)}${p.dueDate ? ` — ${due(p.dueDate)}` : ""}`)
+          + `\n\n${L("dg.wantIn")}`);
       }
       // Footer already begins with its own blank line, so append rather than
       // push (push would double the spacing via the "\n\n" join below).
@@ -215,9 +218,9 @@ exports.weeklyDigest = onSchedule(
       const rows = events
         .filter((e) => tgActions.isRsvpOpen(e, today) && !(Array.isArray(e.going) && e.going.some((g) => ids.includes(g))))
         .slice(0, 3)
-        .map((e) => tgActions.rsvpButton(e, { withTitle: true }));
-      if (!hasPersonal) unownedProjects.slice(0, 3).forEach((p) => rows.push(tgActions.joinButton(p)));
-      const ok = await tgSend(m.telegramChatId, sections.join("\n\n") + tgDashboardFooter("/app"), tgActions.keyboard(rows));
+        .map((e) => tgActions.rsvpButton(e, { withTitle: true, lang }));
+      if (!hasPersonal) unownedProjects.slice(0, 3).forEach((p) => rows.push(tgActions.joinButton(p, lang)));
+      const ok = await tgSend(m.telegramChatId, sections.join("\n\n") + tgDashboardFooter("/app"), tgActions.keyboard(rows), lang);
       if (ok) sent += 1;
     }));
     // Each department group that wants it: "This week in …".

@@ -368,7 +368,7 @@ async function startTask(db, msg, cmd, group, getCtx) {
     return group && group.kind === "su" ? null : tgSendMsg(chatId, i18n.t(lang, "g.notSetUp"));
   }
   const ctx = await getCtx();
-  if (ctx.refusal) return tgSendMsg(chatId, tgActions.REFUSAL_REPLY[ctx.refusal] || groups.DENIAL_REPLY["not-linked"]);
+  if (ctx.refusal) return tgSendMsg(chatId, tgActions.refusalReply(ctx.refusal, lang), null, lang);
   const spec = groups.taskFromCommand(cmd.args, msg.reply_to_message);
   if (!spec) return tgSendMsg(chatId, i18n.t(lang, "g.taskHow"), null, lang);
 

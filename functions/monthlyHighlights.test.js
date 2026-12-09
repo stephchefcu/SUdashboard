@@ -27,7 +27,7 @@ const ON_FIRST = Date.parse('2026-11-01T05:30:00Z'); // 10:30 Tashkent
 const data = {
   members: [
     { id: 'a', name: 'Ali', joinDate: '2026-10-05', telegramChatId: 1 },
-    { id: 'b', name: 'Bek', joinDate: '2025-01-01', telegramChatId: 2 },
+    { id: 'b', name: 'Bek', joinDate: '2025-01-01', telegramChatId: 2, lang: 'ru' },
     { id: 'c', name: 'Cia', joinDate: '2025-01-01' },
     { id: 'g', name: 'Gone', joinDate: '2025-01-01', status: 'archived', telegramChatId: 3 },
     { id: 'stub', telegramChatId: 4 }, // nameless stub doc: not a member
@@ -42,6 +42,7 @@ describe('sendMonthlyHighlights', () => {
     expect(await sendMonthlyHighlights({ db, send, now: ON_FIRST, siteUrl: 'https://x' })).toBe(2);
     expect(sent.map(([c]) => c)).toEqual([1, 2]);
     expect(sent[0][1]).toContain('October 2026');
+    expect(sent[1][1]).toContain('Итоги SU — Октябрь 2026'); // Bek reads Russian
     expect(db.markers.has('highlights-2026-10')).toBe(true);
     expect(await sendMonthlyHighlights({ db, send, now: ON_FIRST + 3600e3 })).toBe(0); // next hourly run
   });

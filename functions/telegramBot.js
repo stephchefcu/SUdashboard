@@ -31,20 +31,12 @@ function parseCommand(text) {
   return m ? { cmd: m[1].toLowerCase(), args: (m[2] || "").trim() } : null;
 }
 
-const HELP_TEXT = [
-  "🤖 <b>What I can do</b>",
-  "",
-  "/idea <i>your idea</i> — send a suggestion to the admins",
-  "/thanks @username <i>message</i> — thank a teammate (or use their name)",
-  "/today — what's due and on today",
-  "/guide — the user guide (PDF)",
-  "/morning off · /morning on — the 8:00 morning message",
-  "/settings — choose what I send you",
-  "",
-  "💬 <b>Reply</b> to a chat notification to answer in that chat.",
-  "✅ Buttons under my messages work straight from here: I'm going, Join, Done, Approve…",
-  "/stop — stop all notifications",
-].join("\n");
+/** /help, in the reader's language. */
+function helpText(lang = "en") {
+  return ["help.title", "", "help.idea", "help.thanks", "help.today", "help.guide", "help.morning", "help.settings", "",
+    "help.reply", "help.buttons", "help.stop"].map((k) => (k ? tr(lang, k) : "")).join("\n");
+}
+const HELP_TEXT = helpText("en");
 
 const BOT_COMMANDS = [
   { command: "idea", description: "Send a suggestion to the admins" },
@@ -105,24 +97,23 @@ function showApprovalButtons(col, item, recipientId, recipientDoc) {
  * announcements are admins only, as in the rules.
  * @returns {{ status: string|null, reply: string }}
  */
-function decideApproval({ col, item, approve, memberId, isAdmin }) {
-  if (!LIVE_STATUS[col]) return { status: null, reply: "Sorry, that button isn't supported." };
-  if (!item) return { status: null, reply: "That proposal no longer exists." };
-  if (lc(item.status) !== "proposed") return { status: null, reply: "Already decided — nothing changed." };
+function decideApproval({ col, item, approve, memberId, isAdmin, lang = "en" }) {
+  if (!LIVE_STATUS[col]) return { status: null, reply: tr(lang, "r.unsupported") };
+  if (!item) return { status: null, reply: tr(lang, "r.noProposal") };
+  if (lc(item.status) !== "proposed") return { status: null, reply: tr(lang, "r.alreadyDecided") };
   const routed = col !== "announcements" && !!item.proposedTo && item.proposedTo === memberId;
-  if (!isAdmin && !routed) return { status: null, reply: "Only the manager it was sent to — or an admin — can decide this." };
-  if (!isAdmin && item.proposedBy === memberId) return { status: null, reply: "You can't decide your own proposal." };
+  if (!isAdmin && !routed) return { status: null, reply: tr(lang, "r.notYourDecision") };
+  if (!isAdmin && item.proposedBy === memberId) return { status: null, reply: tr(lang, "r.ownProposal") };
   const title = clip(item.title || item.name || NOUN[col], 40);
   return approve
-    ? { status: LIVE_STATUS[col], reply: `✅ Approved “${title}”.` }
-    : { status: DENY_STATUS[col], reply: `❌ Declined “${title}”.` };
+    ? { status: LIVE_STATUS[col], reply: tr(lang, "r.approved", { title }) }
+    : { status: DENY_STATUS[col], reply: tr(lang, "r.declined", { title }) };
 }
 
 /** Message to the proposer once someone decided from Telegram. */
-function approvalResultText({ col, item, approved, deciderName, siteUrl, route }) {
-  const what = `${NOUN[col] || "proposal"} proposal <b>${esc(clip(item.title || item.name || "", 80))}</b>`;
-  const who = esc(clip(deciderName || "your manager", 40));
-  return `${approved ? "✅ Your" : "❌ Your"} ${what} was ${approved ? "approved" : "not approved"} by ${who}.`
+function approvalResultText({ col, item, approved, deciderName, siteUrl, route, lang = "en" }) {
+  const vars = { noun: NOUN[col] || "", title: esc(clip(item.title || item.name || "", 80)), name: esc(clip(deciderName || "your manager", 40)) };
+  return tr(lang, approved ? "res.approved" : "res.declined", vars).replace("  ", " ")
     + `\n\n🔗 <b>Open in dashboard</b>\n${siteUrl}${route}`;
 }
 
@@ -144,12 +135,10 @@ function chatReplyDenial({ mapEntry, kind, item, member, isAdmin, now }) {
   return chat.chatMemberIds(kind, item, emailToId).includes(member.id) ? null : "not-member";
 }
 
-const CHAT_REPLY_REFUSAL = {
-  unknown: "To answer in a chat, reply to one of my chat notifications.",
-  old: "That chat notification is too old to reply to — open the chat in the dashboard instead.",
-  gone: "That chat no longer exists.",
-  "not-member": "You're no longer part of that chat.",
-};
+const CHAT_REFUSAL_KEY = { unknown: "r.chatUnknown", old: "r.chatOld", gone: "r.chatGone", "not-member": "r.chatNotMember" };
+/** Why a Telegram reply couldn't go into the chat, in the replier's language. */
+const chatReplyRefusal = (reason, lang = "en") => tr(lang, CHAT_REFUSAL_KEY[reason] || "r.chatUnknown");
+const CHAT_REPLY_REFUSAL = Object.fromEntries(Object.keys(CHAT_REFUSAL_KEY).map((k) => [k, chatReplyRefusal(k)]));
 
 /** The chat message a Telegram reply becomes (createdAt is added by the caller). */
 function chatReplyMessage(member, text) {
@@ -300,15 +289,15 @@ function checkInText(meeting, siteUrl, lang = "en") {
 }
 
 /** Decide an "I'm here" press: an attendee or the organiser, from 30 min before to 3 h after the start. */
-function decideCheckIn({ meeting, memberId, nowMs }) {
-  if (!meeting || !isLiveItem(meeting)) return { add: false, reply: "This meeting isn't on any more." };
-  if (!meetingPeople(meeting).includes(memberId)) return { add: false, reply: "You're not on this meeting's list." };
+function decideCheckIn({ meeting, memberId, nowMs, lang = "en" }) {
+  if (!meeting || !isLiveItem(meeting)) return { add: false, reply: tr(lang, "r.meetingOff") };
+  if (!meetingPeople(meeting).includes(memberId)) return { add: false, reply: tr(lang, "rep.notInvited") };
   const t = tashkentTime(meeting.date, meeting.startTime);
   if (isNaN(t) || nowMs < t - CHECKIN_OPEN_BEFORE_MS || nowMs > t + CHECKIN_OPEN_AFTER_MS) {
-    return { add: false, reply: "Check-in is only open around the meeting's start." };
+    return { add: false, reply: tr(lang, "r.checkInClosed") };
   }
-  if (Array.isArray(meeting.present) && meeting.present.includes(memberId)) return { add: false, reply: "You're already checked in 👍" };
-  return { add: true, reply: `✅ Checked in to ${clip(meeting.title || "the meeting", 40)}.` };
+  if (Array.isArray(meeting.present) && meeting.present.includes(memberId)) return { add: false, reply: tr(lang, "r.alreadyIn") };
+  return { add: true, reply: tr(lang, "r.checkedIn", { title: clip(meeting.title || "the meeting", 40) }) };
 }
 
 /**
@@ -515,7 +504,7 @@ function eventCancelledText(event, siteUrl, lang = "en") {
 }
 
 /** Mini App button (private chats only): opens the dashboard inside Telegram, signed in. */
-const dashboardButton = (siteUrl, to = "/app") => ({ text: "📱 Open dashboard", web_app: { url: `${siteUrl}/tg${to && to !== "/app" ? `?to=${encodeURIComponent(to)}` : ""}` } });
+const dashboardButton = (siteUrl, to = "/app", lang = "en") => ({ text: tr(lang, "btn.dashboard"), web_app: { url: `${siteUrl}/tg${to && to !== "/app" ? `?to=${encodeURIComponent(to)}` : ""}` } });
 
 /* ---------- Buttons ---------- */
 
@@ -541,9 +530,9 @@ function parseBotCallback(data) {
 }
 
 module.exports = {
-  ID_RE, GUIDE_PATH, parseCommand, HELP_TEXT, BOT_COMMANDS, GROUP_COMMANDS,
+  ID_RE, GUIDE_PATH, parseCommand, HELP_TEXT, helpText, BOT_COMMANDS, GROUP_COMMANDS,
   COL_CODE, LIVE_STATUS, DENY_STATUS, approvalButtons, showApprovalButtons, decideApproval, approvalResultText,
-  REPLY_MAP_TTL_MS, chatReplyDenial, CHAT_REPLY_REFUSAL, chatReplyMessage,
+  REPLY_MAP_TTL_MS, chatReplyDenial, CHAT_REPLY_REFUSAL, chatReplyRefusal, chatReplyMessage,
   ideaSuggestion, handleOf, findThanksTarget, thanksKudos, thanksPickButtons,
   tashkentTime, shouldSendCheckIn, meetingPeople, checkInButton, checkInText, decideCheckIn,
   cantComeButton, decideCantCome, cantComeNote, meetingReminderText, mapButton, settingsText,

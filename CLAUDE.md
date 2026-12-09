@@ -256,8 +256,13 @@ Every press / command is re-authorised from the presser's **own linked chat id**
   not every admin.
 - **Language:** `members.lang` (`en` | `uz` | `ru`, missing = English): `/settings` buttons (`l:<lang>`) or
   the profile card. All words live in `functions/i18n.js` (`t()`, `heading()`, `fmtDate()` "Mon 16 Nov");
-  Uzbek and Russian were machine-written — a native speaker should read them. Still English: `/help`,
-  command replies, the weekly digest, monthly highlights, admin-only messages (applications, group).
+  Uzbek and Russian were machine-written — a native speaker should read them. Since 2026-12-09 everything
+  a member reads is translated: `/help` (`helpText`), command and button replies (the `decide*` functions
+  take `lang`; `refusalReply`, `chatReplyRefusal`), `/start` / `/stop`, the Monday digest and the monthly
+  highlights (`highlightsText(h, url, lang)` keeps its own words in `highlights.mjs`, shared with the
+  dashboard). Someone not linked yet is answered in their Telegram app's language (`langFromCode`); a linked
+  member in `members.lang`. A test checks every such key exists in uz and ru. Still English: admin-only
+  messages (applications, `/linkgroup`, the group setup menu) and the "/" command menu.
 - **The link is a button.** Texts still end in `🔗 Open in dashboard <url>`; `tgSendMsg` turns that into
   "📱 Open" (`delivery.footerToButton`): the Mini App in a private chat, a plain link in a group. Put
   anything that must come after the text *before* that footer (`notices.addWhy`).

@@ -115,6 +115,19 @@ test('the user guide: from the menu, and /guide answers anyone', async ({ page, 
   expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
 });
 
+test('the bot answers in each person\'s language', async () => {
+  const texts = async (chat) => (await db.collection('tgOutbox').where('chatId', '==', String(chat)).get()).docs.map((d) => d.data().text || '');
+  await db.doc('members/b').update({ lang: 'ru' });
+  await say(2, '/help');
+  await say(2, '/idea'); // no idea given: how to write one
+  // Not linked yet: their Telegram app's language.
+  await say(6, '/start', { from: { ...from(6), language_code: 'uz' } });
+  await expect.poll(async () => (await texts(2)).some((t) => t.includes('Что я умею'))).toBe(true);
+  await expect.poll(async () => (await texts(2)).some((t) => t.includes('Напишите идею после команды'))).toBe(true);
+  await expect.poll(async () => (await texts(6)).some((t) => t.includes('Talabalar ittifoqi botiga xush kelibsiz'))).toBe(true);
+  await db.doc('members/b').update({ lang: 'en' });
+});
+
 test('Settings shows the group card; the meeting shows who checked in', async ({ page }) => {
   await signIn(page, 'boss');
   await go(page, '/app/settings');

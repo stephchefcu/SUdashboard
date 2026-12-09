@@ -275,17 +275,21 @@ function dropPressedButton(cq) {
   return tgCall("editMessageReplyMarkup", { chat_id: msg.chat.id, message_id: msg.message_id, reply_markup: { inline_keyboard: rows } });
 }
 
+/** The language to answer in: a linked member's choice, else (not linked) their Telegram app's. */
+const replyLang = (member, from) => (member ? i18n.langOf(member) : i18n.langFromCode(from && from.language_code));
+
 async function handleTelegramPress(db, cq) {
   const answer = (text) => tgCall("answerCallbackQuery", { callback_query_id: cq.id, text });
   const parsed = tgActions.parseCallbackData(cq.data) || bot.parseBotCallback(cq.data) || groups.parseGroupCallback(cq.data) || requests.parseRequestCallback(cq.data)
     || groups.parseTaskPick(cq.data);
-  if (!parsed) return answer("Sorry, that button isn't supported.");
+  if (!parsed) return answer(i18n.t(replyLang(null, cq.from), "r.unsupported"));
   const fromId = cq.from && cq.from.id;
-  if (!fromId) return answer(tgActions.REFUSAL_REPLY["not-linked"]);
+  if (!fromId) return answer(tgActions.refusalReply("not-linked", replyLang(null, cq.from)));
 
   const ctx = await linkedMember(db, fromId);
-  if (ctx.refusal) return answer(tgActions.REFUSAL_REPLY[ctx.refusal]);
+  if (ctx.refusal) return answer(tgActions.refusalReply(ctx.refusal, replyLang(ctx.member, cq.from)));
   const member = ctx.member;
+  const lang = i18n.langOf(member);
 
   if (parsed.action === "group") return deptGroups.handlePress(db, cq, parsed, ctx, answer);
   if (parsed.action === "taskPick") return deptGroups.handleTaskPick(db, cq, parsed, ctx, answer);
@@ -303,7 +307,7 @@ async function handleTelegramPress(db, cq) {
   if (parsed.action === "application") return handleApplicationPress(db, cq, parsed, ctx, answer);
   if (parsed.action === "briefOff") {
     await db.collection("members").doc(member.id).update({ morningBrief: false });
-    await answer("🔕 OK — no more morning messages. Send /morning on to get them back.");
+    await answer(i18n.t(lang, "r.briefOff"));
     return dropPressedButton(cq);
   }
 
@@ -312,7 +316,7 @@ async function handleTelegramPress(db, cq) {
   const { decision, item } = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const it = snap.exists ? { id: snap.id, ...snap.data() } : null;
-    const d = tgActions.decidePress({ action: parsed.action, item: it, memberId: member.id, todayStr: tashkentToday() });
+    const d = tgActions.decidePress({ action: parsed.action, item: it, memberId: member.id, todayStr: tashkentToday(), lang });
     if (d.change) {
       tx.update(ref, { [d.change.field]: d.change.op === "add" ? FieldValue.arrayUnion(member.id) : FieldValue.arrayRemove(member.id) });
     }
@@ -325,11 +329,11 @@ async function handleTelegramPress(db, cq) {
   if (parsed.action === "join" && decision.change) {
     const ids = new Set([...(item.assignedMembers || []), item.createdBy, item.proposedBy].filter(Boolean));
     ids.delete(member.id);
-    const text = `🙋 <b>${escapeHtml(member.name || "A member")}</b> joined project <b>${escapeHtml(item.title || "a project")}</b>`
+    const text = (l) => i18n.t(l, "n.joined", { name: escapeHtml(member.name || "A member"), title: escapeHtml(item.title || "a project") })
       + tgDashboardFooter(`/app/projects/${encodeURIComponent(parsed.id)}`);
     await Promise.all([...ids].map(async (id) => {
       const ms = await db.collection("members").doc(String(id)).get();
-      if (ms.exists && !isArchivedMember(ms.data()) && ms.data().telegramChatId) await deliver(db, String(id), ms.data(), text, null, { key: `join_${parsed.id}_${member.id}` });
+      if (ms.exists && !isArchivedMember(ms.data()) && ms.data().telegramChatId) await deliver(db, String(id), ms.data(), text(i18n.langOf(ms.data())), null, { key: `join_${parsed.id}_${member.id}` });
     }));
   }
 }
@@ -349,7 +353,7 @@ async function handleTaskDonePress(db, cq, parsed, member, answer) {
     const [pSnap, tSnap, allSnap] = await Promise.all([tx.get(projectRef), tx.get(taskRef), tx.get(projectRef.collection("tasks"))]);
     const project = pSnap.exists ? { id: pSnap.id, ...pSnap.data() } : null;
     const task = tSnap.exists ? { id: tSnap.id, ...tSnap.data() } : null;
-    const d = tgActions.decideTaskDone({ task, project, memberId: member.id });
+    const d = tgActions.decideTaskDone({ task, project, memberId: member.id, lang: i18n.langOf(member) });
     if (!d.done) return d;
     tx.update(taskRef, { status: "done", doneAt: new Date().toISOString() });
     if (!project.progressManual) {
@@ -377,7 +381,7 @@ async function handleActionDonePress(db, cq, parsed, member, answer) {
     const snap = await tx.get(ref);
     const action = snap.exists ? snap.data() : null;
     const mSnap = action && action.meetingId ? await tx.get(db.collection("meetings").doc(String(action.meetingId))) : null;
-    const decision = tgActions.decideActionDone({ action, meeting: mSnap && mSnap.exists ? mSnap.data() : null, memberId: member.id });
+    const decision = tgActions.decideActionDone({ action, meeting: mSnap && mSnap.exists ? mSnap.data() : null, memberId: member.id, lang: i18n.langOf(member) });
     if (decision.done) tx.update(ref, { done: true, doneAt: new Date().toISOString() });
     return decision;
   });
@@ -530,17 +534,17 @@ async function handleApprovalPress(db, cq, parsed, ctx, answer) {
   const { decision, item } = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const it = snap.exists ? { id: snap.id, ...snap.data() } : null;
-    const d = bot.decideApproval({ col: parsed.col, item: it, approve: parsed.approve, memberId: member.id, isAdmin });
+    const d = bot.decideApproval({ col: parsed.col, item: it, approve: parsed.approve, memberId: member.id, isAdmin, lang: i18n.langOf(member) });
     if (d.status) tx.update(ref, { status: d.status });
     return { decision: d, item: it };
   });
   await answer(decision.reply);
   const route = itemRoute(parsed.col, parsed.id);
+  const myLang = i18n.langOf(member);
   if (!decision.status) {
-    if (item && String(item.status || "").toLowerCase() !== "proposed") await settleButtons(cq, "Already decided · Open", route);
+    if (item && String(item.status || "").toLowerCase() !== "proposed") await settleButtons(cq, i18n.t(myLang, "set.alreadyDecided"), route, myLang);
     return;
   }
-  const myLang = i18n.langOf(member);
   await settleButtons(cq, i18n.t(myLang, parsed.approve ? "set.approved" : "set.declined"), route, myLang);
   // Everyone else who got this proposal with buttons sees the decision too.
   const by = givenName(member.name, "—");
@@ -552,7 +556,7 @@ async function handleApprovalPress(db, cq, parsed, ctx, answer) {
     const ps = await db.collection("members").doc(String(item.proposedBy)).get();
     const p = ps.exists ? ps.data() : null;
     if (p && !isArchivedMember(p) && p.telegramChatId) {
-      await deliver(db, String(item.proposedBy), p, bot.approvalResultText({ col: parsed.col, item, approved: parsed.approve, deciderName: member.name, siteUrl: SITE_URL, route }), null, { key: `${parsed.col}_${parsed.id}:decided` });
+      await deliver(db, String(item.proposedBy), p, bot.approvalResultText({ col: parsed.col, item, approved: parsed.approve, deciderName: member.name, siteUrl: SITE_URL, route, lang: i18n.langOf(p) }), null, { key: `${parsed.col}_${parsed.id}:decided` });
     }
   }
 }
@@ -563,7 +567,7 @@ async function handleCheckInPress(db, cq, parsed, member, answer) {
   const decision = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const meeting = snap.exists ? { id: snap.id, ...snap.data() } : null;
-    const d = bot.decideCheckIn({ meeting, memberId: member.id, nowMs: Date.now() });
+    const d = bot.decideCheckIn({ meeting, memberId: member.id, nowMs: Date.now(), lang: i18n.langOf(member) });
     if (d.add) tx.update(ref, { present: FieldValue.arrayUnion(member.id) });
     return d;
   });
@@ -578,14 +582,14 @@ async function createThanks(db, from, to, message) {
     // create(): the id is the dedupe, exactly like the rules' create-only kudos.
     await db.collection("kudos").doc(k.id).create({ ...k.data, createdAt: FieldValue.serverTimestamp(), processedAt: FieldValue.serverTimestamp() });
   } catch (err) {
-    if (err && (err.code === 6 || /already exists/i.test(String(err.message)))) return `You've already thanked ${escapeHtml(to.name || "them")} today 🙂`;
+    if (err && (err.code === 6 || /already exists/i.test(String(err.message)))) return i18n.t(i18n.langOf(from), "r.thanksDup", { name: escapeHtml(to.name || "them") });
     throw err;
   }
   if (to.telegramChatId && !isArchivedMember(to) && bot.wants(to, "social")) {
     await deliver(db, to.id, to, social.kudosText(k.data, i18n.langOf(to)) + tgDashboardFooter("/app/profile"), null, { key: `kudos_${k.id}` });
   }
   await deptGroups.postKudos(db, k.data).catch((e) => console.warn("group kudos:", e));
-  return `🙏 Thanks sent to <b>${escapeHtml(to.name || "your teammate")}</b>!`;
+  return i18n.t(i18n.langOf(from), "r.thanksSent", { name: escapeHtml(to.name || "your teammate") });
 }
 
 /** "Which Ali?" — a button from /thanks with several matches. */
@@ -593,11 +597,11 @@ async function handleThanksPick(db, cq, parsed, member, answer) {
   const pendingRef = db.collection("botState").doc(`thanks-${member.id}`);
   const pending = (await pendingRef.get()).data();
   if (!pending || Date.now() - (pending.at || 0) > 10 * 60e3 || !(pending.candidates || []).includes(parsed.id)) {
-    return answer("That choice has expired — send /thanks again.");
+    return answer(i18n.t(i18n.langOf(member), "r.pickExpired"));
   }
   const toSnap = await db.collection("members").doc(parsed.id).get();
   const to = toSnap.exists ? { id: toSnap.id, ...toSnap.data() } : null;
-  if (!to || isArchivedMember(to) || to.id === member.id) return answer("That person isn't on the team any more.");
+  if (!to || isArchivedMember(to) || to.id === member.id) return answer(i18n.t(i18n.langOf(member), "r.notOnTeam"));
   await pendingRef.delete().catch(() => {});
   const text = await createThanks(db, member, to, pending.message);
   await answer(text.replace(/<[^>]+>/g, ""));
@@ -605,46 +609,49 @@ async function handleThanksPick(db, cq, parsed, member, answer) {
 }
 
 async function handleIdea(db, member, args, reply) {
-  if (!args) return reply("Write your idea after the command, e.g.\n<code>/idea Free tea in the library during exams</code>");
+  const lang = i18n.langOf(member);
+  if (!args) return reply(i18n.t(lang, "r.ideaHow"));
   // Every idea pings the admins, so at most one a minute per member.
   const rateRef = db.collection("botState").doc(`idea-${member.id}`);
   const last = ((await rateRef.get()).data() || {}).at || 0;
-  if (Date.now() - last < 60e3) return reply("One idea a minute, please — try again shortly 🙂");
+  if (Date.now() - last < 60e3) return reply(i18n.t(lang, "r.ideaWait"));
   await rateRef.set({ at: Date.now() });
   const s = bot.ideaSuggestion(member, args, Date.now());
   await db.collection("suggestions").doc(s.id).set(s);
   await tgToAdmins(db, `💡 <b>New suggestion:</b> ${escapeHtml(s.title)}\n“${escapeHtml(s.message.slice(0, 300))}”\n✍️ ${escapeHtml(member.name || "A member")} (via Telegram)`
     + tgDashboardFooter("/app/suggestions"), member.id);
-  return reply("💡 Thanks! Your idea is with the admins — you'll find it under Suggestions in the dashboard.");
+  return reply(i18n.t(lang, "r.ideaSent"));
 }
 
 async function handleThanks(db, member, args, reply) {
-  if (!args) return reply("Who would you like to thank? e.g.\n<code>/thanks @username for the posters</code>\nor <code>/thanks Aziza for the posters</code>");
+  const lang = i18n.langOf(member);
+  if (!args) return reply(i18n.t(lang, "r.thanksHow"));
   const all = (await db.collection("members").get()).docs.map((d) => ({ id: d.id, ...d.data() }));
   const { candidates, message } = bot.findThanksTarget(all, args, member.id);
-  if (!candidates.length) return reply("I couldn't find that person. Use the @username from their profile, or their full name.");
+  if (!candidates.length) return reply(i18n.t(lang, "r.thanksNotFound"));
   if (candidates.length === 1) return reply(await createThanks(db, member, candidates[0], message));
   await db.collection("botState").doc(`thanks-${member.id}`).set({ message, candidates: candidates.map((c) => c.id), at: Date.now() });
-  return reply("Which one did you mean?", tgActions.keyboard(bot.thanksPickButtons(candidates)));
+  return reply(i18n.t(lang, "r.thanksWhich"), tgActions.keyboard(bot.thanksPickButtons(candidates)));
 }
 
 /** A reply to one of the bot's chat notifications → a message in that chat. */
 async function handleChatReply(db, msg, ctx, reply) {
+  const lang = i18n.langOf(ctx.member);
   const mapSnap = await db.collection("tgReplies").doc(`${msg.chat.id}_${msg.reply_to_message.message_id}`).get();
-  if (!mapSnap.exists) return reply(bot.CHAT_REPLY_REFUSAL.unknown);
+  if (!mapSnap.exists) return reply(bot.chatReplyRefusal("unknown", lang));
   const entry = mapSnap.data();
   const itemSnap = chat.CHAT_KINDS.has(entry.kind) && tgActions.ID_RE.test(String(entry.id || ""))
     ? await db.collection(entry.kind).doc(String(entry.id)).get() : null;
   const item = itemSnap && itemSnap.exists ? itemSnap.data() : null;
   const denial = bot.chatReplyDenial({ mapEntry: entry, kind: entry.kind, item, member: ctx.member, isAdmin: ctx.isAdmin, now: Date.now() });
-  if (denial) return reply(bot.CHAT_REPLY_REFUSAL[denial]);
+  if (denial) return reply(bot.chatReplyRefusal(denial, lang));
   const text = String(msg.text || "").trim();
-  if (!text) return reply("Only text replies can be posted from here — send photos and polls in the dashboard.");
+  if (!text) return reply(i18n.t(lang, "r.chatTextOnly"));
   const msgRef = db.collection(entry.kind).doc(String(entry.id)).collection("messages").doc();
   await msgRef.set({ ...bot.chatReplyMessage(ctx.member, text), createdAt: FieldValue.serverTimestamp() });
   await notifyChatMessage(db, entry.kind, String(entry.id), msgRef.id, ctx.member.id).catch((e) => console.warn("chat notify:", e));
-  return reply(`💬 Sent to <b>${escapeHtml(item.title || item.name || "the chat")}</b>.`,
-    { inline_keyboard: [[{ text: "💬 Open chat", url: `${SITE_URL}${chat.chatRoute(entry.kind, entry.id)}` }]] });
+  return reply(i18n.t(lang, "r.chatSent", { title: escapeHtml(item.title || item.name || "the chat") }),
+    { inline_keyboard: [[{ text: i18n.t(lang, "btn.openChat"), url: `${SITE_URL}${chat.chatRoute(entry.kind, entry.id)}` }]] });
 }
 
 // setMyCommands once per bot-command version (the "/" menu in Telegram).
@@ -663,26 +670,27 @@ async function ensureBotCommands(db) {
 }
 
 /** The user guide as a document (Telegram fetches it from the website), or its link. */
-async function sendGuide(chatId) {
+async function sendGuide(chatId, lang = "en") {
   const url = `${SITE_URL}${bot.GUIDE_PATH}`;
-  const ok = await tgCall("sendDocument", { chat_id: chatId, document: url, caption: "📘 SU Dashboard Guide: every screen, step by step." });
+  const ok = await tgCall("sendDocument", { chat_id: chatId, document: url, caption: i18n.t(lang, "r.guide") });
   if (!ok) await tgSend(chatId, `📘 <b>SU Dashboard Guide</b>\n${url}`);
 }
 
 /** Everything a member sends the bot privately, other than /start and /stop. */
 async function handlePrivateMessage(db, msg) {
-  const reply = (t, markup) => tgSend(msg.chat.id, t, markup);
   await ensureBotCommands(db).catch(() => {});
   const cmd = bot.parseCommand(msg.text);
-  if (cmd && cmd.cmd === "help") return reply(bot.HELP_TEXT, { inline_keyboard: [[bot.dashboardButton(SITE_URL)]] });
-  // The guide is the public PDF the website serves: anyone may ask for it.
-  if (cmd && cmd.cmd === "guide") return sendGuide(msg.chat.id);
-  const replyTo = msg.reply_to_message && msg.reply_to_message.message_id;
-  if (!cmd && !replyTo) return reply("👋 To answer in a chat, <b>reply</b> to one of my chat notifications. Send /help for everything I can do.");
+  // Who's asking decides the language — /help and /guide answer anyone, linked or not.
   const ctx = await linkedMember(db, (msg.from && msg.from.id) || msg.chat.id);
-  if (ctx.refusal) return reply(tgActions.REFUSAL_REPLY[ctx.refusal]);
-  const lang = i18n.langOf(ctx.member);
-  const replyL = (t, markup) => tgSend(msg.chat.id, t, markup, lang);
+  const lang = replyLang(ctx.refusal ? null : ctx.member, msg.from);
+  const reply = (t, markup) => tgSend(msg.chat.id, t, markup, lang);
+  if (cmd && cmd.cmd === "help") return reply(bot.helpText(lang), { inline_keyboard: [[bot.dashboardButton(SITE_URL, "/app", lang)]] });
+  // The guide is the public PDF the website serves: anyone may ask for it.
+  if (cmd && cmd.cmd === "guide") return sendGuide(msg.chat.id, lang);
+  const replyTo = msg.reply_to_message && msg.reply_to_message.message_id;
+  if (!cmd && !replyTo) return reply(i18n.t(lang, "r.hint"));
+  if (ctx.refusal) return reply(tgActions.refusalReply(ctx.refusal, lang));
+  const replyL = reply;
   if (cmd && cmd.cmd === "idea") return handleIdea(db, ctx.member, cmd.args, reply);
   if (cmd && cmd.cmd === "thanks") return handleThanks(db, ctx.member, cmd.args, reply);
   if (cmd && cmd.cmd === "today") {
@@ -694,9 +702,9 @@ async function handlePrivateMessage(db, msg) {
   if (cmd && cmd.cmd === "morning") {
     const on = !/^(off|stop|no)$/i.test(cmd.args);
     await db.collection("members").doc(ctx.member.id).update({ morningBrief: on });
-    return reply(on ? "☀️ You'll get a short morning message at 8:00 whenever something is due or on. /morning off stops it." : "🔕 No more morning messages. /morning on brings them back.");
+    return reply(i18n.t(lang, on ? "r.morningOn" : "r.morningOff"));
   }
-  if (cmd) return reply(bot.HELP_TEXT);
+  if (cmd) return reply(bot.helpText(lang));
   return handleChatReply(db, msg, ctx, reply);
 }
 
@@ -1126,6 +1134,8 @@ exports.telegramWebhook = onRequest(
       }
       if (msg.chat.type && msg.chat.type !== "private") { res.status(200).send("ok"); return; }
 
+      // Not linked yet (or just unlinking): answer in their Telegram app's language.
+      const appLang = i18n.langFromCode(msg.from && msg.from.language_code);
       if (text.startsWith("/start")) {
         const code = text.split(/\s+/)[1];
         if (code) {
@@ -1142,7 +1152,7 @@ exports.telegramWebhook = onRequest(
             : (link?.createdAt?.toMillis ? link.createdAt.toMillis() + TELEGRAM_LINK_TTL_SELF_MS : 0);
           if (linkSnap.exists && Date.now() > expiresAtMs) {
             await linkRef.delete().catch(() => {});
-            await tgSend(chatId, "This link has expired. Open the Student Union dashboard → your profile → <b>Connect Telegram</b> to get a fresh link.");
+            await tgSend(chatId, i18n.t(appLang, "start.expired"), undefined, appLang);
           } else if (linkSnap.exists) {
             const { uid, memberId } = linkSnap.data();
             const memberRef = db.collection("members").doc(String(memberId || uid));
@@ -1153,24 +1163,27 @@ exports.telegramWebhook = onRequest(
             if (!memberSnap.exists || isArchivedMember(memberSnap.data()) || isStubMember(memberSnap.data())) {
               // Never create a member doc from here: a stub doc with a chat id
               // would receive every members-only broadcast.
-              await tgSend(chatId, "This link isn't for an active Student Union member, so nothing was connected.");
+              await tgSend(chatId, i18n.t(appLang, "start.notMember"), undefined, appLang);
             } else {
               const name = escapeHtml(memberSnap.data().name || "there");
+              // Their language from the profile, else their Telegram app's.
+              const lang = i18n.LANGS.includes(memberSnap.data().lang) ? memberSnap.data().lang : appLang;
               await memberRef.update({ telegramChatId: String(chatId), telegramLinkedAt: new Date().toISOString() });
-              await tgSend(chatId, `✅ Connected, <b>${name}</b>! You'll now receive Student Union notifications here. Send /guide for the user guide, /help for commands, /settings to choose what I send, /stop to unsubscribe.`, { inline_keyboard: [[bot.dashboardButton(SITE_URL)]] });
+              await tgSend(chatId, i18n.t(lang, "start.connected", { name }), { inline_keyboard: [[bot.dashboardButton(SITE_URL, "/app", lang)]] }, lang);
             }
           } else {
-            await tgSend(chatId, "This link has expired. Open the Student Union dashboard → your profile → <b>Connect Telegram</b> to get a fresh link.");
+            await tgSend(chatId, i18n.t(appLang, "start.expired"), undefined, appLang);
           }
         } else {
-          await tgSend(chatId, "👋 Welcome to the Student Union bot. To receive notifications, open the dashboard → your profile → <b>Connect Telegram</b>. Send /guide for the user guide.");
+          await tgSend(chatId, i18n.t(appLang, "start.welcome"), undefined, appLang);
         }
       } else if (text.startsWith("/stop")) {
         const found = await db.collection("members").where("telegramChatId", "==", String(chatId)).get();
         const batch = db.batch();
         found.forEach((d) => batch.update(d.ref, { telegramChatId: admin.firestore.FieldValue.delete() }));
         await batch.commit().catch(() => {});
-        await tgSend(chatId, "🔕 You've been unsubscribed from Student Union notifications. Re-connect anytime from your profile.");
+        const was = found.docs.map((d) => d.data()).find((d) => i18n.LANGS.includes(d.lang));
+        await tgSend(chatId, i18n.t(was ? was.lang : appLang, "start.stopped"), undefined, was ? was.lang : appLang);
       } else {
         await handlePrivateMessage(db, msg);
       }

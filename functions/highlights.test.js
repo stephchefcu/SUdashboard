@@ -68,4 +68,15 @@ describe('monthlyHighlights', () => {
     expect(t).not.toContain('Most thanked');
     expect(t).toContain('https://x.app/app');
   });
+  it('speaks the reader\'s language', () => {
+    const h1 = monthlyHighlights({ members: [{ id: 'x', name: 'Zed', joinDate: '2026-10-01' }, { id: 'y', name: 'Yan', joinDate: '2026-10-02' }] }, NOW);
+    const ru = highlightsText(h1, 'https://x.app', 'ru');
+    expect(ru).toContain('Итоги SU — Октябрь 2026');
+    expect(ru).toContain('Новые участники (2): Zed, Yan');
+    expect(ru).toContain('Спасибо за отличный месяц!');
+    const uz = highlightsText(h1, '', 'uz');
+    expect(uz).toContain('SU yutuqlari — Oktabr 2026');
+    expect(uz).toContain('2 ta yangi a’zo');
+    expect(highlightsText(h1, '', 'xx')).toContain('2 new members');
+  });
 });

@@ -79,20 +79,46 @@ export function monthlyHighlights({ members = [], projects = [], events = [], ku
 }
 
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const names = (list, max = 5) => {
-  const shown = list.slice(0, max).map((m) => esc(m.name || 'a teammate'));
-  return list.length > max ? `${shown.join(', ')} and ${list.length - max} more` : shown.join(', ');
+// The Telegram post's words, per member language (members.lang). Kept here, not in
+// functions/i18n.js, because this module is shared with the dashboard (ESM).
+const WORDS = {
+  en: {
+    title: 'SU highlights', more: '{list} and {n} more',
+    members: (n) => `${n} new member${n === 1 ? '' : 's'}`, projects: (n) => `${n} project${n === 1 ? '' : 's'} finished`,
+    events: (n) => `${n} event${n === 1 ? '' : 's'} held`, thanked: 'Most thanked', thanks: (n) => `${n} thanks`,
+    busiest: 'Busiest department', end: 'Thanks for a great month!',
+    months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  },
+  uz: {
+    title: 'SU yutuqlari', more: '{list} va yana {n} ta',
+    members: (n) => `${n} ta yangi a’zo`, projects: (n) => `${n} ta loyiha yakunlandi`,
+    events: (n) => `${n} ta tadbir o‘tkazildi`, thanked: 'Eng ko‘p rahmat olgan', thanks: (n) => `${n} ta rahmat`,
+    busiest: 'Eng faol bo‘lim', end: 'Ajoyib oy uchun rahmat!',
+    months: ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'],
+  },
+  ru: {
+    title: 'Итоги SU', more: '{list} и ещё {n}',
+    members: (n) => `Новые участники (${n})`, projects: (n) => `Завершённые проекты (${n})`,
+    events: (n) => `Прошедшие мероприятия (${n})`, thanked: 'Больше всего благодарностей', thanks: (n) => `${n}`,
+    busiest: 'Самый активный отдел', end: 'Спасибо за отличный месяц!',
+    months: ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'],
+  },
 };
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** Telegram HTML for the post on the 1st (allowed tags only: <b>). */
-export function highlightsText(h, siteUrl = '') {
-  const lines = [`✨ <b>SU highlights — ${esc(h.month.label)}</b>`, ''];
-  if (h.newMembers.length) lines.push(`👋 ${plural(h.newMembers.length, 'new member')}: ${names(h.newMembers)}`);
-  if (h.projectsFinished.length) lines.push(`✅ ${plural(h.projectsFinished.length, 'project')} finished: ${names(h.projectsFinished.map((p) => ({ name: p.title })), 4)}`);
-  if (h.eventsHeld.length) lines.push(`📅 ${plural(h.eventsHeld.length, 'event')} held: ${names(h.eventsHeld.map((e) => ({ name: e.title })), 4)}`);
-  if (h.mostThanked.count) lines.push(`🙏 Most thanked: <b>${names(h.mostThanked.members, 3)}</b> (${plural(h.mostThanked.count, 'thanks', 'thanks')})`);
-  if (h.busiestDepartment) lines.push(`🏆 Busiest department: <b>${esc(h.busiestDepartment.name)}</b>`);
-  if (siteUrl) lines.push('', `Thanks for a great month! ${siteUrl}/app`);
+/** Telegram HTML for the post on the 1st (allowed tags only: <b>), in `lang` (en | uz | ru). */
+export function highlightsText(h, siteUrl = '', lang = 'en') {
+  const W = WORDS[lang] || WORDS.en;
+  const names = (list, max = 5) => {
+    const shown = list.slice(0, max).map((m) => esc(m.name || '—')).join(', ');
+    return list.length > max ? W.more.replace('{list}', shown).replace('{n}', list.length - max) : shown;
+  };
+  const month = h.month.month ? `${W.months[h.month.month - 1]} ${h.month.year}` : h.month.label;
+  const lines = [`✨ <b>${W.title} — ${esc(month)}</b>`, ''];
+  if (h.newMembers.length) lines.push(`👋 ${W.members(h.newMembers.length)}: ${names(h.newMembers)}`);
+  if (h.projectsFinished.length) lines.push(`✅ ${W.projects(h.projectsFinished.length)}: ${names(h.projectsFinished.map((p) => ({ name: p.title })), 4)}`);
+  if (h.eventsHeld.length) lines.push(`📅 ${W.events(h.eventsHeld.length)}: ${names(h.eventsHeld.map((e) => ({ name: e.title })), 4)}`);
+  if (h.mostThanked.count) lines.push(`🙏 ${W.thanked}: <b>${names(h.mostThanked.members, 3)}</b> (${W.thanks(h.mostThanked.count)})`);
+  if (h.busiestDepartment) lines.push(`🏆 ${W.busiest}: <b>${esc(h.busiestDepartment.name)}</b>`);
+  if (siteUrl) lines.push('', `${W.end} ${siteUrl}/app`);
   return lines.join('\n');
 }

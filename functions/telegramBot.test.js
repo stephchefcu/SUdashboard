@@ -171,6 +171,45 @@ describe('/guide', () => {
   });
 });
 
+describe('the bot answers in the member\'s language', () => {
+  const i18n = require('./i18n.js');
+  it('/help in English, Uzbek and Russian — the same commands in each', () => {
+    expect(bot.helpText('en')).toBe(bot.HELP_TEXT);
+    expect(bot.helpText('ru')).toContain('Что я умею');
+    expect(bot.helpText('uz')).toContain('Men nima qila olaman');
+    const cmds = (s) => s.match(/\/[a-z]+/g);
+    expect(cmds(bot.helpText('ru'))).toEqual(cmds(bot.HELP_TEXT));
+    expect(cmds(bot.helpText('uz'))).toEqual(cmds(bot.HELP_TEXT));
+  });
+  it('every reply, /start and digest text exists in all three languages', () => {
+    const keys = ['help.', 'r.', 'res.', 'start.', 'dg.', 'n.joined', 'btn.openChat', 'btn.dashboard', 'set.alreadyDecided'];
+    for (const lang of ['uz', 'ru']) {
+      for (const k of i18n.keysOf('en').filter((k) => keys.some((p) => k.startsWith(p)))) {
+        expect(i18n.keysOf(lang), `${lang} ${k}`).toContain(k);
+      }
+    }
+  });
+  it('decisions reply in the presser\'s language', () => {
+    const item = { status: 'proposed', title: 'Fair', proposedTo: 'm' };
+    expect(bot.decideApproval({ col: 'events', item, approve: true, memberId: 'm', isAdmin: false, lang: 'ru' }).reply).toBe('✅ Одобрено: «Fair».');
+    expect(bot.decideApproval({ col: 'events', item, approve: true, memberId: 'm', isAdmin: false }).reply).toBe('✅ Approved “Fair”.');
+    expect(bot.decideCheckIn({ meeting: null, memberId: 'm', nowMs: NOW, lang: 'uz' }).reply).toBe('Bu uchrashuv endi bo‘lmaydi.');
+    expect(bot.chatReplyRefusal('gone', 'ru')).toBe('Этого чата больше нет.');
+    expect(bot.CHAT_REPLY_REFUSAL.gone).toBe('That chat no longer exists.');
+  });
+  it('the proposer hears the outcome in their language', () => {
+    const args = { col: 'events', item: { title: 'Fair' }, approved: true, deciderName: 'Ali', siteUrl: 'https://x', route: '/app/events' };
+    expect(bot.approvalResultText(args)).toContain('✅ Your event proposal <b>Fair</b> was approved by Ali.');
+    expect(bot.approvalResultText({ ...args, lang: 'uz', approved: false })).toContain('❌ Taklifingiz tasdiqlanmadi: <b>Fair</b> (Ali).');
+  });
+  it('an unlinked person gets their Telegram app\'s language, if it is one of ours', () => {
+    expect(i18n.langFromCode('ru')).toBe('ru');
+    expect(i18n.langFromCode('uz-UZ')).toBe('uz');
+    expect(i18n.langFromCode('de')).toBe('en');
+    expect(i18n.langFromCode(undefined)).toBe('en');
+  });
+});
+
 describe('notification settings', () => {
   it('missing means on; the morning message keeps its own field', () => {
     expect(bot.wants({}, 'chats')).toBe(true);
