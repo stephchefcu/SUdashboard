@@ -139,9 +139,9 @@ test('/task: a reply in the group becomes a task on a project of the sender\'s �
   const ask = { message_id: 40, from: from(2), chat: groupChat, text: 'Can someone book the hall for Friday?' };
   const replyWithTask = (fromId, text = '/task@su_bot') => telegram({ message: { message_id: 41, from: from(fromId), chat: groupChat, text, reply_to_message: ask } });
 
-  // Not linked to the dashboard: refused, nothing stored.
+  // Not linked to the dashboard: refused (in the group's language, Russian here), nothing stored.
   await replyWithTask(99);
-  await expect.poll(async () => (await outbox(GROUP)).some((m) => /Connect your Telegram|connect/i.test(m.text) && !m.markup)).toBe(true);
+  await expect.poll(async () => (await outbox(GROUP)).some((m) => /Сначала подключите Telegram/.test(m.text) && !m.markup)).toBe(true);
 
   // c (on Freshers Fair and Recycling drive, both Events) gets a picker in the group.
   await replyWithTask(3);

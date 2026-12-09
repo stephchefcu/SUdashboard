@@ -699,7 +699,7 @@ so the real rules and the real Cloud Functions run, with no credentials. 107 tes
 screenshots, skipped by default): the dashboard (notices, Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram
-groups, requests, private meetings, suggestions and their answers, links between things, the Telegram linking guard and the two-way bot (callable + webhook over HTTP), and every page in light + dark plus "nothing
+groups, requests, private meetings, suggestions and their answers, links between things, the Telegram linking guard and the two-way bot (callable + webhook over HTTP, in each member's language), the enforced Content-Security-Policy on every page (`csp.spec.js`), and every page in light + dark plus "nothing
 scrolls sideways at 390px", with an **axe** accessibility scan (`@axe-core/playwright`,
 WCAG 2.1 A/AA, serious + critical only) on every page in both themes and on sign-in /
 registration. CI runs them in the `e2e` job and **deploy needs it**.
