@@ -14,6 +14,7 @@
 const { givenName } = require("./names");
 const crypto = require("crypto");
 const admin = require("firebase-admin");
+const { FieldValue } = require("firebase-admin/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const {
   SITE_URL, TELEGRAM_BOT_TOKEN, tgSendMsg, tgCall, sanitizeTgHtml, escapeHtml, findOwnMemberDoc, isArchivedMember, tgDashboardFooter,
@@ -224,6 +225,8 @@ async function handleGroupCommand(db, msg, cmd, getCtx) {
     return tgSendMsg(chatId, id === null ? "I couldn't message you — open a private chat with me, press Start, then try again." : `⚙️ I've sent the settings to ${name} in a private chat.`);
   }
 
+  if (cmd.cmd === "task") return startTask(db, msg, cmd, group, getCtx);
+
   const range = RANGE[cmd.cmd];
   if (!range) return null;
   if (!group || group.status !== "active" || !group.deptId) {
@@ -306,22 +309,214 @@ async function postByIdOnce(db, col, id) {
   return snap.exists ? postItemOnce(db, col, { id: snap.id, ...snap.data() }) : [];
 }
 
-/** 08:00 "Today in …" (kind "morning") or Monday's "This week in …" (kind "digest"), once per group and day. */
+/**
+ * 08:00 "Today in …" (kind "morning") or Monday's "This week in …" (kind
+ * "digest"), once per group and day. In the morning run, a group with the
+ * event-day switch on also gets each of today's events as its own post with
+ * I'm going — and those events leave the summary, so nothing is said twice.
+ */
 async function sendGroupSummaries(db, kind, now = Date.now()) {
-  const gs = (await activeGroups(db)).filter((g) => groups.wantsPost(g, kind));
+  const morning = kind === "morning";
+  const gs = (await activeGroups(db)).filter((g) => groups.wantsPost(g, kind) || (morning && groups.wantsPost(g, "eventday")));
   if (!gs.length) return 0;
   const today = tashkentDay(now);
   const [members, data] = await Promise.all([loadMembers(db), loadRange(db, today)]);
   // Overdue tasks count in the morning post too: loadRange has every open task.
   let sent = 0;
   for (const g of gs) {
+    const eventDay = morning && groups.wantsPost(g, "eventday");
     // eslint-disable-next-line no-await-in-loop
-    if (!await claimOnce(db, `g${kind}-${g.key}-${today}`)) continue;
-    const text = groups.deptSummary({ group: g, members, data, range: kind === "morning" ? "today" : "week", today, weekEnd: addDays(today, 6), siteUrl: SITE_URL, nowMs: now });
+    if (groups.wantsPost(g, kind) && await claimOnce(db, `g${kind}-${g.key}-${today}`)) {
+      const text = groups.deptSummary({
+        group: g, members, data, range: morning ? "today" : "week", today, weekEnd: addDays(today, 6), siteUrl: SITE_URL, nowMs: now, skipEvents: eventDay,
+      });
+      // eslint-disable-next-line no-await-in-loop
+      if (text && await sendToGroup(db, g, text, null, { now, hold: false })) sent += 1;
+    }
     // eslint-disable-next-line no-await-in-loop
-    if (text && await sendToGroup(db, g, text, null, { now, hold: false })) sent += 1;
+    if (eventDay) sent += await postEventDay(db, g, members, data.events, today);
   }
   return sent;
+}
+
+/** Today's events of the group's department, one post each with I'm going (the count updates as people tap). */
+async function postEventDay(db, g, members, events, today) {
+  let sent = 0;
+  const lang = langOf(g);
+  for (const e of groups.eventsToday(events, groups.deptPeople(members, g.department), today)) {
+    // eslint-disable-next-line no-await-in-loop
+    if (!await claimOnce(db, `geventday-${e.id}-${g.key}`)) continue;
+    const text = groups.eventDayText(g, e) + tgDashboardFooter(itemRoute("events", e.id));
+    // eslint-disable-next-line no-await-in-loop
+    const id = await tgSendMsg(g.chatId, text, bot.rsvpCountKeyboard(e, (e.going || []).length, lang), lang);
+    if (!id) continue;
+    sent += 1;
+    // Recorded like the "New event" post, so a tap's count and a cancellation update it too.
+    // eslint-disable-next-line no-await-in-loop
+    await db.collection("tgMessages").doc(`event_${e.id}`).set({ groups: FieldValue.arrayUnion({ c: g.chatId, m: id, l: lang }), at: Date.now() }, { merge: true });
+  }
+  return sent;
+}
+
+/* ---------- /task: a message in the group becomes a task ---------- */
+
+/** /task (as a reply, or with a name): ask the sender which of their department projects it's for. */
+async function startTask(db, msg, cmd, group, getCtx) {
+  const chatId = String(msg.chat.id);
+  const lang = langOf(group);
+  if (!group || group.status !== "active" || !group.deptId) {
+    return group && group.kind === "su" ? null : tgSendMsg(chatId, i18n.t(lang, "g.notSetUp"));
+  }
+  const ctx = await getCtx();
+  if (ctx.refusal) return tgSendMsg(chatId, tgActions.REFUSAL_REPLY[ctx.refusal] || groups.DENIAL_REPLY["not-linked"]);
+  const spec = groups.taskFromCommand(cmd.args, msg.reply_to_message);
+  if (!spec) return tgSendMsg(chatId, i18n.t(lang, "g.taskHow"), null, lang);
+
+  const [members, projectsSnap] = await Promise.all([
+    loadMembers(db), db.collection("projects").where("status", "in", tgActions.JOINABLE).get(),
+  ]);
+  const projects = projectsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const choices = groups.taskProjectChoices(projects, groups.deptPeople(members, group.department), ctx.member, ctx.isAdmin);
+  if (!choices.length) return tgSendMsg(chatId, i18n.t(lang, "g.taskNoProject", { dept: escapeHtml(group.department || "") }), null, lang);
+
+  // The replied-to message's author is the natural assignee — if they're an active,
+  // linked member (checked again against the chosen project when it's picked).
+  const from = msg.reply_to_message && msg.reply_to_message.from;
+  const author = from && !from.is_bot ? members.find((m) => String(m.telegramChatId || "") === String(from.id) && !isArchivedMember(m)) : null;
+  const id = crypto.randomBytes(6).toString("hex");
+  await db.collection("botState").doc(`gtask-${id}`).set({
+    chatId, by: ctx.member.id, title: spec.title, details: spec.details, dept: group.department || "",
+    assignee: author ? { key: String(author.id), id: author.id, uid: author.uid || null, name: author.name || "" } : null,
+    choices: choices.map((p) => ({ id: p.id, title: p.title || "" })), at: Date.now(),
+  });
+  const text = i18n.t(lang, "g.taskPick", { title: escapeHtml(spec.title), name: escapeHtml(givenName(ctx.member.name, "")) });
+  return tgSendMsg(chatId, text, groups.taskPickKeyboard(id, choices), lang);
+}
+
+/** A press on the /task picker: v:<id>:<n|x>. Re-checked: the sender only, fresh, on a project they may still write to. */
+async function handleTaskPick(db, cq, parsed, ctx, answer) {
+  const ref = db.collection("botState").doc(`gtask-${parsed.id}`);
+  const snap = await ref.get();
+  const pending = snap.exists ? snap.data() : null;
+  const choice = pending && parsed.pick !== "x" ? (pending.choices || [])[Number(parsed.pick)] : null;
+  const gsnap = pending ? await groupsCol(db).doc(String(pending.chatId)).get() : null;
+  const group = gsnap && gsnap.exists ? gsnap.data() : { lang: "en", department: pending && pending.dept };
+  const lang = langOf(group);
+  const edit = (text) => {
+    const out = delivery.footerToButton(text, null, cq.message.chat.id, SITE_URL, lang);
+    return tgCall("editMessageText", {
+      chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: sanitizeTgHtml(out.text), parse_mode: "HTML",
+      disable_web_page_preview: true, reply_markup: out.markup || { inline_keyboard: [] },
+    });
+  };
+  if (choice && !tgActions.ID_RE.test(String(choice.id))) return answer("That project isn't available.");
+  const projectRef = choice ? db.collection("projects").doc(String(choice.id)) : null;
+
+  const result = await db.runTransaction(async (tx) => {
+    const pSnap = projectRef ? await tx.get(projectRef) : null;
+    const all = projectRef ? await tx.get(projectRef.collection("tasks")) : null;
+    const project = pSnap && pSnap.exists ? { id: pSnap.id, ...pSnap.data() } : null;
+    const d = groups.decideTaskPick({ pending, pick: parsed.pick, member: ctx.member, isAdmin: ctx.isAdmin, project });
+    if (!d.ok) return d;
+    const a = pending.assignee;
+    const onIt = a && groups.taskProjectChoices([project], new Set([a.key, a.id, a.uid].filter(Boolean).map(String)), { id: a.id, uid: a.uid }, false).length > 0;
+    const nowIso = new Date().toISOString();
+    const taskId = `task-${Date.now()}-${crypto.randomBytes(2).toString("hex")}`;
+    const task = groups.newGroupTask({ id: taskId, title: pending.title, details: pending.details, assignee: onIt ? a.key : "", dept: pending.dept, nowIso });
+    tx.set(projectRef.collection("tasks").doc(taskId), task);
+    if (!project.progressManual) {
+      const progress = tgActions.progressFromTasks([...all.docs.map((t) => t.data()), task]);
+      if (progress !== null && progress !== project.progress) tx.update(projectRef, { progress });
+    }
+    tx.delete(ref);
+    return { ...d, taskId, assigneeName: onIt ? a.name : "" };
+  });
+
+  if (result.cancel) {
+    await ref.delete().catch(() => {});
+    await edit("✖️");
+    return answer(result.reply);
+  }
+  if (!result.ok) return tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: result.reply, show_alert: true });
+  await edit(groups.taskAddedText(group, { title: pending.title, projectTitle: result.project.title || "", assigneeName: result.assigneeName })
+    + tgDashboardFooter(`/app/projects/${encodeURIComponent(result.project.id)}?task=${encodeURIComponent(result.taskId)}`));
+  return answer(result.reply);
+}
+
+/* ---------- Thursday deadlines, Friday wins ---------- */
+
+/** Every task of these projects (with its project's title). */
+async function tasksOf(projectDocs) {
+  const out = [];
+  await Promise.all(projectDocs.map(async (p) => {
+    const ts = await p.ref.collection("tasks").get();
+    ts.docs.forEach((d) => out.push({ id: d.id, ...d.data(), projectId: p.id, projectTitle: p.data().title }));
+  }));
+  return out;
+}
+
+/**
+ * Called by the hourly job: Thursday (from 12:00) the deadlines post — and the
+ * head's private by-person list — and Friday (from 17:00) the week's wins.
+ * Once per group and day (botState markers); nothing for an empty week.
+ */
+async function sendWeeklyGroupPosts(db, now = Date.now()) {
+  const kinds = ["deadlines", "wins"].filter((k) => groups.weeklyPostDue(k, now));
+  if (!kinds.length) return 0;
+  const all = await activeGroups(db);
+  const today = tashkentDay(now);
+  let sent = 0;
+  for (const kind of kinds) {
+    const gs = all.filter((g) => groups.wantsPost(g, kind));
+    if (!gs.length) continue;
+    // eslint-disable-next-line no-await-in-loop
+    const members = await loadMembers(db);
+    // eslint-disable-next-line no-await-in-loop
+    const data = kind === "deadlines" ? { tasks: (await loadRange(db, today)).tasks } : await loadWeek(db, today);
+    // eslint-disable-next-line no-await-in-loop
+    const departments = kind === "deadlines" ? await loadDepartments(db) : [];
+    for (const g of gs) {
+      // eslint-disable-next-line no-await-in-loop
+      if (!await claimOnce(db, `g${kind}-${g.key}-${today}`)) continue;
+      const text = kind === "deadlines"
+        ? groups.deadlineHeadsUp({ group: g, members, tasks: data.tasks, today, siteUrl: SITE_URL, nowMs: now })
+        : groups.weeklyWins({ group: g, members, data, today, siteUrl: SITE_URL });
+      // eslint-disable-next-line no-await-in-loop
+      if (text && await sendToGroup(db, g, text, null, { now, hold: false })) sent += 1;
+      // eslint-disable-next-line no-await-in-loop
+      if (kind === "deadlines") sent += await sendHeadNote(db, g, departments, members, data.tasks, today);
+    }
+  }
+  return sent;
+}
+
+/** The department head's private by-person list, once per department and day. */
+async function sendHeadNote(db, g, departments, members, tasks, today) {
+  const dept = departments.find((d) => d.id === g.deptId);
+  const head = dept && dept.headId ? members.find((m) => [m.id, m.uid].filter(Boolean).map(String).includes(String(dept.headId))) : null;
+  if (!head || !head.telegramChatId || isArchivedMember(head)) return 0;
+  const text = groups.deadlineHeadNote({ department: g.department, members, tasks, today });
+  if (!text || !await claimOnce(db, `gdeadhead-${dept.id}-${today}`)) return 0;
+  return (await tgSendMsg(head.telegramChatId, text + tgDashboardFooter(`/app/departments/${encodeURIComponent(g.department || "")}`))) ? 1 : 0;
+}
+
+/** This week so far (from Monday, Tashkent): tasks with doneAt, finished projects, events, thank-yous. */
+async function loadWeek(db, today) {
+  const monday = groups.mondayOf(today);
+  const since = new Date(Date.parse(`${monday}T00:00:00+05:00`));
+  const [open, finished, events, kudos] = await Promise.all([
+    db.collection("projects").where("status", "in", tgActions.JOINABLE).get(),
+    db.collection("projects").where("completedAt", ">=", since.toISOString()).get(),
+    db.collection("events").where("date", ">=", monday).get(),
+    db.collection("kudos").where("createdAt", ">=", since).get(),
+  ]);
+  const byId = new Map([...open.docs, ...finished.docs].map((d) => [d.id, d]));
+  return {
+    tasks: await tasksOf([...byId.values()]),
+    projects: finished.docs.map((d) => ({ id: d.id, ...d.data() })),
+    events: events.docs.map((d) => ({ id: d.id, ...d.data() })),
+    kudos: kudos.docs.map((d) => ({ to: d.data().to })),
+  };
 }
 
 /** 🎂 in each birthday person's department groups, once a day. */
@@ -399,4 +594,5 @@ exports.telegramGroupUpdate = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (r
 module.exports = {
   ...exports, keyOf, saveGroup, removeGroup, onMembership, migrate, handlePress, handleGroupCommand,
   postItemOnce, postByIdOnce, sendGroupSummaries, postBirthdays, postKudos, sendToGroup,
+  handleTaskPick, sendWeeklyGroupPosts,
 };

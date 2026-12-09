@@ -135,6 +135,47 @@ test('/tasks answers in the group, in its language, with only the department\'s 
   expect(reply).not.toContain('Book stalls'); // boss's (Executive)
 });
 
+test('/task: a reply in the group becomes a task on a project of the sender\'s — only they choose which', async () => {
+  const ask = { message_id: 40, from: from(2), chat: groupChat, text: 'Can someone book the hall for Friday?' };
+  const replyWithTask = (fromId, text = '/task@su_bot') => telegram({ message: { message_id: 41, from: from(fromId), chat: groupChat, text, reply_to_message: ask } });
+
+  // Not linked to the dashboard: refused, nothing stored.
+  await replyWithTask(99);
+  await expect.poll(async () => (await outbox(GROUP)).some((m) => /Connect your Telegram|connect/i.test(m.text) && !m.markup)).toBe(true);
+
+  // c (on Freshers Fair and Recycling drive, both Events) gets a picker in the group.
+  await replyWithTask(3);
+  await expect.poll(async () => (await outbox(GROUP)).some((m) => m.markup?.includes('"v:'))).toBe(true);
+  const picker = (await outbox(GROUP)).find((m) => m.markup?.includes('"v:'));
+  expect(picker.text).toContain('book the hall');
+  const buttons = JSON.parse(picker.markup).inline_keyboard.flat();
+  expect(buttons.map((b) => b.text)).toEqual(['Freshers Fair', 'Recycling drive', '✖️ Cancel']);
+  expect(buttons.map((b) => b.text)).not.toContain('Charity Run'); // Marketing's, and c isn't on it
+
+  // Someone else's press does nothing.
+  await inGroup(2, buttons[0].callback_data);
+  await expect.poll(async () => (await answers()).some((t) => t.includes('Only the person who sent /task'))).toBe(true);
+  const tasksNow = async () => (await db.collection('projects/p1/tasks').get()).docs.map((d) => d.data());
+  expect((await tasksNow()).some((t) => t.title.includes('book the hall'))).toBe(false);
+
+  // c picks Freshers Fair: the task is made, for b (who wrote it and is on the project).
+  await inGroup(3, buttons[0].callback_data);
+  await expect.poll(async () => (await tasksNow()).find((t) => t.title.includes('book the hall'))).toBeTruthy();
+  const task = (await tasksNow()).find((t) => t.title.includes('book the hall'));
+  expect(task).toMatchObject({ title: 'Can someone book the hall for Friday?', status: 'todo', assignedTo: 'b' });
+  expect(task.description).toContain('From the Events Telegram group.');
+  await expect.poll(async () => (await db.collection('tgOutbox').where('method', '==', 'editMessageText').get()).docs
+    .some((d) => d.data().text.includes('Freshers Fair') && d.data().text.includes('book the hall'))).toBe(true);
+  // The picker is spent: a second press finds nothing.
+  await inGroup(3, buttons[1].callback_data);
+  await expect.poll(async () => (await answers()).some((t) => t.includes('send /task again'))).toBe(true);
+  expect((await db.collection('projects/p9/tasks').get()).docs.length).toBe(0);
+
+  // /task with nothing to make explains itself.
+  await groupSays(3, '/task@su_bot');
+  await expect.poll(async () => (await outbox(GROUP)).some((m) => m.text.includes('/task'))).toBe(true);
+});
+
 test('removing the bot from the group unlinks it everywhere', async ({ page }) => {
   const { key } = await group();
   await membership('left');

@@ -86,7 +86,7 @@ describe('the setup menu', () => {
   });
   it('the confirmation in the group lists what is switched on, in its language', () => {
     expect(g.doneText({ department: 'Events', posts: { digest: false, celebrations: false }, lang: 'en' }, 'Bek Tursunov'))
-      .toBe("✅ Set up for the <b>Events</b> department by Bek. I'll post here: new events, new projects, department meetings, announcements, a morning summary.");
+      .toBe("✅ Set up for the <b>Events</b> department by Bek. I'll post here: new events, event-day reminders, new projects, department meetings, announcements, a morning summary, Thursday deadlines, Friday wins.");
     expect(g.doneText({ department: 'Events', lang: 'ru' }, 'Bek')).toContain('для отдела');
   });
   it('the dashboard view never carries the chat id', () => {
@@ -158,5 +158,148 @@ describe('summaries', () => {
   });
   it('names are escaped', () => {
     expect(g.kudosGroupText(group, 'A <b>', 'Bek', '<i>hi</i>')).toBe('🙏 <b>A &lt;b&gt;</b> thanked <b>Bek</b>\n“&lt;i&gt;hi&lt;/i&gt;”');
+  });
+});
+
+describe('event day', () => {
+  const ids = new Set(['b']);
+  const today = '2026-12-10';
+  it("posts the department's live events of today only", () => {
+    const evs = [
+      { id: 'e1', title: 'Gala', date: today, status: 'upcoming', organizer: 'b', going: ['b', 'c'] },
+      { id: 'e2', title: 'Other dept', date: today, status: 'upcoming', organizer: 'z' },
+      { id: 'e3', title: 'Tomorrow', date: '2026-12-11', status: 'upcoming', organizer: 'b' },
+      { id: 'e4', title: 'Cancelled', date: today, status: 'cancelled', organizer: 'b' },
+    ];
+    expect(g.eventsToday(evs, ids, today).map((e) => e.id)).toEqual(['e1']);
+    const text = g.eventDayText({ lang: 'en' }, { ...evs[0], time: '18:00', location: 'Hall' });
+    expect(text).toContain('Today: Gala');
+    expect(text).toContain('18:00');
+    expect(text).toContain('Going so far: 2');
+  });
+  it('leaves events out of the morning summary when they get their own post', () => {
+    const args = { group: { department: 'Events', lang: 'en' }, members: [{ id: 'b', name: 'Bek', department: 'Events' }], range: 'today', today, weekEnd: today, siteUrl: 'https://x' };
+    const data = { tasks: [], meetings: [], events: [{ id: 'e1', title: 'Gala', date: today, status: 'upcoming', organizer: 'b' }] };
+    expect(g.deptSummary({ ...args, data })).toContain('Gala');
+    expect(g.deptSummary({ ...args, data, skipEvents: true })).toBeNull();
+  });
+});
+
+describe('/task', () => {
+  const ids = new Set(['b', 'c']);
+  const projects = [
+    { id: 'p1', title: 'Yearbook', status: 'in-progress', assignedMembers: ['b', 'c'] },
+    { id: 'p2', title: 'Gala', status: 'todo', createdBy: 'c' },
+    { id: 'p3', title: 'Old', status: 'done', assignedMembers: ['b'] },
+    { id: 'p4', title: 'Elsewhere', status: 'todo', assignedMembers: ['z'] },
+  ];
+  it('takes the title from the command or the replied message', () => {
+    expect(g.taskFromCommand('', { text: 'Book the hall\nfor Friday' })).toEqual({ title: 'Book the hall', details: 'Book the hall\nfor Friday' });
+    expect(g.taskFromCommand('Print posters', null)).toEqual({ title: 'Print posters', details: '' });
+    expect(g.taskFromCommand('', null)).toBeNull();
+    expect(g.taskFromCommand('', { caption: 'A photo note' }).title).toBe('A photo note');
+  });
+  it("offers only the department's open projects the sender may write tasks on", () => {
+    expect(g.taskProjectChoices(projects, ids, { id: 'b' }, false).map((p) => p.id)).toEqual(['p1']);
+    expect(g.taskProjectChoices(projects, ids, { id: 'x', uid: 'c' }, false).map((p) => p.id)).toEqual(['p2', 'p1']);
+    expect(g.taskProjectChoices(projects, ids, { id: 'admin' }, true).map((p) => p.id)).toEqual(['p2', 'p1']);
+    expect(g.taskProjectChoices(projects, ids, { id: 'q' }, false)).toEqual([]);
+  });
+  it('a pick counts only from the sender, while fresh, on a project they are still on', () => {
+    const pending = { by: 'b', at: 1000 };
+    const p1 = projects[0];
+    expect(g.decideTaskPick({ pending, pick: '0', member: { id: 'b' }, project: p1, nowMs: 2000 }).ok).toBe(true);
+    expect(g.decideTaskPick({ pending, pick: '0', member: { id: 'c' }, project: p1, nowMs: 2000 }).reply).toMatch(/Only the person/);
+    expect(g.decideTaskPick({ pending, pick: '0', member: { id: 'b' }, project: p1, nowMs: 1000 + g.TASK_TTL_MS + 1 }).ok).toBe(false);
+    expect(g.decideTaskPick({ pending, pick: '0', member: { id: 'b' }, project: projects[2], nowMs: 2000 }).ok).toBe(false);
+    expect(g.decideTaskPick({ pending, pick: '0', member: { id: 'b' }, project: projects[1], nowMs: 2000 }).reply).toMatch(/not on that project/);
+    expect(g.decideTaskPick({ pending, pick: 'x', member: { id: 'b' }, project: null }).cancel).toBe(true);
+    expect(g.decideTaskPick({ pending: null, pick: '0', member: { id: 'b' }, project: p1 }).ok).toBe(false);
+  });
+  it('parses only well-formed picker buttons', () => {
+    expect(g.parseTaskPick('v:abc123def456:2')).toEqual({ action: 'taskPick', id: 'abc123def456', pick: '2' });
+    expect(g.parseTaskPick('v:abc123def456:x').pick).toBe('x');
+    expect(g.parseTaskPick('v:abc:2')).toBeNull();
+    expect(g.parseTaskPick('v:abc123def456:9')).toBeNull();
+    const kb = g.taskPickKeyboard('abc123def456', [{ title: 'Yearbook' }]);
+    kb.inline_keyboard.flat().forEach((b) => expect(g.parseTaskPick(b.callback_data)).not.toBeNull());
+  });
+  it("makes a task in the app's own shape", () => {
+    const t = g.newGroupTask({ id: 'task-1', title: 'Book the hall', details: 'Book the hall\nFriday', assignee: 'b', dept: 'Events', nowIso: '2026-12-10T10:00:00.000Z' });
+    expect(t).toMatchObject({ id: 'task-1', title: 'Book the hall', status: 'todo', assignedTo: 'b', createdAt: '2026-12-10T10:00:00.000Z' });
+    expect(t.description).toContain('From the Events Telegram group.');
+  });
+});
+
+describe('Thursday deadlines and Friday wins', () => {
+  const members = [
+    { id: 'b', name: 'Bek Tursunov', department: 'Events' },
+    { id: 'c', name: 'Cia Rahimova', department: 'Events' },
+    { id: 'z', name: 'Zed', department: 'IT' },
+  ];
+  const group = { department: 'Events', lang: 'en' };
+  const thu = '2026-12-10'; // a Thursday
+  it('runs Thursday from 12:00 and Friday from 17:00, Tashkent, until 21:00', () => {
+    const at = (day, h) => Date.parse(`${day}T${String(h).padStart(2, '0')}:00:00+05:00`);
+    expect(g.weeklyPostDue('deadlines', at(thu, 11))).toBe(false);
+    expect(g.weeklyPostDue('deadlines', at(thu, 12))).toBe(true);
+    expect(g.weeklyPostDue('deadlines', at(thu, 21))).toBe(false);
+    expect(g.weeklyPostDue('wins', at('2026-12-11', 17))).toBe(true);
+    expect(g.weeklyPostDue('wins', at(thu, 17))).toBe(false);
+    expect(g.mondayOf(thu)).toBe('2026-12-07');
+    expect(g.mondayOf('2026-12-07')).toBe('2026-12-07');
+    expect(g.mondayOf('2026-12-13')).toBe('2026-12-07');
+  });
+  const tasks = [
+    { title: 'Posters', status: 'todo', assignedTo: 'b', dueDate: '2026-12-15', projectTitle: 'Gala' },
+    { title: 'Sound check', status: 'in-progress', assignedTo: 'c', dueDate: '2026-12-20' },
+    { title: 'Late one', status: 'todo', assignedTo: 'b', dueDate: '2026-12-01' },
+    { title: 'This Friday', status: 'todo', assignedTo: 'b', dueDate: '2026-12-11' },
+    { title: 'Other dept', status: 'todo', assignedTo: 'z', dueDate: '2026-12-15' },
+    { title: 'Finished', status: 'done', assignedTo: 'b', dueDate: '2026-12-15' },
+  ];
+  it("lists next week's tasks by name only, and counts what's overdue", () => {
+    const text = g.deadlineHeadsUp({ group, members, tasks, today: thu, siteUrl: 'https://x' });
+    expect(text).toContain('Due next week');
+    expect(text).toContain('<b>2</b>');
+    expect(text).toContain('Not started yet: 1');
+    expect(text).toContain('Posters');
+    expect(text).toContain('Sound check');
+    expect(text).not.toContain('This Friday');
+    expect(text).not.toContain('Other dept');
+    expect(text).toContain('Already overdue: 1');
+    expect(text).not.toMatch(/Bek|Cia/);
+    expect(g.deadlineHeadsUp({ group, members, tasks: [], today: thu, siteUrl: 'https://x' })).toBeNull();
+  });
+  it('gives the head who has what, privately', () => {
+    const note = g.deadlineHeadNote({ department: 'Events', members, tasks, today: thu });
+    expect(note).toContain('Bek — 1 due (1 not started), 1 overdue');
+    expect(note).toContain('Cia — 1 due');
+    expect(note).not.toContain('Zed');
+  });
+  it("celebrates the week's work and names only the top finishers", () => {
+    const fri = '2026-12-11';
+    const data = {
+      tasks: [
+        { status: 'done', assignedTo: 'b', doneAt: '2026-12-08T05:00:00.000Z' },
+        { status: 'done', assignedTo: 'b', doneAt: '2026-12-10T05:00:00.000Z' },
+        { status: 'done', assignedTo: 'c', doneAt: '2026-12-09T05:00:00.000Z' },
+        { status: 'done', assignedTo: 'c', doneAt: '2026-12-01T05:00:00.000Z' }, // last week
+        { status: 'done', assignedTo: 'z', doneAt: '2026-12-09T05:00:00.000Z' }, // other department
+        { status: 'todo', assignedTo: 'b' },
+      ],
+      projects: [{ title: 'Yearbook', status: 'done', completedAt: '2026-12-09T10:00:00.000Z', assignedMembers: ['b'] }],
+      events: [{ title: 'Gala', date: '2026-12-09', status: 'archived', organizer: 'c', going: ['b', 'c', 'z'] },
+        { title: 'Next week', date: '2026-12-16', status: 'upcoming', organizer: 'c' }],
+      kudos: [{ to: 'b' }, { to: 'z' }],
+    };
+    const text = g.weeklyWins({ group, members, data, today: fri, siteUrl: 'https://x' });
+    expect(text).toContain('Tasks done: <b>3</b>');
+    expect(text).toContain('Finished: Yearbook');
+    expect(text).toContain('Held: Gala · 3 went');
+    expect(text).not.toContain('Next week');
+    expect(text).toContain('Thank-yous: 1');
+    expect(text).toContain('Most tasks done: Bek, Cia');
+    expect(g.weeklyWins({ group, members, data: { tasks: [], projects: [], events: [], kudos: [] }, today: fri, siteUrl: 'https://x' })).toBeNull();
   });
 });

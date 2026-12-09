@@ -25,11 +25,14 @@ const first = (name) => givenName(name, "—");
 /** What a department group can get. Missing in `posts` = on. */
 const POSTS = [
   { key: "events", label: "New events" },
+  { key: "eventday", label: "Event-day reminder" },
   { key: "projects", label: "New projects" },
   { key: "meetings", label: "Department meetings" },
   { key: "announcements", label: "Admin notices" },
   { key: "morning", label: "Morning summary at 8:00" },
   { key: "digest", label: "Weekly digest on Monday" },
+  { key: "deadlines", label: "Deadlines on Thursday" },
+  { key: "wins", label: "Friday wins" },
   { key: "celebrations", label: "Birthdays and thanks" },
 ];
 const POST_KEYS = new Set(POSTS.map((p) => p.key));
@@ -115,7 +118,7 @@ function welcomeText() {
     "A department head (or an admin) can set me up for this group — tap the button below.",
     "Then I'll post the department's news here: new events and projects, meetings, a morning summary, a weekly digest — in the language you choose.",
     "",
-    "I don't read the chat. Commands: /today · /tasks · /week",
+    "I don't read the chat. Commands: /today · /tasks · /week — and reply to any message with /task to make it a task.",
   ].join("\n");
 }
 const welcomeKeyboard = (chatId) => ({ inline_keyboard: [[{ text: "⚙️ Set up", callback_data: cb("start", chatId) }]] });
@@ -233,7 +236,7 @@ const byDate = (a, b) => String(a.dueDate || a.date || "9999").localeCompare(Str
  * (every open task). data: { tasks: [{...task, projectTitle}], meetings, events }.
  * @returns {string|null} null when there's nothing (`onDemand` says so instead).
  */
-function deptSummary({ group, members, data, range, today, weekEnd, siteUrl, nowMs = Date.now(), onDemand = false }) {
+function deptSummary({ group, members, data, range, today, weekEnd, siteUrl, nowMs = Date.now(), onDemand = false, skipEvents = false }) {
   const lang = LANGS.includes(group.lang) ? group.lang : "en";
   const dept = esc(group.department || "");
   const ids = deptPeople(members, group.department);
@@ -245,7 +248,7 @@ function deptSummary({ group, members, data, range, today, weekEnd, siteUrl, now
   const inRange = (d) => d && d >= today && d <= until;
   const meetings = range === "tasks" ? [] : (data.meetings || [])
     .filter((m) => isLiveItem(m) && inRange(m.date) && isGroupMeeting(m) && involvesDept(m, ids)).sort(byDate).slice(0, 10);
-  const events = range === "tasks" ? [] : (data.events || [])
+  const events = range === "tasks" || skipEvents ? [] : (data.events || [])
     .filter((e) => isLiveItem(e) && inRange(e.date) && involvesDept(e, ids)).sort(byDate).slice(0, 10);
 
   if (!tasks.length && !meetings.length && !events.length) {
@@ -279,9 +282,218 @@ function kudosGroupText(group, fromName, toName, message) {
   return t(lang, "g.kudos", { from: esc(clip(fromName || "", 60)), to: esc(clip(toName || "", 60)) }) + (body ? `\n“${esc(body)}”` : "");
 }
 
+/* ---------- 2. Event day: one post per event, the morning it happens ---------- */
+
+/** Today's live events of the department, for their own "Today" post (with I'm going). */
+function eventsToday(events, ids, today) {
+  return (events || []).filter((e) => e && e.id && e.date === today && isLiveItem(e) && involvesDept(e, ids))
+    .sort(byDate).slice(0, 5);
+}
+
+/** "📅 Today: Autumn Gala · 18:00 · Room 204 · 12 going" — the link footer is added by the caller. */
+function eventDayText(group, e) {
+  const lang = LANGS.includes(group.lang) ? group.lang : "en";
+  const where = [e.city, e.branch].filter(Boolean).join(" · ") || e.location || "";
+  const going = Array.isArray(e.going) ? e.going.length : 0;
+  return [
+    t(lang, "g.eventDay", { title: esc(clip(e.title || "", 80)) }),
+    [e.time ? `🕒 ${esc(e.time)}${e.endTime ? `–${esc(e.endTime)}` : ""}` : "", where ? `📍 ${esc(clip(where, 60))}` : ""].filter(Boolean).join("  "),
+    going ? t(lang, "g.goingSoFar", { n: going }) : t(lang, "g.beFirst"),
+  ].filter(Boolean).join("\n");
+}
+
+/* ---------- 3. /task — reply to a message in the group to make it a task ---------- */
+
+const TASK_PICK_RE = /^v:([a-z0-9]{8,16}):([0-7]|x)$/;
+/** v:<pendingId>:<0-7 | x> — a project choice (or cancel) on the /task picker. */
+function parseTaskPick(data) {
+  const m = TASK_PICK_RE.exec(String(data || ""));
+  return m ? { action: "taskPick", id: m[1], pick: m[2] } : null;
+}
+const TASK_TTL_MS = 15 * 60e3;
+
+/**
+ * What /task makes: the title is what follows /task, else the first line of the
+ * replied-to message; the details are that message. null = nothing to make.
+ */
+function taskFromCommand(args, replied) {
+  const body = String((replied && (replied.text || replied.caption)) || "").trim();
+  const title = clip(String(args || "").trim() || body.split("\n")[0], 120);
+  if (!title) return null;
+  return { title, details: body.length > title.length || args ? body.slice(0, 1000) : "" };
+}
+
+const memberKeys = (m) => [m && m.id, m && m.uid].filter(Boolean).map(String);
+const isPartyOf = (project, m) => {
+  const keys = memberKeys(m);
+  return [project.createdBy, project.organizer, project.proposedBy, project.proposedTo, ...listOf(project.assignedMembers)]
+    .some((x) => x != null && keys.includes(String(x)));
+};
+const OPEN_PROJECT = ["todo", "in-progress", "review"];
+
+/**
+ * The projects the task can go on: the department's open projects that the
+ * sender may write tasks on (one of its people — the rules' isPartyTo — or an admin).
+ */
+function taskProjectChoices(projects, ids, member, isAdmin) {
+  return (projects || [])
+    .filter((p) => p && p.id && OPEN_PROJECT.includes(lc(p.status)) && involvesDept(p, ids) && (isAdmin || isPartyOf(p, member)))
+    .sort((a, b) => String(a.title || "").localeCompare(String(b.title || "")))
+    .slice(0, 8);
+}
+
+function taskPickKeyboard(id, choices) {
+  const rows = choices.map((p, i) => [{ text: clip(p.title || "Project", 40), callback_data: `v:${id}:${i}` }]);
+  rows.push([{ text: "✖️ Cancel", callback_data: `v:${id}:x` }]);
+  return { inline_keyboard: rows };
+}
+
+/**
+ * A press on the picker. Only the person who sent /task may choose, while it's
+ * fresh, and only a project they may still write tasks on.
+ * @returns {{ ok: boolean, reply: string, project?: object }}
+ */
+function decideTaskPick({ pending, pick, member, isAdmin, project, nowMs = Date.now() }) {
+  if (!pending) return { ok: false, reply: "That's gone — send /task again." };
+  if (!memberKeys(member).includes(String(pending.by))) return { ok: false, reply: "Only the person who sent /task can choose." };
+  if (pick === "x") return { ok: false, cancel: true, reply: "Cancelled" };
+  if (nowMs - (pending.at || 0) > TASK_TTL_MS) return { ok: false, reply: "That took too long — send /task again." };
+  if (!project || !OPEN_PROJECT.includes(lc(project.status))) return { ok: false, reply: "That project isn't open any more." };
+  if (!isAdmin && !isPartyOf(project, member)) return { ok: false, reply: "You're not on that project any more." };
+  return { ok: true, reply: "Added ✔️", project };
+}
+
+/** The task doc — the app's own shape (ProjectDetail's form), so it edits like any other. */
+function newGroupTask({ id, title, details, assignee, dept, nowIso }) {
+  const from = dept ? `From the ${dept} Telegram group.` : "From Telegram.";
+  return {
+    id, title, description: details ? `${details}\n\n${from}` : from,
+    status: "todo", assignedTo: assignee || "", order: Date.parse(nowIso) || 0, createdAt: nowIso,
+  };
+}
+
+function taskAddedText(group, { title, projectTitle, assigneeName }) {
+  const lang = LANGS.includes(group && group.lang) ? group.lang : "en";
+  return t(lang, "g.taskAdded", { title: esc(clip(title, 80)), project: esc(clip(projectTitle, 60)) })
+    + (assigneeName ? `\n${t(lang, "g.taskFor", { name: esc(first(assigneeName)) })}` : "");
+}
+
+/* ---------- 5 & 6. Thursday deadlines, Friday wins ---------- */
+
+/** Monday (YYYY-MM-DD) of the Tashkent week of `day`. */
+function mondayOf(day) {
+  const d = new Date(`${day}T00:00:00Z`);
+  const back = (d.getUTCDay() + 6) % 7;
+  return new Date(d.getTime() - back * 864e5).toISOString().slice(0, 10);
+}
+const plusDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+
+/**
+ * Is it time for this weekly post? Thursday from 12:00 and Friday from 17:00,
+ * Tashkent, until 21:00 — the hourly job checks, so a missed hour catches up.
+ */
+const WEEKLY_AT = { deadlines: { day: 4, from: 12 }, wins: { day: 5, from: 17 } };
+function weeklyPostDue(kind, nowMs) {
+  const w = WEEKLY_AT[kind];
+  if (!w) return false;
+  const local = new Date(nowMs + 5 * 3600e3);
+  return local.getUTCDay() === w.day && local.getUTCHours() >= w.from && local.getUTCHours() < 21;
+}
+
+/**
+ * Thursday: the department's tasks due next week (Monday–Sunday) and how many
+ * are overdue — task names only, never who is behind (that goes to the head
+ * privately, deadlineHeadNote). null when there's nothing to say.
+ */
+function deadlineHeadsUp({ group, members, tasks, today, siteUrl, nowMs = Date.now() }) {
+  const lang = LANGS.includes(group.lang) ? group.lang : "en";
+  const ids = deptPeople(members, group.department);
+  const from = plusDays(mondayOf(today), 7);
+  const to = plusDays(from, 6);
+  const open = (tasks || []).filter((k) => lc(k.status) !== "done" && k.assignedTo && ids.has(String(k.assignedTo)));
+  const due = open.filter((k) => k.dueDate && k.dueDate >= from && k.dueDate <= to).sort(byDate);
+  const overdue = open.filter((k) => k.dueDate && k.dueDate < today).length;
+  if (!due.length && !overdue) return null;
+  const notStarted = due.filter((k) => lc(k.status || "todo") === "todo").length;
+  const lines = [t(lang, "g.deadlines", { dept: esc(group.department || "") })];
+  if (due.length) {
+    lines.push(t(lang, "g.dueNext", { n: due.length, from: fmtDate(lang, from, nowMs), to: fmtDate(lang, to, nowMs) })
+      + (notStarted ? ` ${t(lang, "g.notStarted", { n: notStarted })}` : ""), "");
+    due.slice(0, 12).forEach((k) => lines.push(`• ${esc(clip(k.title, 70))} · ${fmtDate(lang, k.dueDate, nowMs)}${k.projectTitle ? ` · ${esc(clip(k.projectTitle, 40))}` : ""}`));
+    if (due.length > 12) lines.push(`… +${due.length - 12}`);
+  }
+  if (overdue) lines.push("", t(lang, "g.overdueN", { n: overdue }));
+  lines.push("", `🔗 <b>Open in dashboard</b>\n${siteUrl}/app/departments/${encodeURIComponent(group.department || "")}`);
+  return lines.join("\n");
+}
+
+/** The head's private version: who has what due next week, and what's overdue (English). */
+function deadlineHeadNote({ department, members, tasks, today }) {
+  const ids = deptPeople(members, department);
+  const from = plusDays(mondayOf(today), 7);
+  const to = plusDays(from, 6);
+  const rows = new Map();
+  (tasks || []).forEach((k) => {
+    if (lc(k.status) === "done" || !k.assignedTo || !ids.has(String(k.assignedTo)) || !k.dueDate) return;
+    const kind = k.dueDate < today ? "late" : k.dueDate >= from && k.dueDate <= to ? "due" : null;
+    if (!kind) return;
+    const name = nameOf(members, k.assignedTo) || "—";
+    const r = rows.get(name) || { due: 0, todo: 0, late: 0 };
+    r[kind] += 1;
+    if (kind === "due" && lc(k.status || "todo") === "todo") r.todo += 1;
+    rows.set(name, r);
+  });
+  if (!rows.size) return null;
+  const lines = [`⏳ <b>${esc(department)} — next week, by person</b> (only you get this)`, ""];
+  [...rows.entries()].sort((a, b) => (b[1].late - a[1].late) || (b[1].due - a[1].due) || a[0].localeCompare(b[0])).forEach(([name, r]) => {
+    const bits = [r.due ? `${r.due} due${r.todo ? ` (${r.todo} not started)` : ""}` : "", r.late ? `${r.late} overdue` : ""].filter(Boolean);
+    lines.push(`• ${esc(name)} — ${bits.join(", ")}`);
+  });
+  return lines.join("\n");
+}
+
+/**
+ * Friday: what the department got done this week (Monday 00:00 Tashkent on).
+ * data: { tasks (with doneAt), projects, events, kudos: [{ to }] }. Names only
+ * the people who finished most — never anyone who didn't. null for a blank week.
+ */
+function weeklyWins({ group, members, data, today, siteUrl }) {
+  const lang = LANGS.includes(group.lang) ? group.lang : "en";
+  const ids = deptPeople(members, group.department);
+  const monday = mondayOf(today);
+  const since = new Date(Date.parse(`${monday}T00:00:00+05:00`)).toISOString();
+  const doneTasks = (data.tasks || []).filter((k) => lc(k.status) === "done" && k.doneAt && String(k.doneAt) >= since
+    && k.assignedTo && ids.has(String(k.assignedTo)));
+  const finished = (data.projects || []).filter((p) => ["done", "archived"].includes(lc(p.status)) && p.completedAt
+    && String(p.completedAt) >= since && involvesDept(p, ids));
+  const held = (data.events || []).filter((e) => e.date && e.date >= monday && e.date <= today
+    && !["cancelled", "denied", "proposed"].includes(lc(e.status)) && involvesDept(e, ids));
+  const thanks = (data.kudos || []).filter((k) => k && ids.has(String(k.to))).length;
+  if (!doneTasks.length && !finished.length && !held.length && !thanks) return null;
+
+  const tally = new Map();
+  doneTasks.forEach((k) => { const n = nameOf(members, k.assignedTo); if (n) tally.set(n, (tally.get(n) || 0) + 1); });
+  const top = [...tally.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3).map(([n]) => esc(n));
+
+  const lines = [t(lang, "g.wins", { dept: esc(group.department || "") }), ""];
+  if (doneTasks.length) lines.push(t(lang, "g.winsTasks", { n: doneTasks.length }));
+  finished.slice(0, 5).forEach((p) => lines.push(t(lang, "g.winsProject", { title: esc(clip(p.title, 60)) })));
+  held.slice(0, 5).forEach((e) => {
+    const n = Array.isArray(e.going) ? e.going.length : 0;
+    lines.push(t(lang, "g.winsEvent", { title: esc(clip(e.title, 60)) }) + (n ? ` · ${t(lang, "g.wentN", { n })}` : ""));
+  });
+  if (thanks) lines.push(t(lang, "g.winsThanks", { n: thanks }));
+  if (top.length) lines.push("", t(lang, "g.winsTop", { names: top.join(", ") }));
+  lines.push("", `🔗 <b>Open in dashboard</b>\n${siteUrl}/app/departments/${encodeURIComponent(group.department || "")}`);
+  return lines.join("\n");
+}
+
 module.exports = {
   ID_RE, CHAT_RE, POSTS, POST_KEYS, wantsPost,
   parseGroupCallback, isHeadOf, headedDepartments, setupDenial, DENIAL_REPLY, applyGroupOp,
   welcomeText, welcomeKeyboard, setupMenu, doneText, infoOf,
   deptPeople, involvesDept, isGroupMeeting, postsTo, deptSummary, birthdayText, kudosGroupText,
+  eventsToday, eventDayText,
+  parseTaskPick, TASK_TTL_MS, taskFromCommand, taskProjectChoices, taskPickKeyboard, decideTaskPick, newGroupTask, taskAddedText,
+  mondayOf, weeklyPostDue, deadlineHeadsUp, deadlineHeadNote, weeklyWins,
 };

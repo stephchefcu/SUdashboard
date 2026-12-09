@@ -62,6 +62,7 @@ const GROUP_COMMANDS = [
   { command: "today", description: "What's due and on today in the department" },
   { command: "week", description: "The department's week ahead" },
   { command: "tasks", description: "The department's open tasks" },
+  { command: "task", description: "Reply to a message with /task to make it a task" },
   { command: "setup", description: "Set me up for this group (department head or admin)" },
   { command: "settings", description: "Change what I post here (department head or admin)" },
 ];

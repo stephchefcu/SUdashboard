@@ -302,6 +302,11 @@ exports.sendReminders = onSchedule(
       console.warn("group birthdays failed:", err);
       return 0;
     });
+    // Department groups: Thursday's deadlines (from 12:00) and Friday's wins (from 17:00), once each.
+    sent += await deptGroups.sendWeeklyGroupPosts(db).catch((err) => {
+      console.warn("group weekly posts failed:", err);
+      return 0;
+    });
     // Monthly highlights: the 1st from 10:00 Tashkent, once — every linked member.
     sent += await sendMonthlyHighlights({ db, send: tgSend, siteUrl: SITE_URL }).catch((err) => {
       console.warn("monthly highlights failed:", err);

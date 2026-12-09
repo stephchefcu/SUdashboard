@@ -277,7 +277,8 @@ function dropPressedButton(cq) {
 
 async function handleTelegramPress(db, cq) {
   const answer = (text) => tgCall("answerCallbackQuery", { callback_query_id: cq.id, text });
-  const parsed = tgActions.parseCallbackData(cq.data) || bot.parseBotCallback(cq.data) || groups.parseGroupCallback(cq.data) || requests.parseRequestCallback(cq.data);
+  const parsed = tgActions.parseCallbackData(cq.data) || bot.parseBotCallback(cq.data) || groups.parseGroupCallback(cq.data) || requests.parseRequestCallback(cq.data)
+    || groups.parseTaskPick(cq.data);
   if (!parsed) return answer("Sorry, that button isn't supported.");
   const fromId = cq.from && cq.from.id;
   if (!fromId) return answer(tgActions.REFUSAL_REPLY["not-linked"]);
@@ -287,6 +288,7 @@ async function handleTelegramPress(db, cq) {
   const member = ctx.member;
 
   if (parsed.action === "group") return deptGroups.handlePress(db, cq, parsed, ctx, answer);
+  if (parsed.action === "taskPick") return deptGroups.handleTaskPick(db, cq, parsed, ctx, answer);
   // Required here, not at the top: requestsIo requires this module (for deliver).
   if (parsed.action === "request") return require("./requestsIo").handlePress(db, cq, parsed, ctx, answer);
   if (parsed.action === "done") return handleTaskDonePress(db, cq, parsed, member, answer);
@@ -349,7 +351,7 @@ async function handleTaskDonePress(db, cq, parsed, member, answer) {
     const task = tSnap.exists ? { id: tSnap.id, ...tSnap.data() } : null;
     const d = tgActions.decideTaskDone({ task, project, memberId: member.id });
     if (!d.done) return d;
-    tx.update(taskRef, { status: "done" });
+    tx.update(taskRef, { status: "done", doneAt: new Date().toISOString() });
     if (!project.progressManual) {
       const tasks = allSnap.docs.map((t) => (t.id === task.id ? { ...t.data(), status: "done" } : t.data()));
       const progress = tgActions.progressFromTasks(tasks);
@@ -702,7 +704,8 @@ async function handlePrivateMessage(db, msg) {
  * In a group: commands only — the bot never reads the chat. /linkgroup and
  * /unlinkgroup (admins: the main SU group), /setup /settings /unlink (a
  * department head or an admin: a department group, deptGroups.js) and
- * /today /week /tasks (anyone there, once the group is set up).
+ * /today /week /tasks (anyone there, once the group is set up) and /task
+ * (a linked member: the replied-to message becomes a task on a project of theirs).
  */
 async function handleGroupMessage(db, msg) {
   if (msg.migrate_to_chat_id) {
@@ -711,7 +714,7 @@ async function handleGroupMessage(db, msg) {
   }
   const cmd = bot.parseCommand(msg.text);
   if (!cmd) return;
-  if (["setup", "settings", "unlink", "today", "week", "tasks"].includes(cmd.cmd)) {
+  if (["setup", "settings", "unlink", "today", "week", "tasks", "task"].includes(cmd.cmd)) {
     await deptGroups.handleGroupCommand(db, msg, cmd, () => linkedMember(db, msg.from && msg.from.id));
     return;
   }

@@ -35,7 +35,7 @@ import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateA
 import { toUsageWrite } from '../utils/usage';
 import { chatKey, isChatMember, isUnread, unreadCount, myChatKeys, CHAT_PAGE } from '../utils/chat';
 import { kudosId as makeKudosId } from '../utils/kudos';
-import { progressFromTasks } from '../utils/projectProgress';
+import { progressFromTasks, withDoneAt } from '../utils/projectProgress';
 import { WINDOWED, liveQueries, historyCollections, windowStart, mergeSources } from '../utils/liveWindow';
 import { deleteChatPhoto } from '../firebase/chatPhotos';
 
@@ -1070,7 +1070,9 @@ export function DataProvider({ children }) {
     }
   }, []);
 
-  const saveTask = useCallback(async (projectId, task, opts = {}) => {
+  const saveTask = useCallback(async (projectId, taskIn, opts = {}) => {
+    // doneAt follows the status (Friday wins in department groups count by it).
+    const task = withDoneAt(opts.base || (taskIn.doneAt ? taskIn : null), taskIn);
     const docRef = doc(db, 'projects', String(projectId), 'tasks', String(task.id));
     if (opts.base) {
       const patch = computeSavePatch(opts.base, task);

@@ -298,6 +298,25 @@ The bot can sit in each department's own Telegram group. Pure decisions in `func
   notices go to every group. Each item is posted once per group (`botState/gpost-…` markers).
   `/today` `/week` `/tasks` answer anyone in the group (10 s throttle per group). Names only — no
   phone numbers, emails or birth years go to a group.
+- **Since 2026-12-09** (switches `eventday`, `deadlines`, `wins`; the dashboard's copy is
+  `GROUP_POSTS`, `src/utils/telegramGroups.js`, a test keeps the keys in step):
+  - *Event day:* the 08:00 run posts each of today's department events on its own with I'm going
+    (recorded in `tgMessages/event_<id>.groups`, so the count and a cancellation update it); with it
+    on, the morning summary leaves events out (`skipEvents`). Once per event and group.
+  - *Thursday deadlines* (hourly `sendReminders`, from 12:00; `weeklyPostDue`): next Monday–Sunday's
+    tasks of the department's people and an overdue **count** — task names only, never who is behind.
+    The head (`departments.headId`, linked) gets the by-person list privately (`deadlineHeadNote`).
+  - *Friday wins* (from 17:00): tasks done since Monday by `doneAt`, projects finished
+    (`completedAt`), events held, thank-yous, and the top finishers by name — nobody else.
+    **`doneAt`** is stamped when a task becomes done and cleared when it's re-opened: `withDoneAt`
+    in `saveTask` (`src/utils/projectProgress.js`) and the bot's ✔️ Done. Tasks from before have none
+    and simply don't count.
+  - *`/task`* (a reply in the group, or `/task name`): any linked active member; the picker
+    (`v:<id>:<n|x>`, pending in `botState/gtask-<id>`, 15 min) offers only the department's open
+    projects the sender may write tasks on (a party, as the rules' `isPartyTo`, or an admin) — only
+    the sender's press counts, re-checked in the transaction that writes the task in the app's own
+    shape (`newGroupTask`). The replied-to message's author is the assignee if they're linked and on
+    that project. Pure parts in `groups.js`, e2e in `telegram-groups.spec.js`.
 - **Dashboard:** `tgGroupInfo/{sha256(chatId)[0:16]}` mirrors what the app shows (no chat id — a
   chat id plus the bot token is enough to post as the bot elsewhere), readable by approved
   members; the department page and Settings → Telegram show `DepartmentGroups`. Changes go through
