@@ -166,6 +166,16 @@ test('/task: a reply in the group becomes a task on a project of the sender\'s �
   expect(task.description).toContain('From the Events Telegram group.');
   await expect.poll(async () => (await db.collection('tgOutbox').where('method', '==', 'editMessageText').get()).docs
     .some((d) => d.data().text.includes('Freshers Fair') && d.data().text.includes('book the hall'))).toBe(true);
+  // b is told privately, with ✔️ Done (held for the morning during quiet hours).
+  const toldB = async () => {
+    const sent = (await outbox(2)).find((m) => m.text.includes('New task for you'));
+    if (sent) return sent;
+    const held = (await read('tgHeld/b'))?.items || [];
+    return held.find((x) => x.text.includes('New task for you')) || null;
+  };
+  await expect.poll(toldB).toBeTruthy();
+  expect((await toldB()).text).toContain('added by Cia in the Events group');
+  expect(String((await toldB()).markup)).toContain(`d:p1:${task.id}`);
   // The picker is spent: a second press finds nothing.
   await inGroup(3, buttons[1].callback_data);
   await expect.poll(async () => (await answers()).some((t) => t.includes('send /task again'))).toBe(true);

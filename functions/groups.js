@@ -378,6 +378,15 @@ function taskAddedText(group, { title, projectTitle, assigneeName }) {
     + (assigneeName ? `\n${t(lang, "g.taskFor", { name: esc(first(assigneeName)) })}` : "");
 }
 
+/** The assignee's private note about a task made with /task. */
+function taskForYouText(lang, { title, projectTitle, byName, dept }) {
+  const L = LANGS.includes(lang) ? lang : "en";
+  return [
+    t(L, "g.taskForYou", { title: esc(clip(title, 80)) }),
+    t(L, "g.taskForYouFrom", { project: esc(clip(projectTitle, 60)), name: esc(first(byName)), dept: esc(dept || "") }),
+  ].join("\n");
+}
+
 /* ---------- 5 & 6. Thursday deadlines, Friday wins ---------- */
 
 /** Monday (YYYY-MM-DD) of the Tashkent week of `day`. */
@@ -494,6 +503,6 @@ module.exports = {
   welcomeText, welcomeKeyboard, setupMenu, doneText, infoOf,
   deptPeople, involvesDept, isGroupMeeting, postsTo, deptSummary, birthdayText, kudosGroupText,
   eventsToday, eventDayText,
-  parseTaskPick, TASK_TTL_MS, taskFromCommand, taskProjectChoices, taskPickKeyboard, decideTaskPick, newGroupTask, taskAddedText,
+  parseTaskPick, TASK_TTL_MS, taskFromCommand, taskProjectChoices, taskPickKeyboard, decideTaskPick, newGroupTask, taskAddedText, taskForYouText,
   mondayOf, weeklyPostDue, deadlineHeadsUp, deadlineHeadNote, weeklyWins,
 };

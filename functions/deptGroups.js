@@ -429,7 +429,7 @@ async function handleTaskPick(db, cq, parsed, ctx, answer) {
       if (progress !== null && progress !== project.progress) tx.update(projectRef, { progress });
     }
     tx.delete(ref);
-    return { ...d, taskId, assigneeName: onIt ? a.name : "" };
+    return { ...d, taskId, task, assigneeId: onIt ? a.id : null, assigneeName: onIt ? a.name : "" };
   });
 
   if (result.cancel) {
@@ -440,7 +440,24 @@ async function handleTaskPick(db, cq, parsed, ctx, answer) {
   if (!result.ok) return tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: result.reply, show_alert: true });
   await edit(groups.taskAddedText(group, { title: pending.title, projectTitle: result.project.title || "", assigneeName: result.assigneeName })
     + tgDashboardFooter(`/app/projects/${encodeURIComponent(result.project.id)}?task=${encodeURIComponent(result.taskId)}`));
+  // Someone else was given it: tell them privately, in their language, with ✔️ Done.
+  if (result.assigneeId && String(result.assigneeId) !== String(ctx.member.id)) {
+    await tellAssignee(db, result, ctx.member, pending.dept).catch((e) => console.warn("task assignee note:", e));
+  }
   return answer(result.reply);
+}
+
+/** "📝 New task for you" to the assignee of a /task (quiet hours apply — deliver() holds it till 08:00). */
+async function tellAssignee(db, result, by, dept) {
+  const snap = await db.collection("members").doc(String(result.assigneeId)).get();
+  const m = snap.exists ? snap.data() : null;
+  if (!m || !m.telegramChatId || isArchivedMember(m)) return;
+  const lang = i18n.langOf(m);
+  const text = groups.taskForYouText(lang, { title: result.task.title, projectTitle: result.project.title || "", byName: by.name, dept })
+    + tgDashboardFooter(`/app/projects/${encodeURIComponent(result.project.id)}?task=${encodeURIComponent(result.taskId)}`);
+  const done = tgActions.taskDoneButton(result.project.id, result.task, lang);
+  // Required here: telegram.js requires this module (deliver lives there).
+  await require("./telegram").deliver(db, snap.id, m, text, done ? { inline_keyboard: [done] } : null, { key: `gtask_${result.taskId}` });
 }
 
 /* ---------- Thursday deadlines, Friday wins ---------- */
