@@ -29,15 +29,14 @@ describe('needsYou', () => {
     ]);
   });
 
-  it('approvals routed to me; announcements only for admins; never my own', () => {
+  it('approvals routed to me (admins: all); never my own', () => {
     const items = {
       projects: [{ id: 'p1', title: 'Prop', status: 'proposed', proposedTo: 'me', proposedBy: 'x' }, { id: 'p2', status: 'proposed', proposedTo: 'other' }],
       events: [{ id: 'e1', title: 'Mine', status: 'proposed', proposedTo: 'me', proposedBy: 'me' }],
-      announcements: [{ id: 'n1', title: 'Note', status: 'proposed', proposedBy: 'x' }],
     };
     expect(needsYou({ user: me, now: NOW, ...items }).map((i) => i.key)).toEqual(['approve-projects-p1']);
     expect(needsYou({ user: { id: 'boss', isAdmin: true }, now: NOW, ...items }).map((i) => i.key).sort())
-      .toEqual(['approve-announcements-n1', 'approve-events-e1', 'approve-projects-p1', 'approve-projects-p2']);
+      .toEqual(['approve-events-e1', 'approve-projects-p1', 'approve-projects-p2']);
   });
 
   it('unread chats, events this week I am not going to, applications for admins', () => {

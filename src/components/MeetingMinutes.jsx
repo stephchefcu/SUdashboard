@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { LuTrash2, LuSave, LuArrowRight } from 'react-icons/lu';
 import { useSession, usePeople, useWork, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
@@ -134,7 +135,7 @@ export default function MeetingMinutes({ meeting }) {
                   <div style={{ fontSize: '0.86rem', color: a.done ? 'var(--text-muted)' : 'var(--text-primary)', textDecoration: a.done ? 'line-through' : 'none', overflowWrap: 'anywhere' }}>{a.text}</div>
                   <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                     {a.assignee ? nameOf(a.assignee) : 'Unassigned'}{a.dueDate ? ` · due ${formatDate(a.dueDate)}` : ''}
-                    {linked ? ` · task in “${linked.title}”` : ''}
+                    {linked && <> · <Link className="ui-inline-link" to={`/app/projects/${encodeURIComponent(linked.id)}${a.taskId ? `?task=${encodeURIComponent(a.taskId)}` : ''}`}>task in “{linked.title}”</Link></>}
                   </div>
                 </div>
                 {canManage && !a.done && !a.projectId && myProjects.length > 0 && (

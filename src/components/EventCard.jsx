@@ -63,6 +63,7 @@ export default function EventCard({ event, members = [], onEdit, onDelete, onApp
         { icon: LuUsers, text: goingCount > 0 && `${goingCount} going` },
       ]}
       people={organisers}
+      from={{ label: 'Projects & events', path: '/app/events' }}
       peopleLabel="Organisers"
       action={(onToggleGoing || onFinished || onRestore) ? action : null}
       onEdit={onEdit && (() => onEdit(event))}

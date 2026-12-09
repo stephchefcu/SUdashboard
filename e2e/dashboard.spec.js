@@ -40,8 +40,10 @@ test('links open the exact item', async ({ page }) => {
   await go(page, '/app/meetings?open=m1');
   await expect(page.locator('.modal-content')).toContainText('Weekly sync');
   await page.keyboard.press('Escape');
+  // Old Telegram links to announcements land on the dashboard, where notices are now.
   await go(page, '/app/announcements?open=n1');
-  await expect(page.locator('#announcement-n1')).toHaveAttribute('style', /3px/);
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.locator('.notice-banner', { hasText: 'Office hours changed' })).toBeVisible();
 });
 
 test('quick add: title only, sent to the manager while approval is on', async ({ page }) => {

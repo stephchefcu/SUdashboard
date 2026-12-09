@@ -6,7 +6,6 @@ import {
   LuUsers,
   LuKanban,
   LuClock,
-  LuMegaphone,
   LuChevronsLeft,
   LuMessageSquare,
   LuLogOut,
@@ -23,7 +22,6 @@ const navItems = [
   // Projects + Events as one item (tabs inside — see SectionTabs).
   { label: 'Projects & events', icon: <LuKanban />, route: '/app/projects', also: ['/app/events'] },
   { label: 'Meetings', icon: <LuClock />, route: '/app/meetings' },
-  { label: 'Announcements', icon: <LuMegaphone />, route: '/app/announcements' },
   { label: 'Suggestions', icon: <LuMessageSquare />, route: '/app/suggestions' },
   { label: 'Analytics', icon: <LuChartColumn />, route: '/app/analytics', adminOnly: true },
   { label: 'Settings', icon: <LuSettings />, route: '/app/settings', adminOnly: true },

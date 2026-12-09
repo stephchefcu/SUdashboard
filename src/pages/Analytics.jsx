@@ -48,13 +48,13 @@ function Panel({ title, children, right }) {
 export default function Analytics() {
   const { currentUser } = useSession();
   const { members = [], applications = [], departments = [] } = usePeople();
-  const { projects = [], events = [], announcements = [] } = useWork();
+  const { projects = [], events = [] } = useWork();
   // Analytics looks back further than the recent window.
   useHistory();
   const { subscribeAuditLog } = useActions();
   const staffing = useMemo(() => departmentStaffing(departments, members), [departments, members]);
   const maxStaff = Math.max(1, ...staffing.map((d) => d.count));
-  const activity = useMemo(() => recentActivity({ members, projects, announcements, events }), [members, projects, announcements, events]);
+  const activity = useMemo(() => recentActivity({ members, projects, events }), [members, projects, events]);
 
   const [audit, setAudit] = useState([]);
 

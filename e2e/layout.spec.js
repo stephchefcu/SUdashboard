@@ -9,7 +9,7 @@ test.describe.configure({ mode: 'serial' });
 test.beforeAll(async () => { await resetEmulators(); await seedStandard(); });
 
 const PAGES = ['/app', '/app/team', '/app/profile', '/app/team/b', '/app/projects?scope=all', '/app/projects/p1', '/app/events',
-  '/app/meetings', '/app/announcements', '/app/applications', '/app/suggestions', '/app/analytics', '/app/settings',
+  '/app/meetings', '/app/applications', '/app/suggestions', '/app/analytics', '/app/settings',
   '/app/departments/Events', '/app/handover'];
 
 // Real barriers only: a missing label, a button with no name, unreadable

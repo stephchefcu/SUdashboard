@@ -1,6 +1,6 @@
 import { givenName } from '../utils/names';
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { LuPlus, LuTriangleAlert } from 'react-icons/lu';
 import EventCard from '../components/EventCard';
 import AddToCalendar from '../components/AddToCalendar';
@@ -10,7 +10,7 @@ import { useNotify } from '../context/NotificationContext';
 import { generateId, settingsOptions, groupMeetingsByDay } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
 import MoreDetails from '../components/MoreDetails';
-import { FormSection, Field, FieldRow, MemberPicker, Badge, Avatar, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList, LoadingPast } from '../components/ui';
+import { FormSection, Field, FieldRow, MemberPicker, Badge, PersonChip, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList, LoadingPast } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import ChatPanel from '../components/ChatPanel';
 import ThankButton from '../components/ThankButton';
@@ -314,11 +314,18 @@ export default function Events() {
 
 
   // Names of the members assigned to an event (for the details modal).
-  const assignedNames = (event) => (Array.isArray(event?.assignedMembers) ? event.assignedMembers : [])
-    .map((id) => (members.find((m) => m && m.id === id)?.name))
+  const assignedPeople = (event) => (Array.isArray(event?.assignedMembers) ? event.assignedMembers : [])
+    .map((id) => members.find((m) => m && m.id === id))
     .filter(Boolean);
 
   const memberName = (id) => (members.find((m) => m && m.id === id)?.name) || '';
+  const FROM_EVENTS = { label: 'Projects & events', path: '/app/events' };
+  // A person's name that opens their profile (plain text when unknown).
+  const personLink = (id) => {
+    const m = members.find((x) => x && x.id === id);
+    if (!m) return memberName(id);
+    return <Link to={`/app/profile/${encodeURIComponent(m.id)}`} state={{ from: FROM_EVENTS }} className="ui-inline-link">{m.name}</Link>;
+  };
 
   const fmtEventDate = (d) => {
     if (!d) return '';
@@ -519,11 +526,13 @@ export default function Events() {
               <Detail label="City" value={detailEvent.city} />
               <Detail label="Branch" value={detailEvent.branch} />
               <Detail label="Location" value={detailEvent.location} />
-              <Detail label="Organiser" value={memberName(detailEvent.organizer)} />
+              <Detail label="Organiser" value={memberName(detailEvent.organizer) && personLink(detailEvent.organizer)} />
               {(detailEvent.status || '').toLowerCase() === 'proposed' && (
-                <Detail label="Proposed by" value={memberName(detailEvent.proposedBy)} />
+                <Detail label="Proposed by" value={memberName(detailEvent.proposedBy) && personLink(detailEvent.proposedBy)} />
               )}
-              <Detail label="From project" value={detailEvent.linkedProjectTitle} />
+              <Detail label="From project" value={detailEvent.linkedProjectTitle && (detailEvent.linkedProjectId
+                ? <Link to={`/app/projects/${encodeURIComponent(detailEvent.linkedProjectId)}`} className="ui-inline-link">{detailEvent.linkedProjectTitle}</Link>
+                : detailEvent.linkedProjectTitle)} />
             </div>
 
             {['upcoming'].includes(String(detailEvent.status || 'upcoming').toLowerCase()) && <AddToCalendar kind="events" item={detailEvent} />}
@@ -535,17 +544,13 @@ export default function Events() {
               </div>
             )}
 
-            {assignedNames(detailEvent).length > 0 && (
+            {assignedPeople(detailEvent).length > 0 && (
               <div style={{ marginBottom: '16px' }}>
                 <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '6px' }}>
-                  Assigned members ({assignedNames(detailEvent).length})
+                  Assigned members ({assignedPeople(detailEvent).length})
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {assignedNames(detailEvent).map((n, i) => (
-                    <span key={i} className="ui-chip" style={{ cursor: 'default' }}>
-                      <Avatar member={members.find((x) => x && x.name === n) || { name: n }} size={22} /> {n}
-                    </span>
-                  ))}
+                  {assignedPeople(detailEvent).map((m) => <PersonChip key={m.id} member={m} from={FROM_EVENTS} />)}
                 </div>
               </div>
             )}

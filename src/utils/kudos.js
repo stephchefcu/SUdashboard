@@ -26,6 +26,26 @@ export const canThank = (user, member) =>
 /** "for Autumn Fair" / "" — the phrase shown after "thanked you". */
 export const kudosFor = (k) => (k?.itemTitle ? `for ${k.itemTitle}` : '');
 
+/**
+ * Where the thing a thanks was for lives, or '' (general thanks). An idea's
+ * thanks opens the suggestion, which only its author (and admins) can see —
+ * pass `viewerIsRecipient` so nobody else gets a dead link.
+ */
+export const kudosRoute = (k, { viewerIsRecipient = false } = {}) => {
+  const id = String(k?.itemId || '');
+  if (!id) return '';
+  const enc = encodeURIComponent;
+  if (k.kind === 'projects') return `/app/projects/${enc(id)}`;
+  if (k.kind === 'events') return `/app/events?open=${enc(id)}`;
+  if (k.kind === 'tasks') {
+    const dot = id.indexOf('.');
+    if (dot < 1) return '';
+    return `/app/projects/${enc(id.slice(0, dot))}?task=${enc(id.slice(dot + 1))}`;
+  }
+  if (k.kind === 'general' && id.startsWith('idea-') && viewerIsRecipient) return `/app/suggestions?open=${enc(id.slice(5))}`;
+  return '';
+};
+
 /** Kudos received by `uid`, newest first (createdAt in ms). */
 export const receivedBy = (all = [], uid) =>
   all.filter((k) => k && k.to === uid)

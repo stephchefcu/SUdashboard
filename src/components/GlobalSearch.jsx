@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LuSearch, LuUser, LuKanban, LuCalendarDays, LuClock, LuMegaphone } from 'react-icons/lu';
+import { LuSearch, LuUser, LuKanban, LuCalendarDays, LuClock } from 'react-icons/lu';
 import { useSession, usePeople, useWork, useHistory } from '../context/DataContext';
 
 const TYPE_META = {
@@ -8,15 +8,14 @@ const TYPE_META = {
   project: { icon: <LuKanban />, label: 'Project' },
   event: { icon: <LuCalendarDays />, label: 'Event' },
   meeting: { icon: <LuClock />, label: 'Meeting' },
-  announcement: { icon: <LuMegaphone />, label: 'Announcement' },
 };
 
-// Global search across members, projects, events, meetings and announcements.
+// Global search across members, projects, events and meetings.
 // Lives in the header; picking a result navigates to it.
 export default function GlobalSearch() {
   const { currentUser } = useSession();
   const { members = [] } = usePeople();
-  const { projects = [], events = [], meetings = [], announcements = [] } = useWork();
+  const { projects = [], events = [], meetings = [] } = useWork();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -59,21 +58,17 @@ export default function GlobalSearch() {
     });
     events.forEach((e) => {
       if (e && (hit(e.title) || hit(e.location) || hit(e.category))) {
-        out.push({ id: e.id, type: 'event', title: e.title, sub: [e.date, e.location].filter(Boolean).join(' · '), to: '/app/events' });
+        out.push({ id: e.id, type: 'event', title: e.title, sub: [e.date, e.location].filter(Boolean).join(' · '), to: `/app/events?open=${encodeURIComponent(e.id)}` });
       }
     });
     meetings.forEach((m) => {
       if (m && (hit(m.title) || hit(m.section) || hit(m.location)) && canSeeMeeting(m)) {
-        out.push({ id: m.id, type: 'meeting', title: m.title, sub: [m.date, m.section].filter(Boolean).join(' · '), to: '/app/meetings' });
+        out.push({ id: m.id, type: 'meeting', title: m.title, sub: [m.date, m.section].filter(Boolean).join(' · '), to: `/app/meetings?open=${encodeURIComponent(m.id)}` });
       }
     });
-    announcements.forEach((a) => {
-      if (a && (hit(a.title) || hit(a.content))) {
-        out.push({ id: a.id, type: 'announcement', title: a.title, sub: a.date || '', to: '/app/announcements' });
-      }
-    });
+
     return out.slice(0, 8);
-  }, [q, members, projects, events, meetings, announcements, currentUser]);
+  }, [q, members, projects, events, meetings, currentUser]);
 
   const pick = (r) => {
     setQ('');

@@ -142,3 +142,17 @@ export async function decideRequestFn({ id, accept, slot = null, note = '' }) {
   const fn = httpsCallable(functions, 'requestDecide');
   return (await fn({ id, accept, ...(slot == null ? {} : { slot }), ...(note ? { note } : {}) })).data;
 }
+
+/** A dashboard notice was saved with "Also send on Telegram": send it now if it has started. Fire-and-forget. */
+export function announceNotice(id) {
+  if (!isFirebaseConfigured || !functions) return;
+  httpsCallable(functions, 'noticeSent')({ id })
+    .catch((err) => console.warn('noticeSent failed:', err?.message || err));
+}
+
+/** An admin answered a suggestion: tell its author (and thank them when it's done). Fire-and-forget. */
+export function announceSuggestionAnswer(id) {
+  if (!isFirebaseConfigured || !functions) return;
+  httpsCallable(functions, 'suggestionAnswered')({ id })
+    .catch((err) => console.warn('suggestionAnswered failed:', err?.message || err));
+}

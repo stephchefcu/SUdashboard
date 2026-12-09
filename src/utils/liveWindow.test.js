@@ -31,9 +31,7 @@ describe('recentQueries', () => {
     expect(OPEN_STATUSES.projects).toEqual(expect.arrayContaining(['proposed', 'todo', 'in-progress', 'review', 'done']));
     expect(OPEN_STATUSES.events).toEqual(['proposed', 'upcoming']);
   });
-  it('keeps pinned announcements whatever their age', () => {
-    expect(recentQueries('announcements', 'x')).toContainEqual(['pinned', '==', true]);
-  });
+
   it('an ISO completedAt compares against the day bound as a string', () => {
     expect('2026-10-01T09:00:00.000Z' >= '2026-10-01').toBe(true);
     expect('2026-09-30T23:59:59.000Z' >= '2026-10-01').toBe(false);

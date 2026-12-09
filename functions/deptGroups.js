@@ -24,6 +24,7 @@ const notices = require("./notices");
 const tgActions = require("./telegramActions");
 const bot = require("./telegramBot");
 const i18n = require("./i18n");
+const noticeBoard = require("./noticeBoard");
 const { birthdayOn } = require("./social");
 
 const keyOf = (chatId) => crypto.createHash("sha256").update(String(chatId)).digest("hex").slice(0, 16);
@@ -268,8 +269,9 @@ async function loadRange(db, today) {
  * "N going" button and a cancellation can update them).
  */
 async function postItemOnce(db, col, item, { now = Date.now() } = {}) {
-  if (!item || !item.id || !["events", "projects", "meetings", "announcements"].includes(col)) return [];
-  const gs = (await activeGroups(db)).filter((g) => groups.wantsPost(g, col));
+  if (!item || !item.id || !["events", "projects", "meetings", "announcements", "notices"].includes(col)) return [];
+  // Admin notices use the groups' "announcements" switch (labelled "Admin notices").
+  const gs = (await activeGroups(db)).filter((g) => groups.wantsPost(g, col === "notices" ? "announcements" : col));
   if (!gs.length) return [];
   const members = await loadMembers(db);
   const sent = [];
@@ -285,6 +287,8 @@ async function postItemOnce(db, col, item, { now = Date.now() } = {}) {
       markup = bot.rsvpCountKeyboard(item, (item.going || []).length, lang);
     } else if (col === "announcements") {
       text = bot.groupAnnouncementText(item, SITE_URL);
+    } else if (col === "notices") {
+      text = noticeBoard.noticeText(item, SITE_URL, i18n.t(lang, "notice.from"));
     } else {
       text = notices.buildNotice({ lang, col, item, action: "created", nowMs: now }).text + tgDashboardFooter(itemRoute(col, item.id));
     }

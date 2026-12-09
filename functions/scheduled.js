@@ -20,7 +20,7 @@ const { sendMonthlyHighlights } = require("./monthlyHighlights");
 const morning = require("./morningBrief");
 const { SITE_URL, TELEGRAM_BOT_TOKEN, escapeHtml, findOwnMemberDoc, isArchivedMember, isStubMember, tashkentToday, tgDashboardFooter, tgSend } = require("./shared");
 const pushNudge = require("./pushNudge");
-const { deliver, flushHeld, sendMinutesOnce } = require("./telegram");
+const { deliver, flushHeld, sendMinutesOnce, sendDueNotices } = require("./telegram");
 const deptGroups = require("./deptGroups");
 
 /**
@@ -404,6 +404,7 @@ async function sendEventReminders(db, now) {
  * Meeting check-in: about 15–20 minutes before a live meeting starts, its
  * attendees and organiser get "✅ I'm here". Presses fill the meeting's
  * `present` list (handleCheckInPress). Once per meeting (checkInSentAt).
+ * Also the 2-hour event reminders and scheduled dashboard notices.
  */
 exports.meetingCheckIns = onSchedule(
   { schedule: "every 15 minutes", secrets: [TELEGRAM_BOT_TOKEN] },
@@ -432,6 +433,8 @@ exports.meetingCheckIns = onSchedule(
       }));
     }
     sent += await sendEventReminders(db, now).catch((err) => { console.warn("event reminders failed:", err); return 0; });
+    // Dashboard notices ticked for Telegram go out when they start.
+    sent += await sendDueNotices(db, now).catch((err) => { console.warn("notices failed:", err); return 0; });
     if (sent) console.log(`meetingCheckIns: sent ${sent} prompt(s) / reminder(s).`);
   },
 );

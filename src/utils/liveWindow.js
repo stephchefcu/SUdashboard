@@ -1,6 +1,6 @@
 /**
  * What the app keeps live of each item collection, so a page load doesn't read
- * every project, event, meeting and announcement ever made.
+ * every project, event and meeting ever made.
  *
  * "Recent" = everything still open, plus whatever finished in the last
  * HISTORY_DAYS (enough for last month's highlights and 30-day engagement).
@@ -14,7 +14,7 @@
  *  - projects / events with no `status` (legacy, read as live everywhere) are
  *    given one by the nightly finishPastEvents (fillMissingStatus in
  *    functions/scheduling.js);
- *  - meetings and announcements are bounded by `date`, which every form sets.
+ *  - meetings are bounded by `date`, which every form sets.
  */
 
 export const HISTORY_DAYS = 70;
@@ -40,12 +40,11 @@ export function recentQueries(col, from) {
     case 'projects': return [['status', 'in', OPEN_STATUSES.projects], ['completedAt', '>=', from]];
     case 'events': return [['status', 'in', OPEN_STATUSES.events], ['date', '>=', from]];
     case 'meetings': return [['date', '>=', from], ['status', '==', 'proposed']];
-    case 'announcements': return [['date', '>=', from], ['pinned', '==', true], ['status', '==', 'proposed']];
     default: throw new Error(`no recent window for ${col}`);
   }
 }
 
-export const WINDOWED = ['projects', 'events', 'meetings', 'announcements'];
+export const WINDOWED = ['projects', 'events', 'meetings'];
 
 /**
  * Meetings are private to their people (firestore.rules canSeeMeeting): a

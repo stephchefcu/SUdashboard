@@ -12,8 +12,8 @@ export const STATUS_TONE = {
   accepted: 'success', declined: 'danger',
   // schedule
   upcoming: 'info', completed: 'success', cancelled: 'danger',
-  // announcements / suggestions
-  published: 'success', open: 'info', reviewed: 'success',
+  // suggestions (src/utils/ideas.js)
+  published: 'success', open: 'info', reviewed: 'success', new: 'warning', reviewing: 'info', planned: 'info', 'not-now': 'neutral',
 };
 
 export const PRIORITY_TONE = { urgent: 'danger', high: 'warning', medium: 'info', low: 'neutral' };

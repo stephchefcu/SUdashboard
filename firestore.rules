@@ -234,6 +234,15 @@ service cloud.firestore {
     }
     // A reply quotes the message it answers: its id, author and a short snippet
     // (shown above the reply; the original may since have been deleted).
+    function isValidNotice(n) {
+      return n.keys().hasOnly(['id', 'title', 'body', 'tone', 'startsAt', 'endsAt', 'telegram', 'telegramPending', 'telegramSentAt', 'createdBy', 'createdAt', 'updatedAt'])
+        && n.title is string && n.title.size() > 0 && n.title.size() <= 140
+        && n.get('body', '') is string && n.get('body', '').size() <= 2000
+        && n.get('tone', 'info') in ['important', 'info']
+        && n.startsAt is string
+        && (!('endsAt' in n) || n.endsAt == null || n.endsAt is string)
+        && n.get('telegram', false) is bool;
+    }
     function isValidReplyTo(r) {
       return r is map && r.keys().hasOnly(['id', 'author', 'text'])
         && r.get('id', '') is string && r.get('id', '').size() > 0 && r.get('id', '').size() <= 128
@@ -579,52 +588,25 @@ service cloud.firestore {
         }
       }
     }
+    // Announcements were retired on 2026-12-09 (replaced by dashboard notices,
+    // below). The old docs stay for the record, admins only; members can no
+    // longer propose or publish one (the server's old group-post paths check
+    // the author, so locking writes here closes them too).
     match /announcements/{docId} {
-      allow read: if isApproved();
-      // Admins manage announcements directly. Any approved member may PROPOSE
-      // one — created as 'proposed' under their own uid — and keep editing their
-      // own proposal (or resubmit a denied one), but only an admin can publish
-      // it (set any status other than 'proposed'), approve/deny it, or touch a
-      // published one.
-      //
-      // "Published" includes legacy docs with no status at all — the UI shows
-      // those to everyone exactly like 'published' ones, hence the default.
-      // Without the resource-side status check, a proposer could rewrite their
-      // own LIVE announcement and pull it back to 'proposed' (out of everyone's
-      // view) in one write. proposedBy is pinned so a proposer can't hand their
-      // proposal over to someone else's name either.
-      allow create: if isAdmin() || (
-        isApproved() &&
-        request.resource.data.status == 'proposed' &&
-        request.resource.data.proposedBy == request.auth.uid
-      ) || (
-        // Approval switched off for announcements: publish directly, as
-        // yourself, unpinned (pinning stays an admin decision).
-        isOwnLiveCreate('announcements', ['published'])
-        && request.resource.data.get('pinned', false) == false
-      );
-      allow update: if isAdmin() || (
-        isApproved() &&
-        resource.data.get('proposedBy', '') == request.auth.uid &&
-        resource.data.get('status', 'published') != 'published' &&
-        request.resource.data.status == 'proposed' &&
-        request.resource.data.get('proposedBy', '') == request.auth.uid
-      );
-      allow delete: if isAdmin() || (
-        isApproved() &&
-        resource.data.get('proposedBy', '') == request.auth.uid &&
-        resource.data.get('status', 'published') != 'published'
-      );
-
-      // Read receipts: each member writes a doc keyed by their own uid when they
-      // view the announcement. Admins read the set to show "seen by X / Y".
-      // Approved-only: an archived member can't read announcements, so they must
-      // not be able to stamp receipts against them either.
+      allow read, write: if isAdmin();
       match /reads/{uid} {
-        allow read: if isAdmin();
-        allow create, update: if isApproved() && isOwner(uid);
-        allow delete: if false;
+        allow read, write: if isAdmin();
       }
+    }
+    // Dashboard notices (src/utils/notices.js, functions/noticeBoard.js): an
+    // admin's message at the top of everyone's dashboard from startsAt until
+    // endsAt or until an admin deletes it. Every approved member reads them;
+    // only admins write. The shape is fixed so the collection can't be used as
+    // storage. telegramSentAt / telegramPending: the server's "sent once" stamp.
+    match /notices/{docId} {
+      allow read: if isApproved();
+      allow create, update: if isAdmin() && isValidNotice(request.resource.data);
+      allow delete: if isAdmin();
     }
     match /departments/{docId} {
       allow read: if true;

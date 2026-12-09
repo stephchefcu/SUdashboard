@@ -1,7 +1,7 @@
 import { givenName } from '../utils/names';
 import { progressFromTasks } from '../utils/projectProgress';
 import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { toneOf, priorityTone, toneStyle, statusLabel } from '../utils/tones';
 import { useSession, usePeople, useWork, useChatState, useActions, useHistory } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
@@ -25,6 +25,7 @@ import {
   LuUsers,
   LuCircleAlert,
   LuMessageCircle,
+  LuClock,
   LuKanban,
   LuLink,
   LuCalendarDays,
@@ -49,14 +50,18 @@ export default function ProjectDetail() {
   const navigate = useNavigate();
   const { currentUser } = useSession();
   const { members = [], activeMembers = [] } = usePeople();
-  const { projects = [] } = useWork();
+  const { projects = [], meetings = [] } = useWork();
   const { unreadChats = {} } = useChatState();
   const { saveProject, subscribeTasks, saveTask, deleteTask, leaveProject, saveTemplate } = useActions();
   // Tasks | Events | Chat | Resources. In the URL (?tab=chat) so Telegram's
   // "Open chat" lands on it.
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = ['events', 'chat', 'resources'].includes(searchParams.get('tab')) ? searchParams.get('tab') : 'tasks';
-  const setTab = (t) => setSearchParams(t === 'tasks' ? {} : { tab: t }, { replace: true });
+  // ?task=<id> (tasks tab) scrolls to and flashes a task; ?msg=<id> (chat tab) opens the chat at a message.
+  const setTab = (t, extra = {}) => setSearchParams({ ...(t === 'tasks' ? {} : { tab: t }), ...extra }, { replace: true });
+  const focusTask = tab === 'tasks' ? searchParams.get('task') : null;
+  const focusMsg = tab === 'chat' ? searchParams.get('msg') : null;
+  const [flashTask, setFlashTask] = useState('');
   const { confirm, notify } = useNotify();
 
   const project = useMemo(() => projects.find((p) => String(p.id) === String(projectId)), [projects, projectId]);
@@ -94,6 +99,16 @@ export default function ProjectDetail() {
     // subscribeTasks is a stable context callback; re-subscribe only when the project changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
+
+  // ?task=<id>: once the board has it, scroll to it and flash it.
+  useEffect(() => {
+    if (!focusTask || !tasks.some((t) => String(t.id) === String(focusTask))) return undefined;
+    const raf = requestAnimationFrame(() => document.getElementById(`task-${focusTask}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    setFlashTask(String(focusTask));
+    setTab('tasks');
+    const t = setTimeout(() => setFlashTask(''), 2000);
+    return () => { cancelAnimationFrame(raf); clearTimeout(t); };
+  }, [focusTask, tasks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Update project progress automatically when tasks change — unless the admin
   // is editing it right now, or has pinned a manual override (progressManual).
@@ -445,7 +460,8 @@ export default function ProjectDetail() {
         <ProjectEvents project={project} />
       ) : tab === 'chat' ? (
         <ChatPanel kind="projects" item={project} fill tasks={tasks}
-          onMakeTask={canEdit ? handleTaskFromMessage : undefined} onOpenTasks={() => setTab('tasks')} />
+          onMakeTask={canEdit ? handleTaskFromMessage : undefined} onOpenTasks={(taskId) => setTab('tasks', taskId ? { task: taskId } : {})}
+          focusMessage={focusMsg} onFocused={() => setTab('chat')} />
       ) : tab === 'resources' ? (
         <ProjectResources project={project} canEdit={canEdit} />
       ) : (
@@ -507,6 +523,8 @@ export default function ProjectDetail() {
                   return (
                     <div
                       key={t.id}
+                      id={`task-${t.id}`}
+                      data-flash={flashTask === String(t.id) ? 'true' : undefined}
                       draggable={canEdit}
                       onDragStart={(e) => {
                         e.dataTransfer.setData('text/plain', t.id);
@@ -551,6 +569,17 @@ export default function ProjectDetail() {
                           {t.description}
                         </p>
                       )}
+                      {/* Where it came from: a chat message, or a meeting's action item. */}
+                      {t.fromMessage && (
+                        <button type="button" className="ui-link task-source" onClick={() => setTab('chat', { msg: t.fromMessage })}>
+                          <LuMessageCircle size={12} aria-hidden="true" /> From the chat
+                        </button>
+                      )}
+                      {t.fromMeeting?.id && meetings.some((m) => m && String(m.id) === String(t.fromMeeting.id)) && (
+                        <Link className="ui-link task-source" to={`/app/meetings?open=${encodeURIComponent(t.fromMeeting.id)}`}>
+                          <LuClock size={12} aria-hidden="true" /> From the meeting “{t.fromMeeting.title || 'Meeting'}”
+                        </Link>
+                      )}
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)' }}>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -561,10 +590,14 @@ export default function ProjectDetail() {
                           {col.key === 'done' && t.assignedTo && (
                             <ThankButton member={members.find((m) => m.id === t.assignedTo)} kind="tasks" itemId={taskItemId(project.id, t.id)} itemTitle={t.title} compact />
                           )}
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                            {t.assignedTo && <Avatar member={members.find((m) => m.id === t.assignedTo) || { name: getMemberName(t.assignedTo) }} size={22} />}
-                            {t.assignedTo ? getMemberName(t.assignedTo) : 'Unassigned'}
-                          </span>
+                          {(() => {
+                            const who = t.assignedTo && members.find((m) => m.id === t.assignedTo);
+                            const style = { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)' };
+                            const inner = <>{t.assignedTo && <Avatar member={who || { name: getMemberName(t.assignedTo) }} size={22} />}{t.assignedTo ? getMemberName(t.assignedTo) : 'Unassigned'}</>;
+                            return who
+                              ? <Link to={`/app/profile/${encodeURIComponent(who.id)}`} state={{ from: { label: project.title || 'Project', path: `/app/projects/${project.id}` } }} style={{ ...style, textDecoration: 'none' }} onClick={(e) => e.stopPropagation()}>{inner}</Link>
+                              : <span style={style}>{inner}</span>;
+                          })()}
                         </span>
                       </div>
                     </div>

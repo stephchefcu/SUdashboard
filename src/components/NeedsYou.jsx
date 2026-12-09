@@ -5,12 +5,12 @@ import { useNotify } from '../context/NotificationContext';
 import { needsYou } from '../utils/needsYou';
 import { dataHealth } from '../utils/dataHealth';
 import { LIVE_STATUS } from '../utils/permissions';
-import { LuListChecks, LuNotebookPen, LuKanban, LuCalendarDays, LuClock, LuMegaphone, LuMessageCircle, LuTicket, LuUserPlus, LuCheck, LuBellRing, LuStethoscope, LuInbox } from 'react-icons/lu';
+import { LuListChecks, LuNotebookPen, LuKanban, LuCalendarDays, LuClock, LuMessageCircle, LuTicket, LuUserPlus, LuCheck, LuBellRing, LuStethoscope, LuInbox, LuLightbulb } from 'react-icons/lu';
 import { Card, SectionTitle } from './ui';
 import { RequestAnswerModal } from './Requests';
 
-const ICON = { task: LuListChecks, actionItem: LuNotebookPen, chat: LuMessageCircle, event: LuTicket, applications: LuUserPlus, dataHealth: LuStethoscope, request: LuInbox };
-const APPROVAL_ICON = { projects: LuKanban, events: LuCalendarDays, meetings: LuClock, announcements: LuMegaphone };
+const ICON = { task: LuListChecks, actionItem: LuNotebookPen, chat: LuMessageCircle, event: LuTicket, applications: LuUserPlus, dataHealth: LuStethoscope, request: LuInbox, idea: LuLightbulb };
+const APPROVAL_ICON = { projects: LuKanban, events: LuCalendarDays, meetings: LuClock };
 
 const MAX = 6;
 
@@ -20,10 +20,10 @@ const MAX = 6;
  */
 export default function NeedsYou({ tasks = [], actions = [] }) {
   const { currentUser } = useSession();
-  const { members = [], departments = [], applications = [] } = usePeople();
-  const { projects = [], events = [], meetings = [], announcements = [], requests = [] } = useWork();
-  const { unreadChats = {} } = useChatState();
-  const { saveTask, setActionDone, setGoing, saveProject, saveEvent, saveMeeting, saveAnnouncement } = useActions();
+  const { members = [], departments = [], applications = [], suggestions = [] } = usePeople();
+  const { projects = [], events = [], meetings = [], requests = [] } = useWork();
+  const { unreadChats = {}, ideasSeen = {} } = useChatState();
+  const { saveTask, setActionDone, setGoing, saveProject, saveEvent, saveMeeting } = useActions();
   const { notify, undoable } = useNotify();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(null);
@@ -54,10 +54,10 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
     [currentUser?.isAdmin, members, departments, projects, events, meetings],
   );
   const items = useMemo(() => needsYou({
-    user: currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats, dataToFix, requests, nameOf,
-  }).filter((it) => !deferred.has(it.key)), [currentUser, tasks, actions, projects, events, meetings, announcements, applications, unreadChats, dataToFix, requests, nameOf, deferred]);
+    user: currentUser, tasks, actions, projects, events, meetings, applications, unreadChats, dataToFix, requests, suggestions, ideasSeen, nameOf,
+  }).filter((it) => !deferred.has(it.key)), [currentUser, tasks, actions, projects, events, meetings, applications, unreadChats, dataToFix, requests, suggestions, ideasSeen, nameOf, deferred]);
 
-  const SAVE = { projects: saveProject, events: saveEvent, meetings: saveMeeting, announcements: saveAnnouncement };
+  const SAVE = { projects: saveProject, events: saveEvent, meetings: saveMeeting };
   const act = async (it) => {
     if (it.action === 'open') { navigate(it.to); return; }
     if (it.action === 'answer') { setAnswering(it.item.id); return; }

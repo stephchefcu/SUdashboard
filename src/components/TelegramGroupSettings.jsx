@@ -11,11 +11,11 @@ const LINK_CMD = `/linkgroup${BOT ? `@${BOT}` : ''}`;
 
 const TOGGLES = [
   { key: 'postEvents', label: 'New events', hint: 'With an “I’m going” button members can tap in the group.' },
-  { key: 'postAnnouncements', label: 'Announcements', hint: 'When one is published.' },
+  { key: 'postAnnouncements', label: 'Admin notices', hint: 'When an admin sends a dashboard notice to Telegram.' },
 ];
 
 /**
- * Settings → Telegram group: the bot posts new events and announcements in the
+ * Settings → Telegram group: the bot posts new events and admin notices in the
  * SU's own Telegram group. Linking happens in the group (an admin sends
  * /linkgroup there), so the group's chat id never passes through the app;
  * settings/telegramGroup only holds whether it's on and what to post.
@@ -39,7 +39,7 @@ export default function TelegramGroupSettings() {
 
   return (
     <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-      <CardHeader icon={LuSend} subtitle="New events and announcements in the SU’s Telegram group"
+      <CardHeader icon={LuSend} subtitle="New events and admin notices in the SU’s Telegram group"
         action={<Badge tone={linked ? 'success' : 'neutral'}>{linked ? 'Linked' : 'Not linked'}</Badge>}>
         Telegram group
       </CardHeader>

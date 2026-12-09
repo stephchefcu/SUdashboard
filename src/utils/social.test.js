@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { kudosId, taskItemId, canThank, kudosFor, receivedBy, tashkentDayKey } from './kudos';
+import { kudosId, taskItemId, canThank, kudosFor, kudosRoute, receivedBy, tashkentDayKey } from './kudos';
 import { parseBirthDate, birthdayOn, upcomingBirthdays, birthdayLabel, birthdaysInMonth, missingBirthdays } from './birthdays';
 
 describe('kudos helpers', () => {
@@ -78,5 +78,19 @@ describe('birthdaysInMonth', () => {
   });
   it('counts active members with no birth date', () => {
     expect(missingBirthdays(members)).toBe(2);
+  });
+});
+
+describe('kudosRoute', () => {
+  it('opens what the thanks was for', () => {
+    expect(kudosRoute({ kind: 'projects', itemId: 'p1' })).toBe('/app/projects/p1');
+    expect(kudosRoute({ kind: 'events', itemId: 'e1' })).toBe('/app/events?open=e1');
+    expect(kudosRoute({ kind: 'tasks', itemId: 'p1.t9' })).toBe('/app/projects/p1?task=t9');
+    expect(kudosRoute({ kind: 'tasks', itemId: 'broken' })).toBe('');
+    expect(kudosRoute({ kind: 'general', itemId: '20261209' })).toBe('');
+  });
+  it('an idea links only for its author (suggestions are private)', () => {
+    expect(kudosRoute({ kind: 'general', itemId: 'idea-s1' })).toBe('');
+    expect(kudosRoute({ kind: 'general', itemId: 'idea-s1' }, { viewerIsRecipient: true })).toBe('/app/suggestions?open=s1');
   });
 });

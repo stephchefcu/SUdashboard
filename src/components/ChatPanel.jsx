@@ -126,7 +126,7 @@ function MessageSheet({ message, canDelete, onCopy, onDelete, onMakeTask, onRepl
   );
 }
 
-export default function ChatPanel({ kind, item, height = 420, fill = false, notMemberHint, notMemberAction, tasks, onMakeTask, onOpenTasks }) {
+export default function ChatPanel({ kind, item, height = 420, fill = false, notMemberHint, notMemberAction, tasks, onMakeTask, onOpenTasks, focusMessage, onFocused }) {
   const { currentUser } = useSession();
   const { members = [] } = usePeople();
   const { subscribeChat, sendChatMessage, deleteChatMessage, markChatSeen, setMyReactions, setMessagePinned, subscribePinned } = useActions();
@@ -521,6 +521,15 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
     }
   }, [messages]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // focusMessage (a task's "From the chat"): open the chat at that message, once.
+  const focused = useRef('');
+  useEffect(() => {
+    if (!focusMessage || messages == null || focused.current === focusMessage) return;
+    focused.current = focusMessage;
+    requestAnimationFrame(() => jumpTo(focusMessage));
+    onFocused?.();
+  }, [focusMessage, messages]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Search: the newest SEARCH_LOAD messages are loaded once it opens.
   const openSearch = () => {
     setSearchOpen(true);
@@ -727,7 +736,7 @@ export default function ChatPanel({ kind, item, height = 420, fill = false, notM
                         const who = t.assignedTo ? (memberOf(t.assignedTo)?.name || '') : '';
                         const isDone = String(t.status || '').toLowerCase() === 'done';
                         return (
-                          <button type="button" className={isDone ? 'chat-task-chip is-done' : 'chat-task-chip'} onClick={onOpenTasks}
+                          <button type="button" className={isDone ? 'chat-task-chip is-done' : 'chat-task-chip'} onClick={() => onOpenTasks?.(t.id)}
                             title={`Task: ${t.title}`}>
                             <LuSquareCheck size={13} aria-hidden="true" />
                             {isDone ? 'Task done' : 'Task'}{who ? ` · ${who}` : ''}

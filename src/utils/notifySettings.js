@@ -5,7 +5,7 @@
 // (for admins) applications always come — they aren't a setting.
 export const NOTIFY_KINDS = [
   { key: 'events', label: 'New events', hint: 'When an event is published' },
-  { key: 'announcements', label: 'Announcements', hint: 'Announcements to everyone' },
+  { key: 'announcements', label: 'Notices from admins', hint: 'When an admin sends a dashboard notice to Telegram' },
   { key: 'chats', label: 'Chat messages', hint: 'New messages in your chats. @mentions always come' },
   { key: 'reminders', label: 'Reminders and meeting notes', hint: 'Meetings tomorrow, events in 2 hours, tasks due, minutes' },
   { key: 'digest', label: 'Weekly digest and monthly highlights', hint: 'Sunday summary and the 1st-of-the-month post' },

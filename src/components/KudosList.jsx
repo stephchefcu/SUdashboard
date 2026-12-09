@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Avatar } from './ui';
-import { kudosFor } from '../utils/kudos';
+import { kudosFor, kudosRoute } from '../utils/kudos';
 import { formatMessageTime } from '../utils/chat';
 
 /**
@@ -22,12 +22,20 @@ export default function KudosList({ items = [], members = [], max = 20, showReci
             <Avatar member={{ name: from?.name || k.fromName, avatar: from?.avatar }} size={34} />
             <div className="ui-row-main">
               <div style={{ fontSize: '0.88rem', color: 'var(--text-primary)', lineHeight: 1.4 }}>
-                <Link to={`/app/team/${k.from}`} style={name}>{from?.name || k.fromName || 'A teammate'}</Link>
+                <Link to={`/app/team/${encodeURIComponent(k.from)}`} style={name}>{from?.name || k.fromName || 'A teammate'}</Link>
                 {' thanked '}
                 {k.to === viewerId ? 'you' : showRecipient
-                  ? <Link to={`/app/team/${k.to}`} style={name}>{to?.name || 'a teammate'}</Link>
+                  ? <Link to={`/app/team/${encodeURIComponent(k.to)}`} style={name}>{to?.name || 'a teammate'}</Link>
                   : 'them'}
-                {kudosFor(k) ? <span style={{ color: 'var(--text-secondary)' }}> {kudosFor(k)}</span> : null}
+                {kudosFor(k) ? (() => {
+                  const to = kudosRoute(k, { viewerIsRecipient: !!viewerId && k.to === viewerId });
+                  return (
+                    <span style={{ color: 'var(--text-secondary)' }}>
+                      {' for '}
+                      {to ? <Link to={to} className="ui-inline-link">{k.itemTitle}</Link> : k.itemTitle}
+                    </span>
+                  );
+                })() : null}
               </div>
               {k.message && <div style={{ fontSize: '0.83rem', color: 'var(--text-secondary)', fontStyle: 'italic', marginTop: '2px', overflowWrap: 'anywhere' }}>“{k.message}”</div>}
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>{formatMessageTime(k.createdAt)}</div>

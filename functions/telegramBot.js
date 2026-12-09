@@ -365,7 +365,7 @@ function mayPostAnnouncement(a, callerUid, isAdmin) {
 
 const NOTIFY_KINDS = [
   { key: "events", label: "New events" },
-  { key: "announcements", label: "Announcements" },
+  { key: "announcements", label: "Notices from admins" },
   { key: "chats", label: "Chat messages" },
   { key: "reminders", label: "Reminders and meeting notes" },
   { key: "digest", label: "Weekly digest and monthly highlights" },

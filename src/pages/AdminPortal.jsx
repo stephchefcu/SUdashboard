@@ -12,13 +12,13 @@ import SectionTabs from '../components/SectionTabs';
 import OrphanAlert from '../components/OrphanAlert';
 import { PageSkeleton } from '../components/ui';
 import { lazyPage } from '../utils/chunkReload';
+import { liveNotices } from '../utils/notices';
 
 // Lazy-load route pages so they are code-split out of the initial bundle.
 const Dashboard = lazyPage(() => import('./Dashboard'));
 const Team = lazyPage(() => import('./Team'));
 const Projects = lazyPage(() => import('./Projects'));
 const Events = lazyPage(() => import('./Events'));
-const Announcements = lazyPage(() => import('./Announcements'));
 const Applications = lazyPage(() => import('./Applications'));
 const Suggestions = lazyPage(() => import('./Suggestions'));
 const MemberProfile = lazyPage(() => import('./MemberProfile'));
@@ -38,7 +38,7 @@ const PROJECT_TABS = [
 export default function AdminPortal() {
   const { currentUser, authLoading, dataReady } = useSession();
   const { applications = [], suggestions = [] } = usePeople();
-  const { announcements = [], meetings = [], projects = [], events = [] } = useWork();
+  const { notices = [], meetings = [], projects = [], events = [] } = useWork();
   const { logout, subscribeNotificationState, saveNotificationState, recordUsage } = useActions();
   const notifUid = currentUser?.id;
   const navigate = useNavigate();
@@ -129,15 +129,16 @@ export default function AdminPortal() {
       });
     }
 
-    // 2. Announcements (for everyone)
-    (announcements || []).slice(0, 5).forEach(ann => {
+    // 2. Dashboard notices showing now (for everyone)
+    liveNotices(notices).slice(0, 5).forEach((n) => {
+      const body = n.body || '';
       list.push({
-        id: `ann-${ann.id}`,
-        title: `Announcement: ${ann.title || 'New notice'}`,
-        message: `${(ann.content || ann.message || '').substring(0, 55)}...`,
-        read: readIds.includes(`ann-${ann.id}`),
-        time: 'Announcement',
-        path: '/app/announcements'
+        id: `notice-${n.id}`,
+        title: `Notice: ${n.title}`,
+        message: body.length > 55 ? `${body.substring(0, 55)}…` : body,
+        read: readIds.includes(`notice-${n.id}`),
+        time: 'Notice',
+        path: '/app'
       });
     });
 
@@ -209,7 +210,7 @@ export default function AdminPortal() {
     });
 
     return list.filter(n => !clearedIds.includes(n.id));
-  }, [applications, suggestions, announcements, meetings, projects, events, currentUser, readIds, clearedIds]);
+  }, [applications, suggestions, notices, meetings, projects, events, currentUser, readIds, clearedIds]);
 
   const unreadCount = useMemo(() => derivedNotifications.filter(n => !n.read).length, [derivedNotifications]);
 
@@ -514,7 +515,7 @@ export default function AdminPortal() {
             {/* Old Schedule / shared Calendar links (bookmarks, old bot messages). */}
             <Route path="schedule" element={<Navigate to="/app/events" replace />} />
             <Route path="calendar" element={<Navigate to="/app/meetings" replace />} />
-            <Route path="announcements" element={<Announcements />} />
+            <Route path="announcements" element={<Navigate to="/app" replace />} />
             <Route path="applications" element={currentUser?.isAdmin ? teamSection(<Applications />) : <Navigate to="" replace />} />
             <Route path="suggestions" element={<Suggestions />} />
             <Route path="analytics" element={currentUser?.isAdmin ? <Analytics /> : <Navigate to="" replace />} />

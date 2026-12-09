@@ -11,6 +11,7 @@ import { isMine as isPartyMine } from '../utils/permissions';
 import GettingStarted from '../components/GettingStarted';
 import KudosList from '../components/KudosList';
 import NeedsYou from '../components/NeedsYou';
+import NoticeBoard from '../components/NoticeBoard';
 import { SentRequests } from '../components/Requests';
 import { Card, SectionTitle, StatTile, Avatar, Badge, Collapsible } from '../components/ui';
 import { upcomingBirthdays } from '../utils/birthdays';
@@ -140,6 +141,9 @@ export default function Dashboard() {
         <h1>{getGreeting()}{firstName ? `, ${firstName}` : ''}!</h1>
         <p>{new Date().toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
       </div>
+
+      {/* 0 — admin notices to everyone, while they last. */}
+      <NoticeBoard />
 
       {/* 1 — what needs me now. The only "primary" card on the page. */}
       <NeedsYou tasks={myTasks} actions={myActions} />

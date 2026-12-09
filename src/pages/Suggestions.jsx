@@ -1,26 +1,140 @@
-import { useState, useMemo } from 'react';
-import { LuTrash2, LuCalendarDays, LuMessageSquare, LuImage, LuPlus } from 'react-icons/lu';
-import { Field, Toolbar, SearchBox, Segmented } from '../components/ui';
+import { useState, useMemo, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { LuTrash2, LuImage, LuPlus, LuLightbulb, LuLock, LuArrowRight } from 'react-icons/lu';
+import { Field, Toolbar, SearchBox, Segmented, Badge, PastLink, BackToList } from '../components/ui';
 import { useRememberedView } from '../hooks/useRememberedView';
 import Modal from '../components/Modal';
-import { useSession, usePeople, useActions } from '../context/DataContext';
+import { useSession, usePeople, useWork, useChatState, useActions } from '../context/DataContext';
+import { useNotify } from '../context/NotificationContext';
 import { compressImage } from '../utils/helpers';
+import { IDEA_STATUSES, ideaStatus, ideaStatusLabel, hasNewAnswer, outcomeRoute } from '../utils/ideas';
 import PageHeader from '../components/PageHeader';
+
+const DECIDED = new Set(['done', 'not-now']);
+
+const formatDateTime = (dateStr) => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return '';
+  const date = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return String(dateStr).length <= 10 ? date : `${date}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+};
+
+/** The admin's answer: status, a reply, what it led to. Saving tells the author privately. */
+function AnswerForm({ suggestion, onSaved }) {
+  const { currentUser } = useSession();
+  const { projects = [], events = [] } = useWork();
+  const { answerSuggestion } = useActions();
+  const { notify } = useNotify();
+  const [status, setStatus] = useState(ideaStatus(suggestion));
+  const [reply, setReply] = useState(suggestion.reply || '');
+  const [outcome, setOutcome] = useState(suggestion.outcome ? `${suggestion.outcome.col}:${suggestion.outcome.id}` : '');
+  const [saving, setSaving] = useState(false);
+  const options = useMemo(() => [
+    ...projects.filter((p) => p && p.title && p.status !== 'denied').map((p) => ({ v: `projects:${p.id}`, label: `Project · ${p.title}`, col: 'projects', id: p.id, title: p.title })),
+    ...events.filter((e) => e && e.title && e.status !== 'denied').map((e) => ({ v: `events:${e.id}`, label: `Event · ${e.title}`, col: 'events', id: e.id, title: e.title })),
+  ], [projects, events]);
+  // Keep the saved link selectable even if that item isn't loaded any more.
+  const saved = suggestion.outcome && !options.some((o) => o.v === `${suggestion.outcome.col}:${suggestion.outcome.id}`)
+    ? [{ v: `${suggestion.outcome.col}:${suggestion.outcome.id}`, label: suggestion.outcome.title, ...suggestion.outcome }] : [];
+  const all = [...saved, ...options];
+
+  const save = async () => {
+    const o = all.find((x) => x.v === outcome);
+    setSaving(true);
+    try {
+      await answerSuggestion({
+        ...suggestion,
+        status,
+        reply: reply.trim(),
+        outcome: o ? { col: o.col, id: String(o.id), title: String(o.title).slice(0, 120) } : null,
+        answeredAt: new Date().toISOString(),
+        answeredBy: currentUser?.uid || currentUser?.id,
+      }, { base: suggestion });
+      notify(status === 'done' ? 'Saved. They’ll hear about it, with a thank-you on their profile.' : 'Saved. They’ll hear about it on Telegram and their dashboard.', 'success');
+      onSaved?.();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="idea-answer-form">
+      <div className="form-label">Your answer</div>
+      <Field label="Status">
+        <select className="form-select" value={status} onChange={(e) => setStatus(e.target.value)}>
+          {IDEA_STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+        </select>
+      </Field>
+      <Field label="Reply" optional hint="Only they and the admins see it.">
+        <textarea className="form-textarea" rows={3} maxLength={1000} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="e.g. Great idea — we’re adding it to Freshers Week." />
+      </Field>
+      <Field label="What came of it" optional hint={status === 'done' ? 'Marked done: they also get a thank-you on their profile, naming this.' : 'A project or event it led to.'}>
+        <select className="form-select" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
+          <option value="">Nothing to link</option>
+          {all.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+        </select>
+      </Field>
+      <div className="ui-form-actions">
+        <button type="button" className="btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save and tell them'}</button>
+      </div>
+    </div>
+  );
+}
+
+/** What the author (and admins) see of the answer. */
+function AnswerView({ suggestion }) {
+  if (!suggestion.answeredAt) {
+    return <div className="idea-answer is-waiting">No answer yet — the admins will reply here, and on Telegram.</div>;
+  }
+  const route = outcomeRoute(suggestion.outcome);
+  return (
+    <div className="idea-answer">
+      <div className="idea-answer-head"><Badge status={ideaStatus(suggestion)}>{ideaStatusLabel(suggestion)}</Badge> <span>{formatDateTime(suggestion.answeredAt)}</span></div>
+      {suggestion.reply && <p className="idea-answer-reply">{suggestion.reply}</p>}
+      {suggestion.outcome?.title && (
+        <div className="idea-answer-led">
+          <LuArrowRight aria-hidden="true" /> It led to:{' '}
+          {route ? <Link to={route} className="ui-inline-link">{suggestion.outcome.title}</Link> : <strong>{suggestion.outcome.title}</strong>}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Suggestions() {
   const { currentUser } = useSession();
   const { suggestions = [] } = usePeople();
-  const { deleteSuggestion, saveSuggestion } = useActions();
+  const { ideasSeen = {} } = useChatState();
+  const { deleteSuggestion, saveSuggestion, markIdeaSeen } = useActions();
+  const { confirm } = useNotify();
+  const isAdmin = !!currentUser?.isAdmin;
   const [search, setSearch] = useState('');
   // Admins see everyone's; "Mine" narrows to their own (members only ever see theirs).
   const [scope, setScope] = useRememberedView('suggestions:scope', 'all', ['all', 'mine']);
-  const [selectedSuggestion, setSelectedSuggestion] = useState(null);
+  const [showPast, setShowPast] = useState(false);
+  const [openId, setOpenId] = useState(null);
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
   const [sugForm, setSugForm] = useState({ title: '', message: '', photo: '' });
   const [photoError, setPhotoError] = useState('');
+  const isMine = (s) => s.author === currentUser?.id || (!s.author && s.email === currentUser?.email);
+
+  // ?open=<id> (Needs you, Telegram) opens that one.
+  const [params, setParams] = useSearchParams();
+  const openParam = params.get('open');
+  useEffect(() => {
+    if (!openParam || !suggestions.some((s) => s && s.id === openParam)) return;
+    setOpenId(openParam);
+    setParams((p) => { const n = new URLSearchParams(p); n.delete('open'); return n; }, { replace: true });
+  }, [openParam, suggestions, setParams]);
+  const selected = openId ? suggestions.find((s) => s && s.id === openId) : null;
+
+  // Opening your own answered suggestion counts as reading the answer.
+  useEffect(() => {
+    if (selected && isMine(selected) && hasNewAnswer(selected, ideasSeen)) markIdeaSeen(selected.id);
+  }, [selected, ideasSeen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const resetSugForm = () => { setSugForm({ title: '', message: '', photo: '' }); setPhotoError(''); };
-
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = ''; // so picking the same file again after an error retries
@@ -34,10 +148,9 @@ export default function Suggestions() {
       setPhotoError(err?.message || 'Could not use this photo. Please try a different one.');
     }
   };
-
   const handleCreateSuggestion = () => {
     if (!sugForm.title.trim() || !sugForm.message.trim()) return;
-    const newSug = {
+    saveSuggestion({
       id: `sug-${Date.now()}`,
       name: currentUser?.name || 'Member',
       email: currentUser?.email || 'No email',
@@ -46,265 +159,106 @@ export default function Suggestions() {
       message: sugForm.message.trim(),
       photo: sugForm.photo || '',
       date: new Date().toISOString(),
-      status: 'pending'
-    };
-    saveSuggestion(newSug);
+      status: 'new',
+    });
     setSubmitModalOpen(false);
     resetSugForm();
   };
-
-  const [deleteConfirm, setDeleteConfirm] = useState(null);
-
-  const handleDelete = (sugId, e) => {
-    e.stopPropagation();
-    setDeleteConfirm(sugId);
-  };
-
-  const filtered = useMemo(() => {
-    const list = Array.isArray(suggestions) ? suggestions : [];
-    return list.filter((sug) => {
-      if (!sug) return false;
-      const mine = sug.email === currentUser?.email || sug.author === currentUser?.id;
-      if (!mine && (!currentUser?.isAdmin || scope === 'mine')) return false;
-      const matchesSearch =
-        (sug.name || '').toLowerCase().includes(search.toLowerCase()) ||
-        (sug.email || '').toLowerCase().includes(search.toLowerCase()) ||
-        (sug.title || '').toLowerCase().includes(search.toLowerCase()) ||
-        (sug.message || '').toLowerCase().includes(search.toLowerCase());
-      return matchesSearch;
-    }).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-  }, [suggestions, search, currentUser, scope]);
-
-  const formatDateTime = (dateStr) => {
-    if (!dateStr) return '';
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return '';
-    
-    const dateFormatted = d.toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric'
-    });
-    const timeFormatted = d.toLocaleTimeString('en-GB', {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-    
-    // Check if dateStr is just a date without a time component
-    if (dateStr.length <= 10) {
-      return dateFormatted;
+  const handleDelete = async (s) => {
+    if (await confirm({ title: 'Delete this suggestion?', message: 'It’s deleted for good, for the author too.', confirmText: 'Delete', tone: 'danger' })) {
+      deleteSuggestion(s.id);
+      setOpenId(null);
     }
-    return `${dateFormatted} at ${timeFormatted}`;
   };
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (Array.isArray(suggestions) ? suggestions : []).filter((s) => {
+      if (!s) return false;
+      if (!isMine(s) && (!isAdmin || scope === 'mine')) return false;
+      return !q || [s.name, s.email, s.title, s.message, s.reply].some((x) => String(x || '').toLowerCase().includes(q));
+    }).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+  }, [suggestions, search, currentUser, scope, isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = visible.filter((s) => !DECIDED.has(ideaStatus(s)));
+  const past = visible.filter((s) => DECIDED.has(ideaStatus(s)));
+  const list = showPast ? past : open;
 
   return (
-    <div style={{ animation: 'fadeIn 0.3s ease' }}>
+    <div>
       <PageHeader
         title="Suggestions"
-        subtitle={currentUser?.isAdmin ? 'Review suggestions and feedback sent in by team members.' : 'Submit and track your feedback and suggestions for the Student Union.'}
+        subtitle={isAdmin ? 'Ideas and feedback from members — answer them, and say what came of them.' : 'Your ideas and feedback for the Student Union, and what came of them.'}
         actions={<button onClick={() => setSubmitModalOpen(true)} className="btn-primary"><LuPlus /> Make a suggestion</button>}
       />
 
       <Toolbar search={<SearchBox value={search} onChange={setSearch} placeholder="Search suggestions…" />}>
-        {currentUser?.isAdmin && (
-          <Segmented label="Whose suggestions" value={scope} onChange={setScope}
-            options={[{ value: 'all', label: 'All suggestions' }, { value: 'mine', label: 'My suggestions' }]} />
-        )}
+        {showPast
+          ? <BackToList onClick={() => setShowPast(false)}>Back to open suggestions</BackToList>
+          : isAdmin && (
+            <Segmented label="Whose suggestions" value={scope} onChange={setScope}
+              options={[{ value: 'all', label: 'All suggestions' }, { value: 'mine', label: 'My suggestions' }]} />
+          )}
       </Toolbar>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        {filtered.map((sug) => (
-          <div
-            key={sug.id}
-            onClick={() => setSelectedSuggestion(sug)}
-            style={{ cursor: 'pointer', transition: 'border-color 0.2s', display: 'flex', flexDirection: 'column', gap: '10px', position: 'relative' }}
-            className="ui-card hover-card-border"
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--accent-soft)',
-                  color: 'var(--accent-text)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  <LuMessageSquare size={16} />
-                </div>
-                <div>
-                  <span style={{ fontWeight: 650, fontSize: '0.9rem', color: 'var(--text-primary)' }}>{sug.name}</span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: '8px' }}>({sug.email})</span>
+      {!isAdmin && (
+        <p className="idea-private-note"><LuLock aria-hidden="true" /> Only you and the admins see your suggestions and their answers.</p>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        {list.map((s) => {
+          const fresh = isMine(s) && hasNewAnswer(s, ideasSeen);
+          return (
+            <div key={s.id} className="ui-card idea-card">
+              <span className="idea-icon" aria-hidden="true"><LuLightbulb /></span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <button type="button" className="ui-item-title idea-title" onClick={() => setOpenId(s.id)}>{s.title || 'Suggestion'}</button>
+                <p className="idea-excerpt">{s.message}</p>
+                <div className="idea-meta">
+                  <Badge status={ideaStatus(s)}>{ideaStatusLabel(s)}</Badge>
+                  {fresh && <Badge tone="info">New answer</Badge>}
+                  {isAdmin && !isMine(s) && <span>{s.name}</span>}
+                  <span>{formatDateTime(s.date)}</span>
                 </div>
               </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <LuCalendarDays size={12} /> {formatDateTime(sug.date)}
-                </span>
-                {currentUser?.isAdmin && (
-                  <button
-                    onClick={(e) => handleDelete(sug.id, e)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-muted)',
-                      cursor: 'pointer',
-                      padding: '4px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      transition: 'color 0.2s'
-                    }}
-                    className="hover-danger"
-                    title="Delete suggestion"
-                  >
-                    <LuTrash2 size={15} />
-                  </button>
-                )}
-              </div>
+              {s.photo && <img src={s.photo} alt="" className="idea-thumb" />}
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              {sug.photo && (
-                <img src={sug.photo} alt="" style={{ width: '44px', height: '44px', borderRadius: 'var(--radius-md)', objectFit: 'cover', border: '1px solid var(--border-subtle)', flexShrink: 0 }} />
-              )}
-              <div style={{ minWidth: 0, flex: 1 }}>
-                {sug.title && (
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)', marginBottom: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {sug.title}
-                  </div>
-                )}
-                <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {sug.message}
-                </p>
-              </div>
-            </div>
-          </div>
-        ))}
-
-        {filtered.length === 0 && (
-          <div style={{ padding: '48px', textAlign: 'center', background: 'var(--bg-card)', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--radius-card)' }}>
-            <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '0.88rem' }}>No suggestions found in this queue.</p>
+          );
+        })}
+        {list.length === 0 && (
+          <div className="ui-card ui-empty" style={{ textAlign: 'center', padding: '36px' }}>
+            {showPast ? 'Nothing decided yet.' : search ? 'No suggestions match.' : isAdmin ? 'No open suggestions.' : 'No open suggestions. Got an idea? “Make a suggestion”.'}
           </div>
         )}
       </div>
+      {!showPast && past.length > 0 && <PastLink onClick={() => setShowPast(true)} count={past.length}>See done and “not now”</PastLink>}
 
-      {/* View Suggestion Detail Modal */}
-      <Modal
-        isOpen={!!selectedSuggestion}
-        onClose={() => setSelectedSuggestion(null)}
-        title="Suggestion"
-      >
-        {selectedSuggestion && (
-          <div className="modal-body" style={{ minWidth: '320px', maxWidth: '480px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-              <div style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--accent-soft)',
-                color: 'var(--accent-text)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}>
-                <LuMessageSquare size={20} />
-              </div>
-              <div>
-                <h3 className="ui-item-title">{selectedSuggestion.name}</h3>
-                <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{selectedSuggestion.email}</p>
+      <Modal isOpen={!!selected} onClose={() => setOpenId(null)} title="Suggestion" size="lg">
+        {selected && (
+          <div className="ui-form">
+            <div>
+              <h2 className="ui-detail-title" style={{ marginBottom: '4px' }}>{selected.title || 'Suggestion'}</h2>
+              <div className="idea-meta">
+                {(isAdmin || !isMine(selected)) && <span>{selected.name}{selected.email && isAdmin ? ` · ${selected.email}` : ''}</span>}
+                <span>{formatDateTime(selected.date)}</span>
               </div>
             </div>
-
-            {selectedSuggestion.title && (
-              <h2 className="ui-detail-title" style={{ marginBottom: '14px' }}>{selectedSuggestion.title}</h2>
-            )}
-
-            <div style={{ display: 'flex', gap: '16px', background: 'var(--bg-secondary)', padding: '12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', marginBottom: '18px', fontSize: '0.8rem', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
-              <div><strong>Submitted:</strong> {formatDateTime(selectedSuggestion.date)}</div>
-              {selectedSuggestion.ip && (
-                <div><strong>IP:</strong> <span style={{ fontFamily: 'monospace' }}>{selectedSuggestion.ip}</span></div>
-              )}
-            </div>
-
-            <div style={{ marginBottom: '24px' }}>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px', letterSpacing: '0.5px' }}>
-                Feedback Message
-              </label>
-              <div style={{
-                fontSize: '0.88rem',
-                color: 'var(--text-secondary)',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                padding: '16px',
-                lineHeight: '1.6',
-                minHeight: '120px',
-                whiteSpace: 'pre-wrap'
-              }}>
-                {selectedSuggestion.message}
-              </div>
-            </div>
-
-            {selectedSuggestion.photo && (
-              <div style={{ marginBottom: '24px' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px', letterSpacing: '0.5px' }}>
-                  Attached Photo
-                </label>
-                <img src={selectedSuggestion.photo} alt="Suggestion attachment" style={{ width: '100%', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', display: 'block' }} />
-              </div>
-            )}
-
-            <div className="form-actions" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
-              {currentUser?.isAdmin && (
-                <button
-                  className="btn-primary"
-                  onClick={(e) => handleDelete(selectedSuggestion.id, e)}
-                  style={{ background: 'var(--accent-start)', color: 'white', border: 'none' }}
-                >
-                  Delete
-                </button>
-              )}
-              <button className="btn-secondary" onClick={() => setSelectedSuggestion(null)}>Close</button>
+            <div className="idea-message">{selected.message}</div>
+            {selected.photo && <img src={selected.photo} alt="Attached to the suggestion" className="idea-photo" />}
+            <AnswerView suggestion={selected} />
+            {isAdmin && <AnswerForm key={`${selected.id}-${selected.answeredAt || ''}`} suggestion={selected} />}
+            <div className="ui-form-actions">
+              {isAdmin && <button type="button" className="btn-danger" onClick={() => handleDelete(selected)}><LuTrash2 aria-hidden="true" /> Delete</button>}
+              <button type="button" className="btn-secondary" onClick={() => setOpenId(null)}>Close</button>
             </div>
           </div>
         )}
       </Modal>
 
-      {/* Delete Confirmation Modal */}
-      <Modal
-        isOpen={!!deleteConfirm}
-        onClose={() => setDeleteConfirm(null)}
-        title="Delete?"
-      >
-        <div style={{ padding: '10px 0', textAlign: 'center' }}>
-          <p style={{ fontSize: '0.92rem', color: 'var(--text-secondary)', marginBottom: '24px' }}>
-            Are you sure you want to permanently delete this suggestion?
-          </p>
-          <div className="form-actions" style={{ justifyContent: 'center', gap: '12px' }}>
-            <button className="btn-secondary" onClick={() => setDeleteConfirm(null)}>Cancel</button>
-            <button
-              className="btn-danger"
-              onClick={() => {
-                deleteSuggestion(deleteConfirm);
-                setDeleteConfirm(null);
-                setSelectedSuggestion(null);
-              }}
-            >
-              Delete
-            </button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Submit Suggestion Modal */}
       <Modal
         isOpen={submitModalOpen}
         onClose={() => { setSubmitModalOpen(false); resetSugForm(); }}
         title="Make a suggestion"
-        subtitle="Ideas and feedback go to the admins."
+        subtitle="Private: only you and the admins see it. You’ll hear back here and on Telegram."
       >
         <div className="ui-form">
           <Field label="Title" required>

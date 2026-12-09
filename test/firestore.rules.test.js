@@ -129,7 +129,7 @@ describe('archived members lose access despite a still-valid approved claim', ()
     await seed('members/gone', { id: 'gone', name: 'Former', status: 'archived' });
     await seed('members/legacy', { id: 'legacy', name: 'No status field' });
     await seed('projects/p9', { id: 'p9', title: 'P', status: 'todo' });
-    await seed('announcements/a9', { id: 'a9', title: 'Notice', status: 'published' });
+    await seed('notices/a9', { id: 'a9', title: 'Notice', startsAt: '2026-01-01T00:00:00Z' });
   });
 
   it('an active member can still read org data', async () => {
@@ -148,8 +148,8 @@ describe('archived members lose access despite a still-valid approved claim', ()
   it('an ARCHIVED member cannot read member PII', async () => {
     await assertFails(getDoc(doc(approved('gone'), 'members/active1')));
   });
-  it('an ARCHIVED member cannot read announcements', async () => {
-    await assertFails(getDoc(doc(approved('gone'), 'announcements/a9')));
+  it('an ARCHIVED member cannot read dashboard notices', async () => {
+    await assertFails(getDoc(doc(approved('gone'), 'notices/a9')));
   });
   it('an ARCHIVED member cannot write suggestions', async () => {
     await assertFails(setDoc(doc(approved('gone'), 'suggestions/s9'), { id: 's9', author: 'gone', status: 'pending' }));
@@ -172,11 +172,8 @@ describe('archived members lose access despite a still-valid approved claim', ()
   it('an ACTIVE member CAN write their own notificationState', async () => {
     await assertSucceeds(setDoc(doc(approved('active1'), 'notificationState/active1'), { readIds: ['x'] }));
   });
-  it('an ARCHIVED member cannot stamp an announcement read receipt', async () => {
-    await assertFails(setDoc(doc(approved('gone'), 'announcements/a9/reads/gone'), { uid: 'gone' }));
-  });
-  it('an ACTIVE member CAN stamp an announcement read receipt', async () => {
-    await assertSucceeds(setDoc(doc(approved('active1'), 'announcements/a9/reads/active1'), { uid: 'active1' }));
+  it('an ACTIVE member CAN read dashboard notices', async () => {
+    await assertSucceeds(getDoc(doc(approved('active1'), 'notices/a9')));
   });
   it('an ARCHIVED member holding a stale ADMIN claim is still locked out', async () => {
     await assertFails(getDoc(doc(admin('gone'), 'members/active1')));
@@ -432,64 +429,47 @@ describe('meetings — same model as events', () => {
   });
 });
 
-describe('announcements — members may propose, only admins publish', () => {
-  it('any approved member can read announcements', async () => {
+describe('announcements are retired — admins only', () => {
+  it('members can no longer read, propose or publish one', async () => {
     await seed('announcements/a1', { id: 'a1', title: 'Hi', status: 'published' });
-    await assertSucceeds(getDoc(doc(approved('anyone'), 'announcements/a1')));
+    await assertFails(getDoc(doc(approved('anyone'), 'announcements/a1')));
+    await assertFails(setDoc(doc(approved('mia'), 'announcements/p1'), { id: 'p1', title: 'Idea', status: 'proposed', proposedBy: 'mia' }));
+    await seed('settings/approvals', { announcements: false });
+    await assertFails(setDoc(doc(approved('mia'), 'announcements/p2'), { id: 'p2', title: 'Live', status: 'published', author: 'mia', proposedBy: 'mia', pinned: false }));
+    await assertFails(setDoc(doc(approved('mia'), 'announcements/a1/reads/mia'), { uid: 'mia' }));
   });
-  it('a member can create a proposal under their own uid', async () => {
-    await assertSucceeds(setDoc(doc(approved('mia'), 'announcements/p1'), { id: 'p1', title: 'Idea', status: 'proposed', proposedBy: 'mia' }));
+  it('admins still read and tidy the old ones', async () => {
+    await seed('announcements/a2', { id: 'a2', title: 'Old', status: 'published' });
+    await assertSucceeds(getDoc(doc(admin(), 'announcements/a2')));
+    await assertSucceeds(deleteDoc(doc(admin(), 'announcements/a2')));
   });
-  it('a member CANNOT publish directly', async () => {
-    await assertFails(setDoc(doc(approved('mia'), 'announcements/p2'), { id: 'p2', title: 'Sneaky', status: 'published', proposedBy: 'mia' }));
+});
+
+describe('dashboard notices — everyone reads, only admins write', () => {
+  const N = { id: 'n1', title: 'Exams week', body: 'Office closed Friday.', tone: 'important', startsAt: '2026-12-09T08:00:00.000Z', endsAt: '2026-12-12T18:00:00.000Z', telegram: true, telegramPending: true, createdBy: 'boss', createdAt: '2026-12-09T07:00:00.000Z' };
+  beforeEach(async () => { await seed('members/m', { id: 'm', name: 'm', status: 'active' }); });
+  it('an admin posts, edits and removes one', async () => {
+    await assertSucceeds(setDoc(doc(admin(), 'notices/n1'), N));
+    await assertSucceeds(updateDoc(doc(admin(), 'notices/n1'), { endsAt: null, title: 'Exams week (extended)' }));
+    await assertSucceeds(setDoc(doc(admin(), 'notices/n2'), { id: 'n2', title: 'No end', startsAt: '2026-12-09T08:00:00.000Z' }));
+    await assertSucceeds(deleteDoc(doc(admin(), 'notices/n1')));
   });
-  it('a member CANNOT propose in someone else\'s name', async () => {
-    await assertFails(setDoc(doc(approved('mia'), 'announcements/p3'), { id: 'p3', title: 'x', status: 'proposed', proposedBy: 'someone-else' }));
+  it('members read them but cannot write', async () => {
+    await seed('notices/n1', N);
+    await assertSucceeds(getDoc(doc(approved('m'), 'notices/n1')));
+    await assertSucceeds(getDocs(collection(approved('m'), 'notices')));
+    await assertFails(setDoc(doc(approved('m'), 'notices/n3'), { ...N, id: 'n3' }));
+    await assertFails(updateDoc(doc(approved('m'), 'notices/n1'), { title: 'Hacked' }));
+    await assertFails(deleteDoc(doc(approved('m'), 'notices/n1')));
+    await assertFails(getDoc(doc(unapproved('m'), 'notices/n1')));
   });
-  it('a member can edit their own proposal (kept proposed)', async () => {
-    await seed('announcements/p4', { id: 'p4', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
-    await assertSucceeds(updateDoc(doc(approved('mia'), 'announcements/p4'), { title: 'Draft v2' }));
-  });
-  it('a member CANNOT self-publish their own proposal', async () => {
-    await seed('announcements/p5', { id: 'p5', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
-    await assertFails(updateDoc(doc(approved('mia'), 'announcements/p5'), { status: 'published' }));
-  });
-  it('a member CANNOT edit someone else\'s proposal', async () => {
-    await seed('announcements/p6', { id: 'p6', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
-    await assertFails(updateDoc(doc(approved('stranger'), 'announcements/p6'), { title: 'Hijacked' }));
-  });
-  it('an admin can approve (publish) a proposal', async () => {
-    await seed('announcements/p7', { id: 'p7', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
-    await assertSucceeds(updateDoc(doc(admin(), 'announcements/p7'), { status: 'published' }));
-  });
-  // The UI hides "edit" on a published announcement; the rules must agree, or a
-  // proposer can rewrite their live post and pull it out of everyone's view.
-  it('a proposer CANNOT edit or un-publish their own PUBLISHED announcement', async () => {
-    await seed('announcements/pa', { id: 'pa', title: 'Live', status: 'published', proposedBy: 'mia' });
-    await assertFails(updateDoc(doc(approved('mia'), 'announcements/pa'), { title: 'Rewritten', status: 'proposed' }));
-  });
-  it('a legacy status-less announcement counts as published', async () => {
-    await seed('announcements/pb', { id: 'pb', title: 'Old', proposedBy: 'mia' });
-    await assertFails(updateDoc(doc(approved('mia'), 'announcements/pb'), { title: 'Rewritten', status: 'proposed' }));
-    await assertFails(deleteDoc(doc(approved('mia'), 'announcements/pb')));
-  });
-  it('a proposer CAN resubmit a denied proposal', async () => {
-    await seed('announcements/pc', { id: 'pc', title: 'Draft', status: 'denied', proposedBy: 'mia' });
-    await assertSucceeds(updateDoc(doc(approved('mia'), 'announcements/pc'), { title: 'Draft v2', status: 'proposed' }));
-  });
-  it('a proposer CANNOT re-attribute their proposal to someone else', async () => {
-    await seed('announcements/pd', { id: 'pd', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
-    await assertFails(updateDoc(doc(approved('mia'), 'announcements/pd'), { proposedBy: 'bob' }));
-  });
-  it('an admin can still edit a published announcement', async () => {
-    await seed('announcements/pe', { id: 'pe', title: 'Live', status: 'published', proposedBy: 'mia' });
-    await assertSucceeds(updateDoc(doc(admin(), 'announcements/pe'), { title: 'Fixed typo' }));
-  });
-  it('a member can delete their own unpublished proposal but not a published one', async () => {
-    await seed('announcements/p8', { id: 'p8', title: 'Draft', status: 'proposed', proposedBy: 'mia' });
-    await assertSucceeds(deleteDoc(doc(approved('mia'), 'announcements/p8')));
-    await seed('announcements/p9', { id: 'p9', title: 'Live', status: 'published', proposedBy: 'mia' });
-    await assertFails(deleteDoc(doc(approved('mia'), 'announcements/p9')));
+  it('the shape is fixed', async () => {
+    await assertFails(setDoc(doc(admin(), 'notices/x1'), { ...N, id: 'x1', extra: 'blob' }));
+    await assertFails(setDoc(doc(admin(), 'notices/x2'), { ...N, id: 'x2', title: '' }));
+    await assertFails(setDoc(doc(admin(), 'notices/x3'), { ...N, id: 'x3', tone: 'red' }));
+    await assertFails(setDoc(doc(admin(), 'notices/x4'), { ...N, id: 'x4', body: 'x'.repeat(2001) }));
+    const { startsAt, ...noStart } = N; // eslint-disable-line no-unused-vars
+    await assertFails(setDoc(doc(admin(), 'notices/x5'), { ...noStart, id: 'x5' }));
   });
 });
 
@@ -967,7 +947,6 @@ describe('approval switches (settings/approvals)', () => {
     projects: { title: 'P', status: 'todo', createdBy: 'm', proposedBy: 'm', assignedMembers: ['m'] },
     events: { title: 'E', status: 'upcoming', organizer: 'm', proposedBy: 'm' },
     meetings: { title: 'M', status: 'upcoming', organizer: 'm', proposedBy: 'm', attendees: [] },
-    announcements: { title: 'A', content: 'x', status: 'published', author: 'm', proposedBy: 'm', pinned: false },
   };
   const live = (col, extra = {}) => ({ ...LIVE[col], ...extra });
   beforeEach(async () => {
@@ -975,7 +954,7 @@ describe('approval switches (settings/approvals)', () => {
     await seed('members/gone', { id: 'gone', name: 'gone', status: 'archived' });
   });
   it('with no setting, approval is required for every type (original behaviour)', async () => {
-    for (const col of ['projects', 'events', 'meetings', 'announcements']) {
+    for (const col of ['projects', 'events', 'meetings']) {
       await assertFails(setDoc(doc(approved('m'), `${col}/x1`), live(col)));
     }
     // proposals still work
@@ -986,20 +965,16 @@ describe('approval switches (settings/approvals)', () => {
     await assertSucceeds(setDoc(doc(approved('m'), 'projects/x1'), live('projects')));
     await assertSucceeds(setDoc(doc(approved('m'), 'meetings/x1'), live('meetings')));
     await assertFails(setDoc(doc(approved('m'), 'events/x1'), live('events')));
-    await assertFails(setDoc(doc(approved('m'), 'announcements/x1'), live('announcements')));
-    await seed('settings/approvals', { events: false, announcements: false });
+    await seed('settings/approvals', { events: false });
     await assertSucceeds(setDoc(doc(approved('m'), 'events/x2'), live('events')));
-    await assertSucceeds(setDoc(doc(approved('m'), 'announcements/x2'), live('announcements')));
   });
   it('a direct create is your own, routed to nobody, unpinned, live status only', async () => {
-    await seed('settings/approvals', { projects: false, events: false, announcements: false });
+    await seed('settings/approvals', { projects: false, events: false });
     await assertFails(setDoc(doc(approved('m'), 'projects/y1'), live('projects', { createdBy: 'boss' })));
     await assertFails(setDoc(doc(approved('m'), 'projects/y2'), live('projects', { proposedBy: 'boss' })));
     await assertFails(setDoc(doc(approved('m'), 'projects/y3'), live('projects', { proposedTo: 'crony' })));
     await assertFails(setDoc(doc(approved('m'), 'projects/y4'), live('projects', { status: 'done' })));
     await assertFails(setDoc(doc(approved('m'), 'events/y5'), live('events', { organizer: 'boss' })));
-    await assertFails(setDoc(doc(approved('m'), 'announcements/y6'), live('announcements', { pinned: true })));
-    await assertFails(setDoc(doc(approved('m'), 'announcements/y7'), live('announcements', { author: 'boss' })));
   });
   it('archived / unapproved accounts still cannot create; only admins write the setting', async () => {
     await seed('settings/approvals', { projects: false });

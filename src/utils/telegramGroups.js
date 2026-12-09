@@ -4,7 +4,7 @@ export const GROUP_POSTS = [
   { key: 'events', label: 'New events', hint: 'With an “I’m going” button.' },
   { key: 'projects', label: 'New projects', hint: 'Live projects the department’s people are on.' },
   { key: 'meetings', label: 'Department meetings', hint: 'Meetings of 3 or more — never a one-to-one.' },
-  { key: 'announcements', label: 'Announcements', hint: 'Published by someone in the department.' },
+  { key: 'announcements', label: 'Admin notices', hint: 'Dashboard notices an admin sends to Telegram.' },
   { key: 'morning', label: 'Morning summary', hint: '8:00 — tasks due, today’s meetings and events.' },
   { key: 'digest', label: 'Weekly digest', hint: 'Monday 8:00 — the week ahead.' },
   { key: 'celebrations', label: 'Birthdays and thanks', hint: 'Names only — no dates or contact details.' },

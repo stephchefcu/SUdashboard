@@ -9,14 +9,15 @@ import { generateId } from '../utils/helpers';
 import { CardHeader } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import EventTypesSettings from '../components/EventTypesSettings';
+import NoticesSettings from '../components/NoticesSettings';
 import TelegramGroupSettings from '../components/TelegramGroupSettings';
 import DepartmentGroups from '../components/DepartmentGroups';
 import AdminsSettings from '../components/AdminsSettings';
 
 export default function Settings() {
   const { settings = {}, departments = [], members = [], templates = [] } = usePeople();
-  const { projects = [], events = [], meetings = [], announcements = [] } = useWork();
-  const { saveSetting, saveDepartment, deleteDepartment, deleteTemplate, saveProject, saveEvent, saveMeeting, saveAnnouncement } = useActions();
+  const { projects = [], events = [], meetings = [] } = useWork();
+  const { saveSetting, saveDepartment, deleteDepartment, deleteTemplate, saveProject, saveEvent, saveMeeting } = useActions();
   const { notify, confirm } = useNotify();
 
   // ----- Approvals (settings/approvals) -----
@@ -24,7 +25,6 @@ export default function Settings() {
     { key: 'projects', label: 'Projects', hint: 'Internal work — only the people who join see it.', list: projects, save: saveProject },
     { key: 'events', label: 'Events', hint: 'Announced to every member on Telegram.', list: events, save: saveEvent },
     { key: 'meetings', label: 'Meetings', hint: 'Only the invited attendees see it.', list: meetings, save: saveMeeting },
-    { key: 'announcements', label: 'Announcements', hint: 'Shown to everyone, in the union’s name.', list: announcements, save: saveAnnouncement },
   ];
   const [approvalBusy, setApprovalBusy] = useState('');
   const setApproval = async (t, required) => {
@@ -327,6 +327,9 @@ export default function Settings() {
             )}
           </div>
         </div>
+
+        {/* Dashboard notices (replaced the Announcements page) */}
+        <NoticesSettings />
 
         {/* Event types (used to live on the Events page) */}
         <EventTypesSettings />

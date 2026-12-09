@@ -70,6 +70,34 @@ export function Avatar({ member, size = 32, className, style }) {
   );
 }
 
+/**
+ * A person as a chip (face + name) that opens their profile — or plain text when
+ * they aren't a known member (legacy names). `from` is the breadcrumb back
+ * ({ label, path }). Clicks don't reach a clickable card underneath.
+ */
+export function PersonChip({ member, name, from, size = 22, className, title, children }) {
+  const label = member?.name || name || '';
+  const body = <><Avatar member={member || { name: label }} size={size} /> {label}{children}</>;
+  if (!member?.id) return <span className={cx('ui-chip', className)} style={{ cursor: 'default' }} title={title}>{body}</span>;
+  return (
+    <Link to={`/app/profile/${encodeURIComponent(member.id)}`} state={from ? { from } : undefined} className={cx('ui-chip ui-person-link', className)} title={title} onClick={(e) => e.stopPropagation()}>
+      {body}
+    </Link>
+  );
+}
+
+/** Faces in a row, each opening that person's profile (cards). */
+export function AvatarLinks({ people = [], max = 5, size = 26, from, className = 'ui-avatar-stack' }) {
+  return <>{people.slice(0, max).map((m) => (m?.id && m.known !== false
+    ? (
+      <Link key={m.id} to={`/app/profile/${encodeURIComponent(m.id)}`} state={from ? { from } : undefined} className={className} title={m.name} aria-label={m.name}
+        onClick={(e) => e.stopPropagation()}>
+        <Avatar member={m} size={size} />
+      </Link>
+    )
+    : <span key={m?.id || m?.name} className={className} title={m?.name}><Avatar member={m} size={size} /></span>))}</>;
+}
+
 /** A status pill. Pass `status` (tone + label are derived) or `tone` + children. */
 export function Badge({ status, tone, children, className, ...rest }) {
   return (

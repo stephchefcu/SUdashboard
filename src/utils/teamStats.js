@@ -22,16 +22,14 @@ export function departmentStaffing(departments = [], members = []) {
 
 /**
  * The latest things that happened, newest first: members joining, projects
- * starting, announcements, events. Leaves out former (archived) members and
+ * starting, events. Leaves out former (archived) members and
  * anything still waiting for approval or denied.
  */
-export function recentActivity({ members = [], projects = [], announcements = [], events = [] } = {}, limit = 8) {
+export function recentActivity({ members = [], projects = [], events = [] } = {}, limit = 8) {
   const active = (Array.isArray(members) ? members : []).filter((m) => m && !isArchivedMember(m));
-  const nameOf = (id) => active.find((m) => m.id === id)?.name;
   const list = [];
   active.forEach((m) => m.joinDate && list.push({ type: 'member', title: 'New member joined', description: `${m.name} joined ${m.department || 'the team'}${m.role ? ` as ${m.role}` : ''}.`, date: m.joinDate }));
   (Array.isArray(projects) ? projects : []).filter((p) => p && isPublic(p)).forEach((p) => p.createdAt && list.push({ type: 'project', title: 'Project started', description: `“${p.title}”`, date: p.createdAt }));
-  (Array.isArray(announcements) ? announcements : []).filter((a) => a && isPublic(a)).forEach((a) => a.date && list.push({ type: 'announcement', title: 'Announcement', description: `“${a.title}”${nameOf(a.author) ? ` by ${nameOf(a.author)}` : ''}`, date: a.date }));
   (Array.isArray(events) ? events : []).filter((e) => e && isPublic(e)).forEach((e) => e.date && list.push({ type: 'event', title: 'Event', description: `“${e.title}”${e.location ? ` at ${e.location}` : ''}`, date: e.date }));
   return list
     .filter((x) => !Number.isNaN(new Date(x.date).getTime()))

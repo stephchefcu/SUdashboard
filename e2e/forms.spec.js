@@ -100,15 +100,15 @@ test('admin adds a member: missing fields are named, then it saves', async ({ pa
   await expect.poll(async () => read(`directory/${added.id}`)).toEqual({ id: String(added.id), name: 'Manual Member', role: 'Volunteer', department: 'Events' });
 });
 
-test('announcement and suggestion save', async ({ page }) => {
+test('a notice and a suggestion save', async ({ page }) => {
   await signIn(page, 'boss');
-  await go(page, '/app/announcements');
-  await page.click('button.btn-primary:has-text("Add announcement")');
+  await go(page, '/app/settings');
+  await page.click('button.btn-primary:has-text("Post a notice")');
   let dlg = dialog(page);
-  await dlg.locator('input[placeholder="e.g. Office hours changed"]').fill('Form announcement');
-  await dlg.locator('textarea').fill('Body text');
-  await dlg.locator('button.btn-primary:has-text("Add announcement")').click();
-  await expect.poll(async () => findOne('announcements', 'title', 'Form announcement')).toMatchObject({ status: 'published', content: 'Body text' });
+  await dlg.getByLabel('Title').fill('Form notice');
+  await dlg.getByLabel('Message').fill('Body text');
+  await dlg.locator('button.btn-primary:has-text("Post notice")').click();
+  await expect.poll(async () => findOne('notices', 'title', 'Form notice')).toMatchObject({ body: 'Body text', tone: 'info', endsAt: null, telegram: false });
 
   await go(page, '/app/suggestions');
   await page.click('button.btn-primary:has-text("Make a suggestion")');

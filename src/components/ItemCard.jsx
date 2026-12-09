@@ -1,5 +1,5 @@
 import { LuPencil, LuTrash2, LuCircleCheck, LuCircleX } from 'react-icons/lu';
-import { Avatar, Badge } from './ui';
+import { AvatarLinks, Badge } from './ui';
 import { toneOf } from '../utils/tones';
 
 const MAX_AVATARS = 5;
@@ -27,7 +27,7 @@ const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
  *   description?: string, style?: Object,
  * }} props
  */
-export default function ItemCard({ status = 'upcoming', tags = [], title, notes = [], meta = [], people = [], peopleLabel, action, onEdit, onDelete, onApprove, onDeny, onClick, description, style }) {
+export default function ItemCard({ status = 'upcoming', tags = [], title, notes = [], meta = [], people = [], peopleLabel, action, onEdit, onDelete, onApprove, onDeny, onClick, description, style, from }) {
   const isProposal = String(status).toLowerCase() === 'proposed';
   const showApproval = isProposal && (onApprove || onDeny);
   const hasFooter = showApproval || action || onEdit || onDelete;
@@ -60,7 +60,7 @@ export default function ItemCard({ status = 'upcoming', tags = [], title, notes 
         <div className="ui-item-card-people">
           <span className="ui-item-card-people-label">{peopleLabel} ({people.length})</span>
           <span className="ui-item-card-avatars">
-            {people.slice(0, MAX_AVATARS).map((m) => <span key={m.id || m.name} title={m.name} className="ui-avatar-stack"><Avatar member={m} size={26} /></span>)}
+            <AvatarLinks people={people} max={MAX_AVATARS} from={from} />
             {people.length > MAX_AVATARS && <span className="ui-avatar-more">+{people.length - MAX_AVATARS}</span>}
           </span>
         </div>

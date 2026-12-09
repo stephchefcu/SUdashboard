@@ -4,6 +4,7 @@
 
 import { newMessagesText } from './chat';
 import { canApproveProposal } from './permissions';
+import { hasNewAnswer, ideaStatusLabel } from './ideas';
 
 const DAY = 864e5;
 const tkDay = (ms) => new Date(ms + 5 * 3600e3).toISOString().slice(0, 10);
@@ -34,16 +35,17 @@ const dayLabel = (date, today) => {
  * chat → 'open' · event → 'going' · applications → 'open' · request → 'answer'.
  * - tasks / action items: open, mine, due within `dueDays` days or overdue
  *   (tasks in finished projects and action items sent to a project are skipped);
- * - approvals: proposals routed to me (admins: all); announcements admins only;
+ * - approvals: proposals routed to me (admins: all);
  * - requests: pending requests sent to me (a meeting / a project), `nameOf(id)` names the sender;
  * - chats: unread project / event chats;
  * - events: live events in the next 7 days I haven't said I'm going to (max 3);
  * - applications (admins): one row with the count;
+ * - my suggestions with an answer I haven't read yet;
  * - data health (admins): one row with the count of records to fix (last).
  */
 export function needsYou({
-  user, tasks = [], actions = [], projects = [], events = [], meetings = [], announcements = [],
-  applications = [], unreadChats = {}, dataToFix = 0, requests = [], nameOf = () => '', now = Date.now(), dueDays = 3,
+  user, tasks = [], actions = [], projects = [], events = [], meetings = [],
+  applications = [], unreadChats = {}, dataToFix = 0, requests = [], suggestions = [], ideasSeen = {}, nameOf = () => '', now = Date.now(), dueDays = 3,
 } = {}) {
   if (!user?.id) return [];
   const today = tkDay(now);
@@ -80,11 +82,10 @@ export function needsYou({
     ['projects', projects, (p) => `/app/projects/${p.id}`],
     ['events', events, (e) => `/app/events?open=${e.id}`],
     ['meetings', meetings, (m) => `/app/meetings?open=${m.id}`],
-    ['announcements', announcements, (a) => `/app/announcements?open=${a.id}`],
   ];
   approvals.forEach(([col, list, to]) => list.forEach((x) => {
     if (!x || lc(x.status) !== 'proposed') return;
-    const may = col === 'announcements' ? user.isAdmin === true : canApproveProposal(x, user);
+    const may = canApproveProposal(x, user);
     if (!may || x.proposedBy === user.id) return;
     out.push({
       key: `approve-${col}-${x.id}`, kind: 'approval', tone: 'warning', rank: 2, sort: String(x.createdAt || ''),
@@ -124,6 +125,15 @@ export function needsYou({
       title: e.title || 'Event', detail: [dayLabel(e.date, today), e.time, e.location].filter(Boolean).join(' · '),
       action: 'going', item: e, to: `/app/events?open=${e.id}`,
     }));
+
+  suggestions.forEach((s) => {
+    if (!s || String(s.author) !== String(user.id) || !hasNewAnswer(s, ideasSeen)) return;
+    out.push({
+      key: `idea-${s.id}`, kind: 'idea', tone: ideaStatusLabel(s) === 'Done' ? 'success' : 'info', rank: 3, sort: String(s.answeredAt || ''),
+      title: `Your idea: ${s.title || 'Suggestion'}`, detail: `An admin answered · ${ideaStatusLabel(s)}`,
+      action: 'open', item: s, to: `/app/suggestions?open=${s.id}`,
+    });
+  });
 
   const pending = user.isAdmin ? applications.filter((a) => a && lc(a.status || 'pending') === 'pending').length : 0;
   if (pending) {

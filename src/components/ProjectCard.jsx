@@ -2,7 +2,7 @@ import { newMessagesText } from '../utils/chat';
 import { LuCalendarDays, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX, LuLock, LuUserPlus, LuMessageCircle } from 'react-icons/lu';
 import { formatDate } from '../utils/helpers';
 import { priorityTone, statusLabel } from '../utils/tones';
-import { Avatar, Badge } from './ui';
+import { AvatarLinks, Badge } from './ui';
 
 const MAX_AVATARS = 3;
 
@@ -119,7 +119,7 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
 
       <div className="project-card-footer">
         <div className="project-card-avatars">
-          {visibleMembers.map((m) => <span key={m.id} title={m.name}><Avatar member={m} size={28} /></span>)}
+          <AvatarLinks people={visibleMembers} max={MAX_AVATARS} size={28} className="" from={{ label: 'Projects', path: '/app/projects' }} />
           {overflow > 0 && <span className="project-card-overflow">+{overflow}</span>}
         </div>
 

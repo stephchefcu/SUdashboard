@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { db } from '../firebase/config';
 import { registerAccount, loginAccount, loginWithGoogle as loginWithGoogleFn, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, fetchAdminRoster, removeAdminRights, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
-import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos, announceAction, announceRsvp, announceRequest, decideRequestFn } from '../firebase/telegram';
+import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos, announceAction, announceRsvp, announceRequest, announceNotice, announceSuggestionAnswer, decideRequestFn } from '../firebase/telegram';
 import { announceMemberChange, touchesDirectory } from '../firebase/directory';
 import { useNotify } from './NotificationContext';
 import {
@@ -47,12 +47,12 @@ import { deleteChatPhoto } from '../firebase/chatPhotos';
  *   useSession()    who is signed in, loading / ready flags
  *   usePeople()     members, directory, departments, settings, event types,
  *                   applications, suggestions, templates
- *   useWork()       projects, events, meetings, announcements, kudos, requests, history
+ *   useWork()       projects, events, meetings, notices, kudos, requests, history
  *   useChatState()  unread chat markers
  *   useActions()    every save / delete / subscribe function (stable identity)
  * useData() still returns all of it, for code that wants everything.
  *
- * Projects, events, meetings and announcements are kept live only for recent
+ * Projects, events and meetings are kept live only for recent
  * and open items (utils/liveWindow.js); useHistory() loads the rest when a
  * screen needs it.
  */
@@ -112,7 +112,7 @@ export function DataProvider({ children }) {
   const [members, setMembers] = useState([]);
   const [projects, setProjects] = useState([]);
   const [events, setEvents] = useState([]);
-  const [announcements, setAnnouncements] = useState([]);
+  const [notices, setNotices] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [eventTypes, setEventTypes] = useState([]);
   const [applications, setApplications] = useState([]);
@@ -263,10 +263,10 @@ export function DataProvider({ children }) {
   }, []);
 
   /* ---------------- Recent items, and history on request ----------------
-     Each windowed collection (projects, events, meetings, announcements) is the
+     Each windowed collection (projects, events, meetings) is the
      union of its recent queries (utils/liveWindow.js), or — once a screen has
      asked for history — the whole collection. */
-  const windowSetters = useMemo(() => ({ projects: setProjects, events: setEvents, meetings: setMeetings, announcements: setAnnouncements }), []);
+  const windowSetters = useMemo(() => ({ projects: setProjects, events: setEvents, meetings: setMeetings }), []);
   const sources = useRef({});
   const publish = useCallback((col) => {
     const s = sources.current[col];
@@ -279,7 +279,7 @@ export function DataProvider({ children }) {
   const requestHistory = useCallback(() => setHistoryWanted(true), []);
 
   // Member PII plus the internal collections (projects, meetings, events,
-  // announcements, event types) are readable only by approved accounts, so
+  // notices, event types) are readable only by approved accounts, so
   // subscribe to them only once the user is approved. This also avoids
   // permission-denied noise for logged-out visitors.
   useEffect(() => {
@@ -309,6 +309,10 @@ export function DataProvider({ children }) {
 
     const unsubs = [
       onSnapshot(collection(db, 'members'), (snap) => { setMembers(MAPPERS.members(snap)); arrived('members'); }, failed('members')),
+      // Dashboard notices: the newest 30 (live, scheduled and recently ended —
+      // admins remove old ones; the dashboard shows only the live ones).
+      onSnapshot(query(collection(db, 'notices'), orderBy('startsAt', 'desc'), limit(30)), (snap) => setNotices(toList(snap)),
+        (err) => console.warn('Firestore subscription error (notices):', err.message)),
       onSnapshot(collection(db, 'eventTypes'), (snap) => { setEventTypes(toList(snap)); arrived('eventTypes'); }, failed('eventTypes')),
     ];
     const from = windowStart();
@@ -388,7 +392,7 @@ export function DataProvider({ children }) {
   // because of data. The live collections are read from here to work out what
   // a save actually changed.
   const liveRef = useRef({});
-  liveRef.current = { members, projects, events, announcements, departments, eventTypes, applications, suggestions, meetings };
+  liveRef.current = { members, projects, events, notices, departments, eventTypes, applications, suggestions, meetings };
 
   // Saves write a PATCH, not the whole document (see utils/savePatch.js): only
   // the fields this save changed relative to where the edit started.
@@ -641,8 +645,13 @@ export function DataProvider({ children }) {
   }, [setSelfIn]);
   const deleteEvent = useCallback((e) => deleteItem('events', e, setEvents), [deleteItem]);
 
-  const saveAnnouncement = useCallback((a, opts) => saveItem('announcements', a, setAnnouncements, opts), [saveItem]);
-  const deleteAnnouncement = useCallback((a) => deleteItem('announcements', a, setAnnouncements), [deleteItem]);
+  // Dashboard notices (admins). No item notice on Telegram: a ticked notice is
+  // sent by noticeSent, once, when it starts (functions/noticeBoard.js).
+  const saveNotice = useCallback(async (n, opts = {}) => {
+    await saveItem('notices', n, setNotices, { ...opts, silent: true });
+    if (n.telegram && !n.telegramSentAt) announceNotice(n.id);
+  }, [saveItem]);
+  const deleteNotice = useCallback((n) => deleteItem('notices', n.id, setNotices), [deleteItem]);
 
   const saveDepartment = useCallback((d) => saveItem('departments', d, setDepartments), [saveItem]);
   const deleteDepartment = useCallback((d) => deleteItem('departments', d, setDepartments), [deleteItem]);
@@ -653,7 +662,13 @@ export function DataProvider({ children }) {
   const saveApplication = useCallback((app) => saveItem('applications', app, setApplications), [saveItem]);
   const deleteApplication = useCallback((app) => deleteItem('applications', app, setApplications), [deleteItem]);
 
-  const saveSuggestion = useCallback((sug) => saveItem('suggestions', sug, setSuggestions), [saveItem]);
+  const saveSuggestion = useCallback((sug, opts) => saveItem('suggestions', sug, setSuggestions, opts), [saveItem]);
+  // Admins: status / reply / what it led to. The author hears about it privately
+  // (suggestionAnswered), not through the generic item notice.
+  const answerSuggestion = useCallback(async (sug, opts = {}) => {
+    await saveItem('suggestions', sug, setSuggestions, { ...opts, silent: true });
+    announceSuggestionAnswer(sug.id);
+  }, [saveItem]);
   const deleteSuggestion = useCallback((sug) => deleteItem('suggestions', sug, setSuggestions), [deleteItem]);
 
   const saveMeeting = useCallback((m, opts) => saveItem('meetings', m, setMeetings, opts), [saveItem]);
@@ -702,6 +717,8 @@ export function DataProvider({ children }) {
   const [chatMeta, setChatMeta] = useState({});
   const [chatSeen, setChatSeen] = useState({});
   const [chatSeenN, setChatSeenN] = useState({});
+  // notificationState/{uid}.ideasSeen: when you last read each of your suggestions' answers.
+  const [ideasSeen, setIdeasSeen] = useState({});
   const chatMetaRef = useRef({});
   useEffect(() => { chatMetaRef.current = chatMeta; }, [chatMeta]);
 
@@ -812,6 +829,7 @@ export function DataProvider({ children }) {
       const data = snap.exists() ? snap.data() : {};
       setChatSeen(data.chatSeen || {});
       setChatSeenN(data.chatSeenN || {});
+      setIdeasSeen(data.ideasSeen || {});
     }, (err) => console.warn('chatSeen subscription failed:', err.message));
   }, [authState?.approved, authState?.uid]);
 
@@ -829,6 +847,16 @@ export function DataProvider({ children }) {
       chatSeen: { [key]: now },
       ...(Number.isFinite(n) ? { chatSeenN: { [key]: n } } : {}),
     }, { merge: true }).catch((err) => console.warn('markChatSeen failed:', err.message));
+  }, []);
+
+  // The author has read the answer to their suggestion (clears the Needs you row).
+  const markIdeaSeen = useCallback((id) => {
+    const uid = userRef.current?.id;
+    if (!uid || !id) return;
+    const now = Date.now();
+    setIdeasSeen((s) => ({ ...s, [id]: now }));
+    setDoc(doc(db, 'notificationState', String(uid)), { ideasSeen: { [id]: now } }, { merge: true })
+      .catch((err) => console.warn('markIdeaSeen failed:', err.message));
   }, []);
 
   // Chats with something new for this member. Admins can open every chat, but
@@ -1063,6 +1091,8 @@ export function DataProvider({ children }) {
       description: action.meetingTitle ? `From the meeting “${action.meetingTitle}”.` : '',
       status: 'todo', assignedTo: action.assignee || '', order: Date.now(), createdAt: new Date().toISOString(),
       ...(action.dueDate ? { dueDate: action.dueDate } : {}),
+      // The task links back to its meeting ("From the meeting …" on the board).
+      ...(action.meetingId ? { fromMeeting: { id: String(action.meetingId), title: String(action.meetingTitle || '').slice(0, 120) } } : {}),
     });
     await updateDoc(doc(db, 'actions', String(action.id)), { projectId: String(project.id), taskId });
     return taskId;
@@ -1092,31 +1122,6 @@ export function DataProvider({ children }) {
       callback([]);
       return () => {};
     }
-  }, []);
-
-  // Announcement read receipts: each member writes a doc keyed by their uid into
-  // the announcement's `reads` subcollection when they view it.
-  const markAnnouncementRead = useCallback(async (announcementId, uid) => {
-    if (!announcementId || !uid) return;
-    try {
-      await setDoc(
-        doc(db, 'announcements', String(announcementId), 'reads', String(uid)),
-        { uid: String(uid), readAt: new Date().toISOString() },
-        { merge: true },
-      );
-    } catch (err) {
-      console.warn('markAnnouncementRead failed:', err.message);
-    }
-  }, []);
-
-  // Live list of member uids who have read a given announcement (admin "seen by").
-  const subscribeAnnouncementReads = useCallback((announcementId, callback) => {
-    if (!announcementId) { callback([]); return () => {}; }
-    return onSnapshot(
-      collection(db, 'announcements', String(announcementId), 'reads'),
-      (snap) => callback(snap.docs.map((d) => d.id)),
-      (err) => { console.warn('announcement reads subscription failed:', err.message); callback([]); },
-    );
   }, []);
 
   // Per-user notification read/cleared state, stored in Firestore so the bell is
@@ -1257,21 +1262,21 @@ export function DataProvider({ children }) {
   }), [members, activeMembers, directory, departments, settings, eventTypes, applications, suggestions, templates]);
 
   const work = useMemo(() => ({
-    projects, events, meetings, announcements, kudos, requests, historyReady, requestHistory,
-  }), [projects, events, meetings, announcements, kudos, requests, historyReady, requestHistory]);
+    projects, events, meetings, notices, kudos, requests, historyReady, requestHistory,
+  }), [projects, events, meetings, notices, kudos, requests, historyReady, requestHistory]);
 
-  const chatState = useMemo(() => ({ chatMeta, chatSeen, unreadChats }), [chatMeta, chatSeen, unreadChats]);
+  const chatState = useMemo(() => ({ chatMeta, chatSeen, unreadChats, ideasSeen }), [chatMeta, chatSeen, unreadChats, ideasSeen]);
 
   const actions = useMemo(() => ({
     saveMember, deleteMember, archiveMember, restoreMember, promoteToAdmin, removeAdmin, fetchAdminRoster,
     saveProject, deleteProject, joinProject, leaveProject, setGoing,
     getMemberActivity, nudgeMember,
-    saveEvent, deleteEvent, saveAnnouncement, deleteAnnouncement,
+    saveEvent, deleteEvent, saveNotice, deleteNotice,
     saveDepartment, deleteDepartment, saveEventType, deleteEventType,
-    saveApplication, deleteApplication, saveSuggestion, deleteSuggestion,
+    saveApplication, deleteApplication, saveSuggestion, deleteSuggestion, answerSuggestion, markIdeaSeen,
     saveMeeting, deleteMeeting, saveSetting,
     subscribeTasks, saveTask, deleteTask, subscribeMyTasks,
-    markAnnouncementRead, subscribeAnnouncementReads, subscribeNotificationState, saveNotificationState,
+    subscribeNotificationState, saveNotificationState,
     subscribeAuditLog, subscribeMeetingActions, subscribeMyActions, saveAction, setActionDone, deleteAction,
     sendActionToProject, addProjectResource, removeProjectResource,
     saveTemplate, deleteTemplate, sendKudos, deleteKudos, sendRequest, cancelRequest, decideRequest,
@@ -1283,10 +1288,10 @@ export function DataProvider({ children }) {
   }), [
     saveMember, deleteMember, archiveMember, restoreMember, promoteToAdmin, removeAdmin,
     saveProject, deleteProject, joinProject, leaveProject, setGoing, getMemberActivity, nudgeMember,
-    saveEvent, deleteEvent, saveAnnouncement, deleteAnnouncement, saveDepartment, deleteDepartment,
-    saveEventType, deleteEventType, saveApplication, deleteApplication, saveSuggestion, deleteSuggestion,
+    saveEvent, deleteEvent, saveNotice, deleteNotice, saveDepartment, deleteDepartment,
+    saveEventType, deleteEventType, saveApplication, deleteApplication, saveSuggestion, deleteSuggestion, answerSuggestion, markIdeaSeen,
     saveMeeting, deleteMeeting, saveSetting, subscribeTasks, saveTask, deleteTask, subscribeMyTasks,
-    markAnnouncementRead, subscribeAnnouncementReads, subscribeNotificationState, saveNotificationState,
+    subscribeNotificationState, saveNotificationState,
     subscribeAuditLog, subscribeMeetingActions, subscribeMyActions, saveAction, setActionDone, deleteAction,
     sendActionToProject, addProjectResource, removeProjectResource, saveTemplate, deleteTemplate, sendKudos, deleteKudos,
     sendRequest, cancelRequest, decideRequest,
@@ -1363,11 +1368,14 @@ export function DataProvider({ children }) {
  * @property {string} [status]
  * @property {string[]} [attendees]
  *
- * @typedef {Object} Announcement
+ * @typedef {Object} Notice
  * @property {string} id
  * @property {string} title
- * @property {string} [status]       'proposed' | 'published' | 'denied'.
- * @property {string} [proposedBy]
+ * @property {string} [body]
+ * @property {'important'|'info'} [tone]
+ * @property {string} startsAt       ISO time it starts showing.
+ * @property {string|null} [endsAt]  ISO time it stops; none = until an admin deletes it.
+ * @property {boolean} [telegram]    Also send on Telegram (once, when it starts).
  */
 
 /**
@@ -1376,7 +1384,7 @@ export function DataProvider({ children }) {
  *
  * State slices are live mirrors of Firestore. All `save*`/`delete*` handlers do an
  * optimistic local update and persist to Firestore — surfacing permission/quota
- * failures as toasts. Projects, events, meetings and announcements hold recent and
+ * failures as toasts. Projects, events and meetings hold recent and
  * open items until a screen calls useHistory() (see utils/liveWindow.js).
  *
  * @typedef {Object} DataContextValue
@@ -1385,7 +1393,7 @@ export function DataProvider({ children }) {
  * @property {{id:string,name:string,role:string,department:string}[]} directory Public, non-PII subset.
  * @property {Project[]} projects
  * @property {EventItem[]} events
- * @property {Announcement[]} announcements
+ * @property {Notice[]} notices  Dashboard notices (the newest 30; live ones via liveNotices())
  * @property {{id:string,name:string}[]} departments
  * @property {Object[]} eventTypes
  * @property {Object[]} applications  Pending/decided registrations (admin-only reads).
@@ -1397,7 +1405,7 @@ export function DataProvider({ children }) {
  *   Resets to false on sign-out.
  * @property {?string} error
  * @property {boolean} isCloudConnected  True when Firestore is initialised (always, in a configured build).
- * @property {boolean} historyReady  True once useHistory() has loaded every project, event, meeting and announcement.
+ * @property {boolean} historyReady  True once useHistory() has loaded every project, event and meeting.
  * @property {() => void} requestHistory  What useHistory() calls; loads the history once per session.
  * @property {?Member} currentUser    Non-null only for an approved account.
  * @property {boolean} authLoading
@@ -1418,8 +1426,8 @@ export function DataProvider({ children }) {
  * @property {(e: EventItem, opts?: SaveOptions) => void} saveEvent
  * @property {(e: EventItem) => void} deleteEvent
  * @property {(items: EventItem[]) => void} batchUpdateEvents
- * @property {(a: Announcement, opts?: SaveOptions) => void} saveAnnouncement
- * @property {(a: Announcement) => void} deleteAnnouncement
+ * @property {(n: Notice, opts?: SaveOptions) => Promise<void>} saveNotice  Admins; sends it on Telegram (once, when it starts) if ticked.
+ * @property {(n: Notice) => void} deleteNotice
  * @property {(d: Object) => void} saveDepartment
  * @property {(d: Object|string) => void} deleteDepartment
  * @property {(et: Object) => void} saveEventType
@@ -1427,6 +1435,8 @@ export function DataProvider({ children }) {
  * @property {(app: Object) => void} saveApplication
  * @property {(app: Object) => void} deleteApplication
  * @property {(s: Object) => void} saveSuggestion
+ * @property {(s: Object, opts?: SaveOptions) => Promise<void>} answerSuggestion  Admins: status / reply / outcome; tells the author privately.
+ * @property {(id: string) => void} markIdeaSeen  The author read the answer to their suggestion.
  * @property {(s: Object) => void} deleteSuggestion
  * @property {(m: Meeting, opts?: SaveOptions) => void} saveMeeting
  * @property {(m: Meeting) => void} deleteMeeting
@@ -1436,8 +1446,6 @@ export function DataProvider({ children }) {
  * @property {(projectId: string, task: Object, opts?: {base?: Object}) => Promise<void>} saveTask  Field-level patch when given the base the edit started from; create otherwise.
  * @property {(projectId: string, taskId: string) => Promise<void>} deleteTask
  * @property {(uid: string, cb: (tasks: Object[]) => void) => () => void} subscribeMyTasks
- * @property {(announcementId: string, uid: string) => Promise<void>} markAnnouncementRead
- * @property {(announcementId: string, cb: (uids: string[]) => void) => () => void} subscribeAnnouncementReads
  * @property {(uid: string, cb: (state: ?{readIds:string[],clearedIds:string[]}) => void) => () => void} subscribeNotificationState
  * @property {(uid: string, data: {readIds?:string[],clearedIds?:string[]}) => Promise<void>} saveNotificationState
  * @property {(cb: (entries: Object[]) => void, max?: number) => () => void} subscribeAuditLog  Admin-only audit trail.
@@ -1449,6 +1457,7 @@ export function DataProvider({ children }) {
  * @property {(kind: string, id: string, msgId: string, pinned: boolean) => Promise<void>} setMessagePinned
  * @property {(kind: string, id: string, callback: Function) => Function} subscribePinned
  * @property {Object<string, number|true>} unreadChats  chatKey -> how many new messages (or true when the count is unknown), for chats the member is part of.
+ * @property {Object<string, number>} ideasSeen  suggestion id -> when you last read its answer.
  * @property {(uid: string, date: string, day: Object) => Promise<void>} recordUsage  Add a day's usage batch to usage/{uid}_{date}.
  * @property {(fromDate: string) => Promise<Object[]>} fetchUsage  Admin-only: usage docs from a date on.
  * @property {(cb: (entries: Object[]) => void) => () => void} subscribeOrphanAlerts  Admin-only: syncDirectory's orphaned-account audit entries.
@@ -1473,7 +1482,7 @@ export function DataProvider({ children }) {
  * The narrow hooks return parts of {@link DataContextValue}:
  * @typedef {Pick<DataContextValue, 'currentUser'|'authLoading'|'dataReady'|'error'|'isCloudConnected'|'isOwner'|'ownerConfigured'>} SessionValue
  * @typedef {Pick<DataContextValue, 'members'|'activeMembers'|'directory'|'departments'|'settings'|'eventTypes'|'applications'|'suggestions'|'templates'>} PeopleValue
- * @typedef {Pick<DataContextValue, 'projects'|'events'|'meetings'|'announcements'|'kudos'|'requests'|'historyReady'|'requestHistory'>} WorkValue
+ * @typedef {Pick<DataContextValue, 'projects'|'events'|'meetings'|'notices'|'kudos'|'requests'|'historyReady'|'requestHistory'>} WorkValue
  * @typedef {DataContextValue} ActionsValue  The functions of DataContextValue.
  */
 
@@ -1482,7 +1491,7 @@ export function DataProvider({ children }) {
 export const useSession = () => useContext(SessionContext);
 /** Members, directory, departments, settings, event types, applications, suggestions, templates. @returns {PeopleValue} */
 export const usePeople = () => useContext(PeopleContext);
-/** Projects, events, meetings, announcements, kudos (recent unless history is loaded). @returns {WorkValue} */
+/** Projects, events, meetings, notices, kudos (recent unless history is loaded). @returns {WorkValue} */
 export const useWork = () => useContext(WorkContext);
 /** Unread chat markers. @returns {{chatMeta: Object, chatSeen: Object, unreadChats: Object<string, true>}} */
 export const useChatState = () => useContext(ChatStateContext);
@@ -1497,7 +1506,7 @@ export const useActions = () => useContext(ActionsContext);
 export const useData = () => ({ ...useSession(), ...usePeople(), ...useWork(), ...useChatState(), ...useActions() });
 
 /**
- * Ask for the whole history of projects, events, meetings and announcements
+ * Ask for the whole history of projects, events and meetings
  * (not just recent and open ones). Loads once per session, from the first time
  * any screen asks. `active` lets a screen ask only when it needs to (e.g. a
  * link to an item that isn't among the recent ones). Returns true once loaded.

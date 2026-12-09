@@ -4,7 +4,7 @@ import { useSession, usePeople, useWork, useActions, useHistory } from '../conte
 import { useNotify } from '../context/NotificationContext';
 import { groupMeetingsByDay, clickable, settingsOptions } from '../utils/helpers';
 import { canApproveProposal, needsApproval } from '../utils/permissions';
-import { Avatar, Badge, FormSection, Field, FieldRow, MemberPicker, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList, LoadingPast } from '../components/ui';
+import { PersonChip, Badge, FormSection, Field, FieldRow, MemberPicker, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList, LoadingPast } from '../components/ui';
 import ItemCard from '../components/ItemCard';
 import AddToCalendar from '../components/AddToCalendar';
 import Modal from '../components/Modal';
@@ -312,7 +312,8 @@ export default function Meetings() {
                       // Plain text like the rest of the card (the card opens the details; the profile is a tap away there).
                       { icon: LuUser, text: m.organizer && `Organiser: ${getMemberName(m.organizer)}` },
                     ]}
-                    people={(m.attendees || []).map((id) => members.find((x) => x && x.id === id) || { id, name: getMemberName(id) })}
+                    people={(m.attendees || []).map((id) => members.find((x) => x && x.id === id) || { id, name: getMemberName(id), known: false })}
+                    from={{ label: 'Meetings', path: '/app/meetings' }}
                     peopleLabel="Attendees"
                     action={isOrganizer && !['completed', 'cancelled', 'proposed'].includes(m.status) && (
                       <button type="button" className="ui-pill-btn is-success" title="Mark this meeting completed" onClick={(e) => { e.stopPropagation(); saveMeeting({ ...m, status: 'completed' }); }}>
@@ -479,10 +480,10 @@ export default function Meetings() {
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                     {detailMeeting.attendees.map((id) => (
-                      <span key={id} className="ui-chip" style={{ cursor: 'default' }} title={present.has(id) ? 'Checked in' : undefined}>
-                        <Avatar member={members.find((x) => x && x.id === id) || { name: getMemberName(id) }} size={22} /> {getMemberName(id)}
+                      <PersonChip key={id} member={members.find((x) => x && x.id === id)} name={getMemberName(id)} title={present.has(id) ? 'Checked in' : undefined}
+                        from={{ label: 'Meetings', path: '/app/meetings' }}>
                         {present.has(id) && <LuCircleCheck aria-label="checked in" style={{ color: 'var(--success)' }} />}
-                      </span>
+                      </PersonChip>
                     ))}
                   </div>
                 </div>

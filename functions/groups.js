@@ -27,7 +27,7 @@ const POSTS = [
   { key: "events", label: "New events" },
   { key: "projects", label: "New projects" },
   { key: "meetings", label: "Department meetings" },
-  { key: "announcements", label: "Announcements by the department" },
+  { key: "announcements", label: "Admin notices" },
   { key: "morning", label: "Morning summary at 8:00" },
   { key: "digest", label: "Weekly digest on Monday" },
   { key: "celebrations", label: "Birthdays and thanks" },
@@ -202,6 +202,7 @@ const isGroupMeeting = (m) => new Set([m.organizer, ...listOf(m.attendees)].filt
 
 /** Should this new item be posted to a group of this department? */
 function postsTo(col, item, ids) {
+  if (col === "notices") return !!item; // an admin notice is for everyone: every group that posts them
   if (!item || !isLiveItem(item)) return false;
   if (col === "meetings" && !isGroupMeeting(item)) return false;
   if (col === "announcements") return [item.author, item.createdBy, item.proposedBy].some((x) => x && ids.has(String(x)));

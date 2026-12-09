@@ -37,7 +37,7 @@ const svg = (bg) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='h
 
 /**
  * The standard dataset: an admin (boss), members across departments, projects
- * in every state with tasks, events, meetings, an action item, announcements,
+ * in every state with tasks, events, meetings, an action item, a dashboard notice,
  * a suggestion, a pending application, thanks and Settings lists. Dates are
  * relative to today so the tests hold on any day.
  */
@@ -80,7 +80,8 @@ export async function seedStandard() {
   await db.doc('meetings/m1').set({ id: 'm1', title: 'Weekly sync', date: day(1), startTime: '15:00', status: 'upcoming', organizer: 'boss', attendees: ['boss', 'b'], location: 'Room 204' });
   await db.doc('meetings/m2').set({ id: 'm2', title: 'Budget review', date: day(-6), startTime: '15:00', status: 'completed', organizer: 'boss', attendees: ['boss', 'b'] });
   await db.doc('actions/a1').set({ text: 'Book the hall', assignee: 'b', dueDate: day(0), done: false, meetingId: 'm2', meetingTitle: 'Budget review', createdBy: 'boss' });
-  await db.doc('announcements/n1').set({ id: 'n1', title: 'Office hours changed', content: 'Read this.', status: 'published', date: day(-2), author: 'boss', priority: 'normal' });
+  await db.doc('suggestions/s1').set({ id: 's1', author: 'c', name: 'Cia Rahimova', email: 'c@x.com', title: 'Water fountain on floor 2', message: 'It would save a lot of plastic bottles.', date: new Date(Date.now() - 864e5).toISOString(), status: 'new' });
+  await db.doc('notices/n1').set({ id: 'n1', title: 'Office hours changed', body: 'Read this.', tone: 'info', startsAt: new Date(Date.now() - 2 * 864e5).toISOString(), createdBy: 'boss', createdAt: new Date(Date.now() - 2 * 864e5).toISOString() });
   await db.doc('applications/z').set({ status: 'pending', name: 'Zarina Newcomer', email: 'z@x.com', department: 'Events', createdAt: new Date().toISOString() });
   const k = (from, to, d) => db.doc(`kudos/${from}_${to}_general_${day(d).replace(/-/g, '')}`).set({
     from, to, kind: 'general', itemId: day(d).replace(/-/g, ''), message: 'Thank you!', createdAt: Timestamp.fromDate(new Date(Date.now() + d * 864e5)),

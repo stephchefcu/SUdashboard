@@ -25,6 +25,8 @@ const { approveApplicant } = require("./members");
 const deptGroups = require("./deptGroups");
 const groups = require("./groups");
 const requests = require("./requests");
+const noticeBoard = require("./noticeBoard");
+const ideas = require("./ideas");
 
 /* ============================================================================
    TELEGRAM NOTIFICATIONS (per-member direct messages)
@@ -740,6 +742,112 @@ async function groupTargetFor(db, kind) {
   return bot.groupTarget(s.data(), st.data(), kind);
 }
 
+/**
+ * A dashboard notice on Telegram, once (notices/{id}.telegramSentAt, stamped in a
+ * transaction): to every active, linked member who keeps "Notices from admins" on
+ * (members.notify.announcements), the SU group (postAnnouncements) and the
+ * department groups that post notices. Only when ticked and live — a scheduled one
+ * goes out when it starts (meetingCheckIns, every 15 min). The text is built from
+ * the stored notice. Returns the number of chats, or null when not sent.
+ */
+async function sendNoticeOnce(db, id, now = Date.now()) {
+  if (!tgActions.ID_RE.test(String(id || ""))) return null;
+  const ref = db.collection("notices").doc(String(id));
+  const notice = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return null;
+    const n = { id: snap.id, ...snap.data() };
+    if (!noticeBoard.shouldSendNotice(n, now)) return null;
+    tx.update(ref, { telegramSentAt: new Date(now).toISOString(), telegramPending: false });
+    return n;
+  });
+  if (!notice) return null;
+  const members = await db.collection("members").get();
+  let sent = 0;
+  await Promise.all(members.docs.map(async (d) => {
+    const m = d.data() || {};
+    if (isArchivedMember(m) || isStubMember(m) || !m.telegramChatId || !bot.wants(m, "announcements")) return;
+    const lang = i18n.langOf(m);
+    const id2 = await deliver(db, d.id, m, noticeBoard.noticeText(notice, SITE_URL, i18n.t(lang, "notice.from")), null, { key: `notice_${notice.id}` });
+    if (id2 !== null) sent += 1;
+  }));
+  const target = await groupTargetFor(db, "postAnnouncements");
+  if (target && await tgSend(target, noticeBoard.noticeText(notice, SITE_URL, i18n.t("en", "notice.from")))) sent += 1;
+  const posts = await deptGroups.postItemOnce(db, "notices", notice).catch((e) => { console.warn("dept groups:", e); return []; });
+  sent += posts.length;
+  console.log(`sendNoticeOnce: "${notice.title}" sent to ${sent} chat(s).`);
+  return sent;
+}
+
+/** Notices ticked for Telegram that haven't gone out yet and have started (the 15-minute job). */
+async function sendDueNotices(db, now = Date.now()) {
+  const snap = await db.collection("notices").where("telegramPending", "==", true).get();
+  let sent = 0;
+  for (const d of snap.docs) {
+    if (!noticeBoard.shouldSendNotice({ id: d.id, ...d.data() }, now)) continue;
+    // eslint-disable-next-line no-await-in-loop
+    sent += (await sendNoticeOnce(db, d.id, now).catch((e) => { console.warn("notice:", e); return 0; })) || 0;
+  }
+  return sent;
+}
+
+/**
+ * The app calls this right after an admin saves a notice with "Also send on
+ * Telegram": sends it now if it has started (else the 15-minute job will). Admin
+ * only, re-checked (requireAdmin); the rest is decided from the stored notice.
+ */
+exports.noticeSent = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
+  await requireAdmin(request);
+  const id = String((request.data && request.data.id) || "");
+  if (!tgActions.ID_RE.test(id)) throw new HttpsError("invalid-argument", "bad id");
+  const sent = await sendNoticeOnce(admin.firestore(), id);
+  return { sent: sent || 0, queued: sent === null };
+});
+
+/**
+ * An admin answered a suggestion (status, reply, what it led to) in the app.
+ * Admin only, re-checked (requireAdmin). From the stored suggestion: the author
+ * gets a private Telegram note in their language (once per answer, authorToldAt),
+ * and when it's done, a thank-you (kudos) on their profile — once (thankedAt),
+ * naming only what it led to, never the idea itself.
+ */
+exports.suggestionAnswered = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
+  await requireAdmin(request);
+  const id = String((request.data && request.data.id) || "");
+  if (!tgActions.ID_RE.test(id)) throw new HttpsError("invalid-argument", "bad id");
+  const db = admin.firestore();
+  const uid = request.auth.uid;
+  const ref = db.collection("suggestions").doc(id);
+  const now = Date.now();
+  const res = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return null;
+    const s = { id: snap.id, ...snap.data() };
+    const tell = ideas.needsTelling(s);
+    const thank = ideas.thanksDue(s) && !!s.author && String(s.author) !== uid;
+    if (!tell && !thank) return null;
+    tx.update(ref, { ...(tell ? { authorToldAt: new Date(now).toISOString() } : {}), ...(thank ? { thankedAt: new Date(now).toISOString() } : {}) });
+    return { s, tell, thank };
+  });
+  if (!res) return { told: false, thanked: false };
+  const { s, tell, thank } = res;
+  const authorSnap = s.author ? await db.collection("members").doc(String(s.author)).get() : null;
+  const author = authorSnap && authorSnap.exists ? authorSnap.data() : null;
+  if (!author || isArchivedMember(author)) return { told: false, thanked: false };
+  let thanked = false;
+  if (thank) {
+    const fromDoc = await db.collection("members").doc(uid).get();
+    const k = ideas.ideaKudos(s, uid, fromDoc.exists ? fromDoc.data().name : "", now);
+    thanked = await db.collection("kudos").doc(k.id).create(k.data).then(() => true, () => false);
+  }
+  let told = false;
+  if (tell && author.telegramChatId) {
+    const lang = i18n.langOf(author);
+    told = (await deliver(db, String(s.author), author, ideas.answerText(s, lang, { thanked }) + tgDashboardFooter(`/app/suggestions?open=${encodeURIComponent(s.id)}`), null, { key: `idea_${s.id}` })) !== null;
+  }
+  return { told, thanked };
+});
+
 /** A published announcement in the group, once (botState marker), by its author or an admin. */
 async function postAnnouncementToGroupOnce(db, id, callerUid, isAdmin) {
   if (!tgActions.ID_RE.test(String(id || ""))) return false;
@@ -1385,5 +1493,6 @@ async function sendMinutesOnce(db, meetingId) {
 
 // Helpers the other function modules use (the Cloud Functions themselves are on `exports`).
 exports.deliver = deliver;
+exports.sendDueNotices = sendDueNotices;
 exports.flushHeld = flushHeld;
 exports.sendMinutesOnce = sendMinutesOnce;
