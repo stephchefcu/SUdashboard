@@ -3,7 +3,7 @@
 // sideways on a phone (CLAUDE.md, "Phones").
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { resetEmulators, seedStandard, signIn, go, PHONE } from './helpers.js';
+import { resetEmulators, seedStandard, signIn, go, settle, PHONE } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async () => { await resetEmulators(); await seedStandard(); });
@@ -34,7 +34,8 @@ for (const theme of ['light', 'dark']) {
     for (const route of PAGES) {
       await go(page, route);
       await expect(page.locator('main')).not.toBeEmpty();
-      await page.waitForTimeout(400); // let entrance animations finish before checking contrast
+      await page.waitForTimeout(400);
+      await settle(page); // let entrance animations finish before checking contrast
       a11y.push(...await axeIssues(page, route));
     }
     expect(errors).toEqual([]);

@@ -5,7 +5,7 @@
 // hours, from tgHeld.
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { resetEmulators, seedStandard, signIn, go, db, read, findOne, callFn, failOnPageErrors, PHONE } from './helpers.js';
+import { resetEmulators, seedStandard, signIn, go, db, read, findOne, callFn, failOnPageErrors, PHONE, settle } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async () => { await resetEmulators(); await seedStandard(); });
@@ -17,7 +17,7 @@ async function textsTo(chatId, memberId) {
   const held = ((await read(`tgHeld/${memberId}`))?.items || []).map((x) => x.text || '');
   return [...sent, ...held];
 }
-const axeIssues = async (page, selector) => (await new AxeBuilder({ page }).include(selector)
+const axeIssues = async (page, selector) => (await settle(page), await new AxeBuilder({ page }).include(selector)
   .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations
   .filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.help} — ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')}`);
 

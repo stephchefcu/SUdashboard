@@ -106,6 +106,17 @@ export async function go(page, route) {
   await page.evaluate((r) => { window.history.pushState({}, '', r); window.dispatchEvent(new PopStateEvent('popstate')); }, route);
 }
 
+/**
+ * Wait for running (finite) animations — a dialog's or page's fade-in — so an
+ * axe contrast check doesn't read text half-faded. Capped at 3 s.
+ */
+export async function settle(page) {
+  await page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))),
+    new Promise((r) => setTimeout(r, 3000)),
+  ]));
+}
+
 /** Read one document's data (or null). */
 export const read = async (path) => (await db.doc(path).get()).data() || null;
 /** First document in a collection where field == value (or null). */
