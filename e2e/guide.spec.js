@@ -152,7 +152,8 @@ test('manager and admin screens', async ({ page }) => {
   await page.waitForTimeout(800);
   await page.click('button.btn-primary:has-text("Schedule meeting")');
   await page.locator('.modal-content input[placeholder="e.g. Budget review"]').fill('Weekly team sync');
-  await mark(page, '.modal-content select', 0);
+  await page.locator('.modal-content button.ui-more-details').click();   // Repeats is under More details
+  await mark(page, '.modal-content select:near(:text("Repeats"))', 0);
   await el(page, '06-meeting-form', '.modal-content');
   await page.keyboard.press('Escape');
 

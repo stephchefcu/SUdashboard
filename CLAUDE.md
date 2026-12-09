@@ -794,6 +794,12 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   `MemberPicker` is the one people picker (projects, events, meetings) — don't fork it.
   The profile page is split into `src/components/profile/`; its edit form uses these same
   pieces (`profileUi.jsx` keeps only the read-only info-card blocks).
+  Optional parts go behind `MoreDetails` (closed on a new item, open when editing): the event
+  form and the meeting form (what and when → who → More details: agenda, repeats, place).
+  A small label over a read-only value (detail dialogs, profile cards) is `.ui-field-label`.
+- **Settings saves as you go** — every switch, list row and department change writes at once
+  and toasts; there is no "Save changes" button. List rows' remove buttons are
+  `card-action-btn hover-danger` with an `aria-label`; an empty list is `.ui-empty`.
 - **List pages share one pattern** (Team, Projects, Events, Meetings, Applications,
   Suggestions): a `Toolbar` (ui.jsx) with a `Segmented` "All … | My …" first — All first
   and the default — then `FilterSelect` dropdowns (only when they can change something,
@@ -810,7 +816,10 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   and the Meetings page): status-tone stripe, tags + status badge, title, icon meta lines,
   people as an avatar stack, and a footer with the main action (pill button) left and edit /
   delete icons right; Approve / Deny take the action's place on a proposal. Project cards
-  put Join / Approve / Deny on the same footer. Both pages group by day (`groupMeetingsByDay`).
+  put Join / Approve / Deny on the same footer and use the same due-date line and people row.
+  Both pages group by day (`groupMeetingsByDay`). **Approve is always the solid accent
+  (`ui-pill-btn is-primary`, `btn-primary` in a dialog) and Deny / Reject a neutral
+  `ui-pill-btn` / `btn-secondary`** — cards, the Applications table and dialogs alike.
 - **Corners and buttons by token / class, not by hand:** inline `borderRadius` uses the
   radius tokens (`--radius-xs` 4 · `-sm` 6 · `-md` 10 · `-card` 14 · `-lg` 16 · `-xl` 20 ·
   `-full`; `npm run lint` fails on a raw `px` value). Buttons take a class: `btn-primary`,
@@ -846,14 +855,18 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
 - **Project progress follows its tasks everywhere**: `saveTask` / `deleteTask` (DataContext)
   recompute it (`progressFromTasks`, `src/utils/projectProgress.js`, the bot's twin is in
   `functions/telegramActions.js`) unless `progressManual`, so a dashboard "Done" moves the
-  number on every screen, not only after someone opens the project page.
+  number on every screen, not only after someone opens the project page. The card's status
+  switch changes only the status ("Done" = 100%) — never a guessed number — and the nightly
+  `finishPastEvents` heals open projects whose stored number drifted (`progressToHeal`,
+  `functions/scheduling.js`).
 - **Line icons (`react-icons/lu`) for the interface; emoji only for celebrations and
   thanks** (🎂 🎉 🙏 in content and toasts). People in lists get an `<Avatar>`.
 - **80% on computers, true size on phones.** `--app-zoom` is 0.8 — the owner's choice (on
   2026-12-07 it briefly went to 1, then 0.9, and back to 0.8 the same day; don't change it
   without asking). The 768px breakpoint resets it to 1. Full-height surfaces use `--app-fill-height` (100vh / zoom); both are in
   `index.css`, so the scale is set in one place.
-- **Phones**: check new pages at 390px — nothing may scroll sideways. A wide row either
+- **Phones**: check new pages at 390px — nothing may scroll sideways. `PageHeader` stacks its
+  actions under the title below 768px. A wide row either
   wraps or scrolls inside itself (`.view-toggle`, `.task-board`). Avoid inline
   `gridTemplateColumns: '1fr 1fr …'` for things that must stay in columns on phones: the
   mobile stylesheet collapses that exact pattern to one column (use `repeat(n, minmax(0, 1fr))`).
