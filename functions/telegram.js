@@ -648,7 +648,7 @@ async function handleChatReply(db, msg, ctx, reply) {
 }
 
 // setMyCommands once per bot-command version (the "/" menu in Telegram).
-const BOT_COMMANDS_VERSION = 5;
+const BOT_COMMANDS_VERSION = 6;
 let botCommandsChecked = false;
 async function ensureBotCommands(db) {
   if (botCommandsChecked) return;
