@@ -16,6 +16,7 @@ test('meeting: needs a title; saves date, room and attendees', async ({ page }) 
   await expect(dlg.locator('button[type="submit"]')).toBeDisabled();
   await dlg.locator('input[placeholder="e.g. Budget review"]').fill('Design form test');
   await dlg.locator('input[type="date"]').fill(day(2));
+  await dlg.locator('button.ui-more-details').click();   // the place is under "More details"
   await dlg.locator('input[placeholder="e.g. Room 204"]').fill('Room 9');
   await dlg.locator('button.ui-chip:has-text("Bek Tursunov")').click();
   await dlg.locator('button[type="submit"]').click();

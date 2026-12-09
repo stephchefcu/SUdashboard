@@ -60,6 +60,8 @@ test('an admin marks it done, replies and links the event it led to', async ({ p
   expect(s).toMatchObject({ status: 'done', reply: 'Love it — first one is at the Autumn Gala.', outcome: { col: 'events', id: 'e1', title: 'Autumn Gala' }, answeredBy: 'boss' });
   expect(s.authorToldAt).toBeTruthy();
   // The thank-you names the event, not the idea.
+  // Written just after thankedAt is stamped, so wait for it rather than read once.
+  await expect.poll(async () => read(`kudos/boss_b_general_idea-${id}`)).toBeTruthy();
   const kudos = await read(`kudos/boss_b_general_idea-${id}`);
   expect(kudos).toMatchObject({ from: 'boss', to: 'b', itemTitle: 'Autumn Gala' });
   expect(JSON.stringify(kudos)).not.toContain('Board games');
