@@ -90,9 +90,9 @@ export function PersonChip({ member, name, from, size = 22, className, title, ch
 export function AvatarLinks({ people = [], max = 5, size = 26, from, className = 'ui-avatar-stack' }) {
   return <>{people.slice(0, max).map((m) => (m?.id && m.known !== false
     ? (
-      <Link key={m.id} to={`/app/profile/${encodeURIComponent(m.id)}`} state={from ? { from } : undefined} className={className} title={m.name} aria-label={m.name}
+      <Link key={m.id} to={`/app/profile/${encodeURIComponent(m.id)}`} state={from ? { from } : undefined} className={className} title={m.name}
         onClick={(e) => e.stopPropagation()}>
-        <Avatar member={m} size={size} />
+        <Avatar member={m} size={size} /><span className="sr-only">{m.name}</span>
       </Link>
     )
     : <span key={m?.id || m?.name} className={className} title={m?.name}><Avatar member={m} size={size} /></span>))}</>;
