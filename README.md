@@ -1,7 +1,7 @@
 # Student Union Dashboard
 
 An internal management portal for a university Student Union team — member directory
-and org chart, project & task tracking, events, meetings, announcements, a member
+and org chart, project & task tracking, events, meetings, dashboard notices, a member
 registration/approval workflow, and Telegram + email notifications.
 
 **Production:** https://su-dashboard-e7250.web.app (Firebase Hosting)
@@ -69,10 +69,13 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
   (a proposal to their manager when approval is on).
 - **End of term** (admins, Settings → End of term) — printable term summary, archive finished work in one go, and pass
   a role (title, org-chart place, direct reports) to the new board.
-- **Announcements** — with per-member read receipts.
-- **Suggestions** — member feedback (members see their own; admins see all).
+- **Dashboard notices** (admins) — a message at the top of everyone's dashboard, from a start
+  time until a set end or until it's removed; optionally sent on Telegram too.
+- **Suggestions** — private to the author and admins. Admins set a status, reply and link what
+  came of it; the author hears back (Telegram + Needs you), and a done idea leaves a thank-you
+  on their profile.
 - **Analytics & Settings** — admin-only. Analytics shows members by department, recent activity, **website usage** (active members per day, time spent, time by page, busiest hours, phone vs computer, departments, most active members), Member activity with Telegram nudges, and the admin audit trail. Usage is measured first-party (`src/utils/usage.js` → `usage/{uid}_{date}`, no Google Analytics, no cookies): only time with the tab visible and touched in the last 2 minutes counts.
-- **Proposals** — any member can *propose* a project/event/meeting/announcement; it stays
+- **Proposals** — any member can *propose* a project/event/meeting; it stays
   `proposed` until a manager (their `reportsTo`) or an admin approves it.
 - **Telegram-first** — new events are announced to every linked member once, and the
   bot's messages carry one-tap **"✅ I'm going"** / **"🙋 Join"** buttons. Members who haven't
@@ -88,11 +91,11 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
   exposes CRUD helpers with optimistic local updates (write failures surface as toasts).
   It publishes five narrow contexts so a change re-renders only the screens that read
   it: `useSession()` (who's signed in), `usePeople()` (members, directory, departments,
-  settings, applications…), `useWork()` (projects, events, meetings, announcements,
+  settings, applications…), `useWork()` (projects, events, meetings, notices,
   kudos), `useChatState()` (unread chats) and `useActions()` (every write — stable
   functions that never cause a re-render). `useData()` still returns all of them.
-- **Recent items only, history on request.** Projects, events, meetings and
-  announcements load *open* items plus the last 70 days (`src/utils/liveWindow.js`);
+- **Recent items only, history on request.** Projects, events and meetings
+  load *open* items plus the last 70 days (`src/utils/liveWindow.js`);
   screens that need older ones (archive views, search, analytics, links to an old item)
   call `useHistory()`, which opens the full collections once and returns whether they're
   in. Meetings are private to their people: a non-admin loads only their own, all of them

@@ -45,11 +45,11 @@ enforced in `firestore.rules` + `functions/index.js` and covered by
    the whole approval workflow. `reportsTo` is admin-managed for the same reason —
    members must not pick their own approver.
    **Approval switches** (`settings/approvals`, Settings → Approvals, admin-only to write)
-   can turn approval off per type (projects / events / meetings / announcements). A
+   can turn approval off per type (projects / events / meetings). A
    missing doc or field means *on*, so the default is the old workflow. When a type is
    off, `isOwnLiveCreate` lets a member create it live — but only in their own name
-   (`proposedBy`/`createdBy`/`organizer`/`author` = caller, `proposedTo` null, a live
-   status only; announcements can't be pinned). While a type is on, this invariant
+   (`proposedBy`/`createdBy`/`organizer` = caller, `proposedTo` null, a live
+   status only). Announcements were retired on 2026-12-09 (see *Dashboard notices*). While a type is on, this invariant
    holds unchanged. The UI mirror is `needsApproval()` in `src/utils/permissions.js`.
 
 6. **Never hardcode a password minimum.**
@@ -146,7 +146,7 @@ popup can't run in cloud sessions (`apis.google.com` is blocked), so the branchi
 unit-tested with Firebase mocked (`src/firebase/auth.google.test.js`).
 
 Bot messages link to the exact item: `itemRoute()` (`src/utils/telegramMessage.js`) —
-a project's page, or `?open=<id>` on Events / Meetings / Announcements.
+a project's page, or `?open=<id>` on Events / Meetings / Suggestions.
 
 ## Telegram linking — active members only
 
@@ -203,15 +203,15 @@ Every press / command is re-authorised from the presser's **own linked chat id**
 - **SU group:** an admin (by claim, Telegram linked) sends `/linkgroup` in the group → chat id in
   `botState/telegramGroup` (server-only), `settings/telegramGroup.linked` (+ `postEvents` /
   `postAnnouncements`, missing = on) for the Settings card; `/unlinkgroup` or the card turns it
-  off. New events (with "I'm going") and published announcements (once, `botState` marker, by
-  their author or an admin) are posted there. The bot ignores all other group messages.
+  off. New events (with "I'm going") and dashboard notices sent to Telegram (once, by
+  `sendNoticeOnce`) are posted there. The bot ignores all other group messages.
 - **Morning brief** (`morningBrief`, 08:00 Tashkent daily, `functions/morningBrief.js`): each linked
   member's day — due/overdue tasks and action items (✔️ per item), today's meetings and events —
   only when there's something, once a day (`botState/brief-YYYY-MM-DD`). Off: the message's
   button (`q:off`), `/morning off`, `/settings`, or the profile's "Telegram notifications" card → `members.morningBrief
   = false` (missing = on). `/today` shows it on demand. A ✔️ tap removes only that button
   (`dropPressedButton`).
-- **Notification settings:** `members.notify.<kind>` (`events`, `announcements`, `chats`, `reminders`,
+- **Notification settings:** `members.notify.<kind>` (`events`, `announcements` = admin notices, `chats`, `reminders`,
   `digest`, `social`; missing = on) + `morningBrief`. Bot `/settings` (`s:<key>`) and the profile's
   "Telegram notifications" card write the same fields; `wants()` (`telegramBot.js`) / `wantsNotify()`
   (`src/utils/notifySettings.js`) read them — keep the kinds in step (a unit test compares them).
@@ -291,10 +291,11 @@ The bot can sit in each department's own Telegram group. Pure decisions in `func
   theirs; admins all, plus "the SU group", admins only), what to post, language, quiet nights,
   Save. Presses on menu buttons in the group itself change nothing. `/settings`, `/unlink` too.
 - **What it posts** (`POSTS`, all on unless switched off; `wantsPost`): new events (with I'm going),
-  projects, meetings with **3+ people** (one-to-ones stay private), announcements, a morning summary
+  projects, meetings with **3+ people** (one-to-ones stay private), admin notices (the
+  `announcements` switch), a morning summary
   (`morningBrief`), the Monday digest (`weeklyDigest`), birthdays and thanks. An item belongs to a
   department when its owner or anyone on it is an active member of it (as `Department.jsx`);
-  announcements by their author. Each item is posted once per group (`botState/gpost-…` markers).
+  notices go to every group. Each item is posted once per group (`botState/gpost-…` markers).
   `/today` `/week` `/tasks` answer anyone in the group (10 s throttle per group). Names only — no
   phone numbers, emails or birth years go to a group.
 - **Dashboard:** `tgGroupInfo/{sha256(chatId)[0:16]}` mirrors what the app shows (no chat id — a
@@ -412,13 +413,60 @@ used to listen to the whole collection (every chat ever) on every visit. On the 
 `notifyChatMessage` reads only members who could still get a ping (`worthReading`: not pinged in
 the last 10 min unless @mentioned) and "last seen" only for those on Telegram.
 
+## Dashboard notices — replace Announcements (since 2026-12-09)
+
+The Announcements page is gone (`/app/announcements` redirects to `/app`; the old
+`announcements` collection is admin-only, kept for the record — new code doesn't read it).
+Instead an admin posts a **notice** (`notices/{id}`; Settings → Dashboard notices, or "Post a
+notice to everyone" on the dashboard): title, message, Important / Info, a start time and
+either "until I remove it" (`endsAt: null`) or a set end. It shows at the top of every
+member's dashboard (`NoticeBoard`) while live — members can't dismiss it, by design — and
+the bell lists the live ones. Rules: approved members read, admins write (`isValidNotice`
+pins the keys); the app subscribes to the newest 30 by `startsAt`.
+- **Live** is decided the same way on both sides: `isNoticeLive` in `src/utils/notices.js` and
+  `functions/noticeBoard.js` (a unit test compares them). `useNoticeClock` re-renders at the next
+  start / end, so a scheduled notice appears without a reload.
+- **Telegram is optional per notice** (`telegram: true`). `noticeSent` (callable, `requireAdmin`)
+  sends it at once if it's live; a scheduled one keeps `telegramPending: true` and the
+  15-minute `meetingCheckIns` job runs `sendDueNotices` (single-field query, no index).
+  `sendNoticeOnce` stamps `telegramSentAt` in a transaction first, so it goes out once: DMs
+  (`notify.announcements`, quiet hours apply), the SU group (`postAnnouncements`) and
+  department groups (their "Admin notices" switch). Editing after it was sent doesn't resend.
+- `e2e/notices.spec.js`.
+
+## Suggestions — private, answered, thanked (since 2026-12-09)
+
+A suggestion is read only by its author and admins (rules unchanged; the page says so). An admin
+sets a status (`new` → `reviewing` "Looking at it" → `planned` → `done`, or `not-now`), a reply,
+and optionally **what came of it** (`outcome`: a project or event). Decided ones sit behind
+"See done and “not now”". Saving calls `suggestionAnswered` (`requireAdmin`), which in one
+transaction decides and stamps `authorToldAt` (a new answer since the last note,
+`ideas.needsTelling`) and `thankedAt` (first time `done`, `ideas.thanksDue`): the author gets a
+private Telegram DM in their language, and a done idea leaves a **general kudos on their profile**
+from the admin (`{admin}_{author}_general_idea-{id}`, `create()`), naming only the outcome —
+never the idea's text, since the idea is private. Not when an admin answers their own idea, not
+for an archived author. In the app the author gets a Needs you row ("Your idea: …") until they open
+it (`notificationState.ideasSeen`, `hasNewAnswer`). Pure parts: `functions/ideas.js`,
+`src/utils/ideas.js`. `e2e/suggestions.spec.js`.
+
+## Links between things (since 2026-12-09)
+
+Whatever names another thing opens it: a search result opens the event / meeting dialog
+(`?open=`); people on cards (`AvatarLinks`), in event / meeting details (`PersonChip`) and a
+task's assignee open their profile (cards stop the click from opening the card); an event opens
+the project it came from; an action item sent to a project and a chat message's "Task" chip
+open the task (`/app/projects/<id>?task=<taskId>` scrolls to it and flashes it); a task made from
+the chat jumps back to the message (`?tab=chat&msg=`), one from a meeting names the meeting; a
+thank-you opens what it was for (`kudosRoute`; an idea's only for its author). A name that isn't
+a known member stays plain text. `e2e/links.spec.js`.
+
 ## Data loading — recent items, history on request (since 2026-12-07)
 
-`DataContext` doesn't load whole collections for projects / events / meetings /
-announcements any more. `src/utils/liveWindow.js` (pure, unit-tested) defines, per
+`DataContext` doesn't load whole collections for projects / events / meetings
+any more. `src/utils/liveWindow.js` (pure, unit-tested) defines, per
 collection, a union of **single-field** queries (CI can't deploy composite indexes):
 open statuses (`status in [...]`) plus the last `HISTORY_DAYS` (70) by `completedAt`
-or `date`, plus proposals and pinned announcements. `mergeSources` unions them by id.
+or `date`, plus proposals. `mergeSources` unions them by id.
 Older items load only when a screen calls `useHistory()` (archive views, "See past …",
 search, Analytics / engagement, handover, profile stats, a `?open=` or project URL
 that names an item not loaded yet): that opens the full collections once for the
@@ -619,11 +667,11 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 95 tests: the
-dashboard (Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
+so the real rules and the real Cloud Functions run, with no credentials. 107 tests (+ 4 guide
+screenshots, skipped by default): the dashboard (notices, Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram
-groups, requests, private meetings, the Telegram linking guard and the two-way bot (callable + webhook over HTTP), and every page in light + dark plus "nothing
+groups, requests, private meetings, suggestions and their answers, links between things, the Telegram linking guard and the two-way bot (callable + webhook over HTTP), and every page in light + dark plus "nothing
 scrolls sideways at 390px", with an **axe** accessibility scan (`@axe-core/playwright`,
 WCAG 2.1 A/AA, serious + critical only) on every page in both themes and on sign-in /
 registration. CI runs them in the `e2e` job and **deploy needs it**.
