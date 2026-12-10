@@ -46,6 +46,23 @@ test('/start links the member\'s own record', async () => {
   await expect.poll(async () => (await data('members/mem'))?.telegramChatId).toBe('111');
 });
 
+test('a Telegram already linked to one member can\'t take another member\'s link', async () => {
+  await account('imo');
+  await db.doc('members/imo').set({ id: 'imo', name: 'Imona', status: 'active' });
+  const { result } = await linkCode('imo@x.com');
+  await start(result.code, 111); // chat 111 is Real Member's (test above)
+  await new Promise((r) => setTimeout(r, 1500));
+  expect((await data('members/imo')).telegramChatId).toBeUndefined();
+  expect((await data('members/mem')).telegramChatId).toBe('111');
+  expect((await db.doc(`telegramLinks/${result.code}`).get()).exists).toBe(true); // kept for its real owner
+  const said = (await db.collection('tgOutbox').where('chatId', '==', '111').get()).docs.map((d) => d.data().text);
+  expect(said.some((t) => t.includes('already connected to another member'))).toBe(true);
+
+  // Its real owner opens the same link in their own Telegram: linked.
+  await start(result.code, 444);
+  await expect.poll(async () => (await data('members/imo'))?.telegramChatId).toBe('444');
+});
+
 test('a legacy member links their real record, not the stub', async () => {
   const { result } = await linkCode('leg@x.com');
   expect(result?.code).toBeTruthy();

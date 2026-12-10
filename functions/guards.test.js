@@ -143,3 +143,18 @@ describe('memberOwnsAccount (whose Auth account a member doc may act as)', () =>
     expect(memberOwnsAccount(null, 'boss', null)).toBe(false);
   });
 });
+
+describe('chatLinkConflict (one Telegram, one member)', () => {
+  const { chatLinkConflict } = require('./guards.js');
+  it('refuses a chat already linked to another active member', () => {
+    expect(chatLinkConflict([{ id: 'me', name: 'Me', status: 'active' }], 'imona')).toBe(true);
+    expect(chatLinkConflict([{ id: 'me', name: 'Me' }], 'imona')).toBe(true); // no status = active
+  });
+  it('allows a fresh chat, relinking the same member, and ignores archived docs', () => {
+    expect(chatLinkConflict([], 'imona')).toBe(false);
+    expect(chatLinkConflict([{ id: 'imona', status: 'active' }], 'imona')).toBe(false);
+    expect(chatLinkConflict([{ id: 'old', name: 'Old', status: 'archived' }], 'imona')).toBe(false);
+    expect(chatLinkConflict([{ id: 'stub' }], 'imona')).toBe(false); // a nameless stub isn't a member
+    expect(chatLinkConflict(undefined, 'imona')).toBe(false);
+  });
+});

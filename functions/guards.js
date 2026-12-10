@@ -129,4 +129,17 @@ function memberOwnsAccount(memberId, accountUid, ownDocId) {
   return String(memberId) === String(accountUid) || (ownDocId != null && String(ownDocId) === String(memberId));
 }
 
-module.exports = { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, parseOwnerIds, adminChangeDenial, memberOwnsAccount };
+/**
+ * May this Telegram chat be linked to member `targetId`? Not while it's linked to
+ * another active member: one chat on two member docs makes linkedMember pick one
+ * of them at random, so the holder could act — and get messages — as the other
+ * (happened 2026-12-10: someone opened a teammate's link in their own Telegram).
+ * Archived docs and nameless stubs (not members) don't count.
+ * `holders` = the member docs with this telegramChatId: { id, status, name }.
+ */
+function chatLinkConflict(holders, targetId) {
+  return (holders || []).some((h) => h && String(h.id) !== String(targetId)
+    && String(h.status || "") !== "archived" && String(h.name || "").trim() !== "");
+}
+
+module.exports = { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, parseOwnerIds, adminChangeDenial, memberOwnsAccount, chatLinkConflict };

@@ -160,6 +160,12 @@ The caller's doc is resolved like the app's `findOwnMember` (`findOwnMemberDoc`:
 Until 2026-11-11 it did (`set({merge:true})`), so a registered-but-unapproved account
 could link and receive members' news as a nameless stub doc; broadcasts also skip
 nameless docs (`isStubMember`) as a backstop.
+**One Telegram, one member** (since 2026-12-10): `/start <code>` refuses when that chat is already
+linked to *another* active, named member (`chatLinkConflict`, `functions/guards.js`) and keeps the
+code for its real owner. A chat on two member docs made `linkedMember` pick either one, so the holder
+could act — and get messages — as the other (it happened: a member opened a teammate's link in their
+own Telegram). To move a chat: `/stop` there first (it unlinks every doc holding it), then link.
+`e2e/security.spec.js`.
 
 ## Telegram buttons — a press carries no authority
 

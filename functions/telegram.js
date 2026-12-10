@@ -9,7 +9,7 @@ const admin = require("firebase-admin");
 // Modular import: identical in production, and (unlike admin.firestore.FieldValue)
 // also defined inside the Functions emulator, so new code stays emulator-testable.
 const { FieldValue } = require("firebase-admin/firestore");
-const { permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, memberOwnsAccount } = require("./guards");
+const { permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, memberOwnsAccount, chatLinkConflict } = require("./guards");
 const tgActions = require("./telegramActions");
 const bot = require("./telegramBot");
 const tgAuth = require("./telegramAuth");
@@ -1157,6 +1157,15 @@ exports.telegramWebhook = onRequest(
             const { uid, memberId } = linkSnap.data();
             const memberRef = db.collection("members").doc(String(memberId || uid));
             const memberSnap = await memberRef.get();
+            // This Telegram already belongs to another active member? Refuse, and
+            // keep the link: it may be someone else's, opened here by mistake.
+            const holders = (await db.collection("members").where("telegramChatId", "==", String(chatId)).get())
+              .docs.map((d) => ({ id: d.id, status: d.data().status, name: d.data().name }));
+            if (memberSnap.exists && chatLinkConflict(holders, memberSnap.id)) {
+              await tgSend(chatId, i18n.t(appLang, "start.taken"), undefined, appLang);
+              res.status(200).send("ok");
+              return;
+            }
             // Escaped: the name is member-editable, and a stray & or < makes
             // Telegram reject the whole (parse_mode HTML) confirmation.
             await linkRef.delete().catch(() => {});
