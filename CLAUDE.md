@@ -701,7 +701,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 116 tests (+ 4 guide
+so the real rules and the real Cloud Functions run, with no credentials. 117 tests (+ 4 guide
 screenshots, skipped by default): the dashboard (notices, Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram
@@ -846,7 +846,13 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
   types load history (`useHistory`) so a rename reaches old events too. Team's "Manage
   departments" opens Settings → Organisation — there is one department editor, not two.
   `saveItem` / `deleteItem` / `batchUpdateItems` resolve `false` when the write failed (the error
-  toast is already shown), so say "saved" only on `true`. `e2e/settings.spec.js`.
+  toast is already shown), so say "saved" only on `true`. Every row shows its usage ("3 members",
+  "Not used"; event types once history is in). Above the tabs, **To set up**
+  (`src/utils/settingsChecklist.js`, pure, unit-tested) lists what's missing — empty sign-up lists,
+  a department with people but no head, a head who left or isn't on Telegram, a headed department
+  with no Telegram group (from `tgGroupInfo`, read once), the SU group not linked — each with Open
+  (its tab, its card scrolled to and flashed), and each tab's badge counts its items. Only data the
+  app has: no callable, so "no owner configured" stays on the Admins card. `e2e/settings.spec.js`.
 - **List pages share one pattern** (Team, Projects, Events, Meetings, Applications,
   Suggestions): a `Toolbar` (ui.jsx) with a `Segmented` "All … | My …" first — All first
   and the default — then `FilterSelect` dropdowns (only when they can change something,

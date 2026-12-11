@@ -43,6 +43,40 @@ test('tabs: Organisation first, the tab goes in the URL and is remembered', asyn
   await expect(tab('End of term')).toHaveAttribute('aria-selected', 'true');
 });
 
+test('“To set up” lists what’s missing, counts it on the tabs; Open goes to the card; fixing it clears it', async ({ page }) => {
+  await signIn(page, 'boss');
+  await go(page, '/app/settings?tab=workflow');
+  const list = page.locator('#settings-checklist');
+  const badge = (name) => page.getByRole('tab', { name }).locator('.ui-tab-badge');
+  // The seed: three departments with people and no head, the SU group not linked.
+  for (const t of ['Executive has no head', 'Events has no head', 'Marketing has no head', 'The SU’s Telegram group isn’t linked']) await expect(list).toContainText(t);
+  await expect(badge('Organisation')).toHaveText('3');
+  await expect(badge('Notices and Telegram')).toHaveText('1');
+  await expect(badge('Workflow')).toHaveCount(0);
+
+  await list.getByRole('button', { name: 'Open: Events has no head' }).click();
+  await expect(page.getByRole('tab', { name: 'Organisation' })).toHaveAttribute('aria-selected', 'true');
+  await expect(card(page, 'Departments')).toHaveAttribute('data-flash', 'true');
+
+  // Usage on every row.
+  const depts = card(page, 'Departments');
+  const deptRow = (name) => depts.locator('.ui-list-item', { has: page.getByRole('button', { name: `Rename department ${name}` }) });
+  await expect(deptRow('Events')).toContainText('2 members');
+  await expect(deptRow('Finance')).toContainText('No members yet');
+  const cityRow = (name) => card(page, 'Cities').locator('.ui-list-item', { hasText: name });
+  await expect(cityRow('Tashkent')).toContainText('1 member');
+  await expect(cityRow('Samarkand')).toContainText('Not used');
+
+  // A head on Telegram: the item goes, and the next step (their group) appears.
+  await depts.getByLabel('Head of Events').selectOption('b');
+  await expect(list).not.toContainText('Events has no head');
+  await expect(list).toContainText('Events has no Telegram group');
+  // A head who isn't on Telegram can't set the group up: that's said instead.
+  await depts.getByLabel('Head of Marketing').selectOption('d');
+  await expect(list).toContainText('Davron Aliyev heads Marketing but isn’t on Telegram');
+  await expect(badge('Organisation')).toHaveText('2');
+});
+
 test('cities: no near-copies, a rename relabels members, a used one asks before going, Undo', async ({ page }) => {
   await signIn(page, 'boss');
   await go(page, '/app/settings?tab=organisation');
@@ -133,6 +167,10 @@ test('event types: removing a used one moves its events (old ones too) to Genera
   await types.getByLabel('New event type').fill('GENERAL');
   await types.getByLabel('New event type').press('Enter');
   await expect(types.getByRole('alert')).toHaveText('“General” is already on the list.');
+
+  const typeRow = (name) => types.locator('.ui-list-item', { has: page.getByRole('button', { name: `Rename event type ${name}` }) });
+  await expect(typeRow('Social')).toContainText('3 events'); // e3 is old: counted once history is in
+  await expect(typeRow('General')).toContainText('Not used');
 
   await types.getByRole('button', { name: 'Remove event type Social' }).click();
   // e3 is an old (archived) event: the card loads history so it's counted and moved too.

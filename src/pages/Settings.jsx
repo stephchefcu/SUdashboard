@@ -1,5 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '../firebase/config';
+import { usePeople } from '../context/DataContext';
+import { settingsChecklist, countByTab } from '../utils/settingsChecklist';
+import SettingsChecklist from '../components/settings/SettingsChecklist';
 import { LuMapPin, LuBuilding2, LuGraduationCap } from 'react-icons/lu';
 import { CardHeader, Tabs } from '../components/ui';
 import PageHeader from '../components/PageHeader';
@@ -18,6 +23,8 @@ import AdminsSettings from '../components/AdminsSettings';
  * Settings (admins only), in tabs by what you came to change. The tab is in
  * the URL (?tab=…, so a link can open the right one) and remembered in this
  * browser. Every change saves as it's made — there is no Save button.
+ * Above the tabs, "To set up" lists what's missing (settingsChecklist), and
+ * each tab shows how many of those it holds.
  */
 const SETTINGS_TABS = [
   { value: 'organisation', label: 'Organisation' },
@@ -43,10 +50,41 @@ export default function Settings() {
   };
   const current = SETTINGS_TABS.find((t) => t.value === tab) || SETTINGS_TABS[0];
 
+  // The department groups' mirror (no chat ids), read once: whether a headed
+  // department has its Telegram group yet. null while loading = no such items.
+  const { members = [], departments = [], settings = {} } = usePeople();
+  const [groups, setGroups] = useState(null);
+  useEffect(() => {
+    if (!db) return undefined;
+    let live = true;
+    getDocs(collection(db, 'tgGroupInfo'))
+      .then((snap) => { if (live) setGroups(snap.docs.map((d) => d.data())); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const checklist = useMemo(() => settingsChecklist({ members, departments, settings, groups }), [members, departments, settings, groups]);
+  const perTab = countByTab(checklist);
+  const tabs = SETTINGS_TABS.map((t) => ({ ...t, badge: perTab[t.value] || 0 }));
+
+  // "Open" on a checklist item: its tab, then its card scrolled to and flashed.
+  const [focus, setFocus] = useState(null);
+  const open = (item) => { choose(item.tab); setFocus({ card: item.card, at: Date.now() }); };
+  useEffect(() => {
+    if (!focus) return undefined;
+    const el = Array.from(document.querySelectorAll('[role="tabpanel"] .ui-card'))
+      .find((c) => c.querySelector('h3')?.textContent.trim() === focus.card);
+    if (!el) return undefined;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.setAttribute('data-flash', 'true');
+    const t = setTimeout(() => el.removeAttribute('data-flash'), 1700);
+    return () => clearTimeout(t);
+  }, [focus, tab]);
+
   return (
     <div className="page-container">
       <PageHeader title="Settings" subtitle="Changes save as you make them." />
-      <Tabs label="Settings sections" tabs={SETTINGS_TABS} value={current.value} onChange={choose} />
+      <SettingsChecklist items={checklist} onOpen={open} />
+      <Tabs label="Settings sections" tabs={tabs} value={current.value} onChange={choose} />
 
       <div role="tabpanel" aria-label={current.label} style={GRID}>
         {current.value === 'organisation' && (

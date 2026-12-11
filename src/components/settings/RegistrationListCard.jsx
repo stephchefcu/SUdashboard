@@ -4,7 +4,7 @@ import { useNotify } from '../../context/NotificationContext';
 import { CardHeader } from '../ui';
 import NameList from './NameList';
 import { settingsOptions } from '../../utils/helpers';
-import { membersWith, relabel, plural } from '../../utils/settingsLists';
+import { membersWith, relabel, plural, usageLabel } from '../../utils/settingsLists';
 
 /**
  * Cities or campuses: the choices in the sign-up form (settings/registration).
@@ -65,7 +65,8 @@ export default function RegistrationListCard({ kind, field, noun, nouns, icon, t
     });
   };
 
-  const items = list.map((name) => ({ key: name, name }));
+  // How many active members have each one ("Not used" when nobody does).
+  const items = list.map((name) => ({ key: name, name, sub: usageLabel(membersWith(members, field, name).length, 'member') }));
   const Icon = icon;
   return (
     <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>

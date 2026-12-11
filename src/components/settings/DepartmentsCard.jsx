@@ -8,7 +8,7 @@ import { CardHeader, Field } from '../ui';
 import Modal from '../Modal';
 import NameList from './NameList';
 import { generateId } from '../../utils/helpers';
-import { membersWith, relabel, plural, sameName } from '../../utils/settingsLists';
+import { membersWith, relabel, plural, usageLabel, sameName } from '../../utils/settingsLists';
 
 const isActive = (m) => m && m.name && (m.status || '') !== 'archived';
 const isPending = (a) => a && (a.status || 'pending') === 'pending';
@@ -85,7 +85,7 @@ export default function DepartmentsCard() {
       key: d.id || d.name,
       name: d.name,
       dept: d,
-      sub: plural(count, 'member'),
+      sub: usageLabel(count, 'member', 'No members yet'),
       extra: d.id ? (
         <select
           className="form-select"

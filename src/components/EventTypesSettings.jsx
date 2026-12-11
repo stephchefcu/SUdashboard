@@ -3,7 +3,7 @@ import { LuTag } from 'react-icons/lu';
 import { usePeople, useWork, useActions, useHistory } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { generateId } from '../utils/helpers';
-import { relabel, plural, sameName } from '../utils/settingsLists';
+import { relabel, plural, usageLabel, sameName } from '../utils/settingsLists';
 import { CardHeader } from './ui';
 import NameList from './settings/NameList';
 
@@ -69,7 +69,10 @@ export default function EventTypesSettings() {
     });
   };
 
-  const items = eventTypes.filter((et) => et && et.name).map((et) => ({ key: et.id, name: et.name, type: et }));
+  // How many events use each type — once old events have loaded, so the count is right.
+  const items = eventTypes.filter((et) => et && et.name).map((et) => ({
+    key: et.id, name: et.name, type: et, sub: historyReady ? usageLabel(using(et.name).length, 'event') : undefined,
+  }));
   return (
     <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
       <CardHeader icon={LuTag} subtitle="Offered in the event form">Event types</CardHeader>

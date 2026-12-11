@@ -44,3 +44,6 @@ export const relabel = (items, field, from, to) => (items || [])
 
 /** "1 member" / "3 members". */
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** A list row's usage line: "3 members", or `none` ("Not used") when nothing uses it. */
+export const usageLabel = (n, one, none = 'Not used') => (n > 0 ? plural(n, one) : none);

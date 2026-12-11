@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cleanName, sameName, checkNewName, membersWith, relabel, plural } from './settingsLists';
+import { cleanName, sameName, checkNewName, membersWith, relabel, plural, usageLabel } from './settingsLists';
 
 describe('settings lists', () => {
   it('cleans names and compares them like people read them', () => {
@@ -50,5 +50,12 @@ describe('settings lists', () => {
     expect(plural(1, 'member')).toBe('1 member');
     expect(plural(0, 'member')).toBe('0 members');
     expect(plural(2, 'person', 'people')).toBe('2 people');
+  });
+
+  it('usage line', () => {
+    expect(usageLabel(3, 'member')).toBe('3 members');
+    expect(usageLabel(1, 'event')).toBe('1 event');
+    expect(usageLabel(0, 'member')).toBe('Not used');
+    expect(usageLabel(0, 'member', 'No members yet')).toBe('No members yet');
   });
 });
