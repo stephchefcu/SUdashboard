@@ -479,6 +479,30 @@ for an archived author. In the app the author gets a Needs you row ("Your idea: 
 it (`notificationState.ideasSeen`, `hasNewAnswer`). Pure parts: `functions/ideas.js`,
 `src/utils/ideas.js`. `e2e/suggestions.spec.js`.
 
+## Secret Santa — temporary, its own link only (since 2026-12-11)
+
+`/santa` is a standalone page (`src/santa/`, no app shell, **nothing on the dashboard** — the
+owner asked for no sidebar link, card or Needs you row). No sign-in and nothing tied to member
+accounts: anyone with the link joins with a name + wishlist (`santa` callable, `op: join`) and gets
+a personal link `/santa#k=<key>` — a random key, only its SHA-256 stored (`tokenHash`); the page
+moves it from the URL into `localStorage['santa-key']` (deliberately not `su-`, so a dashboard
+sign-out doesn't drop it; it isn't personal data). Admins (claim, `requireAdmin`) get the organiser
+tools on the same page (`santaAdmin`): settings (open, budget, date, time, place), edit / remove,
+Start (the draw), Shuffle again, New link (the admin could see that person's match by opening it —
+the dialog says not to), End (deletes every santa doc).
+- **Who has whom is server-only, admins included.** `santa/draw` holds the pairs; the rules deny
+  `santa`, `santaPeople`, `santaThrottle` to every client (tests in `test/firestore.rules.test.js`)
+  and `santaAdmin` never returns pairs. Don't add an admin "show pairs" view.
+- **The draw** (`functions/santaDraw.js`, pure, unit-tested): a uniform random derangement
+  (Fisher–Yates with `crypto.randomInt`, retried until nobody has themselves), no exclusions. After
+  the start a joiner is slotted in after a random giver and a removal hands the removed person's
+  receiver to their giver — nobody else's person changes.
+- Joins are throttled per network (30 per 10 min, an address *hash* in `santaThrottle`) and capped
+  at 300 people.
+- **To remove it:** see the top of `functions/santa.js` — delete the files, the route, the two
+  exports and the rules block, then `functions:delete santa santaAdmin` by hand (CI never deletes a
+  function). `e2e/santa.spec.js`.
+
 ## Links between things (since 2026-12-09)
 
 Whatever names another thing opens it: a search result opens the event / meeting dialog
@@ -701,7 +725,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 117 tests (+ 4 guide
+so the real rules and the real Cloud Functions run, with no credentials. 130 tests (+ 4 guide
 screenshots, skipped by default): the dashboard (notices, Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram

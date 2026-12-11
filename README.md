@@ -83,6 +83,10 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
   the dashboard sends). The dashboard also opens as a Mini App in Telegram (phone, desktop, Web).
 - **Data health** (Team, admins) — what to tidy in members, projects, events and meetings, with a
   one-tap Fix (or Fix all) where it's safe.
+- **Secret Santa** (temporary, December 2026) — its own page at `/santa`, nothing on the dashboard.
+  Anyone with the link joins with a name and a wishlist and gets a personal link; admins (signed in)
+  open it, edit or remove people, draw names, shuffle again, make a new link and end it (which
+  deletes everything). Who has whom is server-only — admins can't see it either.
 
 ## Architecture
 
@@ -208,6 +212,9 @@ npm run test:e2e   # Playwright browser tests against the emulators, incl. axe a
   `telegramGroupUpdate` (a department group's settings from the dashboard; head or admin)
 - **Requests:** `requestSent` (tells the person asked, with buttons), `requestDecide` (accept / decline;
   creates the meeting or project in their name)
+- **Secret Santa (temporary):** `santa` (public: info / join / update by personal link) and
+  `santaAdmin` (admins: list, settings, edit, delete, start, relink, end). To remove, see the top of
+  `functions/santa.js`.
 - **Directory:** the app calls `memberChanged` after a member edit that touches the public
   directory (name, role, department, status), so it updates at once; `syncDirectory`
   (hourly) catches anything else and once a day (04:00 Tashkent) reports Auth accounts with

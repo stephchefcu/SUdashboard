@@ -63,7 +63,7 @@ async function enforce(page, baseURL) {
 
 const ADMIN_PAGES = ['/app', '/app/team', '/app/profile', '/app/team/b', '/app/projects?scope=all', '/app/projects/p1',
   '/app/projects/p1?tab=chat', '/app/events', '/app/events?open=e1', '/app/meetings', '/app/meetings?open=m1',
-  '/app/applications', '/app/suggestions', '/app/analytics', '/app/settings?tab=organisation', '/app/settings?tab=workflow', '/app/settings?tab=admins', '/app/settings?tab=telegram', '/app/settings?tab=term', '/app/departments/Events', '/app/handover'];
+  '/app/applications', '/app/suggestions', '/app/analytics', '/app/settings?tab=organisation', '/app/settings?tab=workflow', '/app/settings?tab=admins', '/app/settings?tab=telegram', '/app/settings?tab=term', '/app/departments/Events', '/app/handover', '/santa'];
 const MEMBER_PAGES = ['/app', '/app/projects?scope=all', '/app/events', '/app/meetings', '/app/suggestions', '/app/profile'];
 
 test('sign-in, registration and the Mini App entry load under the enforced policy', async ({ page, baseURL }) => {
@@ -72,6 +72,8 @@ test('sign-in, registration and the Mini App entry load under the enforced polic
     await page.goto(route);
     await expect(page.locator(ready).first()).toBeVisible();
   }
+  await page.goto('/santa'); // Secret Santa (temporary): public, no sign-in
+  await expect(page.getByRole('heading', { name: 'Secret Santa' })).toBeVisible();
   await page.goto('/tg'); // outside Telegram it falls back to the sign-in page
   await expect(page.locator('input[type="email"]')).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(500);
