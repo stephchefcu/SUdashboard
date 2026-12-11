@@ -111,6 +111,15 @@ exports.santa = onCall(async (request) => {
     const checked = sd.cleanEntry(d);
     if (!checked.ok) throw bad(checked.error);
     if ((await countPeople(db)) >= MAX_PEOPLE) throw fail("Secret Santa is full.");
+    // Same name as someone in already? Most likely they lost their link (or
+    // joined twice): ask first. The page asks the person and retries with
+    // sameNameOk when it really is someone else.
+    if (d.sameNameOk !== true) {
+      const key = sd.nameKey(checked.entry.name);
+      const names = (await r.people.select("name").get()).docs.map((x) => x.get("name"));
+      const twin = names.find((n) => sd.nameKey(n) === key);
+      if (twin) throw new HttpsError("already-exists", `Someone called ${twin} has already joined.`, { sameName: twin });
+    }
     await throttle(db, request);
     const key = newKey();
     const id = newId();
@@ -149,6 +158,10 @@ async function adminView(db) {
     const p = s.data();
     return { id: s.id, ...sd.publicEntry(p), giftReady: p.giftReady === true, createdAt: p.createdAt || "" };
   });
+  // Likely duplicates (same name, any case / accents / order), for the admin to tidy.
+  const twins = sd.sameNames(people);
+  const nameOf = Object.fromEntries(people.map((p) => [p.id, p.name]));
+  people.forEach((p) => { p.sameAs = (twins[p.id] || []).map((id) => nameOf[id]); });
   const c = cfg.exists ? cfg.data() : null;
   return {
     config: c ? { open: c.open !== false, budget: c.budget || "", date: c.date || "", time: c.time || "", place: c.place || "" } : null,
@@ -156,6 +169,7 @@ async function adminView(db) {
     startedAt: (c && c.startedAt) || null,
     people,
     giftsReady: people.filter((p) => p.giftReady).length,
+    duplicates: people.filter((p) => p.sameAs.length).length,
   };
 }
 

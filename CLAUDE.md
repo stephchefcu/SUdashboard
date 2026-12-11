@@ -499,6 +499,13 @@ the dialog says not to), End (deletes every santa doc).
   receiver to their giver — nobody else's person changes.
 - Joins are throttled per network (30 per 10 min, an address *hash* in `santaThrottle`) and capped
   at 300 people.
+- **Duplicates** (`nameKey` / `sameNames` in `santaDraw.js`: case, accents, punctuation and word
+  order ignored): a join with a name already in is refused with `already-exists` until the person
+  confirms they're someone else (`sameNameOk`) — most repeats are a lost link; the admin list marks
+  the twins ("Same name as another") and says how many.
+- **Look:** the red hero, countdown (`santaTime.js`, Tashkent time, unit-tested) and snow
+  (`Festive.jsx`; decoration only, off with reduced motion) are in `santa.css` with fixed colours —
+  the hero is red in both themes.
 - **To remove it:** see the top of `functions/santa.js` — delete the files, the route, the two
   exports and the rules block, then `functions:delete santa santaAdmin` by hand (CI never deletes a
   function). `e2e/santa.spec.js`.
@@ -725,7 +732,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 130 tests (+ 4 guide
+so the real rules and the real Cloud Functions run, with no credentials. 131 tests (+ 4 guide
 screenshots, skipped by default): the dashboard (notices, Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram

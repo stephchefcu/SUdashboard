@@ -74,7 +74,9 @@ test('an admin opens it with a budget, a date and a place', async ({ page }) => 
   expect(await read('santa/config')).toMatchObject({ open: true, budget: '100 000 sum', place: 'Main hall', date: day(7), time: '17:30', startedAt: null });
   // The page above the tools now shows what guests see.
   await expect(page.getByText('Budget: 100 000 sum')).toBeVisible();
-  await expect(page.getByText('in 7 days')).toBeVisible();
+  // The countdown in the header (7 days to go, or 6 and some hours late in the day).
+  await expect(page.getByRole('timer')).toHaveAttribute('aria-label', /^Gift exchange in [67] days?, \d+ hours?, \d+ minutes?$/);
+  await expect(page.getByRole('timer')).toContainText('to the gift exchange');
   await expect(page.getByLabel('Your name')).toBeVisible();
 });
 
@@ -99,6 +101,32 @@ test('guests join from their own browsers and each gets a personal link', async 
   const doc = (await db.collection('santaPeople').where('name', '==', 'Ann').get()).docs[0].data();
   expect(doc.tokenHash).toMatch(/^[0-9a-f]{64}$/);
   expect(JSON.stringify(doc)).not.toContain(links.Ann.split('#k=')[1]);
+});
+
+test('joining with a name that is already in asks first; the admin sees the twins', async ({ page, browser }) => {
+  const g = await (await browser.newContext()).newPage();
+  await g.goto('/santa');
+  await g.getByLabel('Your name').fill('  ann ');
+  await g.getByRole('button', { name: 'Join Secret Santa' }).click();
+  const ask = g.getByRole('dialog', { name: 'Ann has already joined' });
+  await expect(ask).toContainText('If that’s you, don’t join again');
+  await ask.getByRole('button', { name: 'Go back' }).click();
+  expect(Object.keys(await people())).toHaveLength(4); // nothing was added
+  await g.getByRole('button', { name: 'Join Secret Santa' }).click();
+  await g.getByRole('dialog', { name: 'Ann has already joined' }).getByRole('button', { name: 'I’m someone else — join' }).click();
+  await expect(g.getByRole('heading', { name: 'You’re in, ann!' })).toBeVisible();
+  expect(Object.keys(await people())).toHaveLength(5);
+
+  await signIn(page, 'boss');
+  await go(page, '/santa');
+  const tools = page.getByRole('region', { name: 'Organiser tools' });
+  await expect(tools.getByRole('status')).toContainText('2 people share a name with someone else');
+  await expect(tools.getByText('Same name as another')).toHaveCount(2);
+  await tools.getByRole('button', { name: 'Remove ann', exact: true }).click();
+  await confirmWith(page, 'Remove');
+  await expect(tools.getByText('People (4)')).toBeVisible();
+  await expect(tools.getByText('Same name as another')).toHaveCount(0);
+  await expect(tools.getByRole('status')).toHaveCount(0);
 });
 
 test('the admin draws names: everyone gets someone else, and nobody but the server knows who', async ({ page, browser }) => {
@@ -154,7 +182,7 @@ test('someone who joins after the draw is slotted in; a removal mends the chain'
 
   await signIn(page, 'boss');
   await go(page, '/santa');
-  await page.getByRole('button', { name: 'Remove Ann' }).click();
+  await page.getByRole('button', { name: 'Remove Ann', exact: true }).click();
   await confirmWith(page, 'Remove');
   await expect(page.getByText('Ann removed.')).toBeVisible();
   const after = await drawByName();

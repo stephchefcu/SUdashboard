@@ -50,20 +50,3 @@ export async function copyText(text) {
     return false;
   }
 }
-
-/** "in 5 days" / "tomorrow" / "today" / "" (past or no date). Dates are Tashkent days. */
-export function whenLabel(date) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return '';
-  const today = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
-  const days = Math.round((Date.parse(date) - Date.parse(today)) / 864e5);
-  if (days < 0) return '';
-  if (days === 0) return 'today';
-  if (days === 1) return 'tomorrow';
-  return `in ${days} days`;
-}
-
-/** "Fri 19 Dec" from YYYY-MM-DD. */
-export function dateLabel(date) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return '';
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-}

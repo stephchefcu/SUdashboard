@@ -2,7 +2,7 @@
 // santaAdmin call (requireAdmin on the server). It never sees who has whom:
 // the server doesn't send pairs to anyone. See functions/santa.js.
 import { useCallback, useEffect, useState } from 'react';
-import { LuSettings, LuShuffle, LuUsers, LuPencil, LuTrash2, LuLink, LuCopy, LuPower } from 'react-icons/lu';
+import { LuSettings, LuShuffle, LuUsers, LuPencil, LuTrash2, LuLink, LuCopy, LuPower, LuTriangleAlert } from 'react-icons/lu';
 import { useNotify } from '../context/NotificationContext';
 import { CardHeader, Field, FieldRow, Badge, StatTile } from '../components/ui';
 import Modal from '../components/Modal';
@@ -168,11 +168,18 @@ export default function SantaAdmin({ onChanged }) {
             People ({n})
           </CardHeader>
           {n === 0 && <p className="ui-empty">Nobody has joined yet.</p>}
+          {view.duplicates > 0 && (
+            <p className="santa-warning" role="status">
+              <LuTriangleAlert aria-hidden="true" />
+              <span>{view.duplicates} people share a name with someone else — someone may have joined twice (or lost their link and joined again). Check them{view.started ? '' : ' before the draw'} and remove the extra one.</span>
+            </p>
+          )}
           <ul className="santa-people">
             {view.people.map((p) => (
               <li key={p.id} className="ui-list-item">
                 <div className="santa-person">
                   <span className="ui-item-title">{p.name}</span>
+                  {p.sameAs?.length > 0 && <Badge tone="warning">Same name as {p.sameAs.length === 1 ? 'another' : `${p.sameAs.length} others`}</Badge>}
                   {view.started && p.giftReady && <Badge tone="success">Gift ready</Badge>}
                   {(p.likes || p.dislikes || p.size) && (
                     <span className="santa-muted santa-person-note">{[p.likes, p.dislikes && `Avoid: ${p.dislikes}`, p.size && `Size ${p.size}`].filter(Boolean).join(' · ')}</span>

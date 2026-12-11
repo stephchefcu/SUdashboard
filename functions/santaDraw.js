@@ -124,4 +124,29 @@ function cleanSettings(input) {
 /** What a participant sees of someone (never their link). */
 const publicEntry = (p) => (p ? { name: p.name || "", likes: p.likes || "", dislikes: p.dislikes || "", size: p.size || "" } : null);
 
-module.exports = { draw, addToDraw, removeFromDraw, isValidDraw, cleanEntry, cleanSettings, publicEntry, LIMITS };
+/**
+ * A name reduced to compare likely duplicates: case, accents, punctuation and
+ * word order ignored ("Anvarova Shahnoza" = "shahnoza  anvarova." = "Shahnóza Anvarova").
+ */
+function nameKey(name) {
+  return String(name || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u).filter(Boolean).sort().join(" ");
+}
+
+/** ids → the ids of others with the same nameKey (only people who have a twin). */
+function sameNames(people) {
+  const byKey = new Map();
+  for (const p of people || []) {
+    const k = nameKey(p.name);
+    if (!k) continue;
+    byKey.set(k, [...(byKey.get(k) || []), p.id]);
+  }
+  const out = {};
+  for (const ids of byKey.values()) {
+    if (ids.length < 2) continue;
+    for (const id of ids) out[id] = ids.filter((x) => x !== id);
+  }
+  return out;
+}
+
+module.exports = { draw, addToDraw, removeFromDraw, isValidDraw, cleanEntry, cleanSettings, publicEntry, nameKey, sameNames, LIMITS };

@@ -10,7 +10,9 @@ import { Badge } from '../components/ui';
 import Modal from '../components/Modal';
 import SantaAdmin from './SantaAdmin';
 import WishlistFields from './WishlistFields';
-import { santa, takeKey, saveKey, forgetKey, linkFor, copyText, whenLabel, dateLabel } from './santaApi';
+import { santa, takeKey, saveKey, forgetKey, linkFor, copyText } from './santaApi';
+import { dateLabel } from './santaTime';
+import { Snow, Countdown } from './Festive';
 import './santa.css';
 
 const EMPTY = { name: '', likes: '', dislikes: '', size: '' };
@@ -37,10 +39,9 @@ function Wishlist({ person }) {
 
 function Details({ info }) {
   const when = [dateLabel(info.date), info.time].filter(Boolean).join(', ');
-  const soon = whenLabel(info.date);
   const items = [
     info.budget && [LuWallet, `Budget: ${info.budget}`],
-    when && [LuCalendar, soon ? `${when} · ${soon}` : when],
+    when && [LuCalendar, when],
     info.place && [LuMapPin, info.place],
     [LuUsers, info.count === 1 ? '1 person has joined' : `${info.count} people have joined`],
   ].filter(Boolean);
@@ -69,7 +70,7 @@ function YourLink({ link }) {
 
 export default function SantaPage() {
   const { currentUser, authLoading } = useSession();
-  const { notify } = useNotify();
+  const { notify, confirm } = useNotify();
   const [key, setKey] = useState(() => takeKey());
   const [info, setInfo] = useState(null);
   const [loadError, setLoadError] = useState('');
@@ -92,12 +93,12 @@ export default function SantaPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const join = async (e) => {
-    e.preventDefault();
+  const join = async (e, sameNameOk = false) => {
+    e?.preventDefault();
     if (!form.name.trim()) { setFormError('Please write your name.'); return; }
     setBusy(true);
     try {
-      const res = await santa({ op: 'join', ...form });
+      const res = await santa({ op: 'join', ...form, sameNameOk });
       saveKey(res.key);
       setKey(res.key);
       setInfo(res);
@@ -105,6 +106,19 @@ export default function SantaPage() {
       setForm(EMPTY);
       setFormError('');
     } catch (err) {
+      if (err?.code === 'functions/already-exists' && !sameNameOk) {
+        // Most likely they joined before and lost their link: say so before a second entry.
+        setBusy(false);
+        const twin = err.details?.sameName || form.name.trim();
+        const again = await confirm({
+          title: `${twin} has already joined`,
+          message: `If that’s you, don’t join again — open the personal link you saved, or ask an organiser for a new one. If you’re someone else with the same name, join anyway (adding your surname helps the organisers tell you apart).`,
+          confirmText: 'I’m someone else — join',
+          cancelText: 'Go back',
+        });
+        if (again) join(null, true);
+        return;
+      }
       notify(err?.message || 'Couldn’t join — please try again.', 'error');
     } finally {
       setBusy(false);
@@ -137,12 +151,16 @@ export default function SantaPage() {
 
   return (
     <main className="santa-page">
-      <header className="santa-head">
-        <span className="santa-hat" aria-hidden="true">🎅</span>
-        <div>
-          <h1 className="page-title">Secret Santa</h1>
-          <p className="santa-muted">Everyone buys one gift for someone drawn at random — and nobody knows who has them.</p>
+      <Snow />
+      <header className="santa-hero">
+        <div className="santa-hero-top">
+          <span className="santa-hat" aria-hidden="true">🎅</span>
+          <div>
+            <h1 className="santa-hero-title">Secret Santa</h1>
+            <p>Everyone buys one gift for someone drawn at random — and nobody knows who has them.</p>
+          </div>
         </div>
+        {info?.running && <Countdown date={info.date} time={info.time} />}
       </header>
 
       {!info && !loadError && <div className="ui-card ui-card-lg santa-muted" aria-busy="true">Loading…</div>}

@@ -6,7 +6,8 @@ import { randomInt } from 'node:crypto';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { draw, addToDraw, removeFromDraw, isValidDraw, cleanEntry, cleanSettings, publicEntry } = require('./santaDraw.js');
+const sd = require('./santaDraw.js');
+const { draw, addToDraw, removeFromDraw, isValidDraw, cleanEntry, cleanSettings, publicEntry } = sd;
 const rand = (n) => randomInt(n);
 const ids = (n) => Array.from({ length: n }, (_, i) => `p${i}`);
 
@@ -135,5 +136,21 @@ describe('what people type', () => {
   it('a participant is shown without their link', () => {
     expect(publicEntry({ name: 'A', likes: 'l', tokenHash: 'secret', id: 'x' })).toEqual({ name: 'A', likes: 'l', dislikes: '', size: '' });
     expect(publicEntry(null)).toBeNull();
+  });
+});
+
+describe("duplicate names", () => {
+  it("ignores case, accents, punctuation, spacing and word order", () => {
+    expect(sd.nameKey("Anvarova Shahnoza")).toBe(sd.nameKey("shahnoza  anvarova."));
+    expect(sd.nameKey("Shahnóza Anvarova")).toBe(sd.nameKey("Shahnoza Anvarova"));
+    expect(sd.nameKey("Ann")).not.toBe(sd.nameKey("Anna"));
+    expect(sd.nameKey("Ярослав")).toBe(sd.nameKey("ярослав"));
+    expect(sd.nameKey("  ")).toBe("");
+  });
+  it("lists each person's twins, and only people who have one", () => {
+    const out = sd.sameNames([
+      { id: "a", name: "Ann Lee" }, { id: "b", name: "Lee, ann" }, { id: "c", name: "Ben" }, { id: "d", name: "ANN LEE" },
+    ]);
+    expect(out).toEqual({ a: ["b", "d"], b: ["a", "d"], d: ["a", "b"] });
   });
 });
