@@ -1,7 +1,7 @@
 // Secret Santa (temporary) — the admins' panel under /santa. Every action is a
 // santaAdmin call (requireAdmin on the server). It never sees who has whom:
 // the server doesn't send pairs to anyone. See functions/santa.js.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LuSettings, LuShuffle, LuUsers, LuPencil, LuTrash2, LuLink, LuCopy, LuPower, LuTriangleAlert } from 'react-icons/lu';
 import { useNotify } from '../context/NotificationContext';
 import { CardHeader, Field, FieldRow, Badge, StatTile } from '../components/ui';
@@ -20,13 +20,22 @@ export default function SantaAdmin({ onChanged }) {
   const [editError, setEditError] = useState('');
   const [newLink, setNewLink] = useState(null);
 
-  const take = useCallback((v) => {
+  // Typed-but-unsaved settings win over anything the server sends back: a slow
+  // first load (or React's double load in development) used to land after the
+  // organiser had started typing and wipe the fields. Saving clears this.
+  const edited = useRef(false);
+  const take = useCallback((v, { saved = false } = {}) => {
     setView(v);
-    setSettings(v.config || NO_SETTINGS);
+    if (saved) edited.current = false;
+    if (!edited.current) setSettings(v.config || NO_SETTINGS);
   }, []);
 
   useEffect(() => {
-    santaAdmin({ op: 'list' }).then(take).catch((err) => notify(err?.message || 'Couldn’t load the admin view.', 'error'));
+    let live = true;
+    santaAdmin({ op: 'list' })
+      .then((v) => { if (live) take(v); })
+      .catch((err) => { if (live) notify(err?.message || 'Couldn’t load the admin view.', 'error'); });
+    return () => { live = false; };
   }, [take, notify]);
 
   /** Run one admin op; returns the result, or null when it failed (the error is toasted). */
@@ -34,7 +43,7 @@ export default function SantaAdmin({ onChanged }) {
     setBusy(tag);
     try {
       const res = await santaAdmin(data);
-      if (res && 'people' in res) take(res);
+      if (res && 'people' in res) take(res, { saved: data.op === 'settings' });
       if (done) notify(done, 'success');
       onChanged?.();
       return res;
@@ -48,7 +57,11 @@ export default function SantaAdmin({ onChanged }) {
 
   if (!view) return <section className="ui-card ui-card-lg santa-admin santa-muted" aria-busy="true">Loading the admin view…</section>;
 
-  const set = (k) => (e) => setSettings({ ...settings, [k]: k === 'open' ? e.target.checked : e.target.value });
+  const set = (k) => (e) => {
+    const value = k === 'open' ? e.target.checked : e.target.value;
+    edited.current = true;
+    setSettings((s) => ({ ...s, [k]: value }));
+  };
   const running = !!view.config;
   const n = view.people.length;
 

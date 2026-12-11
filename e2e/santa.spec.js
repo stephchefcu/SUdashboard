@@ -62,6 +62,14 @@ test('before it is opened the page says so, and only admins can manage it', asyn
 
 test('an admin opens it with a budget, a date and a place', async ({ page }) => {
   await signIn(page, 'boss');
+  // A slow network: the first organiser-tools load answers late, after typing
+  // has started. It must not wipe what was typed (it did: budget and place came
+  // out blank in CI).
+  let lists = 0;
+  await page.route('**/santaAdmin', async (route) => {
+    if (route.request().postDataJSON()?.data?.op === 'list' && ++lists === 1) await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  });
   await go(page, '/santa');
   const tools = page.getByRole('region', { name: 'Organiser tools' });
   await expect(tools.getByRole('button', { name: 'Open Secret Santa' })).toBeVisible();
@@ -69,8 +77,12 @@ test('an admin opens it with a budget, a date and a place', async ({ page }) => 
   await tools.getByLabel(/Place/).fill('Main hall');
   await tools.getByLabel(/Gift exchange date/).fill(day(7));
   await tools.getByLabel(/^Time/).fill('17:30');
+  await page.waitForTimeout(3500); // the late load lands now
+  await expect(tools.getByLabel(/Budget/)).toHaveValue('100 000 sum');
+  await expect(tools.getByLabel(/Place/)).toHaveValue('Main hall');
   await tools.getByRole('button', { name: 'Open Secret Santa' }).click();
   await expect(page.getByText('Secret Santa is open — share the link.')).toBeVisible();
+  await page.unroute('**/santaAdmin');
   expect(await read('santa/config')).toMatchObject({ open: true, budget: '100 000 sum', place: 'Main hall', date: day(7), time: '17:30', startedAt: null });
   // The page above the tools now shows what guests see.
   await expect(page.getByText('Budget: 100 000 sum')).toBeVisible();
