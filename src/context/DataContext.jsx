@@ -404,13 +404,15 @@ export function DataProvider({ children }) {
   //   field: undefined   deletes that field, with or without a base.
   //   opts.silent        skip the Telegram notice (internal recalculations).
   // A save that changes nothing writes nothing and notifies no one.
+  // Resolves false when the write failed (the error toast is already shown),
+  // true otherwise — so a caller can say "saved" only when it was.
   const saveItem = useCallback(async (colName, item, localSetter, opts = {}) => {
     const live = (liveRef.current[colName] || []).find((i) => i && i.id === item.id);
     const isCreate = !live && !opts.base;
     const patch = isCreate
       ? { set: withoutUndefined(item), remove: [] }
       : computeSavePatch(opts.base || live, item, { deleteOmitted: !!opts.base });
-    if (!isCreate && isEmptyPatch(patch)) return;
+    if (!isCreate && isEmptyPatch(patch)) return true;
 
     const optimistic = isCreate ? patch.set : applyPatch(live, patch);
     // No optimistic copy when the item vanished mid-edit (no live doc but an
@@ -441,7 +443,7 @@ export function DataProvider({ children }) {
             : 'Could not save your change. Please check your connection and try again.',
         'error',
       );
-      return;
+      return false;
     }
     if (colName === 'members' && touchesDirectory(live, optimistic)) announceMemberChange([item.id]);
     // Telegram DM to the people involved (fire-and-forget). Built from the full
@@ -462,6 +464,7 @@ export function DataProvider({ children }) {
       // The server builds each person's message from it (their language, why they got it).
       if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(item.id), action, changes } });
     }
+    return true;
   }, [notify]);
 
   const deleteItem = useCallback(async (colName, itemOrId, localSetter) => {
@@ -477,6 +480,7 @@ export function DataProvider({ children }) {
           : 'Could not delete. Please check your connection and try again.',
         'error',
       );
+      return false;
     }
     if (typeof itemOrId === 'object') {
       const notice = buildTelegramNotice(colName, itemOrId, 'deleted');
@@ -484,6 +488,7 @@ export function DataProvider({ children }) {
       // a non-admin's targeted recipients fall back to admins-only (still fine).
       if (notice) notifyTelegram({ ...notice, context: { col: colName, id: String(itemOrId.id), action: 'deleted', title: String(itemOrId.title || itemOrId.name || '').slice(0, 200) } });
     }
+    return true;
   }, [notify]);
 
   const saveMember = useCallback((m, opts) => saveItem('members', m, setMembers, opts), [saveItem]);
@@ -1204,8 +1209,9 @@ export function DataProvider({ children }) {
   // saveItem, relative to the live items — a whole-document batch.set here
   // would wipe anything written meanwhile on any of those docs (RSVPs on an
   // event, a member's Telegram link).
+  // Resolves false when the batch failed (nothing was written), else true.
   const batchUpdateItems = useCallback(async (colName, itemsToUpdate, localSetter) => {
-    if (!itemsToUpdate || itemsToUpdate.length === 0) return;
+    if (!itemsToUpdate || itemsToUpdate.length === 0) return true;
     const liveList = liveRef.current[colName] || [];
     const writes = itemsToUpdate
       .map((item) => {
@@ -1213,7 +1219,7 @@ export function DataProvider({ children }) {
         return live ? { item, live, patch: computeSavePatch(live, item) } : null;
       })
       .filter((w) => w && !isEmptyPatch(w.patch));
-    if (writes.length === 0) return;
+    if (writes.length === 0) return true;
     const byId = new Map(writes.map((w) => [w.item.id, applyPatch(w.live, w.patch)]));
     localSetter((prev) => prev.map((i) => byId.get(i.id) || i));
     try {
@@ -1231,7 +1237,9 @@ export function DataProvider({ children }) {
       const liveById = new Map(writes.map((w) => [w.item.id, w.live]));
       localSetter((prev) => prev.map((i) => liveById.get(i.id) || i));
       notify('Could not update the related items. Please try again.', 'error');
+      return false;
     }
+    return true;
   }, [notify]);
 
   const batchUpdateMembers = useCallback((items) => batchUpdateItems('members', items, setMembers), [batchUpdateItems]);
@@ -1417,7 +1425,7 @@ export function DataProvider({ children }) {
  * @property {(m: Member) => Promise<void>} archiveMember  Offboard to former members; in cloud mode also revokes claims + tokens.
  * @property {(m: Member) => Promise<void>} restoreMember  Re-activate an archived member (approved claim only, never admin).
  * @property {(m: Member) => Promise<void>} promoteToAdmin  Admin-only: grant the `admin` claim server-side (audited). The only in-app route back to admin after restoreMember.
- * @property {(items: Member[]) => void} batchUpdateMembers
+ * @property {(items: Member[]) => Promise<boolean>} batchUpdateMembers
  * @property {(p: Project, opts?: SaveOptions) => void} saveProject
  * @property {(p: Project) => void} deleteProject
  * @property {(p: Project) => Promise<boolean>} joinProject  Add the signed-in member to a running project.
@@ -1427,13 +1435,13 @@ export function DataProvider({ children }) {
  * @property {(uid: string, name: string) => Promise<number>} nudgeMember  Admin-only Telegram nudge; resolves to messages sent.
  * @property {(e: EventItem, opts?: SaveOptions) => void} saveEvent
  * @property {(e: EventItem) => void} deleteEvent
- * @property {(items: EventItem[]) => void} batchUpdateEvents
+ * @property {(items: EventItem[]) => Promise<boolean>} batchUpdateEvents
  * @property {(n: Notice, opts?: SaveOptions) => Promise<void>} saveNotice  Admins; sends it on Telegram (once, when it starts) if ticked.
  * @property {(n: Notice) => void} deleteNotice
- * @property {(d: Object) => void} saveDepartment
- * @property {(d: Object|string) => void} deleteDepartment
- * @property {(et: Object) => void} saveEventType
- * @property {(et: Object) => void} deleteEventType
+ * @property {(d: Object) => Promise<boolean>} saveDepartment
+ * @property {(d: Object|string) => Promise<boolean>} deleteDepartment
+ * @property {(et: Object) => Promise<boolean>} saveEventType
+ * @property {(et: Object) => Promise<boolean>} deleteEventType
  * @property {(app: Object) => void} saveApplication
  * @property {(app: Object) => void} deleteApplication
  * @property {(s: Object) => void} saveSuggestion

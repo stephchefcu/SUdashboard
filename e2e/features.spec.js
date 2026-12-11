@@ -52,7 +52,7 @@ test('Team → Birthdays → Joined SU lists who joined this month', async ({ pa
 
 test('switching project approval off approves what is waiting; members then add projects live', async ({ page, browser }) => {
   await signIn(page, 'boss');
-  await go(page, '/app/settings');
+  await go(page, '/app/settings?tab=workflow');
   await page.click('input[aria-label="Projects need approval"]');
   await page.click('button:has-text("Approve them")');
   await expect.poll(async () => (await read('settings/approvals'))?.projects).toBe(false);

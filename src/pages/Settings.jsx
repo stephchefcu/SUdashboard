@@ -1,360 +1,91 @@
-import { useState, useEffect, useMemo } from 'react';
-import { usePeople, useWork, useActions } from '../context/DataContext';
-import { useNotify } from '../context/NotificationContext';
-import { Link } from 'react-router-dom';
-import { LuPlus, LuTrash2, LuMapPin, LuBuilding2, LuBriefcase, LuLayoutTemplate, LuGraduationCap, LuShieldCheck } from 'react-icons/lu';
-import { templateSummary } from '../utils/templates';
-import { needsApproval, LIVE_STATUS } from '../utils/permissions';
-import { generateId } from '../utils/helpers';
-import { CardHeader } from '../components/ui';
+import { useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { LuMapPin, LuBuilding2, LuGraduationCap } from 'react-icons/lu';
+import { CardHeader, Tabs } from '../components/ui';
 import PageHeader from '../components/PageHeader';
+import { useRememberedView } from '../hooks/useRememberedView';
+import RegistrationListCard from '../components/settings/RegistrationListCard';
+import DepartmentsCard from '../components/settings/DepartmentsCard';
+import ApprovalsCard from '../components/settings/ApprovalsCard';
+import TemplatesCard from '../components/settings/TemplatesCard';
 import EventTypesSettings from '../components/EventTypesSettings';
 import NoticesSettings from '../components/NoticesSettings';
 import TelegramGroupSettings from '../components/TelegramGroupSettings';
 import DepartmentGroups from '../components/DepartmentGroups';
 import AdminsSettings from '../components/AdminsSettings';
 
+/**
+ * Settings (admins only), in tabs by what you came to change. The tab is in
+ * the URL (?tab=…, so a link can open the right one) and remembered in this
+ * browser. Every change saves as it's made — there is no Save button.
+ */
+const SETTINGS_TABS = [
+  { value: 'organisation', label: 'Organisation' },
+  { value: 'workflow', label: 'Workflow' },
+  { value: 'admins', label: 'Admins' },
+  { value: 'telegram', label: 'Notices and Telegram' },
+  { value: 'term', label: 'End of term' },
+];
+const TAB_VALUES = SETTINGS_TABS.map((t) => t.value);
+
+const GRID = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px', alignItems: 'start' };
+
 export default function Settings() {
-  const { settings = {}, departments = [], members = [], templates = [] } = usePeople();
-  const { projects = [], events = [], meetings = [] } = useWork();
-  const { saveSetting, saveDepartment, deleteDepartment, deleteTemplate, saveProject, saveEvent, saveMeeting } = useActions();
-  const { notify, confirm } = useNotify();
+  const [params, setParams] = useSearchParams();
+  const fromUrl = TAB_VALUES.includes(params.get('tab')) ? params.get('tab') : undefined;
+  const [tab, setTab] = useRememberedView('settings:tab', 'organisation', TAB_VALUES, fromUrl);
+  // A link to another tab while the page is open (a breadcrumb, the bell).
+  useEffect(() => { if (fromUrl && fromUrl !== tab) setTab(fromUrl); }, [fromUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ----- Approvals (settings/approvals) -----
-  const APPROVAL_TYPES = [
-    { key: 'projects', label: 'Projects', hint: 'Internal work — only the people who join see it.', list: projects, save: saveProject },
-    { key: 'events', label: 'Events', hint: 'Announced to every member on Telegram.', list: events, save: saveEvent },
-    { key: 'meetings', label: 'Meetings', hint: 'Only the invited attendees see it.', list: meetings, save: saveMeeting },
-  ];
-  const [approvalBusy, setApprovalBusy] = useState('');
-  const setApproval = async (t, required) => {
-    setApprovalBusy(t.key);
-    try {
-      await saveSetting('approvals', { [t.key]: required });
-      notify(`${t.label}: ${required ? 'members propose, a manager or admin approves' : 'members publish directly'}.`, 'success');
-      if (!required) {
-        const waiting = (t.list || []).filter((x) => x && x.status === 'proposed');
-        if (waiting.length > 0 && await confirm({
-          title: `Approve the ${waiting.length} waiting ${t.label.toLowerCase()} proposal${waiting.length === 1 ? '' : 's'} too?`,
-          message: 'Approval is off now, so new ones go live directly. The ones already waiting can go live as well — or stay to be approved one by one.',
-          confirmText: 'Approve them',
-          cancelText: 'Leave them',
-        })) {
-          for (const item of waiting) await t.save({ ...item, status: LIVE_STATUS[t.key] }); // eslint-disable-line no-await-in-loop
-          notify(`Approved ${waiting.length} waiting ${t.label.toLowerCase()}.`, 'success');
-        }
-      }
-    } catch (err) {
-      console.error(err);
-      notify('Could not save the setting.', 'error');
-    } finally {
-      setApprovalBusy('');
-    }
+  const choose = (v) => {
+    setTab(v);
+    setParams((p) => { const next = new URLSearchParams(p); next.set('tab', v); return next; }, { replace: true });
   };
-
-  const regSettings = useMemo(() => {
-    if (settings.registration) return settings.registration;
-    const fromMembersCities = members.map(m => m && m.city).filter(Boolean);
-    const fromMembersBranches = members.map(m => m && m.branch).filter(Boolean);
-    const fromMembersDepts = members.map(m => m && m.department).filter(Boolean);
-    const fromDepts = departments.map(d => d && (d.name || d.title)).filter(Boolean);
-    return {
-      cities: Array.from(new Set(fromMembersCities)),
-      branches: Array.from(new Set(fromMembersBranches)),
-      departments: Array.from(new Set([...fromDepts, ...fromMembersDepts]))
-    };
-  }, [settings, members, departments]);
-
-  const [cities, setCities] = useState([]);
-  const [branches, setBranches] = useState([]);
-
-  const [newCity, setNewCity] = useState('');
-  const [newBranch, setNewBranch] = useState('');
-  const [newDepartment, setNewDepartment] = useState('');
-  // A department's head (departments.headId, admins only): they set up the
-  // department's Telegram group and manage it. The department's own people first.
-  const activeMembers = useMemo(() => members.filter((m) => m && m.name && (m.status || '') !== 'archived')
-    .sort((a, b) => String(a.name).localeCompare(String(b.name))), [members]);
-  const headChoices = (deptName) => [
-    ...activeMembers.filter((m) => m.department === deptName),
-    ...activeMembers.filter((m) => m.department !== deptName),
-  ];
-
-
-  useEffect(() => {
-    if (regSettings) {
-      setCities(regSettings.cities || []);
-      setBranches(regSettings.branches || []);
-    }
-    // regSettings is derived from settings, so `settings` is the real trigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings]);
-
-  // Every list here saves the moment it changes (department names reach the
-  // sign-up form through DataContext's sync) — there is no separate Save.
-  const saveList = (patch, what) => saveSetting('registration', patch)
-    .then(() => notify(`${what} saved.`, 'success'))
-    .catch((err) => { console.error(err); notify(`Could not save ${what.toLowerCase()}. Try again.`, 'error'); });
-
-  const addItem = (type) => {
-    if (type === 'city' && newCity.trim()) {
-      if (!cities.includes(newCity.trim())) {
-        const updated = [...cities, newCity.trim()];
-        setCities(updated);
-        saveList({ cities: updated }, 'Cities');
-      }
-      setNewCity('');
-    } else if (type === 'branch' && newBranch.trim()) {
-      if (!branches.includes(newBranch.trim())) {
-        const updated = [...branches, newBranch.trim()];
-        setBranches(updated);
-        saveList({ branches: updated }, 'Campuses');
-      }
-      setNewBranch('');
-    } else if (type === 'dept' && newDepartment.trim()) {
-      const deptName = newDepartment.trim();
-      if (!departments.some(d => d.name.toLowerCase() === deptName.toLowerCase())) {
-        if (saveDepartment) {
-          saveDepartment({
-            id: generateId('dept'),
-            name: deptName,
-            description: 'Added via Settings'
-          });
-        }
-      }
-      setNewDepartment('');
-    }
-  };
-
-  const removeItem = (type, item) => {
-    if (type === 'city') {
-      const updated = cities.filter(c => c !== item);
-      setCities(updated);
-      saveList({ cities: updated }, 'Cities');
-    } else if (type === 'branch') {
-      const updated = branches.filter(b => b !== item);
-      setBranches(updated);
-      saveList({ branches: updated }, 'Campuses');
-    } else if (type === 'dept') {
-      const found = departments.find(d => d && (d.id === item || d.name === item));
-      if (found && deleteDepartment) {
-        deleteDepartment(found);
-      }
-    }
-  };
+  const current = SETTINGS_TABS.find((t) => t.value === tab) || SETTINGS_TABS[0];
 
   return (
     <div className="page-container">
-      
-      {/* Page Header */}
-      <PageHeader
-        title="Settings"
-        subtitle="The sign-up form's options, departments and their heads, approvals, admins and Telegram. Changes save as you make them."
-      />
+      <PageHeader title="Settings" subtitle="Changes save as you make them." />
+      <Tabs label="Settings sections" tabs={SETTINGS_TABS} value={current.value} onChange={choose} />
 
-      {/* 3 Grid Column Layout for Options */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px' }}>
-        
-        {/* 1. Cities Collection */}
-        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <CardHeader icon={LuMapPin} subtitle={<>Cities in the sign-up form</>}>Allowed cities</CardHeader>
+      <div role="tabpanel" aria-label={current.label} style={GRID}>
+        {current.value === 'organisation' && (
+          <>
+            <DepartmentsCard />
+            <RegistrationListCard kind="cities" field="city" noun="city" nouns="cities" icon={LuMapPin}
+              title="Cities" subtitle="Offered in the sign-up form" placeholder="Add city (e.g. Karshi)…" />
+            <RegistrationListCard kind="branches" field="branch" noun="campus" nouns="campuses" icon={LuBuilding2}
+              title="Branches and campuses" subtitle="Offered in the sign-up form" placeholder="Add campus (e.g. East Wing)…" />
+          </>
+        )}
 
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-            <input
-              type="text"
-              placeholder="Add new city (e.g. Karshi)..."
-              value={newCity}
-              onChange={(e) => setNewCity(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && addItem('city')}
-              className="form-input"
-              style={{ margin: 0, flex: 1, minWidth: 0, fontSize: '0.88rem' }}
-            />
-            <button
-              type="button"
-              onClick={() => addItem('city')}
-              className="btn-primary ui-icon-btn" aria-label="Add"
-            >
-              <LuPlus size={18} />
-            </button>
+        {current.value === 'workflow' && (
+          <>
+            <ApprovalsCard />
+            <EventTypesSettings />
+            <TemplatesCard />
+          </>
+        )}
+
+        {current.value === 'admins' && <AdminsSettings />}
+
+        {current.value === 'telegram' && (
+          <>
+            <NoticesSettings />
+            <TelegramGroupSettings />
+            <DepartmentGroups canManage />
+          </>
+        )}
+
+        {current.value === 'term' && (
+          <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
+            <CardHeader icon={LuGraduationCap} subtitle="Summary, archive finished work, hand over roles">End of term</CardHeader>
+            <p style={{ margin: '0 0 12px', fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              A printable summary of the term, one click to archive everything finished, and a guided way to pass each role to the new board.
+            </p>
+            <Link to="/app/handover" className="btn-primary" style={{ alignSelf: 'flex-start', textDecoration: 'none' }}>Open term handover →</Link>
           </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
-            {cities.map((c) => (
-              <div key={c} className="ui-list-item">
-                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{c}</span>
-                <button type="button" className="card-action-btn hover-danger" onClick={() => removeItem('city', c)}
-                  title="Remove city" aria-label={`Remove city ${c}`}>
-                  <LuTrash2 size={16} />
-                </button>
-              </div>
-            ))}
-            {cities.length === 0 && (
-              <div className="ui-empty">No cities added yet.</div>
-            )}
-          </div>
-        </div>
-
-        {/* 2. Branches / Campuses Collection */}
-        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <CardHeader icon={LuBuilding2} subtitle={<>Campuses in the sign-up form</>}>Branches &amp; campuses</CardHeader>
-
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-            <input
-              type="text"
-              placeholder="Add campus (e.g. East Wing)..."
-              value={newBranch}
-              onChange={(e) => setNewBranch(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && addItem('branch')}
-              className="form-input"
-              style={{ margin: 0, flex: 1, minWidth: 0, fontSize: '0.88rem' }}
-            />
-            <button
-              type="button"
-              onClick={() => addItem('branch')}
-              className="btn-primary ui-icon-btn" aria-label="Add"
-            >
-              <LuPlus size={18} />
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
-            {branches.map((b) => (
-              <div key={b} className="ui-list-item">
-                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{b}</span>
-                <button type="button" className="card-action-btn hover-danger" onClick={() => removeItem('branch', b)}
-                  title="Remove branch" aria-label={`Remove branch ${b}`}>
-                  <LuTrash2 size={16} />
-                </button>
-              </div>
-            ))}
-            {branches.length === 0 && (
-              <div className="ui-empty">No branches added yet.</div>
-            )}
-          </div>
-        </div>
-
-        {/* 3. Departments Option List */}
-        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <CardHeader icon={LuBriefcase} subtitle={<>The registration dropdown, and who heads each department</>}>Departments</CardHeader>
-
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-            <input
-              type="text"
-              placeholder="Add department (e.g. Tech)..."
-              value={newDepartment}
-              onChange={(e) => setNewDepartment(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && addItem('dept')}
-              className="form-input"
-              style={{ margin: 0, flex: 1, minWidth: 0, fontSize: '0.88rem' }}
-            />
-            <button
-              type="button"
-              onClick={() => addItem('dept')}
-              className="btn-primary ui-icon-btn" aria-label="Add"
-            >
-              <LuPlus size={18} />
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
-            {departments.map((d) => (
-              <div key={d.id || d.name} className="ui-list-item" style={{ flexWrap: 'wrap', gap: '8px' }}>
-                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)', flex: '1 1 120px' }}>{d.name}</span>
-                {d.id && (
-                  <select
-                    className="form-select"
-                    aria-label={`Head of ${d.name}`}
-                    value={d.headId || ''}
-                    onChange={(e) => saveDepartment({ ...d, headId: e.target.value || null })}
-                    style={{ margin: 0, width: 'auto', flex: '0 1 190px', minWidth: 0, fontSize: '0.82rem', padding: '6px 28px 6px 10px' }}
-                  >
-                    <option value="">No head</option>
-                    {headChoices(d.name).map((m) => <option key={m.id} value={m.id}>{m.name}{m.department && m.department !== d.name ? ` · ${m.department}` : ''}</option>)}
-                  </select>
-                )}
-                <button type="button" className="card-action-btn hover-danger" onClick={() => removeItem('dept', d.id || d.name)}
-                  title="Remove department" aria-label={`Remove department ${d.name}`}>
-                  <LuTrash2 size={16} />
-                </button>
-              </div>
-            ))}
-            {departments.length === 0 && (
-              <div className="ui-empty">No departments added yet.</div>
-            )}
-          </div>
-        </div>
-
-        {/* Dashboard notices (replaced the Announcements page) */}
-        <NoticesSettings />
-
-        {/* Event types (used to live on the Events page) */}
-        <EventTypesSettings />
-
-        {/* Approvals */}
-        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <CardHeader icon={LuShieldCheck} subtitle={<>What members must propose before it goes live</>}>Approvals</CardHeader>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {APPROVAL_TYPES.map((t) => {
-              const required = needsApproval(settings, t.key);
-              return (
-                <label key={t.key} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={required} disabled={approvalBusy === t.key} onChange={(e) => setApproval(t, e.target.checked)}
-                    aria-label={`${t.label} need approval`} style={{ width: '18px', height: '18px', accentColor: 'var(--accent-start)' }} />
-                  <span style={{ minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: '0.9rem', fontWeight: 650, color: 'var(--text-primary)' }}>
-                      {t.label} {required ? 'need approval' : '— members publish directly'}
-                    </span>
-                    <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t.hint}</span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-          <p style={{ margin: '12px 0 0', fontSize: '0.76rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-            Admins never need approval. When approval is off, a member&apos;s new item goes live at once in their own name. Saved as soon as you tick or untick.
-          </p>
-        </div>
-
-        <AdminsSettings />
-
-        <TelegramGroupSettings />
-        <DepartmentGroups canManage />
-
-        {/* 4. Project templates */}
-        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <CardHeader icon={LuLayoutTemplate} subtitle={<>To add one: open a project → “Save as template”</>}>Project templates</CardHeader>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
-            {templates.map((t) => (
-              <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>{t.name}</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{templateSummary(t)}</div>
-                </div>
-                <button type="button" title="Delete template" aria-label={`Delete template ${t.name}`}
-                  onClick={async () => {
-                    if (!(await confirm({ title: 'Delete this template?', message: `“${t.name}” won't be offered for new projects any more. Projects already created from it are not affected.`, confirmText: 'Delete' }))) return;
-                    try { await deleteTemplate(t); notify('Template deleted.', 'success'); } catch { notify('Could not delete the template.', 'error'); }
-                  }}
-                  style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '4px', display: 'flex' }}>
-                  <LuTrash2 size={16} />
-                </button>
-              </div>
-            ))}
-            {templates.length === 0 && (
-              <div className="ui-empty">No templates yet.</div>
-            )}
-          </div>
-        </div>
-
-        {/* 5. Term handover */}
-        <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
-          <CardHeader icon={LuGraduationCap} subtitle="Summary, archive finished work, hand over roles">End of term</CardHeader>
-          <p style={{ margin: '0 0 12px', fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-            A printable summary of the term, one click to archive everything finished, and a guided way to pass each role to the new board.
-          </p>
-          <Link to="/app/handover" className="btn-primary" style={{ alignSelf: 'flex-start', textDecoration: 'none' }}>Open term handover →</Link>
-        </div>
-
+        )}
       </div>
     </div>
   );

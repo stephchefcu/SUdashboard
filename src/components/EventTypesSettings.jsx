@@ -1,78 +1,80 @@
-import { useState } from 'react';
-import { LuPencil, LuTrash2, LuTag, LuPlus, LuCheck } from 'react-icons/lu';
-import { usePeople, useWork, useActions } from '../context/DataContext';
+import { useEffect, useRef } from 'react';
+import { LuTag } from 'react-icons/lu';
+import { usePeople, useWork, useActions, useHistory } from '../context/DataContext';
+import { useNotify } from '../context/NotificationContext';
 import { generateId } from '../utils/helpers';
+import { relabel, plural, sameName } from '../utils/settingsLists';
 import { CardHeader } from './ui';
+import NameList from './settings/NameList';
 
 /**
  * Settings card: the event types offered in the event form. Renaming a type
- * renames it on every event that uses it; deleting one moves those events to
- * "General". (Moved here from the Events page to keep that page simple.)
+ * renames it on every event that uses it; removing one that events use asks
+ * first and moves them to "General" — undoable for a few seconds.
+ * Old events load only on request (useHistory), and a rename must reach them
+ * too, so this card loads them and waits for them before renaming or removing.
  */
 export default function EventTypesSettings() {
   const { eventTypes = [] } = usePeople();
   const { events = [] } = useWork();
   const { saveEventType, deleteEventType, batchUpdateEvents } = useActions();
-  const [editing, setEditing] = useState(null);
-  const [name, setName] = useState('');
+  const { notify, confirm, undoable } = useNotify();
+  const historyReady = useHistory();
+  const latest = useRef({ events, eventTypes });
+  useEffect(() => { latest.current = { events, eventTypes }; }, [events, eventTypes]);
 
-  const reset = () => { setEditing(null); setName(''); };
-
-  const handleSave = () => {
-    const newName = name.trim();
-    if (!newName) return;
-    if (editing && editing.name !== newName) {
-      const affected = events.filter((e) => e && e.category === editing.name).map((e) => ({ ...e, category: newName }));
-      if (affected.length > 0) batchUpdateEvents(affected);
-    }
-    saveEventType({ id: editing ? editing.id : generateId('et'), name: newName });
-    reset();
+  const using = (name) => events.filter((e) => e && sameName(e.category, name));
+  const waitForHistory = () => {
+    if (historyReady) return false;
+    notify('Still loading past events — try again in a moment.', 'info');
+    return true;
   };
 
-  const handleDelete = (et) => {
-    const affected = events.filter((e) => e && e.category === et.name).map((e) => ({ ...e, category: 'General' }));
-    if (affected.length > 0) batchUpdateEvents(affected);
-    deleteEventType(et.id);
-    if (editing?.id === et.id) reset();
+  const add = async (name) => {
+    const ok = await saveEventType({ id: generateId('et'), name });
+    if (ok) notify(`${name} added.`, 'success');
+    return ok;
   };
 
+  const rename = async (item, name) => {
+    if (waitForHistory()) return false;
+    const et = item.type;
+    if (!(await saveEventType({ ...et, name }))) return false;
+    const moved = relabel(events, 'category', et.name, name);
+    if (moved.length > 0 && !(await batchUpdateEvents(moved))) return;
+    notify(moved.length ? `Renamed to ${name} — ${plural(moved.length, 'event')} updated.` : `Renamed to ${name}.`, 'success');
+  };
+
+  const remove = async (item) => {
+    if (waitForHistory()) return;
+    const et = item.type;
+    const n = using(et.name).length;
+    // "General" is where removed types' events go; removing it leaves them untyped.
+    const to = sameName(et.name, 'General') ? '' : 'General';
+    if (n > 0 && !(await confirm({
+      title: `Remove ${et.name}?`,
+      message: `${plural(n, 'event')} ${n === 1 ? 'is' : 'are'} “${et.name}”. ${n === 1 ? 'It' : 'They'} will be ${to ? 'moved to “General”' : 'left without a type'}.`,
+      confirmText: 'Remove',
+      tone: 'danger',
+    }))) return;
+    const moved = relabel(events, 'category', et.name, to);
+    if (moved.length > 0 && !(await batchUpdateEvents(moved))) return;
+    if (!(await deleteEventType(et.id))) return;
+    undoable.done(`${et.name} removed.`, async () => {
+      const now = latest.current;
+      if (!now.eventTypes.some((x) => x.id === et.id || sameName(x.name, et.name))) await saveEventType(et);
+      const ids = new Set(moved.map((e) => e.id));
+      const back = now.events.filter((e) => ids.has(e.id) && (e.category || '') === to).map((e) => ({ ...e, category: et.name }));
+      if (back.length > 0) await batchUpdateEvents(back);
+    });
+  };
+
+  const items = eventTypes.filter((et) => et && et.name).map((et) => ({ key: et.id, name: et.name, type: et }));
   return (
     <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column' }}>
       <CardHeader icon={LuTag} subtitle="Offered in the event form">Event types</CardHeader>
-
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-        <input
-          className="form-input"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSave()}
-          placeholder={editing ? 'New name' : 'Add event type (e.g. Social)...'}
-          style={{ margin: 0, flex: 1, minWidth: 0, fontSize: '0.88rem' }}
-        />
-        <button type="button" className="btn-primary ui-icon-btn" onClick={handleSave} aria-label={editing ? 'Save the new name' : 'Add'}>
-          {editing ? <LuCheck size={18} /> : <LuPlus size={18} />}
-        </button>
-        {editing && <button type="button" className="btn-secondary" onClick={reset}>Cancel</button>}
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
-        {eventTypes.map((et) => (
-          <div key={et.id} className="ui-list-item">
-            <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{et.name}</span>
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button type="button" className="card-action-btn" title="Rename" aria-label={`Rename ${et.name}`} onClick={() => { setEditing(et); setName(et.name); }}>
-                <LuPencil size={14} />
-              </button>
-              <button type="button" className="card-action-btn hover-danger" title="Delete" aria-label={`Delete ${et.name}`} onClick={() => handleDelete(et)}>
-                <LuTrash2 size={14} />
-              </button>
-            </div>
-          </div>
-        ))}
-        {eventTypes.length === 0 && (
-          <div className="ui-empty">No event types yet.</div>
-        )}
-      </div>
+      <NameList noun="event type" placeholder="Add event type (e.g. Social)…" items={items}
+        onAdd={add} onRename={rename} onRemove={remove} empty="No event types yet." />
     </div>
   );
 }

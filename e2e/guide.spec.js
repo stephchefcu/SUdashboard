@@ -173,12 +173,14 @@ test('manager and admin screens', async ({ page }) => {
   await mark(page, '#data-health button:has-text("Fix all")');
   await el(page, '11-data-health', '#data-health');
 
-  await go(page, '/app/settings');
-  await page.waitForTimeout(1500);
   const card = (title) => page.locator('.ui-card', { has: page.locator('h3', { hasText: new RegExp(`^${title}$`) }) });
-  await card('Approvals').scrollIntoViewIfNeeded();
+  await go(page, '/app/settings?tab=workflow');
+  await page.waitForTimeout(1500);
   await card('Approvals').screenshot({ path: `${OUT}/12-settings-approvals.png` });
+  await go(page, '/app/settings?tab=admins');
+  await expect(card('Admins').locator('.ui-row').first()).toBeVisible();
   await card('Admins').screenshot({ path: `${OUT}/13-settings-admins.png` });
+  await go(page, '/app/settings?tab=organisation');
   await mark(page, 'select[aria-label="Head of Events"]');
   await card('Departments').screenshot({ path: `${OUT}/14-settings-heads.png` });
 });

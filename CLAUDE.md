@@ -701,7 +701,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 111 tests (+ 4 guide
+so the real rules and the real Cloud Functions run, with no credentials. 116 tests (+ 4 guide
 screenshots, skipped by default): the dashboard (notices, Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram
@@ -834,6 +834,19 @@ change is Node ≥ 20; pick ≥ 10.0.11, which restored the CommonJS entry `inde
 - **Settings saves as you go** — every switch, list row and department change writes at once
   and toasts; there is no "Save changes" button. List rows' remove buttons are
   `card-action-btn hover-danger` with an `aria-label`; an empty list is `.ui-empty`.
+  Since 2026-12-11 it's in tabs (`?tab=organisation|workflow|admins|telegram|term`, remembered as
+  `su-view:settings:tab`): link to a card with its tab. Its lists (cities, campuses, departments,
+  event types) all use `NameList` (`src/components/settings/`) and `src/utils/settingsLists.js`
+  (pure, unit-tested): a name already there in other capitals is refused; a **rename moves what
+  uses it** (members' city / branch / department, archived ones too, and pending applications'
+  department; events' category); removing one that's in use **asks first** (a department asks where
+  its members go and names its head / Telegram group), and every removal has **Undo** (the
+  department comes back with its id and head, moved members go back). Cities / campuses show the
+  saved list only — exactly what the sign-up form offers, nothing guessed from profiles. Event
+  types load history (`useHistory`) so a rename reaches old events too. Team's "Manage
+  departments" opens Settings → Organisation — there is one department editor, not two.
+  `saveItem` / `deleteItem` / `batchUpdateItems` resolve `false` when the write failed (the error
+  toast is already shown), so say "saved" only on `true`. `e2e/settings.spec.js`.
 - **List pages share one pattern** (Team, Projects, Events, Meetings, Applications,
   Suggestions): a `Toolbar` (ui.jsx) with a `Segmented` "All … | My …" first — All first
   and the default — then `FilterSelect` dropdowns (only when they can change something,

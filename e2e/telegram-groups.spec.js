@@ -35,7 +35,7 @@ test.beforeAll(async () => {
 
 test('an admin picks a department head in Settings; the department page shows it', async ({ page }) => {
   await signIn(page, 'boss');
-  await go(page, '/app/settings');
+  await go(page, '/app/settings?tab=organisation');
   await page.getByLabel('Head of Events').selectOption('b');
   await expect.poll(async () => (await read('departments/dept-2'))?.headId).toBe('b');
   await go(page, '/app/departments/Events');
@@ -192,6 +192,6 @@ test('removing the bot from the group unlinks it everywhere', async ({ page }) =
   await expect.poll(group).toBeNull();
   expect(await read(`tgGroupInfo/${key}`)).toBeNull();
   await signIn(page, 'boss');
-  await go(page, '/app/settings');
+  await go(page, '/app/settings?tab=telegram');
   await expect(page.getByText('The head taps')).toBeVisible();
 });

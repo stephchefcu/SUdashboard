@@ -95,7 +95,7 @@ export default function TermHandover() {
 
   const header = (
     <>
-      <div className="no-print"><Breadcrumb items={[{ to: '/app/settings', label: 'Settings' }]} current="End of term" /></div>
+      <div className="no-print"><Breadcrumb items={[{ to: '/app/settings?tab=term', label: 'Settings' }]} current="End of term" /></div>
       <PageHeader title="End of term" subtitle="Summarise the term, tidy up finished work, and hand roles to the new board." />
     </>
   );

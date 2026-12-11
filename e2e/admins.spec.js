@@ -15,7 +15,7 @@ test.beforeAll(async () => {
 
 test('the owner sees every admin, adds one and removes them again', async ({ page }) => {
   await signIn(page, 'boss');
-  await go(page, '/app/settings');
+  await go(page, '/app/settings?tab=admins');
   const card = page.locator('.ui-card', { has: page.locator('h3', { hasText: /^Admins$/ }) });
   await expect(card).toContainText('Only you can add or remove admins');
   await expect(card.locator('.ui-row', { hasText: 'Aziza Karimova' })).toContainText('Owner');
@@ -40,7 +40,7 @@ test('the owner sees every admin, adds one and removes them again', async ({ pag
 
 test('another admin sees the list but can change nothing — the functions refuse too', async ({ page }) => {
   await signIn(page, 'adm2');
-  await go(page, '/app/settings');
+  await go(page, '/app/settings?tab=admins');
   const card = page.locator('.ui-card', { has: page.locator('h3', { hasText: /^Admins$/ }) });
   await expect(card).toContainText('Only the owner can add or remove admins');
   await expect(card.locator('.ui-row', { hasText: 'Aziza Karimova' })).toBeVisible();

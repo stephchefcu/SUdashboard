@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
-import { LuPlus, LuTriangleAlert, LuPencil, LuTrash2, LuCake } from 'react-icons/lu';
+import { LuPlus, LuTriangleAlert, LuCake } from 'react-icons/lu';
 import TeamCard from '../components/TeamCard';
 import OrgChart from '../components/OrgChart';
 import Modal from '../components/Modal';
@@ -19,7 +19,7 @@ import { Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList } fro
 export default function Team() {
   const { isOwner, currentUser } = useSession();
   const { members, departments = [], settings = {} } = usePeople();
-  const { saveMember: saveMemberCtx, deleteMember: delMemberCtx, archiveMember: archiveMemberCtx, restoreMember: restoreMemberCtx, promoteToAdmin: promoteToAdminCtx, batchUpdateMembers, saveDepartment, deleteDepartment } = useActions();
+  const { saveMember: saveMemberCtx, deleteMember: delMemberCtx, archiveMember: archiveMemberCtx, restoreMember: restoreMemberCtx, promoteToAdmin: promoteToAdminCtx } = useActions();
   const { confirm } = useNotify();
 
   // Former members are kept (not deleted) with status 'archived' so their profile
@@ -58,10 +58,6 @@ export default function Team() {
   const [form, setForm] = useState({});
   const [formError, setFormError] = useState('');
 
-  // Departments Modal & Form State
-  const [deptModalOpen, setDeptModalOpen] = useState(false);
-  const [editingDept, setEditingDept] = useState(null);
-  const [deptNameForm, setDeptNameForm] = useState('');
 
   const resetForm = () => { setForm({}); setFormError(''); };
 
@@ -212,46 +208,6 @@ export default function Team() {
     saveMemberCtx({ ...dragged, reportsTo: targetId || null });
   };
 
-  // DEPARTMENT CRUD HANDLERS
-  const handleSaveDept = () => {
-    if (!deptNameForm.trim()) return;
-    const newName = deptNameForm.trim();
-
-    if (editingDept && editingDept.name !== newName) {
-      const affectedMembers = members
-        .filter((m) => m.department === editingDept.name)
-        .map((m) => ({ ...m, department: newName }));
-      if (affectedMembers.length > 0) {
-        batchUpdateMembers(affectedMembers);
-      }
-    }
-
-    const dept = {
-      id: editingDept ? editingDept.id : generateId('dept'),
-      name: newName
-    };
-    saveDepartment(dept);
-    setEditingDept(null);
-    setDeptNameForm('');
-  };
-
-  const handleEditDept = (dept) => {
-    setEditingDept(dept);
-    setDeptNameForm(dept.name);
-  };
-
-  const handleDeleteDept = (deptId) => {
-    const deptToDelete = departments.find((d) => d.id === deptId);
-    if (deptToDelete) {
-      const affectedMembers = members
-        .filter((m) => m.department === deptToDelete.name)
-        .map((m) => ({ ...m, department: '' }));
-      if (affectedMembers.length > 0) {
-        batchUpdateMembers(affectedMembers);
-      }
-    }
-    deleteDepartment(deptId);
-  };
 
   const departmentNames = useMemo(
     () => Array.from(new Set((Array.isArray(departments) ? departments : []).map((d) => d?.name).filter(Boolean))),
@@ -321,7 +277,7 @@ export default function Team() {
         subtitle="Everyone on the SU team — browse by department, campus or city."
         actions={currentUser?.isAdmin && (
           <>
-            <button onClick={() => setDeptModalOpen(true)} className="btn-manage-depts">Manage departments</button>
+            <Link to="/app/settings?tab=organisation" className="btn-manage-depts" style={{ textDecoration: 'none' }}>Manage departments</Link>
             <button onClick={openAdd} className="btn-primary"><LuPlus /> Add member</button>
           </>
         )}
@@ -457,63 +413,6 @@ export default function Team() {
         </div>
       </Modal>
 
-      {/* Manage departments Modal */}
-      <Modal
-        isOpen={deptModalOpen}
-        onClose={() => { setDeptModalOpen(false); setEditingDept(null); setDeptNameForm(''); }}
-        title="Manage departments"
-      >
-        <div className="modal-body" style={{ minWidth: '320px' }}>
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-            <input
-              className="form-input"
-              value={deptNameForm}
-              onChange={(e) => setDeptNameForm(e.target.value)}
-              placeholder={editingDept ? "Update name" : "New department name"}
-              style={{ margin: 0 }}
-            />
-            <button type="button" className="btn-primary" onClick={handleSaveDept} style={{ padding: '0 16px' }}>
-              {editingDept ? 'Update' : 'Add'}
-            </button>
-            {editingDept && (
-              <button
-                onClick={() => { setEditingDept(null); setDeptNameForm(''); }}
-                className="btn-secondary"
-                style={{ padding: '0 12px' }}
-              >
-                Cancel
-              </button>
-            )}
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '250px', overflowY: 'auto', paddingRight: '4px' }}>
-            {departments.map((d) => (
-              <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', background: 'var(--bg-secondary)' }}>
-                <span style={{ fontSize: '0.9rem', fontWeight: 500, color: 'var(--text-primary)' }}>{d.name}</span>
-                <div style={{ display: 'flex', gap: '4px' }}>
-                  <button
-                    onClick={() => handleEditDept(d)}
-                    style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-xs)', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}
-                    title="Edit"
-                  >
-                    <LuPencil style={{ fontSize: '0.72rem' }} />
-                  </button>
-                  <button
-                    onClick={() => handleDeleteDept(d.id)}
-                    style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-xs)', padding: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}
-                    title="Delete"
-                  >
-                    <LuTrash2 style={{ fontSize: '0.72rem' }} />
-                  </button>
-                </div>
-              </div>
-            ))}
-            {departments.length === 0 && (
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', padding: '12px' }}>No departments found.</p>
-            )}
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 }

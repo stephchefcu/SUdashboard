@@ -91,7 +91,7 @@ test('a scheduled notice appears when it starts; an ended one is gone; Telegram 
 
 test('Settings lists every notice; removing one takes it off everyone’s dashboard', async ({ page }) => {
   await signIn(page, 'boss');
-  await go(page, '/app/settings');
+  await go(page, '/app/settings?tab=telegram');
   const card = page.locator('.ui-card', { hasText: 'Dashboard notices' });
   await expect(card.locator('.ui-list-item', { hasText: 'Long over' })).toContainText('Ended');
   await expect(card.locator('.ui-list-item', { hasText: 'Exams week' })).toContainText('Showing');

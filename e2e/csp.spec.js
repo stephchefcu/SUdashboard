@@ -63,7 +63,7 @@ async function enforce(page, baseURL) {
 
 const ADMIN_PAGES = ['/app', '/app/team', '/app/profile', '/app/team/b', '/app/projects?scope=all', '/app/projects/p1',
   '/app/projects/p1?tab=chat', '/app/events', '/app/events?open=e1', '/app/meetings', '/app/meetings?open=m1',
-  '/app/applications', '/app/suggestions', '/app/analytics', '/app/settings', '/app/departments/Events', '/app/handover'];
+  '/app/applications', '/app/suggestions', '/app/analytics', '/app/settings?tab=organisation', '/app/settings?tab=workflow', '/app/settings?tab=admins', '/app/settings?tab=telegram', '/app/settings?tab=term', '/app/departments/Events', '/app/handover'];
 const MEMBER_PAGES = ['/app', '/app/projects?scope=all', '/app/events', '/app/meetings', '/app/suggestions', '/app/profile'];
 
 test('sign-in, registration and the Mini App entry load under the enforced policy', async ({ page, baseURL }) => {

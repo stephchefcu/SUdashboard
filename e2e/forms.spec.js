@@ -103,7 +103,7 @@ test('admin adds a member: missing fields are named, then it saves', async ({ pa
 
 test('a notice and a suggestion save', async ({ page }) => {
   await signIn(page, 'boss');
-  await go(page, '/app/settings');
+  await go(page, '/app/settings?tab=telegram');
   await page.click('button.btn-primary:has-text("Post a notice")');
   let dlg = dialog(page);
   await dlg.getByLabel('Title').fill('Form notice');

@@ -49,7 +49,7 @@ export default function DepartmentGroups({ deptId = null, canManage = false }) {
 
   const steps = (
     <ol style={{ margin: 0, paddingLeft: '20px', fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-      <li>An admin picks the department’s head in Settings → Departments.</li>
+      <li>An admin picks the department’s head in Settings → Organisation → Departments.</li>
       <li>The head connects their own Telegram (profile → Connect Telegram).</li>
       <li>Add {BOT ? <strong>@{BOT}</strong> : 'the bot'} to the department’s Telegram group.</li>
       <li>The head taps <strong>⚙️ Set up</strong> there (or sends /setup) and chooses what the bot posts.</li>
