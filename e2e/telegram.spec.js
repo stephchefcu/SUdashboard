@@ -130,7 +130,7 @@ test('the bot answers in each person\'s language', async () => {
 
 test('Settings shows the group card; the meeting shows who checked in', async ({ page }) => {
   await signIn(page, 'boss');
-  await go(page, '/app/settings');
+  await go(page, '/app/settings?tab=telegram');
   await expect(page.locator('.ui-card', { hasText: 'New events and admin notices in the SU’s Telegram group' })).toContainText('Not linked');
   await go(page, '/app/meetings?open=m3');
   await expect(page.locator('.modal-content')).toContainText('1 checked in');
