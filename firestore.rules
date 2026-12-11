@@ -704,5 +704,19 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+
+    // Secret Santa (temporary, functions/santa.js): server-only, ADMINS INCLUDED.
+    // Who has whom (santa/draw) must not be readable by anyone; people's
+    // private-link hashes neither. Everything goes through the santa /
+    // santaAdmin callables. (Deny-by-default covers it too — this states it.)
+    match /santa/{doc} {
+      allow read, write: if false;
+    }
+    match /santaPeople/{id} {
+      allow read, write: if false;
+    }
+    match /santaThrottle/{id} {
+      allow read, write: if false;
+    }
   }
 }

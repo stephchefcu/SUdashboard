@@ -520,6 +520,30 @@ describe('department Telegram groups (tgGroupInfo, tgGroups) and department head
   });
 });
 
+describe('Secret Santa (temporary) — server-only, admins included', () => {
+  beforeEach(async () => {
+    await seed('santa/draw', { pairs: { a: 'b', b: 'a' } });
+    await seed('santa/config', { open: true });
+    await seed('santaPeople/a', { id: 'a', name: 'A', tokenHash: 'h' });
+  });
+  it('nobody can read who has whom — not even an admin', async () => {
+    await assertFails(getDoc(doc(admin(), 'santa/draw')));
+    await assertFails(getDoc(doc(approved('u1'), 'santa/draw')));
+    await assertFails(getDoc(doc(anon(), 'santa/draw')));
+  });
+  it('people and settings are server-only too', async () => {
+    await assertFails(getDoc(doc(admin(), 'santaPeople/a')));
+    await assertFails(getDocs(collection(admin(), 'santaPeople')));
+    await assertFails(getDoc(doc(anon(), 'santa/config')));
+    await assertFails(getDoc(doc(admin(), 'santaThrottle/x')));
+  });
+  it('no client writes', async () => {
+    await assertFails(setDoc(doc(admin(), 'santa/draw'), { pairs: {} }));
+    await assertFails(setDoc(doc(anon(), 'santaPeople/z'), { name: 'Z' }));
+    await assertFails(deleteDoc(doc(admin(), 'santaPeople/a')));
+  });
+});
+
 describe('requests (ask someone for a meeting or a project)', () => {
   const req = (extra = {}) => ({ id: 'r1', kind: 'meeting', from: 'u1', to: 'u2', title: 'Budget chat', note: 'Quick one',
     slots: [{ date: '2026-12-10', startTime: '15:00' }], status: 'pending', createdAt: serverTimestamp(), ...extra });
