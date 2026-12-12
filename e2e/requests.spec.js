@@ -27,6 +27,11 @@ const answers = async () => (await db.collection('tgOutbox').where('method', '==
 const axeIssues = async (page, selector) => (await new AxeBuilder({ page }).include(selector)
   .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations
   .filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.help} — ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')}`);
+/** Pick a time in the request's calendar: the day strip starts today, so day(n) is button n. */
+async function pickTime(dialog, n, time) {
+  await dialog.getByRole('group', { name: 'Day' }).getByRole('button').nth(n).click();
+  await dialog.getByRole('button', { name: new RegExp(`^${time} to `) }).click();
+}
 const requestsBy = async (from) => (await db.collection('requests').where('from', '==', from).get()).docs
   .map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
 
@@ -47,11 +52,9 @@ test('a member asks another for a meeting from their profile, offering two times
   await expect.poll(() => page.evaluate(() => !!document.elementFromPoint(40, 300)?.closest('.modal-overlay'))).toBe(true);
   await dialog.getByLabel('What about').fill('Fair budget');
   await dialog.getByLabel('A few words').fill('Twenty minutes, before Friday');
-  await dialog.getByLabel('Option 1 · day').fill(day(2));
-  await dialog.getByLabel('Starts').first().fill('15:00');
-  await dialog.getByRole('button', { name: '+ Offer another time' }).click();
-  await dialog.getByLabel('Option 2 · day').fill(day(3));
-  await dialog.getByLabel('Starts').nth(1).fill('10:00');
+  await pickTime(dialog, 2, '15:00');
+  await pickTime(dialog, 3, '10:00');
+  await expect(dialog.getByRole('group', { name: 'Times you picked' }).getByRole('button')).toHaveCount(2);
   expect(await axeIssues(page, '[role="dialog"]')).toEqual([]);
   await dialog.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByText('Request sent to Bek')).toBeVisible();
@@ -140,7 +143,7 @@ test('declined from a link with a note; a pending one can be withdrawn', async (
   await page.getByRole('button', { name: 'Ask for a meeting or project' }).click();
   let dialog = page.getByRole('dialog');
   await dialog.getByLabel('What about').fill('Sponsor call');
-  await dialog.getByLabel('Option 1 · day').fill(day(1));
+  await pickTime(dialog, 1, '12:00');
   await dialog.getByRole('button', { name: 'Send request' }).click();
   await expect.poll(async () => (await requestsBy('c')).length).toBe(2);
   const sponsor = (await requestsBy('c'))[1];
@@ -164,7 +167,7 @@ test('declined from a link with a note; a pending one can be withdrawn', async (
   await page.getByRole('button', { name: 'Ask for a meeting or project' }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByLabel('What about').fill('Never mind');
-  await dialog.getByLabel('Option 1 · day').fill(day(4));
+  await pickTime(dialog, 4, '12:00');
   await dialog.getByRole('button', { name: 'Send request' }).click();
   await go(page, '/app');
   const row = page.getByRole('region', { name: 'Your requests' }).locator('.ui-row', { hasText: 'Never mind' });

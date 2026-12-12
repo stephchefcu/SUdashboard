@@ -28,7 +28,7 @@ export function requestFormErrors({ kind, title, slots = [], dueDate = '' }, tod
   if (!String(title || '').trim()) errors.title = 'Say what it’s about.';
   if (kind === 'meeting') {
     const filled = slots.filter((s) => s?.date);
-    if (filled.length === 0) errors.slot0 = 'Offer at least one time.';
+    if (filled.length === 0) errors.slot0 = 'Pick at least one time.';
     slots.forEach((s, i) => {
       if (!s?.date) return;
       if (s.date < today) errors[`slot${i}`] = 'That day has passed.';

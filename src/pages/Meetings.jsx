@@ -8,6 +8,7 @@ import MoreDetails from '../components/MoreDetails';
 import { PersonChip, Badge, FormSection, Field, FieldRow, MemberPicker, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList, LoadingPast } from '../components/ui';
 import ItemCard from '../components/ItemCard';
 import AddToCalendar from '../components/AddToCalendar';
+import AvailabilityPicker from '../components/AvailabilityPicker';
 import Modal from '../components/Modal';
 import {
   LuPlus,
@@ -68,6 +69,7 @@ export default function Meetings() {
   const [branch, setBranch] = useState('');
   const [location, setLocation] = useState('');
   const [attendees, setAttendees] = useState([]);
+  const [findingTime, setFindingTime] = useState(false);
   const [status, setStatus] = useState('upcoming');
   const [repeat, setRepeat] = useState('none');
   const [repeatCount, setRepeatCount] = useState(6);
@@ -95,6 +97,7 @@ export default function Meetings() {
     setStatus(currentUser?.isAdmin || !mustPropose ? 'upcoming' : 'proposed');
     setRepeat('none');
     setRepeatCount(6);
+    setFindingTime(false);
     setShowModal(true);
   };
 
@@ -112,6 +115,7 @@ export default function Meetings() {
     setLocation(m.location || '');
     setAttendees(m.attendees || []);
     setStatus(m.status || 'upcoming');
+    setFindingTime(false);
     setShowModal(true);
   };
 
@@ -360,6 +364,17 @@ export default function Meetings() {
                 <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="form-input" />
               </Field>
             </FieldRow>
+            <button type="button" className="ui-link" style={{ alignSelf: 'flex-start' }} aria-expanded={findingTime} onClick={() => setFindingTime((v) => !v)}>
+              {findingTime ? 'Hide free times' : 'Find a time when everyone’s free'}
+            </button>
+            {findingTime && (
+              <AvailabilityPicker
+                people={[...new Set([currentUser?.id, ...attendees].filter(Boolean).map(String))]}
+                who="everyone" busyText={attendees.length ? 'Grey times: someone invited, or you, is busy.' : 'Grey times: you’re busy. Add people under Who to see their free time too.'}
+                selected={date && startTime ? [{ date, startTime, endTime }] : []}
+                onToggle={(slot) => { setDate(slot.date); setStartTime(slot.startTime); setEndTime(slot.endTime); setFindingTime(false); }}
+                max={1} />
+            )}
           </FormSection>
 
           <FormSection title="Who" description="Only the people invited see this meeting.">

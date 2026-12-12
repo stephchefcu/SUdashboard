@@ -3896,3 +3896,29 @@ a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 .ui-tg-reminder.is-compact { margin: 4px 0 8px; padding: 8px 12px; border-radius: var(--radius-md); font-size: 0.85rem; }
 .ui-tg-reminder-icon { color: var(--info); flex-shrink: 0; }
 .ui-tg-reminder-text { flex: 1 1 200px; min-width: 0; color: var(--text-secondary); }
+
+/* ===== AVAILABILITY PICKER (AvailabilityPicker.jsx) ===== */
+.avail { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.avail-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.avail-length { display: inline-flex; align-items: center; gap: 8px; }
+.avail-length .form-select { width: auto; margin: 0; padding-top: 6px; padding-bottom: 6px; }
+.avail-weeknav { display: inline-flex; align-items: center; gap: 6px; }
+.avail-days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.avail-day {
+  flex: 1 0 64px; display: flex; flex-direction: column; align-items: stretch; gap: 5px; cursor: pointer;
+  padding: 7px 8px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);
+  background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: 0.78rem; font-weight: 650; white-space: nowrap;
+}
+.avail-day:hover { border-color: var(--border-hover); }
+.avail-day.is-on { border-color: var(--accent-start); background: var(--accent-soft); color: var(--accent-text); }
+.avail-bar { display: block; height: 4px; border-radius: var(--radius-full); background: var(--bg-tertiary); overflow: hidden; }
+.avail-bar > span { display: block; height: 100%; background: var(--text-muted); }
+.avail-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
+.avail-time {
+  padding: 7px 0; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); cursor: pointer;
+  background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: 0.82rem; font-weight: 650; min-height: 36px;
+}
+.avail-time:not(:disabled):hover { border-color: var(--accent-start); }
+.avail-time.is-busy { background: var(--bg-tertiary); color: var(--text-muted); text-decoration: line-through; cursor: not-allowed; }
+.avail-time.is-picked { background: var(--accent-start); border-color: var(--accent-start); color: #ffffff; }
+.avail-picked { display: flex; flex-wrap: wrap; gap: 6px; }

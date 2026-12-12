@@ -7,6 +7,7 @@
  *   scheduled.js  scheduled jobs (digest, reminders, check-ins, morning brief, …)
  *   deptGroups.js department Telegram groups (setup, posts, dashboard controls)
  *   requestsIo.js requests: ask someone for a meeting or a project
+ *   calendarIo.js calendars: free/busy, the private subscribe link and its feed
  *   santa.js      Secret Santa (temporary; see the file for how to remove it)
  * Adding a function: write it in its module, then name it here. Removing a name
  * here deletes the deployed function (CI refuses that without --force).
@@ -16,6 +17,7 @@ const telegram = require("./telegram");
 const scheduled = require("./scheduled");
 const deptGroups = require("./deptGroups");
 const requestsIo = require("./requestsIo");
+const calendarIo = require("./calendarIo");
 const santa = require("./santa");
 
 // members.js
@@ -57,6 +59,9 @@ exports.pushNudges = scheduled.pushNudges;
 exports.telegramGroupUpdate = deptGroups.telegramGroupUpdate;
 exports.requestSent = requestsIo.requestSent;
 exports.requestDecide = requestsIo.requestDecide;
+exports.freeBusy = calendarIo.freeBusy;
+exports.calendarLink = calendarIo.calendarLink;
+exports.calendarFeed = calendarIo.calendarFeed;
 
 // santa.js — temporary (Secret Santa, /santa)
 exports.santa = santa.santa;

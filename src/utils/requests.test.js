@@ -16,7 +16,7 @@ describe('requests (UI helpers)', () => {
   it('checks the form: a title, at least one future time, ends after it starts', () => {
     const today = '2026-12-07';
     expect(requestFormErrors({ kind: 'meeting', title: 'x', slots: [{ date: '2026-12-08', startTime: '10:00' }] }, today)).toBeNull();
-    expect(requestFormErrors({ kind: 'meeting', title: ' ', slots: [] }, today)).toEqual({ title: 'Say what it’s about.', slot0: 'Offer at least one time.' });
+    expect(requestFormErrors({ kind: 'meeting', title: ' ', slots: [] }, today)).toEqual({ title: 'Say what it’s about.', slot0: 'Pick at least one time.' });
     expect(requestFormErrors({ kind: 'meeting', title: 'x', slots: [{ date: '2026-12-01' }, { date: '2026-12-09', startTime: '11:00', endTime: '10:00' }] }, today))
       .toEqual({ slot0: 'That day has passed.', slot1: 'It ends before it starts.' });
     expect(requestFormErrors({ kind: 'project', title: 'x', dueDate: '2026-12-01' }, today)).toEqual({ dueDate: 'That day has passed.' });

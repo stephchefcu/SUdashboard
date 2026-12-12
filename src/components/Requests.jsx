@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LuSend } from 'react-icons/lu';
+import { LuSend, LuX } from 'react-icons/lu';
 import { useSession, usePeople, useWork, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { tashkentDate } from '../utils/usage';
 import { canRequest, slotLabel, slotsOf, requestFormErrors, sentRequests, resultRoute } from '../utils/requests';
 import { givenName } from '../utils/names';
 import Modal from './Modal';
-import { Card, SectionTitle, Badge, Field, FieldRow, FormSection, Segmented, Avatar } from './ui';
+import AvailabilityPicker from './AvailabilityPicker';
+import { Card, SectionTitle, Badge, Field, FormSection, Segmented, Avatar } from './ui';
 
 // Asking someone for a meeting (offering up to three times) or to take on a
 // project. A request only asks: the person asked accepts it — here or with a
@@ -17,7 +18,6 @@ import { Card, SectionTitle, Badge, Field, FieldRow, FormSection, Segmented, Ava
 
 const firstName = (m) => givenName(m?.name, 'them');
 const byAccount = (members, id) => members.find((m) => m && (String(m.uid || '') === String(id) || String(m.id) === String(id)));
-const EMPTY_SLOT = { date: '', startTime: '', endTime: '' };
 
 /** "Ask for a meeting" / "Ask for a project" — a button that opens the request form for `member`. */
 export function RequestButton({ member, kind = 'meeting', className = 'ui-pill-btn', children }) {
@@ -37,19 +37,25 @@ export function RequestButton({ member, kind = 'meeting', className = 'ui-pill-b
 /** The form: what to ask `member` for. */
 export function RequestModal({ member, initialKind = 'meeting', onClose }) {
   const { sendRequest } = useActions();
+  const { currentUser } = useSession();
   const { notify } = useNotify();
   const [kind, setKind] = useState(initialKind);
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const [location, setLocation] = useState('');
   const [dueDate, setDueDate] = useState('');
-  const [slots, setSlots] = useState([{ ...EMPTY_SLOT }]);
+  const [slots, setSlots] = useState([]);
   const [errors, setErrors] = useState(null);
   const [sending, setSending] = useState(false);
   const today = tashkentDate(Date.now());
   const who = firstName(member);
 
-  const setSlot = (i, patch) => setSlots((list) => list.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+  // Pick up to three times from when you're both free (AvailabilityPicker); tap again to un-pick.
+  const sameSlot = (a, b) => a.date === b.date && a.startTime === b.startTime;
+  const toggleSlot = (slot) => setSlots((list) => (list.some((x) => sameSlot(x, slot))
+    ? list.filter((x) => !sameSlot(x, slot))
+    : [...list, slot].slice(0, 3).sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))));
+  const calendars = [member.uid || member.id, currentUser?.id].filter(Boolean).map(String);
   const submit = async (e) => {
     e.preventDefault();
     const errs = requestFormErrors({ kind, title, slots, dueDate }, today);
@@ -84,25 +90,20 @@ export function RequestModal({ member, initialKind = 'meeting', onClose }) {
           </Field>
         </FormSection>
         {kind === 'meeting' ? (
-          <FormSection title="When suits you" description={`Offer up to three times — ${who} picks one.`}>
-            {slots.map((s, i) => (
-              <FieldRow key={i} min={130}>
-                <Field label={`Option ${i + 1} · day`} required={i === 0} error={errors?.[`slot${i}`]}>
-                  <input type="date" className="form-input" min={today} value={s.date} onChange={(e) => setSlot(i, { date: e.target.value })} />
-                </Field>
-                <Field label="Starts" optional>
-                  <input type="time" className="form-input" value={s.startTime} onChange={(e) => setSlot(i, { startTime: e.target.value })} />
-                </Field>
-                <Field label="Ends" optional>
-                  <input type="time" className="form-input" value={s.endTime} onChange={(e) => setSlot(i, { endTime: e.target.value })} />
-                </Field>
-              </FieldRow>
-            ))}
-            {slots.length < 3 && (
-              <button type="button" className="ui-link" onClick={() => setSlots((l) => [...l, { ...EMPTY_SLOT }])} style={{ alignSelf: 'flex-start' }}>
-                + Offer another time
-              </button>
+          <FormSection title="When suits you" description={`Pick up to three times when you’re both free — ${who} chooses one.`}>
+            <AvailabilityPicker people={calendars} who={who} busyText={`Grey times: ${who} or you are busy.`}
+              selected={slots} onToggle={(slot) => { toggleSlot(slot); setErrors(null); }} max={3} />
+            {slots.length > 0 && (
+              <div className="avail-picked" role="group" aria-label="Times you picked">
+                {slots.map((s) => (
+                  <span key={`${s.date}${s.startTime}`} className="ui-tag">
+                    {slotLabel(s)}
+                    <button type="button" className="card-action-btn" style={{ width: 22, height: 22, minHeight: 0 }} aria-label={`Remove ${slotLabel(s)}`} onClick={() => toggleSlot(s)}><LuX size={12} /></button>
+                  </span>
+                ))}
+              </div>
             )}
+            {errors?.slot0 && <p className="ui-field-error" role="alert">{errors.slot0}</p>}
             <Field label="Where" optional>
               <input type="text" className="form-input" maxLength={120} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Room 204, or online" />
             </Field>

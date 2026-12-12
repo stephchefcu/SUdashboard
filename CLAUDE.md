@@ -664,6 +664,36 @@ they're converted to UTC (`Z`) and every calendar shows them in the reader's zon
 day, no end = an hour. Nothing for cancelled / denied / undated items; events show it only while
 upcoming, meetings not when proposed or completed.
 
+## Calendars — pick a free time, subscribe from your phone (since 2026-12-12)
+
+Phase 1 of the calendar work (Phase 2: connect Google for real free/busy; Phase 3: an Apple
+iCloud link — neither built yet). Pure parts in `functions/calendar.js` and
+`src/utils/availability.js` (unit-tested), I/O in `functions/calendarIo.js`.
+- **Free/busy says when, never what.** `freeBusy` (callable; an approved/admin claim **and** a
+  non-archived member doc, `requireActive`) returns, for 1–10 people and up to 28 days, merged busy
+  ranges and all-day dates from the meetings and events they're on (`peopleOn`: organiser,
+  proposer, attendees / assigned / going; cancelled and denied don't count; no time = all day, no
+  end = an hour). No titles, places or ids ever leave it — meetings are private (see above), so
+  this is the only way a member learns anything about someone else's meetings, and it must stay
+  times-only. A former member or unknown id gets an empty calendar. Queries are `date >= & <=`
+  (one field, no index).
+- **The picker** (`AvailabilityPicker`): 08:00–22:00 start times every 30 min (no working-hours
+  setting, by the owner's choice), a length, a week at a time up to 8 weeks ahead; busy times are
+  disabled. Used by "Ask for a meeting" (`Requests.jsx`, up to 3 picks — replaced the old typed
+  options) and the meeting form's "Find a time when everyone's free" (you + the attendees picked so
+  far; one pick fills date / starts / ends). When editing a meeting its own time shows as busy.
+  If `freeBusy` fails, everything shows free with a note — the form still works.
+- **Subscribe link** (profile → "Your calendar", own profile only): `calendarLink` returns
+  `calendarFeed?k=<key>` (+ a `webcal:` copy for Apple). The key is 32 random bytes, stored as
+  `calendarFeeds/{key}` → member and `calendarFeedOwners/{memberId}` → key (both server-only by the
+  catch-all rule); "New link" (`reset`) deletes the old key, so it 404s at once. `calendarFeed`
+  (`onRequest`, no auth — the key *is* the auth, like any calendar subscription) serves the
+  member's own meetings and events from 30 days back to 180 ahead as `.ics` (proposals
+  `TENTATIVE`), 404 for an unknown key or an archived / missing member, and stamps
+  `lastFetchedAt` (shown on the card). Calendar apps refresh it themselves (Google: every few
+  hours; Apple: as set).
+- `e2e/calendar.spec.js` (and the picker in `e2e/requests.spec.js`).
+
 ## Comfort features — how they're meant to work
 
 - **Undo** (`undoable` in `NotificationContext`): `done(msg, undo)` after a write that can be reverted
@@ -766,7 +796,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 136 tests (+ 4 guide
+so the real rules and the real Cloud Functions run, with no credentials. 141 tests (+ 4 guide
 screenshots, skipped by default): the dashboard (notices, Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram

@@ -67,6 +67,9 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
 - **Looking after members on Telegram** — a member who blocked the bot is disconnected and asked (in
   Needs you) to connect again; new members get three short tips in their first week; each department
   head gets a private note on the 1st naming who has gone quiet for 30 days.
+- **Calendars** — asking for a meeting or scheduling one shows when the people are free (times
+  only, never what they're doing) so you pick a free slot; your profile gives a private link that
+  Apple Calendar / Google Calendar / Outlook subscribe to, with your SU meetings and events.
 - **Requests** — ask someone for a meeting (offering up to three times) or to take on a project.
   They accept or decline in the app or with Telegram buttons; accepting creates it in their name
   (a proposal to their manager when approval is on).
@@ -213,6 +216,9 @@ npm run test:e2e   # Playwright browser tests against the emulators, incl. axe a
   `telegramWebhook`, `notifyTelegram`, `notifyNewRegistration`, `chatMessageSent` (stamps a
   chat's last message for unread badges and sends its Telegram notifications), `kudosSent` (Telegram to the person thanked),
   `telegramGroupUpdate` (a department group's settings from the dashboard; head or admin)
+- **Calendars:** `freeBusy` (active members: when 1–10 people are busy, no titles),
+  `calendarLink` (your private subscribe link; new / remove), `calendarFeed` (public HTTP, the
+  `.ics` behind that link)
 - **Requests:** `requestSent` (tells the person asked, with buttons), `requestDecide` (accept / decline;
   creates the meeting or project in their name)
 - **Secret Santa (temporary):** `santa` (public: info / join / update by personal link) and
