@@ -252,6 +252,41 @@ test('shuffle again asks first and still gives everyone someone else', async ({ 
   // (The audit entries can't be checked here: writeAudit's FieldValue is undefined in the Functions emulator.)
 });
 
+test('removing the pairs undoes the draw — gone for good — and names can be drawn again', async ({ page, browser }) => {
+  const ben = async () => (await db.collection('santaPeople').where('name', '==', 'Ben').get()).docs[0].data();
+  expect((await ben()).giftReady).toBe(true); // ticked earlier
+  await signIn(page, 'boss');
+  await go(page, '/santa');
+  const tools = page.getByRole('region', { name: 'Organiser tools' });
+  await tools.getByRole('button', { name: 'Remove the pairs' }).click();
+  await expect(page.getByRole('dialog', { name: 'Remove the pairs?' })).toContainText('nobody, you included, can ever see them');
+  await confirmWith(page, 'Remove the pairs');
+  await expect(page.getByText('Pairs removed — draw again when you’re ready.')).toBeVisible();
+  // Nothing of the draw is left anywhere; "gift ready" went with it.
+  expect(await read('santa/draw')).toBeNull();
+  expect((await read('santa/config')).startedAt).toBeNull();
+  expect((await ben()).giftReady).toBe(false);
+  expect(Object.keys(await people()).sort()).toEqual(['Ben', 'Cat', 'Dan', 'Eve']); // everyone stays in
+  await expect(tools.getByRole('button', { name: 'Remove the pairs' })).toHaveCount(0);
+  await expect(tools.getByText('Gifts ready')).toHaveCount(0);
+  expect((await callFn('santaAdmin', 'boss@x.com', { op: 'undraw' })).error.message).toBe('Names haven’t been drawn yet.');
+  expect((await callFn('santaAdmin', 'b@x.com', { op: 'undraw' })).error).toBeTruthy(); // not an admin
+
+  // A guest is back to waiting.
+  const cat = await (await browser.newContext()).newPage();
+  await cat.goto(links.Cat);
+  await expect(cat.getByText('Names will be drawn soon.')).toBeVisible();
+  await expect(cat.getByRole('region', { name: 'Your Secret Santa match' })).toHaveCount(0);
+
+  // And the organiser can draw again.
+  await tools.getByRole('button', { name: 'Start — draw names' }).click();
+  await confirmWith(page, 'Draw names');
+  await expect(page.getByText('Names drawn — everyone can see their person now.')).toBeVisible();
+  const draw = await drawByName();
+  await cat.reload();
+  await expect(cat.getByRole('region', { name: 'Your Secret Santa match' }).getByRole('heading', { name: draw.Cat })).toBeVisible();
+});
+
 test('closing joining stops new people', async ({ page, browser }) => {
   await signIn(page, 'boss');
   await go(page, '/santa');

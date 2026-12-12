@@ -488,8 +488,9 @@ a personal link `/santa#k=<key>` — a random key, only its SHA-256 stored (`tok
 moves it from the URL into `localStorage['santa-key']` (deliberately not `su-`, so a dashboard
 sign-out doesn't drop it; it isn't personal data). Admins (claim, `requireAdmin`) get the organiser
 tools on the same page (`santaAdmin`): settings (open, budget, date, time, place), edit / remove,
-Start (the draw), Shuffle again, New link (the admin could see that person's match by opening it —
-the dialog says not to), End (deletes every santa doc).
+Start (the draw), Shuffle again, Remove the pairs (`undraw`: deletes `santa/draw`, `startedAt` back
+to null, every `giftReady` cleared — the draw isn't kept anywhere), New link (the admin could see that
+person's match by opening it — the dialog says not to), End (deletes every santa doc).
 - **Who has whom is server-only, admins included.** `santa/draw` holds the pairs; the rules deny
   `santa`, `santaPeople`, `santaThrottle` to every client (tests in `test/firestore.rules.test.js`)
   and `santaAdmin` never returns pairs. Don't add an admin "show pairs" view.
@@ -732,7 +733,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 131 tests (+ 4 guide
+so the real rules and the real Cloud Functions run, with no credentials. 132 tests (+ 4 guide
 screenshots, skipped by default): the dashboard (notices, Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram

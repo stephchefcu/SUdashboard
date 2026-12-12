@@ -2,7 +2,7 @@
 // santaAdmin call (requireAdmin on the server). It never sees who has whom:
 // the server doesn't send pairs to anyone. See functions/santa.js.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LuSettings, LuShuffle, LuUsers, LuPencil, LuTrash2, LuLink, LuCopy, LuPower, LuTriangleAlert } from 'react-icons/lu';
+import { LuSettings, LuShuffle, LuUsers, LuPencil, LuTrash2, LuLink, LuCopy, LuPower, LuTriangleAlert, LuUndo2 } from 'react-icons/lu';
 import { useNotify } from '../context/NotificationContext';
 import { CardHeader, Field, FieldRow, Badge, StatTile } from '../components/ui';
 import Modal from '../components/Modal';
@@ -89,6 +89,16 @@ export default function SantaAdmin({ onChanged }) {
     if (ok) run('start', { op: 'start' }, 'Names drawn — everyone can see their person now.');
   };
 
+  const undraw = async () => {
+    const ok = await confirm({
+      title: 'Remove the pairs?',
+      message: 'Everyone’s person disappears and their page goes back to “Names will be drawn soon”. “Gift ready” is cleared too. The pairs are deleted — nobody, you included, can ever see them. People can keep joining, and you can draw again whenever you’re ready.',
+      confirmText: 'Remove the pairs',
+      tone: 'danger',
+    });
+    if (ok) run('undraw', { op: 'undraw' }, 'Pairs removed — draw again when you’re ready.');
+  };
+
   const remove = async (p) => {
     const ok = await confirm({
       title: `Remove ${p.name}?`,
@@ -170,6 +180,11 @@ export default function SantaAdmin({ onChanged }) {
             <button type="button" className={view.started ? 'btn-secondary' : 'btn-primary'} disabled={busy === 'start' || n < 2} onClick={start}>
               <LuShuffle aria-hidden="true" /> {view.started ? 'Shuffle again' : 'Start — draw names'}
             </button>
+            {view.started && (
+              <button type="button" className="btn-secondary" disabled={busy === 'undraw'} onClick={undraw}>
+                <LuUndo2 aria-hidden="true" /> Remove the pairs
+              </button>
+            )}
             {n < 2 && <span className="santa-muted">At least 2 people need to join first.</span>}
           </div>
         </div>

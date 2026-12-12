@@ -4,7 +4,8 @@
 // wishlist and gets a private personal link (a random key; only its SHA-256 is
 // stored). No sign-in, nothing tied to member accounts. Admins (by claim,
 // requireAdmin) manage it on the same page: settings, the list (edit / delete),
-// Start (the draw), a new link for someone who lost theirs, End.
+// Start (the draw), Shuffle again, Remove the pairs (undo the draw), a new link
+// for someone who lost theirs, End.
 //
 // Who has whom is server-only: santa/draw holds the pairs, and the rules deny
 // every santa collection to every client, admins included. A participant sees
@@ -227,6 +228,24 @@ exports.santaAdmin = onCall(async (request) => {
       batch.update(r.config, { startedAt: new Date().toISOString() });
       await batch.commit();
       await writeAudit(db, request, d.again ? "santa-reshuffle" : "santa-start", { details: `${ids.length} people` });
+      return adminView(db);
+    }
+
+    case "undraw": {
+      // Remove the pairs: back to "not drawn yet". The draw is deleted, not
+      // kept anywhere, so nobody (admins included) can ever see it; "gift ready"
+      // meant ready for that person, so it goes too. Joining and Start work as
+      // before the draw. (At most MAX_PEOPLE + 2 writes: one batch.)
+      const cfg = await r.config.get();
+      if (!cfg.exists) throw fail("Secret Santa isn’t running right now.");
+      if (!cfg.data().startedAt) throw fail("Names haven’t been drawn yet.");
+      const ready = await r.people.where("giftReady", "==", true).get();
+      const batch = db.batch();
+      batch.delete(r.draw);
+      batch.update(r.config, { startedAt: null });
+      ready.docs.forEach((x) => batch.update(x.ref, { giftReady: false }));
+      await batch.commit();
+      await writeAudit(db, request, "santa-undraw");
       return adminView(db);
     }
 
