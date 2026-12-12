@@ -304,9 +304,16 @@ The bot can sit in each department's own Telegram group. Pure decisions in `func
 - **What it posts** (`POSTS`, all on unless switched off; `wantsPost`): new events (with I'm going),
   projects, meetings with **3+ people** (one-to-ones stay private), admin notices (the
   `announcements` switch), a morning summary
-  (`morningBrief`), the Monday digest (`weeklyDigest`), birthdays and thanks. An item belongs to a
-  department when its owner or anyone on it is an active member of it (as `Department.jsx`);
-  notices go to every group. Each item is posted once per group (`botState/gpost-…` markers).
+  (`morningBrief`), the Monday digest (`weeklyDigest`), birthdays and thanks. An item is a
+  department's news by `belongsToDept` (`groups.js`, since 2026-12-12), **not** because one of its
+  people is on it — that posted a meeting with one Marketing member and two from other departments
+  to Marketing's group. A meeting: at least half its people (and 2+) are the department's, whoever
+  organised it. A project / event: the department's person runs it (organiser / creator / proposer)
+  or at least half its people are the department's. People count once each (uid and email of one
+  member are one person, `deptRoster`). The same rule feeds new-item posts, the morning summary,
+  `/today` `/week`, event day and Friday wins; only the `/task` picker still offers any project
+  with one of the department's people that the sender is on. The dashboard's department page is
+  unchanged. Notices go to every group. Each item is posted once per group (`botState/gpost-…` markers).
   `/today` `/week` `/tasks` answer anyone in the group (10 s throttle per group). Names only — no
   phone numbers, emails or birth years go to a group.
 - **Since 2026-12-09** (switches `eventday`, `deadlines`, `wins`; the dashboard's copy is

@@ -279,7 +279,7 @@ async function postItemOnce(db, col, item, { now = Date.now() } = {}) {
   const members = await loadMembers(db);
   const sent = [];
   for (const g of gs) {
-    if (!groups.postsTo(col, item, groups.deptPeople(members, g.department))) continue;
+    if (!groups.postsTo(col, item, groups.deptRoster(members, g.department))) continue;
     // eslint-disable-next-line no-await-in-loop
     if (!await claimOnce(db, `gpost-${col}-${item.id}-${g.key}`)) continue;
     const lang = langOf(g);
@@ -343,7 +343,7 @@ async function sendGroupSummaries(db, kind, now = Date.now()) {
 async function postEventDay(db, g, members, events, today) {
   let sent = 0;
   const lang = langOf(g);
-  for (const e of groups.eventsToday(events, groups.deptPeople(members, g.department), today)) {
+  for (const e of groups.eventsToday(events, groups.deptRoster(members, g.department), today)) {
     // eslint-disable-next-line no-await-in-loop
     if (!await claimOnce(db, `geventday-${e.id}-${g.key}`)) continue;
     const text = groups.eventDayText(g, e) + tgDashboardFooter(itemRoute("events", e.id));
@@ -376,7 +376,7 @@ async function startTask(db, msg, cmd, group, getCtx) {
     loadMembers(db), db.collection("projects").where("status", "in", tgActions.JOINABLE).get(),
   ]);
   const projects = projectsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  const choices = groups.taskProjectChoices(projects, groups.deptPeople(members, group.department), ctx.member, ctx.isAdmin);
+  const choices = groups.taskProjectChoices(projects, groups.deptRoster(members, group.department), ctx.member, ctx.isAdmin);
   if (!choices.length) return tgSendMsg(chatId, i18n.t(lang, "g.taskNoProject", { dept: escapeHtml(group.department || "") }), null, lang);
 
   // The replied-to message's author is the natural assignee — if they're an active,

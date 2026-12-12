@@ -99,7 +99,44 @@ describe('what belongs to a department', () => {
   it('active members only', () => {
     expect([...ids].sort()).toEqual(['bek', 'cia']);
   });
-  it('new items: anyone on them; meetings only with 3+ people; announcements by their author', () => {
+  it("an item with one of the department's people among others isn't the department's", () => {
+    const members = [
+      { id: 'm1', uid: 'u-m1', email: 'M1@x.com', department: 'Marketing' },
+      { id: 'm2', department: 'Marketing' },
+      { id: 'i1', department: 'IT' },
+      { id: 'e1', department: 'Events' },
+      { id: 'e2', department: 'Events' },
+    ];
+    const mkt = g.deptRoster(members, 'Marketing');
+    const it = g.deptRoster(members, 'IT');
+    const live = { status: 'upcoming' };
+    // The meeting that went to Marketing's group: one of theirs, two from other departments.
+    expect(g.postsTo('meetings', { ...live, organizer: 'i1', attendees: ['m1', 'e1'] }, mkt)).toBe(false);
+    // …even when Marketing's person organised it: a meeting is about who's in it.
+    expect(g.postsTo('meetings', { ...live, organizer: 'm1', attendees: ['i1', 'e1'] }, mkt)).toBe(false);
+    // Mostly Marketing: theirs. Half and half: both departments'.
+    expect(g.postsTo('meetings', { ...live, organizer: 'm1', attendees: ['m2', 'e1'] }, mkt)).toBe(true);
+    expect(g.postsTo('meetings', { ...live, organizer: 'm1', attendees: ['m2', 'e1', 'e2'] }, mkt)).toBe(true);
+    expect(g.postsTo('meetings', { ...live, organizer: 'm1', attendees: ['m2', 'e1', 'e2'] }, it)).toBe(false);
+    // One person listed by uid and by email counts once — not as two of Marketing's people.
+    expect(g.postsTo('meetings', { ...live, organizer: 'u-m1', attendees: ['m1@x.com', 'i1', 'e1'] }, mkt)).toBe(false);
+    expect(g.deptShare({ organizer: 'u-m1', attendees: ['m1@x.com', 'i1'] }, mkt)).toEqual({ owner: true, inDept: 1, total: 2 });
+    // Projects and events: run by the department's person, or at least half its people.
+    expect(g.postsTo('projects', { status: 'todo', createdBy: 'm1', assignedMembers: ['i1', 'e1', 'e2'] }, mkt)).toBe(true);
+    expect(g.postsTo('projects', { status: 'todo', createdBy: 'i1', assignedMembers: ['m1', 'e1', 'e2'] }, mkt)).toBe(false);
+    expect(g.postsTo('projects', { status: 'todo', createdBy: 'i1', assignedMembers: ['m1', 'm2'] }, mkt)).toBe(true);
+    expect(g.postsTo('events', { ...live, organizer: 'e1', assignedMembers: ['m1', 'e2'] }, mkt)).toBe(false);
+    expect(g.postsTo('events', { ...live, organizer: 'e1', assignedMembers: ['m1', 'e2'] }, g.deptRoster(members, 'Events'))).toBe(true);
+    // Summaries and the event-day post use the same rule.
+    const today = '2026-12-10';
+    expect(g.eventsToday([{ id: 'x', date: today, ...live, organizer: 'e1', assignedMembers: ['m1', 'e2'] }], mkt, today)).toEqual([]);
+    const summary = g.deptSummary({
+      group: { department: 'Marketing', lang: 'en' }, members, range: 'today', today, weekEnd: today, siteUrl: 'https://x', onDemand: true,
+      data: { tasks: [], events: [], meetings: [{ id: 'mt', title: 'IT sync', date: today, ...live, organizer: 'i1', attendees: ['m1', 'e1'] }] },
+    });
+    expect(summary).not.toContain('IT sync');
+  });
+  it('new items: meetings only with 3+ people; announcements by their author', () => {
     expect(g.postsTo('projects', { status: 'todo', createdBy: 'dav', assignedMembers: ['cia'] }, ids)).toBe(true);
     expect(g.postsTo('projects', { status: 'proposed', createdBy: 'bek' }, ids)).toBe(false);
     expect(g.postsTo('projects', { status: 'todo', createdBy: 'dav' }, ids)).toBe(false);

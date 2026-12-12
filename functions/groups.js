@@ -193,23 +193,85 @@ function deptPeople(members, deptName) {
   return ids;
 }
 
+/**
+ * What a group needs to tell the department's things from others': `ids` — its
+ * active members' id, uid and (lower-case) email — and `keyOf`, any member's
+ * identifier → one key per person, so someone listed once by uid and once by
+ * email counts as one person.
+ */
+function deptRoster(members, deptName) {
+  const ids = new Set();
+  const keyOf = new Map();
+  (members || []).forEach((m) => {
+    if (!m) return;
+    const keys = [m.id, m.uid].filter(Boolean).map(String);
+    if (m.email) keys.push(lc(m.email));
+    if (!keys.length) return;
+    keys.forEach((k) => { if (!keyOf.has(k)) keyOf.set(k, keys[0]); });
+    if (!isArchived(m) && m.department && m.department === deptName) keys.forEach((k) => ids.add(k));
+  });
+  return { ids, keyOf };
+}
+// A bare Set of ids (older callers, tests) is a roster where every identifier is its own person.
+const asRoster = (r) => (r instanceof Set ? { ids: r, keyOf: new Map() } : r || { ids: new Set(), keyOf: new Map() });
+const inRoster = (r, x) => r.ids.has(String(x)) || r.ids.has(lc(x));
+const personKey = (r, x) => r.keyOf.get(String(x)) || r.keyOf.get(lc(x)) || lc(x);
+
 const listOf = (v) => (Array.isArray(v) ? v : []);
-const peopleOf = (item) => [item.createdBy, item.organizer, item.proposedBy, item.author, ...listOf(item.assignedMembers), ...listOf(item.attendees)]
+const OWNER_FIELDS = ["organizer", "createdBy", "proposedBy", "author"];
+const peopleOf = (item) => [...OWNER_FIELDS.map((f) => item[f]), ...listOf(item.assignedMembers), ...listOf(item.attendees)]
   .filter((x) => typeof x === "string" && x);
 
-/** Does the item involve the department — its owner or anyone on it (as the Department page counts it)? */
-const involvesDept = (item, ids) => !!item && peopleOf(item).some((x) => ids.has(String(x)));
+/** Is anyone on the item — its owner or anyone on it — in the department? (The /task picker's test.) */
+const involvesDept = (item, roster) => { const r = asRoster(roster); return !!item && peopleOf(item).some((x) => inRoster(r, x)); };
+
+/**
+ * The item's people, each once: how many there are, how many are the
+ * department's, and whether one of its owners (organiser, creator, proposer) is.
+ */
+function deptShare(item, roster) {
+  const r = asRoster(roster);
+  const people = new Map();
+  let owner = false;
+  const add = (x, isOwner) => {
+    if (typeof x !== "string" || !x) return;
+    const key = personKey(r, x);
+    const ours = inRoster(r, x);
+    people.set(key, people.get(key) || ours);
+    if (isOwner && ours) owner = true;
+  };
+  OWNER_FIELDS.forEach((f) => add(item[f], true));
+  [...listOf(item.assignedMembers), ...listOf(item.attendees)].forEach((x) => add(x, false));
+  return { owner, inDept: [...people.values()].filter(Boolean).length, total: people.size };
+}
+
+/**
+ * Is the item the department's news? One person from the department on it isn't
+ * enough — that posted other departments' things to every group someone of theirs
+ * was on.
+ * - Meetings: at least half of the people are the department's (and at least two).
+ *   Who organised it doesn't decide: a meeting is about who's in it.
+ * - Projects, events: the department's person runs it (organiser / creator /
+ *   proposer), or at least half of the people on it are the department's.
+ */
+function belongsToDept(col, item, roster) {
+  if (!item) return false;
+  const { owner, inDept, total } = deptShare(item, roster);
+  if (!inDept) return false;
+  if (col === "meetings") return inDept >= 2 && inDept * 2 >= total;
+  return owner || inDept * 2 >= total;
+}
 
 /** A meeting is the department's news only with 3+ people — never a one-to-one. */
 const isGroupMeeting = (m) => new Set([m.organizer, ...listOf(m.attendees)].filter(Boolean)).size >= 3;
 
-/** Should this new item be posted to a group of this department? */
-function postsTo(col, item, ids) {
+/** Should this new item be posted to a group of this department? `roster`: deptRoster(). */
+function postsTo(col, item, roster) {
   if (col === "notices") return !!item; // an admin notice is for everyone: every group that posts them
   if (!item || !isLiveItem(item)) return false;
   if (col === "meetings" && !isGroupMeeting(item)) return false;
-  if (col === "announcements") return [item.author, item.createdBy, item.proposedBy].some((x) => x && ids.has(String(x)));
-  return involvesDept(item, ids);
+  if (col === "announcements") { const r = asRoster(roster); return [item.author, item.createdBy, item.proposedBy].some((x) => x && inRoster(r, x)); }
+  return belongsToDept(col, item, roster);
 }
 
 /* ---------- Summaries: /today, /week, /tasks, the morning post, the digest ---------- */
@@ -240,6 +302,7 @@ function deptSummary({ group, members, data, range, today, weekEnd, siteUrl, now
   const lang = LANGS.includes(group.lang) ? group.lang : "en";
   const dept = esc(group.department || "");
   const ids = deptPeople(members, group.department);
+  const roster = deptRoster(members, group.department);
   const open = (k) => lc(k.status) !== "done";
   const until = range === "today" ? today : weekEnd;
   let tasks = (data.tasks || []).filter((k) => open(k) && k.assignedTo && ids.has(String(k.assignedTo)));
@@ -247,9 +310,9 @@ function deptSummary({ group, members, data, range, today, weekEnd, siteUrl, now
   tasks = tasks.sort(byDate).slice(0, 15);
   const inRange = (d) => d && d >= today && d <= until;
   const meetings = range === "tasks" ? [] : (data.meetings || [])
-    .filter((m) => isLiveItem(m) && inRange(m.date) && isGroupMeeting(m) && involvesDept(m, ids)).sort(byDate).slice(0, 10);
+    .filter((m) => isLiveItem(m) && inRange(m.date) && isGroupMeeting(m) && belongsToDept("meetings", m, roster)).sort(byDate).slice(0, 10);
   const events = range === "tasks" || skipEvents ? [] : (data.events || [])
-    .filter((e) => isLiveItem(e) && inRange(e.date) && involvesDept(e, ids)).sort(byDate).slice(0, 10);
+    .filter((e) => isLiveItem(e) && inRange(e.date) && belongsToDept("events", e, roster)).sort(byDate).slice(0, 10);
 
   if (!tasks.length && !meetings.length && !events.length) {
     if (!onDemand) return null;
@@ -285,8 +348,8 @@ function kudosGroupText(group, fromName, toName, message) {
 /* ---------- 2. Event day: one post per event, the morning it happens ---------- */
 
 /** Today's live events of the department, for their own "Today" post (with I'm going). */
-function eventsToday(events, ids, today) {
-  return (events || []).filter((e) => e && e.id && e.date === today && isLiveItem(e) && involvesDept(e, ids))
+function eventsToday(events, roster, today) {
+  return (events || []).filter((e) => e && e.id && e.date === today && isLiveItem(e) && belongsToDept("events", e, roster))
     .sort(byDate).slice(0, 5);
 }
 
@@ -469,14 +532,15 @@ function deadlineHeadNote({ department, members, tasks, today }) {
 function weeklyWins({ group, members, data, today, siteUrl }) {
   const lang = LANGS.includes(group.lang) ? group.lang : "en";
   const ids = deptPeople(members, group.department);
+  const roster = deptRoster(members, group.department);
   const monday = mondayOf(today);
   const since = new Date(Date.parse(`${monday}T00:00:00+05:00`)).toISOString();
   const doneTasks = (data.tasks || []).filter((k) => lc(k.status) === "done" && k.doneAt && String(k.doneAt) >= since
     && k.assignedTo && ids.has(String(k.assignedTo)));
   const finished = (data.projects || []).filter((p) => ["done", "archived"].includes(lc(p.status)) && p.completedAt
-    && String(p.completedAt) >= since && involvesDept(p, ids));
+    && String(p.completedAt) >= since && belongsToDept("projects", p, roster));
   const held = (data.events || []).filter((e) => e.date && e.date >= monday && e.date <= today
-    && !["cancelled", "denied", "proposed"].includes(lc(e.status)) && involvesDept(e, ids));
+    && !["cancelled", "denied", "proposed"].includes(lc(e.status)) && belongsToDept("events", e, roster));
   const thanks = (data.kudos || []).filter((k) => k && ids.has(String(k.to))).length;
   if (!doneTasks.length && !finished.length && !held.length && !thanks) return null;
 
@@ -501,7 +565,7 @@ module.exports = {
   ID_RE, CHAT_RE, POSTS, POST_KEYS, wantsPost,
   parseGroupCallback, isHeadOf, headedDepartments, setupDenial, DENIAL_REPLY, applyGroupOp,
   welcomeText, welcomeKeyboard, setupMenu, doneText, infoOf,
-  deptPeople, involvesDept, isGroupMeeting, postsTo, deptSummary, birthdayText, kudosGroupText,
+  deptPeople, deptRoster, involvesDept, deptShare, belongsToDept, isGroupMeeting, postsTo, deptSummary, birthdayText, kudosGroupText,
   eventsToday, eventDayText,
   parseTaskPick, TASK_TTL_MS, taskFromCommand, taskProjectChoices, taskPickKeyboard, decideTaskPick, newGroupTask, taskAddedText, taskForYouText,
   mondayOf, weeklyPostDue, deadlineHeadsUp, deadlineHeadNote, weeklyWins,
