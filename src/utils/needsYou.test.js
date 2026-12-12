@@ -90,3 +90,13 @@ describe('requests', () => {
     })]);
   });
 });
+
+describe('needsYou — Telegram stopped working', () => {
+  it('asks a member whose Telegram was lost to connect again, until they do', () => {
+    const lost = needsYou({ user: { id: 'c', telegramLostAt: '2026-12-12T10:00:00Z' } });
+    expect(lost).toHaveLength(1);
+    expect(lost[0]).toMatchObject({ key: 'telegram-lost', kind: 'telegram', action: 'open', to: '/app/profile' });
+    expect(needsYou({ user: { id: 'c', telegramLostAt: '2026-12-12T10:00:00Z', telegramChatId: '3' } })).toEqual([]);
+    expect(needsYou({ user: { id: 'c' } })).toEqual([]);
+  });
+});

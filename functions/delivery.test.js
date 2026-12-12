@@ -58,3 +58,20 @@ describe('overnight', () => {
     expect(d.overnight('en', [item('A')], S, 7)).toEqual({ single: [item('A')], summary: null });
   });
 });
+
+describe('a chat the bot can no longer reach', () => {
+  it('blocked, deactivated or deleted private chats are gone', () => {
+    expect(d.chatGone(403, 'Forbidden: bot was blocked by the user', '123')).toBe(true);
+    expect(d.chatGone(403, 'Forbidden: user is deactivated', 123)).toBe(true);
+    expect(d.chatGone(403, "Forbidden: bot can't initiate conversation with a user", '123')).toBe(true);
+    expect(d.chatGone(400, 'Bad Request: chat not found', '123')).toBe(true);
+  });
+  it('anything else — and every group — is not', () => {
+    expect(d.chatGone(400, 'Bad Request: message text is empty', '123')).toBe(false);
+    expect(d.chatGone(429, 'Too Many Requests: retry after 5', '123')).toBe(false);
+    expect(d.chatGone(401, 'Unauthorized', '123')).toBe(false);
+    expect(d.chatGone(403, 'Forbidden: bot was kicked from the group chat', '-100123')).toBe(false);
+    expect(d.chatGone(400, 'Bad Request: chat not found', '-100123')).toBe(false);
+    expect(d.chatGone(403, '', null)).toBe(false);
+  });
+});

@@ -516,6 +516,7 @@ function parseBotCallback(data) {
   m = /^h:(.+)$/.exec(s);
   if (m) return ID_RE.test(m[1]) ? { action: "checkIn", id: m[1] } : null;
   if (s === "q:off") return { action: "briefOff" };
+  if (s === "q:tips") return { action: "tipsOff" };
   m = /^k:(.+)$/.exec(s);
   if (m) return ID_RE.test(m[1]) ? { action: "cantCome", id: m[1] } : null;
   m = /^l:([a-z]{2})$/.exec(s);

@@ -345,6 +345,32 @@ The bot can sit in each department's own Telegram group. Pure decisions in `func
   when `FUNCTIONS_EMULATOR` and a `demo-` project, so e2e can read what the bot said. Never in
   production. `e2e/telegram-groups.spec.js`.
 
+## Telegram — looking after members (since 2026-12-12)
+
+- **A blocked bot is noticed.** Every send goes through `tgSendMsg` (`shared.js`); when Telegram refuses it
+  in a way that means the private chat is gone — 403 blocked / deactivated / can't initiate, 400 chat not
+  found (`delivery.chatGone`, unit-tested; groups excluded, `my_chat_member` handles those) — `markChatGone`
+  removes `telegramChatId` from every member doc holding it and stamps `telegramLostAt`. Until then such a
+  member looked "connected" while nothing reached them. The dashboard's Needs you shows "Telegram isn't
+  getting your messages" (→ profile, Connect Telegram) while `telegramLostAt` is set and they're not linked;
+  `/start` clears it. Data health / the Settings checklist already count them as "not on Telegram".
+  `telegramLostAt` isn't rule-protected: it only shows the member a hint. `tgCall` (edits, answers) isn't
+  checked. **Emulator only:** `tgFakeFail/{chatId}` (`{ status, description }`) makes sends to that chat
+  fail like Telegram (`RECORD_OUTBOX` guard), so e2e can drive it.
+- **Welcome tips** (`functions/welcome.js`, pure; I/O `memberCare.sendWelcomeTips`, hourly
+  `sendReminders`): three tips after a **new** member connects Telegram — day 1 their department, head and
+  its open projects with Join; day 3 upcoming events with I'm going; day 6 the commands. New = `joinDate` at
+  most 30 days before `telegramLinkedAt`, so long-time members who connect now aren't "welcomed". Sent
+  11:00–20:00, at most two weeks late. State in `tgWelcome/{memberId}` (server-only by the catch-all rule;
+  each step claimed in a transaction). "🔕 No more tips" (`q:tips`) sets `stopped`. Translated (`wel.*`).
+- **Heads' monthly note** (`functions/quiet.js`, pure; `memberCare.sendHeadQuietNotes`, the 1st from 10:00,
+  once per department and month via `botState/headquiet-<deptId>-YYYY-MM`): privately to each linked head
+  (`departments.headId`), who in the department took part in the last 120 days but not the last 30 —
+  Analytics' "drifting" (meeting check-in `present`, "I'm going" to a held event) plus finished tasks
+  (`doneAt`). No data at all is never listed (most of it predates check-ins / `doneAt`), nor the head, nor
+  members who joined in the last 30 days. Names and last dates only; nothing when nobody is quiet.
+- `e2e/telegram-care.spec.js`; the timed parts are unit-tested (`welcome.test.js`, `quiet.test.js`).
+
 ## Requests — ask someone for a meeting or a project (since 2026-12-07)
 
 A member asks another (profile → "Ask for a meeting or project", or "Ask the head" on a
@@ -740,7 +766,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 132 tests (+ 4 guide
+so the real rules and the real Cloud Functions run, with no credentials. 134 tests (+ 4 guide
 screenshots, skipped by default): the dashboard (notices, Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram

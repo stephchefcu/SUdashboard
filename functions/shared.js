@@ -104,12 +104,51 @@ function recordOutbox(method, payload) {
   }).catch(() => {});
 }
 
+/**
+ * Telegram said this private chat is gone (blocked / deleted — delivery.chatGone):
+ * disconnect every member doc holding it and stamp telegramLostAt, so the
+ * dashboard asks them to connect again instead of showing "connected" while
+ * nothing reaches them. Never throws.
+ */
+async function markChatGone(chatId, description) {
+  try {
+    const db = admin.firestore();
+    const found = await db.collection("members").where("telegramChatId", "==", String(chatId)).get();
+    if (found.empty) return 0;
+    const batch = db.batch();
+    const at = new Date().toISOString();
+    found.forEach((d) => batch.update(d.ref, { telegramChatId: FieldValue.delete(), telegramLostAt: at }));
+    await batch.commit();
+    console.warn(`Telegram chat ${chatId} is gone (${description}); disconnected ${found.size} member(s).`);
+    return found.size;
+  } catch (err) {
+    console.warn("markChatGone failed:", err);
+    return 0;
+  }
+}
+
+/** A refused send: if it means the chat is gone, disconnect it (awaited, so a job's later sends see it). */
+async function onSendRefused(chatId, status, bodyText) {
+  let description = "";
+  try { description = (JSON.parse(bodyText) || {}).description || ""; } catch { description = bodyText; }
+  if (delivery.chatGone(status, description, chatId)) await markChatGone(chatId, description);
+}
+
 /** tgSend, returning the sent message's id (0 if Telegram didn't say), or null on failure. */
 async function tgSendMsg(chatId, text, replyMarkup, lang = "en") {
   if (!chatId) return null;
   // The "🔗 Open in dashboard <link>" ending becomes an "📱 Open" button.
   ({ text, markup: replyMarkup } = delivery.footerToButton(text, replyMarkup, chatId, SITE_URL, lang));
   recordOutbox("sendMessage", { chat_id: chatId, text, reply_markup: replyMarkup });
+  // Browser tests only: tgFakeFail/{chatId} makes this send fail as Telegram
+  // would (e.g. 403 "bot was blocked by the user"). Never in production.
+  if (RECORD_OUTBOX) {
+    const fake = await admin.firestore().collection("tgFakeFail").doc(String(chatId)).get().catch(() => null);
+    if (fake && fake.exists) {
+      await onSendRefused(chatId, fake.data().status, JSON.stringify({ description: fake.data().description }));
+      return null;
+    }
+  }
   const token = TELEGRAM_BOT_TOKEN.value();
   if (!token) {
     console.warn("TELEGRAM_BOT_TOKEN not set; skipping Telegram message.");
@@ -124,7 +163,9 @@ async function tgSendMsg(chatId, text, replyMarkup, lang = "en") {
       body: JSON.stringify(body),
     });
     if (!res.ok) {
-      console.warn("tgSend failed:", res.status, await res.text().catch(() => ""));
+      const bodyText = await res.text().catch(() => "");
+      console.warn("tgSend failed:", res.status, bodyText);
+      await onSendRefused(chatId, res.status, bodyText);
       return null;
     }
     const json = await res.json().catch(() => null);

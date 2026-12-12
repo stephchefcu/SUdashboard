@@ -88,4 +88,19 @@ function overnight(lang, items, siteUrl, chatId) {
   return { single, summary: { text: lines.join("\n"), markup: buttons.length ? { inline_keyboard: buttons } : undefined } };
 }
 
-module.exports = { isQuiet, nextMorning, waitForMorning, openButton, footerRoute, footerToButton, hasActions, holdItem, overnight, FOOTER_RE };
+/**
+ * Does Telegram's refusal mean this person can't get the bot's messages any
+ * more — they blocked it, deleted their account, or the chat is gone? Then the
+ * member shouldn't look "connected". Private chats only (positive ids): a group
+ * the bot left is handled by its my_chat_member update. A wrong token or a
+ * network error is none of these.
+ */
+function chatGone(status, description, chatId) {
+  if (!(Number(chatId) > 0)) return false;
+  const d = String(description || "").toLowerCase();
+  if (status === 403) return /blocked by the user|user is deactivated|can't initiate conversation/.test(d);
+  if (status === 400) return /chat not found/.test(d);
+  return false;
+}
+
+module.exports = { chatGone, isQuiet, nextMorning, waitForMorning, openButton, footerRoute, footerToButton, hasActions, holdItem, overnight, FOOTER_RE };

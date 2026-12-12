@@ -305,6 +305,11 @@ async function handleTelegramPress(db, cq) {
   if (parsed.action === "snooze") return handleSnoozePress(db, cq, parsed, member, answer);
   if (parsed.action === "cantCome") return handleCantComePress(db, cq, parsed, member, answer);
   if (parsed.action === "application") return handleApplicationPress(db, cq, parsed, ctx, answer);
+  if (parsed.action === "tipsOff") {
+    await require("./memberCare").stopWelcomeTips(db, member.id);
+    await answer(i18n.t(lang, "r.tipsOff"));
+    return dropPressedButton(cq);
+  }
   if (parsed.action === "briefOff") {
     await db.collection("members").doc(member.id).update({ morningBrief: false });
     await answer(i18n.t(lang, "r.briefOff"));
@@ -1177,7 +1182,7 @@ exports.telegramWebhook = onRequest(
               const name = escapeHtml(memberSnap.data().name || "there");
               // Their language from the profile, else their Telegram app's.
               const lang = i18n.LANGS.includes(memberSnap.data().lang) ? memberSnap.data().lang : appLang;
-              await memberRef.update({ telegramChatId: String(chatId), telegramLinkedAt: new Date().toISOString() });
+              await memberRef.update({ telegramChatId: String(chatId), telegramLinkedAt: new Date().toISOString(), telegramLostAt: FieldValue.delete() });
               await tgSend(chatId, i18n.t(lang, "start.connected", { name }), { inline_keyboard: [[bot.dashboardButton(SITE_URL, "/app", lang)]] }, lang);
             }
           } else {
@@ -1189,7 +1194,7 @@ exports.telegramWebhook = onRequest(
       } else if (text.startsWith("/stop")) {
         const found = await db.collection("members").where("telegramChatId", "==", String(chatId)).get();
         const batch = db.batch();
-        found.forEach((d) => batch.update(d.ref, { telegramChatId: admin.firestore.FieldValue.delete() }));
+        found.forEach((d) => batch.update(d.ref, { telegramChatId: FieldValue.delete() }));
         await batch.commit().catch(() => {});
         const was = found.docs.map((d) => d.data()).find((d) => i18n.LANGS.includes(d.lang));
         await tgSend(chatId, i18n.t(was ? was.lang : appLang, "start.stopped"), undefined, was ? was.lang : appLang);

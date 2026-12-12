@@ -64,6 +64,9 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
 - **Department Telegram groups** — add the bot to a department's group; its head (or an admin) sets
   it up in a private chat: which news to post, a morning summary, language, quiet nights. Members can
   ask the bot `/today`, `/week`, `/tasks` there.
+- **Looking after members on Telegram** — a member who blocked the bot is disconnected and asked (in
+  Needs you) to connect again; new members get three short tips in their first week; each department
+  head gets a private note on the 1st naming who has gone quiet for 30 days.
 - **Requests** — ask someone for a meeting (offering up to three times) or to take on a project.
   They accept or decline in the app or with Telegram buttons; accepting creates it in their name
   (a proposal to their manager when approval is on).

@@ -5,11 +5,11 @@ import { useNotify } from '../context/NotificationContext';
 import { needsYou } from '../utils/needsYou';
 import { dataHealth } from '../utils/dataHealth';
 import { LIVE_STATUS } from '../utils/permissions';
-import { LuListChecks, LuNotebookPen, LuKanban, LuCalendarDays, LuClock, LuMessageCircle, LuTicket, LuUserPlus, LuCheck, LuBellRing, LuStethoscope, LuInbox, LuLightbulb } from 'react-icons/lu';
+import { LuListChecks, LuNotebookPen, LuKanban, LuCalendarDays, LuClock, LuMessageCircle, LuTicket, LuUserPlus, LuCheck, LuBellRing, LuStethoscope, LuInbox, LuLightbulb, LuSend } from 'react-icons/lu';
 import { Card, SectionTitle } from './ui';
 import { RequestAnswerModal } from './Requests';
 
-const ICON = { task: LuListChecks, actionItem: LuNotebookPen, chat: LuMessageCircle, event: LuTicket, applications: LuUserPlus, dataHealth: LuStethoscope, request: LuInbox, idea: LuLightbulb };
+const ICON = { task: LuListChecks, actionItem: LuNotebookPen, chat: LuMessageCircle, event: LuTicket, applications: LuUserPlus, dataHealth: LuStethoscope, request: LuInbox, idea: LuLightbulb, telegram: LuSend };
 const APPROVAL_ICON = { projects: LuKanban, events: LuCalendarDays, meetings: LuClock };
 
 const MAX = 6;

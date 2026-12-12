@@ -41,6 +41,7 @@ const dayLabel = (date, today) => {
  * - events: live events in the next 7 days I haven't said I'm going to (max 3);
  * - applications (admins): one row with the count;
  * - my suggestions with an answer I haven't read yet;
+ * - Telegram lost (the bot was blocked / the chat deleted): reconnect;
  * - data health (admins): one row with the count of records to fix (last).
  */
 export function needsYou({
@@ -134,6 +135,16 @@ export function needsYou({
       action: 'open', item: s, to: `/app/suggestions?open=${s.id}`,
     });
   });
+
+  // Telegram stopped taking the bot's messages (blocked / chat deleted — the
+  // server disconnected it and stamped telegramLostAt): ask them to reconnect.
+  if (user.telegramLostAt && !user.telegramChatId) {
+    out.push({
+      key: 'telegram-lost', kind: 'telegram', tone: 'warning', rank: 2, sort: '',
+      title: 'Telegram isn’t getting your messages', detail: 'The bot was blocked or the chat deleted · connect it again from your profile',
+      action: 'open', to: '/app/profile',
+    });
+  }
 
   const pending = user.isAdmin ? applications.filter((a) => a && lc(a.status || 'pending') === 'pending').length : 0;
   if (pending) {

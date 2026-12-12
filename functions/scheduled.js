@@ -22,6 +22,7 @@ const { SITE_URL, TELEGRAM_BOT_TOKEN, escapeHtml, findOwnMemberDoc, isArchivedMe
 const pushNudge = require("./pushNudge");
 const { deliver, flushHeld, sendMinutesOnce, sendDueNotices } = require("./telegram");
 const deptGroups = require("./deptGroups");
+const memberCare = require("./memberCare");
 
 /**
  * Auto-archive projects that have been "done" for at least 30 minutes.
@@ -308,6 +309,15 @@ exports.sendReminders = onSchedule(
     // Department groups: Thursday's deadlines (from 12:00) and Friday's wins (from 17:00), once each.
     sent += await deptGroups.sendWeeklyGroupPosts(db).catch((err) => {
       console.warn("group weekly posts failed:", err);
+      return 0;
+    });
+    // New members' three welcome tips (11:00–20:00), and on the 1st each head's "who's been quiet".
+    sent += await memberCare.sendWelcomeTips(db, now).catch((err) => {
+      console.warn("welcome tips failed:", err);
+      return 0;
+    });
+    sent += await memberCare.sendHeadQuietNotes(db, now).catch((err) => {
+      console.warn("head quiet notes failed:", err);
       return 0;
     });
     // Monthly highlights: the 1st from 10:00 Tashkent, once — every linked member.

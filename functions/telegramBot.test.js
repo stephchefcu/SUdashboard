@@ -21,6 +21,7 @@ describe('callback data (untrusted)', () => {
     expect(bot.parseBotCallback('y:p:p4')).toEqual({ action: 'approve', approve: true, col: 'projects', id: 'p4' });
     expect(bot.parseBotCallback('n:m:m1')).toEqual({ action: 'approve', approve: false, col: 'meetings', id: 'm1' });
     expect(bot.parseBotCallback('h:m1')).toEqual({ action: 'checkIn', id: 'm1' });
+    expect(bot.parseBotCallback('q:tips')).toEqual({ action: 'tipsOff' });
     expect(bot.parseBotCallback('t:b')).toEqual({ action: 'thanksPick', id: 'b' });
   });
   it('rejects anything else', () => {
@@ -182,7 +183,7 @@ describe('the bot answers in the member\'s language', () => {
     expect(cmds(bot.helpText('uz'))).toEqual(cmds(bot.HELP_TEXT));
   });
   it('every reply, /start and digest text exists in all three languages', () => {
-    const keys = ['help.', 'r.', 'res.', 'start.', 'dg.', 'n.joined', 'btn.openChat', 'btn.dashboard', 'set.alreadyDecided'];
+    const keys = ['help.', 'r.', 'res.', 'start.', 'dg.', 'wel.', 'hn.', 'n.joined', 'btn.openChat', 'btn.dashboard', 'btn.noTips', 'set.alreadyDecided'];
     for (const lang of ['uz', 'ru']) {
       for (const k of i18n.keysOf('en').filter((k) => keys.some((p) => k.startsWith(p)))) {
         expect(i18n.keysOf(lang), `${lang} ${k}`).toContain(k);
