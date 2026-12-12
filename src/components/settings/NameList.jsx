@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { LuPlus, LuCheck, LuPencil, LuTrash2 } from 'react-icons/lu';
 import { checkNewName } from '../../utils/settingsLists';
 
@@ -18,8 +18,11 @@ export default function NameList({ noun, placeholder, items, onAdd, onRename, on
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Bumped whenever the box starts something new (typing, Rename, Cancel), so a
+  // save that finishes late doesn't clear a rename started while it was running.
+  const turn = useRef(0);
 
-  const reset = () => { setText(''); setEditing(null); setError(''); };
+  const reset = () => { turn.current += 1; setText(''); setEditing(null); setError(''); };
 
   const submit = async () => {
     const names = items.map((i) => i.name);
@@ -30,15 +33,17 @@ export default function NameList({ noun, placeholder, items, onAdd, onRename, on
     }
     if (editing && check.name === editing.name) { reset(); return; }
     setBusy(true);
+    const mine = turn.current;
     try {
       const done = editing ? await onRename(editing, check.name) : await onAdd(check.name);
-      if (done !== false) reset(); // false: not done — keep what was typed
+      // false: not done — keep what was typed; moved on meanwhile: leave the new thing alone
+      if (done !== false && turn.current === mine) reset();
     } finally {
       setBusy(false);
     }
   };
 
-  const startRename = (item) => { setEditing(item); setText(item.name); setError(''); };
+  const startRename = (item) => { turn.current += 1; setEditing(item); setText(item.name); setError(''); };
 
   return (
     <>
@@ -47,7 +52,7 @@ export default function NameList({ noun, placeholder, items, onAdd, onRename, on
           type="text"
           className="form-input"
           value={text}
-          onChange={(e) => { setText(e.target.value); if (error) setError(''); }}
+          onChange={(e) => { turn.current += 1; setText(e.target.value); if (error) setError(''); }}
           onKeyDown={(e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape' && editing) reset(); }}
           placeholder={editing ? `New name for ${editing.name}` : placeholder}
           aria-label={editing ? `New name for ${noun} ${editing.name}` : `New ${noun}`}

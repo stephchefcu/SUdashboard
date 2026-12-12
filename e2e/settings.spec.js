@@ -89,6 +89,7 @@ test('cities: no near-copies, a rename relabels members, a used one asks before 
   await cities.getByLabel('New city').press('Enter');
   await expect.poll(() => registration('cities')).toEqual(['Tashkent', 'Samarkand', 'Bukhara']);
   await expect(cities.getByRole('alert')).toHaveCount(0);
+  await expect(cities.getByLabel('New city')).toHaveValue('');
 
   // A spelling fix follows onto the profiles that have it.
   await cities.getByRole('button', { name: 'Rename city Tashkent' }).click();
