@@ -8,6 +8,7 @@
  *   deptGroups.js department Telegram groups (setup, posts, dashboard controls)
  *   requestsIo.js requests: ask someone for a meeting or a project
  *   calendarIo.js calendars: free/busy, the private subscribe link and its feed
+ *   googleCalIo.js Google Calendar: connect, busy times, the Student Union calendar
  *   santa.js      Secret Santa (temporary; see the file for how to remove it)
  * Adding a function: write it in its module, then name it here. Removing a name
  * here deletes the deployed function (CI refuses that without --force).
@@ -18,6 +19,7 @@ const scheduled = require("./scheduled");
 const deptGroups = require("./deptGroups");
 const requestsIo = require("./requestsIo");
 const calendarIo = require("./calendarIo");
+const googleCalIo = require("./googleCalIo");
 const santa = require("./santa");
 
 // members.js
@@ -62,6 +64,11 @@ exports.requestDecide = requestsIo.requestDecide;
 exports.freeBusy = calendarIo.freeBusy;
 exports.calendarLink = calendarIo.calendarLink;
 exports.calendarFeed = calendarIo.calendarFeed;
+exports.googleCalendarStart = googleCalIo.googleCalendarStart;
+exports.googleCalendarFinish = googleCalIo.googleCalendarFinish;
+exports.googleCalendarStatus = googleCalIo.googleCalendarStatus;
+exports.googleCalendarDisconnect = googleCalIo.googleCalendarDisconnect;
+exports.googleCalendarSync = googleCalIo.googleCalendarSync;
 
 // santa.js — temporary (Secret Santa, /santa)
 exports.santa = santa.santa;

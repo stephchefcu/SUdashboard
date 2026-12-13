@@ -4,6 +4,8 @@
  *    times only, never what — for "Ask for a meeting" and "Find a time".
  *    Meetings are private in the database, so the server reads them and only
  *    ranges leave it.
+ *    A member who connected Google Calendar (googleCalIo.js) adds their
+ *    Google busy times too — also times only.
  *  - calendarLink (callable): the caller's private subscribe link (make one,
  *    or a new one — the old stops working).
  *  - calendarFeed (HTTP, the link itself): their SU meetings and events as an
@@ -16,6 +18,7 @@ const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https")
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const cal = require("./calendar");
+const gcal = require("./googleCalIo");
 const { SITE_URL, findOwnMemberDoc, isArchivedMember, isStubMember, tashkentToday } = require("./shared");
 
 const DAY = 864e5;
@@ -40,7 +43,7 @@ const docs = (snap) => snap.docs.map((d) => ({ ...d.data(), id: d.id }));
 const idsOf = (m) => [m.id, m.uid, m.email].filter(Boolean).map(String);
 const between = (db, col, from, to) => db.collection(col).where("date", ">=", from).where("date", "<=", to).get().then(docs);
 
-exports.freeBusy = onCall(async (request) => {
+exports.freeBusy = onCall({ secrets: [gcal.GOOGLE_CALENDAR_SECRET] }, async (request) => {
   const db = admin.firestore();
   await requireActive(request, db);
   const d = request.data || {};
@@ -56,14 +59,19 @@ exports.freeBusy = onCall(async (request) => {
   const people = asked.map((key) => {
     const m = members.find((x) => String(x.id) === key || String(x.uid || "") === key);
     // A former member or an unknown id: no calendar (an empty one, not an error).
-    return { key, ids: m && !isArchivedMember(m) && !isStubMember(m) ? idsOf(m) : [] };
+    const active = m && !isArchivedMember(m) && !isStubMember(m);
+    return { key, ids: active ? idsOf(m) : [], memberId: active ? String(m.id) : null };
   });
-  const [meetings, events] = await Promise.all([between(db, "meetings", from, to), between(db, "events", from, to)]);
+  const [meetings, events, extraBusy] = await Promise.all([
+    between(db, "meetings", from, to), between(db, "events", from, to),
+    // A connected Google Calendar adds its busy times (times only).
+    gcal.googleBusy(db, people, from, to).catch((e) => { console.warn("freeBusy: Google busy failed", e.message); return {}; }),
+  ]);
   // The meeting being edited doesn't count against its own new time. Leaving
   // one out only frees time, so it can't reveal anything.
   const skip = typeof d.skipMeeting === "string" && d.skipMeeting.length <= 128 ? d.skipMeeting : null;
   const counted = skip ? meetings.filter((m) => m.id !== skip) : meetings;
-  return { from, to, people: cal.freeBusy({ people, meetings: counted, events, from, to }) };
+  return { from, to, people: cal.freeBusy({ people, meetings: counted, events, from, to, extraBusy }) };
 });
 
 /** The feed's address, here or in the emulator. */

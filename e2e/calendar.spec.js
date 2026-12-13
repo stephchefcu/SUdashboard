@@ -158,3 +158,74 @@ test('a new link stops the old one; a former member’s link stops too', async (
   await db.doc('members/c').update({ status: 'active' });
   expect((await feed(cia)).status).toBe(200);
 });
+
+/* ---------- Google Calendar (Phase 2), against the emulator's stand-in for Google ---------- */
+
+test('connecting Google Calendar: back from Google, the key is kept encrypted and the Student Union calendar filled', async ({ page }) => {
+  await signIn(page, 'c');
+  await go(page, '/app/profile');
+  const google = page.getByRole('region', { name: 'Google Calendar' });
+  await expect(google.getByRole('button', { name: 'Connect Google Calendar' })).toBeVisible();
+  expect(await axeIssues(page, '#calendar-feed')).toEqual([]);
+  await google.getByRole('button', { name: 'Connect Google Calendar' }).click();
+  // The stand-in sends her straight back to /calendar/google, as Google would.
+  await expect(page.getByText('Connected.', { exact: false })).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/profile/);
+  await expect(page.getByRole('region', { name: 'Google Calendar' }).getByText(/^Connected since/)).toBeVisible();
+
+  const tok = (await db.doc('gcalTokens/c').get()).data();
+  expect(tok).toMatchObject({ canWrite: true, error: null });
+  expect(tok.token).toMatch(/^v1\./);
+  expect(tok.token).not.toContain('fake-rt');
+  // Her SU items are in the Student Union calendar: the event she organises, nothing of boss's.
+  const g = (await db.doc('gcalFake/c').get()).data();
+  expect(g.calendarName).toBe('Student Union');
+  const titles = Object.values(g.events).map((e) => e.summary);
+  expect(titles).toContain('Debate Cup');
+  expect(titles).not.toContain('Weekly sync');
+});
+
+test('her Google busy times count for others picking a time — times only', async () => {
+  const at = (h) => `${day(2)}T${h}:00+05:00`;
+  await db.doc('gcalFake/c').set({ busy: [{ start: at('10:00'), end: at('11:30') }] }, { merge: true });
+  const r = await callFn('freeBusy', 'b@x.com', { people: ['c'], from: day(0), days: 7 });
+  expect(r.result.people.c.busy).toContainEqual({ date: day(2), start: '10:00', end: '11:30' });
+  // Someone who never connected is unaffected.
+  expect((await callFn('freeBusy', 'c@x.com', { people: ['b'], from: day(0), days: 7 })).result.people.b.busy)
+    .not.toContainEqual(expect.objectContaining({ start: '10:00', end: '11:30' }));
+});
+
+test('forged or replayed returns from Google do nothing', async () => {
+  const start = await callFn('googleCalendarStart', 'b@x.com');
+  const state = new URL(start.result.url, 'http://x').searchParams.get('state');
+  // Someone else can't finish Bek's connection with his state.
+  expect((await callFn('googleCalendarFinish', 'c@x.com', { code: 'fake-ok', state })).error?.status).toBe('PERMISSION_DENIED');
+  // The state was used up by that try.
+  expect((await callFn('googleCalendarFinish', 'b@x.com', { code: 'fake-ok', state })).error?.status).toBe('PERMISSION_DENIED');
+  expect((await db.doc('gcalTokens/b').get()).exists).toBe(false);
+  // Unticking "free/busy" on Google's page connects nothing.
+  const again = new URL((await callFn('googleCalendarStart', 'b@x.com')).result.url, 'http://x').searchParams.get('state');
+  expect((await callFn('googleCalendarFinish', 'b@x.com', { code: 'fake-denied', state: again })).error?.status).toBe('FAILED_PRECONDITION');
+  expect((await db.doc('gcalTokens/b').get()).exists).toBe(false);
+  // Not a member yet: nothing to connect.
+  expect((await callFn('googleCalendarStart', 'newbie@x.com')).error?.status).toBe('PERMISSION_DENIED');
+});
+
+test('removed in Google: the card asks to connect again; Disconnect removes everything', async ({ page }) => {
+  await db.doc('gcalFake/c').set({ revoked: true }, { merge: true });
+  await callFn('freeBusy', 'b@x.com', { people: ['c'], from: day(0), days: 7 }); // the next use notices
+  await signIn(page, 'c');
+  await go(page, '/app/profile');
+  const google = page.getByRole('region', { name: 'Google Calendar' });
+  await expect(google.getByText('Google stopped this connection', { exact: false })).toBeVisible();
+  await expect(google.getByRole('button', { name: 'Connect again' })).toBeVisible();
+
+  await db.doc('gcalFake/c').set({ revoked: false }, { merge: true });
+  await google.getByRole('button', { name: 'Disconnect' }).click();
+  await page.locator('.modal-overlay.is-confirm').getByRole('button', { name: 'Disconnect' }).click();
+  await expect(google.getByRole('button', { name: 'Connect Google Calendar' })).toBeVisible();
+  expect((await db.doc('gcalTokens/c').get()).exists).toBe(false);
+  const g = (await db.doc('gcalFake/c').get()).data();
+  expect(g.revokedAt).toBeTruthy();
+  expect(g.calendarId).toBe(null);
+});

@@ -11,7 +11,7 @@ import path from 'node:path';
 const dir = path.resolve('functions');
 const MARK = '# e2e dummy values — safe to delete';
 const secrets = path.join(dir, '.secret.local');
-const dummy = `${MARK}\nSMTP_PASSWORD=dummy\nTELEGRAM_BOT_TOKEN=dummy\nTELEGRAM_WEBHOOK_SECRET=e2e-webhook-secret\n`;
+const dummy = `${MARK}\nSMTP_PASSWORD=dummy\nTELEGRAM_BOT_TOKEN=dummy\nTELEGRAM_WEBHOOK_SECRET=e2e-webhook-secret\nGOOGLE_CALENDAR_SECRET=e2e-dummy-google-secret\n`;
 
 if (fs.existsSync(secrets) && !fs.readFileSync(secrets, 'utf8').startsWith(MARK)) {
   console.error('functions/.secret.local exists and is not the e2e dummy file.\n'

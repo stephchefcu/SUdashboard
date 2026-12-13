@@ -13,6 +13,10 @@ const Register = lazyPage(() => import('./pages/Register'));
 const TelegramEntry = lazyPage(() => import('./pages/TelegramEntry'));
 // Secret Santa — temporary, its own link only (src/santa/, functions/santa.js).
 const SantaPage = lazyPage(() => import('./santa/SantaPage'));
+// Public: Google's consent screen links here.
+const Privacy = lazyPage(() => import('./pages/Privacy'));
+// Google sends a member back here after "Connect Google Calendar".
+const GoogleCalendarReturn = lazyPage(() => import('./pages/GoogleCalendarReturn'));
 
 const RouteFallback = () => (
   <div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: 600 }}>
@@ -43,6 +47,8 @@ function App() {
         <Route path="/register" element={currentUser ? <Navigate to="/app" replace /> : <Register />} />
         <Route path="/tg" element={<TelegramEntry />} />
         <Route path="/santa" element={<SantaPage />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/calendar/google" element={<GoogleCalendarReturn />} />
         <Route path="/app/*" element={<AdminPortal />} />
         <Route path="/admin/*" element={<Navigate to="/app" replace />} />
         <Route path="/admin" element={<Navigate to="/app" replace />} />

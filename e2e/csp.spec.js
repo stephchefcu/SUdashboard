@@ -74,6 +74,8 @@ test('sign-in, registration and the Mini App entry load under the enforced polic
   }
   await page.goto('/santa'); // Secret Santa (temporary): public, no sign-in
   await expect(page.getByRole('heading', { name: 'Secret Santa' })).toBeVisible();
+  await page.goto('/privacy'); // public: Google's consent screen links here
+  await expect(page.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
   await page.goto('/tg'); // outside Telegram it falls back to the sign-in page
   await expect(page.locator('input[type="email"]')).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(500);

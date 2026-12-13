@@ -16,3 +16,16 @@ export async function fetchCalendarLink({ reset = false, remove = false } = {}) 
   if (!isFirebaseConfigured || !functions) throw new Error('Not connected.');
   return (await httpsCallable(functions, 'calendarLink')({ reset, remove })).data;
 }
+
+// Google Calendar (functions/googleCalIo.js).
+const call = async (name, data = {}) => {
+  if (!isFirebaseConfigured || !functions) throw new Error('Not connected.');
+  return (await httpsCallable(functions, name)(data)).data;
+};
+/** { url } — Google's consent page (in the emulators, straight back to /calendar/google). */
+export const startGoogleCalendar = () => call('googleCalendarStart');
+/** After Google sends the member back: { connected, canWrite }. */
+export const finishGoogleCalendar = (code, state) => call('googleCalendarFinish', { code, state });
+/** { connected, since, canWrite, syncedAt, error } */
+export const googleCalendarStatus = () => call('googleCalendarStatus');
+export const disconnectGoogleCalendar = () => call('googleCalendarDisconnect');

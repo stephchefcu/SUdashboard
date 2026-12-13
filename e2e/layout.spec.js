@@ -45,7 +45,7 @@ for (const theme of ['light', 'dark']) {
 
 test('sign-in and registration pass the accessibility scan', async ({ page }) => {
   const a11y = [];
-  for (const [route, ready] of [['/', 'input[type="email"]'], ['/register', 'button.register-submit']]) {
+  for (const [route, ready] of [['/', 'input[type="email"]'], ['/register', 'button.register-submit'], ['/privacy', 'main.privacy-page']]) {
     await page.goto(route);
     await expect(page.locator(ready).first()).toBeVisible();
     await page.waitForTimeout(400);
@@ -58,7 +58,7 @@ test.describe('on a phone', () => {
   test.use(PHONE);
   test('nothing scrolls sideways', async ({ page }) => {
     // (Never 'networkidle': the Firestore listeners keep a connection open.)
-    for (const [route, ready] of [['/', 'input[type="email"]'], ['/register', 'button.register-submit']]) {
+    for (const [route, ready] of [['/', 'input[type="email"]'], ['/register', 'button.register-submit'], ['/privacy', 'main.privacy-page']]) {
       await page.goto(route);
       await expect(page.locator(ready).first()).toBeVisible();
       await page.waitForTimeout(500);

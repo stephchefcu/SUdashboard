@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useActions } from '../context/DataContext';
 import { Field } from '../components/ui';
 
@@ -266,6 +266,9 @@ export default function LandingPage() {
                 </button>
               </div>
             </form>
+            <p style={{ marginTop: '20px', textAlign: 'center', fontSize: '0.82rem' }}>
+              <Link to="/privacy" style={{ color: '#475569' }}>Privacy</Link>
+            </p>
           </div>
         </div>
 

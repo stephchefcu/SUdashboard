@@ -69,7 +69,8 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
   head gets a private note on the 1st naming who has gone quiet for 30 days.
 - **Calendars** — asking for a meeting or scheduling one shows when the people are free (times
   only, never what they're doing) so you pick a free slot; your profile gives a private link that
-  Apple Calendar / Google Calendar / Outlook subscribe to, with your SU meetings and events.
+  Apple Calendar / Google Calendar / Outlook subscribe to, with your SU meetings and events, or
+  connects Google Calendar: its busy times count too, and SU items go into a "Student Union" calendar.
 - **Requests** — ask someone for a meeting (offering up to three times) or to take on a project.
   They accept or decline in the app or with Telegram buttons; accepting creates it in their name
   (a proposal to their manager when approval is on).
@@ -218,7 +219,9 @@ npm run test:e2e   # Playwright browser tests against the emulators, incl. axe a
   `telegramGroupUpdate` (a department group's settings from the dashboard; head or admin)
 - **Calendars:** `freeBusy` (active members: when 1–10 people are busy, no titles),
   `calendarLink` (your private subscribe link; new / remove), `calendarFeed` (public HTTP, the
-  `.ics` behind that link)
+  `.ics` behind that link), `googleCalendarStart` / `googleCalendarFinish` / `googleCalendarStatus` /
+  `googleCalendarDisconnect` (connect Google Calendar; needs the `GOOGLE_CALENDAR_SECRET` secret),
+  `googleCalendarSync` (every 15 min: SU items into each connected member's Student Union calendar)
 - **Requests:** `requestSent` (tells the person asked, with buttons), `requestDecide` (accept / decline;
   creates the meeting or project in their name)
 - **Secret Santa (temporary):** `santa` (public: info / join / update by personal link) and

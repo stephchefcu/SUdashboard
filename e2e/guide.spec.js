@@ -143,7 +143,7 @@ test('member screens', async ({ page }) => {
 
   await expect(page.locator('#calendar-feed').getByRole('link', { name: 'Add to Apple Calendar' })).toBeVisible();
   await page.locator('#calendar-feed').evaluate((c) => { c.style.maxWidth = '540px'; });   // narrow, so it reads in the book
-  await mark(page, '#calendar-feed a:has-text("Add to Apple Calendar")');
+  await mark(page, '#calendar-feed button:has-text("Connect Google Calendar")');
   await el(page, '22-your-calendar', '#calendar-feed');
 });
 

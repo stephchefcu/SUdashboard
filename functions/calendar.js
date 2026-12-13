@@ -56,10 +56,11 @@ function merge(ranges) {
 
 /**
  * Busy time per person. `people`: [{ key, ids: [id, uid, email…] }] — key is
- * what the caller asked for. Items outside [from, to] are ignored.
+ * what the caller asked for. Items outside [from, to] are ignored. `extraBusy`
+ * adds ranges per key (a connected Google Calendar), merged the same way.
  * @returns {{ [key]: { busy: [{ date, start, end }] (HH:MM), allDay: [date] } }}
  */
-function freeBusy({ people = [], meetings = [], events = [], from, to }) {
+function freeBusy({ people = [], meetings = [], events = [], from, to, extraBusy = {} }) {
   const owner = new Map();
   people.forEach((p) => p.ids.filter(Boolean).forEach((id) => owner.set(lc(id), p.key)));
   const ranges = new Map(people.map((p) => [p.key, new Map()]));
@@ -76,6 +77,15 @@ function freeBusy({ people = [], meetings = [], events = [], from, to }) {
   };
   meetings.forEach((m) => add("meetings", m));
   events.forEach((e) => add("events", e));
+  // Busy time from a connected Google Calendar: [{ date, start, end }] in minutes.
+  Object.entries(extraBusy || {}).forEach(([k, rs]) => {
+    const day = ranges.get(k);
+    if (!day) return;
+    (Array.isArray(rs) ? rs : []).forEach((r) => {
+      if (!r || r.date < from || r.date > to || !(r.end > r.start)) return;
+      day.set(r.date, [...(day.get(r.date) || []), { start: Math.max(0, r.start), end: Math.min(24 * 60, r.end) }]);
+    });
+  });
   const out = {};
   people.forEach((p) => {
     const busy = [];
@@ -137,4 +147,4 @@ function feedIcs({ ids = [], meetings = [], events = [], from, to, siteUrl, nowM
 /** A feed key: 32+ URL-safe characters (calendarIo makes 32 random bytes). */
 const FEED_KEY_RE = /^[A-Za-z0-9_-]{32,64}$/;
 
-module.exports = { peopleOn, timeOf, freeBusy, feedIcs, FEED_KEY_RE };
+module.exports = { peopleOn, timeOf, isOn, freeBusy, feedIcs, FEED_KEY_RE };

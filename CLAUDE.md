@@ -666,8 +666,8 @@ upcoming, meetings not when proposed or completed.
 
 ## Calendars — pick a free time, subscribe from your phone (since 2026-12-12)
 
-Phase 1 of the calendar work (Phase 2: connect Google for real free/busy; Phase 3: an Apple
-iCloud link — neither built yet). Pure parts in `functions/calendar.js` and
+Phase 1 (SU busy time, the picker, the subscribe link) and Phase 2 (connect Google, below);
+Phase 3 (an Apple iCloud link) isn't built. Pure parts in `functions/calendar.js` and
 `src/utils/availability.js` (unit-tested), I/O in `functions/calendarIo.js`.
 - **Free/busy says when, never what.** `freeBusy` (callable; an approved/admin claim **and** a
   non-archived member doc, `requireActive`) returns, for 1–10 people and up to 28 days, merged busy
@@ -692,6 +692,28 @@ iCloud link — neither built yet). Pure parts in `functions/calendar.js` and
   `TENTATIVE`), 404 for an unknown key or an archived / missing member, and stamps
   `lastFetchedAt` (shown on the card). Calendar apps refresh it themselves (Google: every few
   hours; Apple: as set).
+- **Google Calendar** (Phase 2, since 2026-12-13; pure `functions/googleCal.js`, HTTP only in
+  `functions/googleApi.js`, I/O `functions/googleCalIo.js`). Profile → "Your calendar" →
+  Connect: `googleCalendarStart` (own member, active) stores a one-time `gcalStates/{state}` and
+  returns Google's consent URL; Google returns to **`/calendar/google`** (the redirect URI set in
+  Google Cloud → Google Auth Platform → Clients; `GoogleCalendarReturn`), which sends code + state
+  to `googleCalendarFinish`: the state is used once, only by the uid that made it, within 15 min.
+  Scopes: `calendar.freebusy` (required — Google lets people untick it) and `calendar.app.created`
+  (optional, `canWrite`): a separate "Student Union" calendar the app makes and owns; it can't
+  read or change anything else. The refresh token is in `gcalTokens/{memberId}`, **AES-256-GCM
+  sealed** with a key derived from the `GOOGLE_CALENDAR_SECRET` (the OAuth client secret, in
+  Secret Manager — rotating it means everyone reconnects). `freeBusy` adds connected people's
+  Google busy times (`googleBusy`, primary calendar only, times only; failures are left out).
+  `googleCalendarSync` (every 15 min, and once on connect) writes each member's own SU items
+  (7 days back, 120 ahead) to their calendar with stable ids (`eventId`), only what changed
+  (`synced` hashes); an archived / missing member's connection is cancelled (calendar deleted,
+  token revoked). "Disconnect" does the same. Revoked in Google → `error: 'revoked'`, the card
+  asks to connect again. The client id is in `googleCal.js` (public). The app is **unverified**:
+  members see Google's warning, and Google serves 100 people in total, so `gcalEver` counts
+  everyone who ever connected and new connections stop at 95. Google's consent screen needs the
+  public **`/privacy`** page (`src/pages/Privacy.jsx`) — keep it true to what's stored.
+  **Emulator only:** `googleApi.fake` (demo project) never calls Google: `gcalFake/{memberId}`
+  holds test busy times and the written events; codes `fake-ok` / `fake-denied`.
 - `e2e/calendar.spec.js` (and the picker in `e2e/requests.spec.js`).
 
 ## Comfort features — how they're meant to work
@@ -796,7 +818,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 142 tests (+ 4 guide
+so the real rules and the real Cloud Functions run, with no credentials. 146 tests (+ 4 guide
 screenshots, skipped by default): the dashboard (notices, Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram
