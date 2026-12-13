@@ -14,6 +14,7 @@ import { santa, takeKey, saveKey, forgetKey, linkFor, copyText } from './santaAp
 import { dateLabel } from './santaTime';
 import { Snow, Countdown } from './Festive';
 import './santa.css';
+import santaFace from './assets/santa-face.webp';
 
 const EMPTY = { name: '', likes: '', dislikes: '', size: '' };
 
@@ -154,7 +155,7 @@ export default function SantaPage() {
       <Snow />
       <header className="santa-hero">
         <div className="santa-hero-top">
-          <span className="santa-hat" aria-hidden="true">🎅</span>
+          <img className="santa-face" src={santaFace} alt="" width="96" height="96" />
           <div>
             <h1 className="santa-hero-title">Secret Santa</h1>
             <p>Everyone buys one gift for someone drawn at random — and nobody knows who has them.</p>
