@@ -155,7 +155,7 @@ export default function SantaPage() {
       <Snow />
       <header className="santa-hero">
         <div className="santa-hero-top">
-          <img className="santa-face" src={santaFace} alt="" width="96" height="96" />
+          <img className="santa-face" src={santaFace} alt="" width="85" height="112" />
           <div>
             <h1 className="santa-hero-title">Secret Santa</h1>
             <p>Everyone buys one gift for someone drawn at random — and nobody knows who has them.</p>

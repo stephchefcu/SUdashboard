@@ -61,14 +61,11 @@
 .santa-hero-top { display: flex; align-items: center; gap: 16px; }
 .santa-hero-title { margin: 0; font-family: var(--font-heading); font-size: 2rem; font-weight: 700; line-height: 1.15; color: #fff; }
 .santa-hero p { margin: 6px 0 0; color: #fff; opacity: 0.92; font-size: 0.92rem; line-height: 1.5; }
-.santa-face { /* our Santa, in his hat */
+.santa-face { /* our Santa, in his hat — a cut-out, no frame */
   flex: none;
-  width: 96px; height: 96px;
-  border-radius: var(--radius-full);
-  object-fit: cover;
-  border: 3px solid #fff;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
-  transform: rotate(-6deg);
+  width: auto; height: 112px;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+  transform: rotate(-5deg);
 }
 .santa-countdown { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 20px; }
 .santa-count-tile {
@@ -111,6 +108,6 @@
   .santa-snow span:nth-child(n + 15) { display: none; }
   .santa-hero { padding: 20px 18px 18px; }
   .santa-hero-title { font-size: 1.6rem; }
-  .santa-face { width: 72px; height: 72px; }
+  .santa-face { height: 84px; }
   .santa-count-tile { min-width: 64px; }
 }
