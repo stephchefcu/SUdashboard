@@ -118,8 +118,8 @@ test('member screens', async ({ page }) => {
   await page.getByRole('button', { name: 'Ask for a meeting or project' }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel('What about').fill('Posters for the fair');
-  await form.getByLabel('Option 1 · day').fill(new Date(Date.now() + 5 * 3600e3 + 4 * 864e5).toISOString().slice(0, 10));
-  await form.getByLabel('Starts').first().fill('14:00');
+  await form.getByRole('group', { name: 'Day' }).getByRole('button').nth(4).click();
+  await form.getByRole('button', { name: /^14:00 to / }).click();
   await page.evaluate(() => document.activeElement?.blur());
   await mark(page, '.modal-content button:has-text("Send request")');
   await el(page, '16-request-form', '.modal-content');
@@ -140,6 +140,11 @@ test('member screens', async ({ page }) => {
   await page.waitForTimeout(900);
   await mark(page, 'button:has-text("Telegram Connected"), button:has-text("Connect Telegram")');
   await region(page, '08-profile', null, 330);
+
+  await expect(page.locator('#calendar-feed').getByRole('link', { name: 'Add to Apple Calendar' })).toBeVisible();
+  await page.locator('#calendar-feed').evaluate((c) => { c.style.maxWidth = '540px'; });   // narrow, so it reads in the book
+  await mark(page, '#calendar-feed a:has-text("Add to Apple Calendar")');
+  await el(page, '22-your-calendar', '#calendar-feed');
 });
 
 test('manager and admin screens', async ({ page }) => {

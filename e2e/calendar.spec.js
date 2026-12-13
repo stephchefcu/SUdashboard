@@ -87,6 +87,21 @@ test('the meeting form finds a time when everyone invited is free', async ({ pag
     .toMatchObject({ date: day(1), startTime: '16:00', endTime: '17:00' });
 });
 
+test('editing a meeting, its own time isn’t busy — everyone else’s still is', async ({ page }) => {
+  await signIn(page, 'boss');
+  await go(page, '/app/meetings');
+  const card = page.locator('.ui-item-card', { hasText: 'Found a time' });
+  await card.getByRole('button', { name: 'Edit' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Edit meeting' });
+  await dlg.getByRole('button', { name: 'Find a time when everyone’s free' }).click();
+  await dayButton(dlg, 1).click();
+  await expect(dlg.getByRole('button', { name: '16:00 to 17:00' })).toBeVisible();
+  await expect(dlg.getByRole('button', { name: '15:00, busy' })).toBeDisabled();
+  // Only ever frees time: a forged skip of someone else's meeting reveals nothing new.
+  const r = await callFn('freeBusy', 'c@x.com', { people: ['b'], from: day(0), days: 7, skipMeeting: 'm1' });
+  expect(JSON.stringify(r)).not.toContain('Weekly sync');
+});
+
 let bossUrl;
 
 test('your own profile gives you a private calendar link with only your things', async ({ page }) => {

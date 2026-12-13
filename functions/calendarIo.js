@@ -59,7 +59,11 @@ exports.freeBusy = onCall(async (request) => {
     return { key, ids: m && !isArchivedMember(m) && !isStubMember(m) ? idsOf(m) : [] };
   });
   const [meetings, events] = await Promise.all([between(db, "meetings", from, to), between(db, "events", from, to)]);
-  return { from, to, people: cal.freeBusy({ people, meetings, events, from, to }) };
+  // The meeting being edited doesn't count against its own new time. Leaving
+  // one out only frees time, so it can't reveal anything.
+  const skip = typeof d.skipMeeting === "string" && d.skipMeeting.length <= 128 ? d.skipMeeting : null;
+  const counted = skip ? meetings.filter((m) => m.id !== skip) : meetings;
+  return { from, to, people: cal.freeBusy({ people, meetings: counted, events, from, to }) };
 });
 
 /** The feed's address, here or in the emulator. */

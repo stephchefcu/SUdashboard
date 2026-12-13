@@ -6,9 +6,9 @@ import { functions, isFirebaseConfigured } from './config';
 // private meetings.
 
 /** { from, to, people: { [id]: { busy: [{ date, start, end }], allDay: [date] } } } */
-export async function fetchFreeBusy(people, from, days = 7) {
+export async function fetchFreeBusy(people, from, days = 7, skipMeeting = null) {
   if (!isFirebaseConfigured || !functions) throw new Error('Not connected.');
-  return (await httpsCallable(functions, 'freeBusy')({ people, from, days })).data;
+  return (await httpsCallable(functions, 'freeBusy')({ people, from, days, ...(skipMeeting ? { skipMeeting } : {}) })).data;
 }
 
 /** My private calendar link: { url, webcal, createdAt, lastFetchedAt } (reset: a new one; remove: none). */

@@ -373,7 +373,7 @@ export default function Meetings() {
                 who="everyone" busyText={attendees.length ? 'Grey times: someone invited, or you, is busy.' : 'Grey times: you’re busy. Add people under Who to see their free time too.'}
                 selected={date && startTime ? [{ date, startTime, endTime }] : []}
                 onToggle={(slot) => { setDate(slot.date); setStartTime(slot.startTime); setEndTime(slot.endTime); setFindingTime(false); }}
-                max={1} />
+                max={1} skipMeeting={editingMeeting?.id || null} />
             )}
           </FormSection>
 

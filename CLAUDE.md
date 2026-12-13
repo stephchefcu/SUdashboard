@@ -681,7 +681,7 @@ iCloud link — neither built yet). Pure parts in `functions/calendar.js` and
   setting, by the owner's choice), a length, a week at a time up to 8 weeks ahead; busy times are
   disabled. Used by "Ask for a meeting" (`Requests.jsx`, up to 3 picks — replaced the old typed
   options) and the meeting form's "Find a time when everyone's free" (you + the attendees picked so
-  far; one pick fills date / starts / ends). When editing a meeting its own time shows as busy.
+  far; one pick fills date / starts / ends). When editing a meeting, its own time isn't busy (`skipMeeting` — leaving one out only frees time).
   If `freeBusy` fails, everything shows free with a note — the form still works.
 - **Subscribe link** (profile → "Your calendar", own profile only): `calendarLink` returns
   `calendarFeed?k=<key>` (+ a `webcal:` copy for Apple). The key is 32 random bytes, stored as
@@ -796,7 +796,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 141 tests (+ 4 guide
+so the real rules and the real Cloud Functions run, with no credentials. 142 tests (+ 4 guide
 screenshots, skipped by default): the dashboard (notices, Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram

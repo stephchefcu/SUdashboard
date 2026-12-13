@@ -15,8 +15,9 @@ const WEEKS_AHEAD = 8;
  *   selected   [{ date, startTime, endTime }]
  *   onToggle   (slot) => void — pick or un-pick
  *   max        how many may be picked (3 for a request, 1 for a meeting)
+ *   skipMeeting the meeting being edited — its own time isn't busy
  */
-export default function AvailabilityPicker({ people = [], who = 'them', busyText, selected = [], onToggle, max = 1, defaultDuration = 60 }) {
+export default function AvailabilityPicker({ people = [], who = 'them', busyText, selected = [], onToggle, max = 1, defaultDuration = 60, skipMeeting = null }) {
   const today = tashkentNow().date;
   const [week, setWeek] = useState(0);
   const [day, setDay] = useState(today);
@@ -24,14 +25,14 @@ export default function AvailabilityPicker({ people = [], who = 'them', busyText
   const [cache, setCache] = useState({});
   const [failed, setFailed] = useState(false);
   const from = addDays(today, week * 7);
-  const key = `${people.join(',')}|${from}`;
+  const key = `${people.join(',')}|${from}|${skipMeeting || ''}`;
   const result = cache[key];
 
   useEffect(() => {
     if (!people.length || cache[key]) return undefined;
     let live = true;
     setFailed(false);
-    fetchFreeBusy(people, from, 7)
+    fetchFreeBusy(people, from, 7, skipMeeting)
       .then((r) => { if (live) setCache((c) => ({ ...c, [key]: r })); })
       .catch(() => { if (live) { setFailed(true); setCache((c) => ({ ...c, [key]: { people: {} } })); } });
     return () => { live = false; };
