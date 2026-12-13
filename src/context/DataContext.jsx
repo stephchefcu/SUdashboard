@@ -3,6 +3,7 @@ import { db } from '../firebase/config';
 import { registerAccount, loginAccount, loginWithGoogle as loginWithGoogleFn, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, fetchAdminRoster, removeAdminRights, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
 import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos, announceAction, announceRsvp, announceRequest, announceNotice, announceSuggestionAnswer, decideRequestFn } from '../firebase/telegram';
 import { announceMemberChange, touchesDirectory } from '../firebase/directory';
+import { pushCalendar } from '../firebase/calendar';
 import { useNotify } from './NotificationContext';
 import {
   collection,
@@ -446,6 +447,7 @@ export function DataProvider({ children }) {
       return false;
     }
     if (colName === 'members' && touchesDirectory(live, optimistic)) announceMemberChange([item.id]);
+    pushCalendar(colName, item.id, live); // Google Calendars of its people (meetings / events only)
     // Telegram DM to the people involved (fire-and-forget). Built from the full
     // resulting item so the notice can describe it, not just the changed fields.
     if (!opts.silent) {
@@ -483,6 +485,7 @@ export function DataProvider({ children }) {
       return false;
     }
     if (typeof itemOrId === 'object') {
+      pushCalendar(colName, id, itemOrId);
       const notice = buildTelegramNotice(colName, itemOrId, 'deleted');
       // On delete the doc is gone, so the function can't re-verify participants;
       // a non-admin's targeted recipients fall back to admins-only (still fine).
@@ -645,7 +648,12 @@ export function DataProvider({ children }) {
   // The SU group's post of the event shows "N going", so it's refreshed.
   const setGoing = useCallback(async (e, going) => {
     const ok = await setSelfIn('events', e, 'going', going, setEvents);
-    if (ok) announceRsvp(String(e.id));
+    if (ok) {
+      announceRsvp(String(e.id));
+      // Include yourself: after "not going" the event no longer lists you.
+      const me = userRef.current?.uid || userRef.current?.id;
+      pushCalendar('events', e.id, { ...e, going: [...(Array.isArray(e.going) ? e.going : []), me] });
+    }
     return ok;
   }, [setSelfIn]);
   const deleteEvent = useCallback((e) => deleteItem('events', e, setEvents), [deleteItem]);

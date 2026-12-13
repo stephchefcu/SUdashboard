@@ -166,7 +166,35 @@ function syncPlan(desired, synced = {}) {
   return { put, del };
 }
 
+/* ---------- Instant updates (googleCalendarPush) ---------- */
+
+const PUSH_KINDS = ["meetings", "events"];
+const PUSH_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+const PUSH_MAX_PEOPLE = 60;
+
+/**
+ * Whose calendars a saved / deleted item touches: its people now, plus the
+ * people the app says it had before (someone taken off, or a deleted item —
+ * the doc is gone). Account ids / emails, de-duplicated, capped.
+ */
+function pushPeople(kind, item, before) {
+  const out = new Map();
+  const add = (x) => {
+    if (typeof x !== "string") return;
+    const v = x.trim();
+    if (v && v.length <= 200 && !v.includes("/") && !out.has(v.toLowerCase())) out.set(v.toLowerCase(), v);
+  };
+  if (item) cal.peopleOn(kind, item).forEach(add);
+  (Array.isArray(before) ? before : []).slice(0, PUSH_MAX_PEOPLE).forEach(add);
+  return [...out.values()].slice(0, PUSH_MAX_PEOPLE);
+}
+
+/** Only someone on the item (now or before) or an admin may ask — not anyone for any item. */
+const mayPush = (ownIds, people, isAdmin) => isAdmin === true
+  || ownIds.some((x) => people.some((p) => p.toLowerCase() === String(x).toLowerCase()));
+
 module.exports = {
   CLIENT_ID, SCOPES, SCOPE_FREEBUSY, SCOPE_CALENDAR, CALENDAR_NAME, TZ,
   authUrl, granted, seal, unseal, timeWindow, busyFromGoogle, eventId, eventBody, desiredEvents, syncPlan,
+  PUSH_KINDS, PUSH_ID_RE, pushPeople, mayPush,
 };

@@ -69,6 +69,7 @@ exports.googleCalendarFinish = googleCalIo.googleCalendarFinish;
 exports.googleCalendarStatus = googleCalIo.googleCalendarStatus;
 exports.googleCalendarDisconnect = googleCalIo.googleCalendarDisconnect;
 exports.googleCalendarSync = googleCalIo.googleCalendarSync;
+exports.googleCalendarPush = googleCalIo.googleCalendarPush;
 
 // santa.js — temporary (Secret Santa, /santa)
 exports.santa = santa.santa;

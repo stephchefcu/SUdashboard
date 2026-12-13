@@ -5,7 +5,7 @@
 // Seed: m1 "Weekly sync" day(1) 15:00 with boss + b; e1 "Autumn Gala" day(2) 18:00, boss.
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { resetEmulators, seedStandard, db, account, callFn, FUNCTIONS, signIn, go, day } from './helpers.js';
+import { resetEmulators, seedStandard, db, account, callFn, read, FUNCTIONS, signIn, go, day } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -110,6 +110,9 @@ test('your own profile gives you a private calendar link with only your things',
   const card = page.locator('#calendar-feed');
   await expect(card.getByRole('heading', { name: 'Your calendar' })).toBeVisible();
   await expect(card.getByRole('link', { name: 'Add to Apple Calendar' })).toHaveAttribute('href', /^webcal:/);
+  // The raw link, other apps and "New link" sit behind one toggle.
+  await expect(card.getByLabel('Your calendar link')).toHaveCount(0);
+  await card.getByRole('button', { name: /Using Outlook or another app/ }).click();
   await expect(card.getByText('No calendar app has used this link yet.')).toBeVisible();
   expect(await axeIssues(page, '#calendar-feed')).toEqual([]);
   bossUrl = await card.getByLabel('Your calendar link').inputValue();
@@ -144,6 +147,7 @@ test('a new link stops the old one; a former member’s link stops too', async (
   await signIn(page, 'boss');
   await go(page, '/app/profile');
   const card = page.locator('#calendar-feed');
+  await card.getByRole('button', { name: /Using Outlook or another app/ }).click();
   await expect(card.getByLabel('Your calendar link')).toHaveValue(bossUrl);
   await card.getByRole('button', { name: 'New link' }).click();
   await page.locator('.modal-overlay.is-confirm').getByRole('button', { name: 'New link' }).click();
@@ -166,6 +170,7 @@ test('connecting Google Calendar: back from Google, the key is kept encrypted an
   await go(page, '/app/profile');
   const google = page.getByRole('region', { name: 'Google Calendar' });
   await expect(google.getByRole('button', { name: 'Connect Google Calendar' })).toBeVisible();
+  await expect(page.locator('#calendar-feed').getByRole('button', { name: 'Copy link' })).toBeVisible(); // fully loaded
   expect(await axeIssues(page, '#calendar-feed')).toEqual([]);
   await google.getByRole('button', { name: 'Connect Google Calendar' }).click();
   // The stand-in sends her straight back to /calendar/google, as Google would.
@@ -183,6 +188,21 @@ test('connecting Google Calendar: back from Google, the key is kept encrypted an
   const titles = Object.values(g.events).map((e) => e.summary);
   expect(titles).toContain('Debate Cup');
   expect(titles).not.toContain('Weekly sync');
+});
+
+test('saving in the app updates her Google Calendar at once, not at the next sync', async ({ page }) => {
+  const titles = async () => Object.values((await read('gcalFake/c'))?.events || {}).map((e) => e.summary);
+  expect(await titles()).not.toContain('Autumn Gala');
+  await signIn(page, 'c');
+  const ny = page.locator('[aria-label="Needs you"]');
+  await ny.locator(`.ui-row:has(.ui-row-title:text-is("Autumn Gala")) >> button:has-text("I'm going")`).click();
+  // No scheduled run in the emulators: only the instant update can put it there.
+  await expect.poll(titles, { timeout: 15000 }).toContain('Autumn Gala');
+  await page.locator('.ui-toast-action', { hasText: 'Undo' }).last().click();
+  await expect.poll(titles, { timeout: 15000 }).not.toContain('Autumn Gala');
+  // Not on the item: asking for someone else's calendar does nothing (and says nothing).
+  expect((await callFn('googleCalendarPush', 'b@x.com', { kind: 'events', id: 'e2', people: ['c'] })).result).toEqual({ ok: true });
+  expect((await callFn('googleCalendarPush', 'b@x.com', { kind: 'nope', id: 'e2' })).error?.status).toBe('INVALID_ARGUMENT');
 });
 
 test('her Google busy times count for others picking a time — times only', async () => {

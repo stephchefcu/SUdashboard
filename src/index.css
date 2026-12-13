@@ -3898,29 +3898,44 @@ a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 .ui-tg-reminder-text { flex: 1 1 200px; min-width: 0; color: var(--text-secondary); }
 
 /* ===== AVAILABILITY PICKER (AvailabilityPicker.jsx) ===== */
-.avail { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.avail { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-secondary); }
 .avail-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.avail-length { display: inline-flex; align-items: center; gap: 8px; }
+.avail-weeknav { display: inline-flex; align-items: center; gap: 4px; }
+.avail-week { min-width: 112px; text-align: center; font-weight: 700; font-size: 0.92rem; color: var(--text-primary); }
+.avail-length { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
 .avail-length .form-select { width: auto; margin: 0; padding-top: 6px; padding-bottom: 6px; }
-.avail-weeknav { display: inline-flex; align-items: center; gap: 6px; }
-.avail-days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.avail-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .avail-day {
-  flex: 1 0 64px; display: flex; flex-direction: column; align-items: stretch; gap: 5px; cursor: pointer;
-  padding: 7px 8px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);
-  background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: 0.78rem; font-weight: 650; white-space: nowrap;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; min-width: 0;
+  padding: 8px 2px 7px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);
+  background: var(--bg-card); color: var(--text-primary); font: inherit;
+  transition: border-color 0.15s, background 0.15s;
 }
 .avail-day:hover { border-color: var(--border-hover); }
-.avail-day.is-on { border-color: var(--accent-start); background: var(--accent-soft); color: var(--accent-text); }
-.avail-bar { display: block; height: 4px; border-radius: var(--radius-full); background: var(--bg-tertiary); overflow: hidden; }
-.avail-bar > span { display: block; height: 100%; background: var(--text-muted); }
-.avail-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
+.avail-day-name { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); white-space: nowrap; }
+.avail-day-num { font-size: 1.15rem; font-weight: 750; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.avail-day.is-on { border-color: var(--accent-start); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent-start) inset; }
+.avail-day.is-on .avail-day-name, .avail-day.is-on .avail-day-num { color: var(--accent-text); }
+.avail-day.is-past { background: transparent; border-style: dashed; }
+.avail-day.is-past .avail-day-name, .avail-day.is-past .avail-day-num { color: var(--text-muted); }
+.avail-bar { display: block; width: 70%; height: 3px; margin-top: 3px; border-radius: var(--radius-full); background: var(--bg-tertiary); overflow: hidden; }
+.avail-bar > span { display: block; height: 100%; background: var(--success); border-radius: var(--radius-full); }
+.avail-times { display: flex; flex-direction: column; gap: 12px; }
+.avail-part-label { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 0.75rem; font-weight: 700; color: var(--text-secondary); }
+.avail-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
 .avail-time {
-  padding: 7px 0; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); cursor: pointer;
-  background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: 0.82rem; font-weight: 650; min-height: 36px;
+  padding: 7px 0; border-radius: var(--radius-full); border: 1px solid var(--border-subtle); cursor: pointer; min-height: 34px;
+  background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: 0.82rem; font-weight: 650; font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s, background 0.15s;
 }
-.avail-time:not(:disabled):hover { border-color: var(--accent-start); }
-.avail-time.is-busy { background: var(--bg-tertiary); color: var(--text-muted); text-decoration: line-through; cursor: not-allowed; }
+.avail-time:not(:disabled):hover { border-color: var(--accent-start); color: var(--accent-text); }
+.avail-time.is-busy { background: transparent; border-style: dashed; color: var(--text-muted); cursor: not-allowed; }
 .avail-time.is-picked { background: var(--accent-start); border-color: var(--accent-start); color: #ffffff; }
+.avail-time.is-picked:hover { color: #ffffff; }
+.avail-empty, .avail-status { margin: 0; padding: 18px 8px; text-align: center; }
+.avail-note { margin: 0; font-size: 0.8rem; color: var(--text-secondary); }
+.avail-legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; font-size: 0.75rem; color: var(--text-secondary); }
+.avail-key { display: inline-block; width: 22px; height: 12px; border: 1px dashed var(--text-muted); border-radius: var(--radius-full); }
 .avail-picked { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* ============================================================
@@ -3931,3 +3946,24 @@ a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 .privacy-page ul { padding-left: 20px; }
 .privacy-page li { margin-bottom: 6px; }
 .privacy-back { margin: 0 0 16px; }
+
+/* ============================================================
+   YOUR CALENDAR (profile card — CalendarFeedCard)
+   ============================================================ */
+.cal-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; gap: 14px; }
+.cal-option { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-secondary); min-width: 0; }
+.cal-option-head { display: flex; align-items: center; gap: 10px; }
+.cal-option-head .ui-badge { margin-left: auto; }
+.cal-option-logo { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: none; border-radius: var(--radius-md); background: var(--bg-card); border: 1px solid var(--border-subtle); font-size: 1.2rem; color: var(--text-primary); }
+.cal-option .ui-card-subtitle, .cal-option .ui-field-error { margin: 0; }
+.cal-points { margin: 0; padding-left: 18px; font-size: 0.85rem; line-height: 1.55; color: var(--text-secondary); }
+.cal-points li + li { margin-top: 4px; }
+.cal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cal-actions a.btn-primary { text-decoration: none; }
+.cal-more-toggle { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; font-size: 0.82rem; }
+.cal-more-toggle svg { transition: transform 0.15s; }
+.cal-more-toggle svg.is-open { transform: rotate(180deg); }
+.cal-more { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.cal-more ol { margin: 0; padding-left: 18px; font-size: 0.82rem; line-height: 1.55; color: var(--text-secondary); }
+.cal-more .form-input { width: 100%; margin: 0; font-size: 0.78rem; }
+.cal-more-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }

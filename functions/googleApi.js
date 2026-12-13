@@ -69,7 +69,12 @@ const real = {
       await call(`${base}/${id}`, { method: "PUT", token, json: body });
     } catch (e) {
       if (e.status !== 404) throw e;
-      await call(base, { method: "POST", token, json: { ...body, id } });
+      try { await call(base, { method: "POST", token, json: { ...body, id } }); }
+      catch (e2) {
+        // Made meanwhile by another run (the 15-minute sync and an instant update at once).
+        if (e2.status !== 409) throw e2;
+        await call(`${base}/${id}`, { method: "PUT", token, json: body });
+      }
     }
   },
   async deleteEvent({ token, calendarId, id }) {

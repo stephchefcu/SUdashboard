@@ -91,3 +91,17 @@ describe('googleCal', () => {
     expect(plan.del).toEqual([g.eventId('events', 'e1')]);
   });
 });
+
+describe('instant updates: whose calendars, and who may ask', () => {
+  it('takes the item’s people now and before, once each, capped', () => {
+    const m = { organizer: 'a', proposedBy: 'a', attendees: ['b', 'B', 'c@x.com'] };
+    expect(g.pushPeople('meetings', m, ['d', 'a', 'x/y', 5])).toEqual(['a', 'b', 'c@x.com', 'd']);
+    expect(g.pushPeople('events', null, ['e'])).toEqual(['e']);
+    expect(g.pushPeople('events', { going: Array.from({ length: 80 }, (_, i) => `p${i}`) }, []).length).toBe(60);
+  });
+  it('only someone on it, or an admin', () => {
+    expect(g.mayPush(['me', 'me@x.com'], ['ME@x.com', 'b'], false)).toBe(true);
+    expect(g.mayPush(['me'], ['b'], false)).toBe(false);
+    expect(g.mayPush(['me'], ['b'], true)).toBe(true);
+  });
+});

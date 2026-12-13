@@ -221,7 +221,8 @@ npm run test:e2e   # Playwright browser tests against the emulators, incl. axe a
   `calendarLink` (your private subscribe link; new / remove), `calendarFeed` (public HTTP, the
   `.ics` behind that link), `googleCalendarStart` / `googleCalendarFinish` / `googleCalendarStatus` /
   `googleCalendarDisconnect` (connect Google Calendar; needs the `GOOGLE_CALENDAR_SECRET` secret),
-  `googleCalendarSync` (every 15 min: SU items into each connected member's Student Union calendar)
+  `googleCalendarSync` (every 15 min: SU items into each connected member's Student Union calendar),
+  `googleCalendarPush` (the same at once, for one meeting / event the app just saved)
 - **Requests:** `requestSent` (tells the person asked, with buttons), `requestDecide` (accept / decline;
   creates the meeting or project in their name)
 - **Secret Santa (temporary):** `santa` (public: info / join / update by personal link) and

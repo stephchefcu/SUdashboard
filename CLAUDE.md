@@ -678,8 +678,9 @@ Phase 3 (an Apple iCloud link) isn't built. Pure parts in `functions/calendar.js
   times-only. A former member or unknown id gets an empty calendar. Queries are `date >= & <=`
   (one field, no index).
 - **The picker** (`AvailabilityPicker`): 08:00–22:00 start times every 30 min (no working-hours
-  setting, by the owner's choice), a length, a week at a time up to 8 weeks ahead; busy times are
-  disabled. Used by "Ask for a meeting" (`Requests.jsx`, up to 3 picks — replaced the old typed
+  setting, by the owner's choice), a length, a week at a time up to 8 weeks ahead (seven day tiles
+  with a "how free" bar; it opens on the first day with times left), the times grouped by morning /
+  afternoon / evening; busy times are faded (dashed) and disabled. Used by "Ask for a meeting" (`Requests.jsx`, up to 3 picks — replaced the old typed
   options) and the meeting form's "Find a time when everyone's free" (you + the attendees picked so
   far; one pick fills date / starts / ends). When editing a meeting, its own time isn't busy (`skipMeeting` — leaving one out only frees time).
   If `freeBusy` fails, everything shows free with a note — the form still works.
@@ -707,7 +708,12 @@ Phase 3 (an Apple iCloud link) isn't built. Pure parts in `functions/calendar.js
   `googleCalendarSync` (every 15 min, and once on connect) writes each member's own SU items
   (7 days back, 120 ahead) to their calendar with stable ids (`eventId`), only what changed
   (`synced` hashes); an archived / missing member's connection is cancelled (calendar deleted,
-  token revoked). "Disconnect" does the same. Revoked in Google → `error: 'revoked'`, the card
+  token revoked). "Disconnect" does the same. **Instant updates:** after a meeting / event save, delete
+  or "I'm going" the app calls `googleCalendarPush` (`pushCalendar`, fire-and-forget) with the item and
+  its people *before* the change (someone taken off, a deleted item); the server adds the item's people
+  now, lets only someone on it (or an admin) ask (`mayPush`), and syncs just those connected members —
+  it says nothing about who is connected. Changes made on the server (bot buttons, accepted requests)
+  still wait for the 15-minute run. Revoked in Google → `error: 'revoked'`, the card
   asks to connect again. The client id is in `googleCal.js` (public). The app is **unverified**:
   members see Google's warning, and Google serves 100 people in total, so `gcalEver` counts
   everyone who ever connected and new connections stop at 95. Google's consent screen needs the

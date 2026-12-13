@@ -10,9 +10,12 @@
  *    token and deletes it here.
  *  - googleBusy(): calendarIo.freeBusy adds connected people's Google busy
  *    times (times only — Google's free/busy never says what).
- *  - syncAll() (every 15 min, googleCalendarSync): writes each connected
+ *  - syncMembers() (every 15 min, googleCalendarSync): writes each connected
  *    member's SU meetings and events into their "Student Union" calendar,
  *    only what changed. A former member's connection is cancelled.
+ *  - googleCalendarPush (callable): the app calls it after saving or deleting
+ *    a meeting / event, or an "I'm going", so the people on it see the change
+ *    at once instead of at the next 15-minute run.
  * gcalStates, gcalTokens, gcalEver and gcalFake are server-only (the rules'
  * catch-all). gcalEver counts everyone who ever connected: an unverified
  * Google app serves 100 people in total, so new connections stop at 95.
@@ -255,6 +258,40 @@ exports.googleCalendarSync = onSchedule(
     if (r.writes) console.log(`googleCalendarSync: ${r.writes} change(s) for ${r.members} member(s).`);
   },
 );
+
+/**
+ * A meeting / event was just saved, deleted or RSVP'd in the app: sync the
+ * calendars of its people now. { kind, id, people } — `people` are the ones it
+ * had before (taken off, or the item is gone); untrusted, but all this can do is
+ * bring someone's Student Union calendar up to date with their own SU items.
+ * Only someone on the item (or an admin) may ask. Says nothing about who is
+ * connected.
+ */
+exports.googleCalendarPush = onCall({ secrets: [GOOGLE_CALENDAR_SECRET] }, async (request) => {
+  const db = admin.firestore();
+  const own = await requireOwnMember(request, db);
+  const d = request.data || {};
+  if (!g.PUSH_KINDS.includes(d.kind) || !g.PUSH_ID_RE.test(String(d.id || ""))) throw new HttpsError("invalid-argument", "Bad item.");
+  const snap = await db.collection(d.kind).doc(String(d.id)).get();
+  const people = g.pushPeople(d.kind, snap.exists ? snap.data() : null, d.people);
+  if (!people.length || !g.mayPush(idsOf({ ...own.data(), id: own.id }).concat(request.auth.uid), people, request.auth.token.admin)) return { ok: true };
+
+  // Account ids / emails → member doc ids. Only connected members are synced.
+  const memberIds = new Set();
+  const chunks = [];
+  for (let i = 0; i < people.length; i += 30) chunks.push(people.slice(i, i + 30));
+  const found = await Promise.all([
+    db.getAll(...people.map((p) => db.collection("members").doc(p))),
+    ...chunks.map((c) => db.collection("members").where("uid", "in", c).get()),
+    ...chunks.map((c) => db.collection("members").where("email", "in", c).get()),
+  ]);
+  found[0].forEach((s) => { if (s.exists) memberIds.add(s.id); });
+  found.slice(1).forEach((q) => q.docs.forEach((s) => memberIds.add(s.id)));
+  if (!memberIds.size) return { ok: true };
+  const r = await syncMembers(db, [...memberIds]);
+  if (r.writes) console.log(`googleCalendarPush: ${r.writes} change(s) for ${d.kind}/${d.id}.`);
+  return { ok: true };
+});
 
 exports.GOOGLE_CALENDAR_SECRET = GOOGLE_CALENDAR_SECRET;
 exports.googleBusy = googleBusy;

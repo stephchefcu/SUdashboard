@@ -91,7 +91,7 @@ export function RequestModal({ member, initialKind = 'meeting', onClose }) {
         </FormSection>
         {kind === 'meeting' ? (
           <FormSection title="When suits you" description={`Pick up to three times when you’re both free — ${who} chooses one.`}>
-            <AvailabilityPicker people={calendars} who={who} busyText={`Grey times: ${who} or you are busy.`}
+            <AvailabilityPicker people={calendars} who={who} busyText={`Faded times: ${who} or you are busy.`}
               selected={slots} onToggle={(slot) => { toggleSlot(slot); setErrors(null); }} max={3} />
             {slots.length > 0 && (
               <div className="avail-picked" role="group" aria-label="Times you picked">

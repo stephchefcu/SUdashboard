@@ -29,3 +29,22 @@ export const finishGoogleCalendar = (code, state) => call('googleCalendarFinish'
 /** { connected, since, canWrite, syncedAt, error } */
 export const googleCalendarStatus = () => call('googleCalendarStatus');
 export const disconnectGoogleCalendar = () => call('googleCalendarDisconnect');
+
+// Who an item's calendar entry belongs to — functions/calendar.js peopleOn.
+const peopleOn = (kind, item) => {
+  const it = item || {};
+  const list = (x) => (Array.isArray(x) ? x : []);
+  const more = kind === 'meetings' ? list(it.attendees) : [...list(it.assignedMembers), ...list(it.going)];
+  return [it.organizer, it.proposedBy, ...more].filter((x) => typeof x === 'string' && x);
+};
+
+/**
+ * A meeting / event was just saved, deleted or RSVP'd: put the change in its
+ * people's Google Calendars now, not at the next 15-minute sync. `before` is
+ * the item as it was (people taken off, or a deleted item). Fire-and-forget.
+ */
+export function pushCalendar(kind, id, before = null) {
+  if (!isFirebaseConfigured || !functions || !['meetings', 'events'].includes(kind) || !id) return;
+  httpsCallable(functions, 'googleCalendarPush')({ kind, id: String(id), people: [...new Set(peopleOn(kind, before))].slice(0, 60) })
+    .catch((err) => console.debug('googleCalendarPush skipped:', err?.message || err));
+}

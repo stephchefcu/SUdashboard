@@ -370,7 +370,7 @@ export default function Meetings() {
             {findingTime && (
               <AvailabilityPicker
                 people={[...new Set([currentUser?.id, ...attendees].filter(Boolean).map(String))]}
-                who="everyone" busyText={attendees.length ? 'Grey times: someone invited, or you, is busy.' : 'Grey times: you’re busy. Add people under Who to see their free time too.'}
+                who="everyone" busyText={attendees.length ? 'Faded times: someone invited, or you, is busy.' : 'Faded times: you’re busy. Add people under Who to see their free time too.'}
                 selected={date && startTime ? [{ date, startTime, endTime }] : []}
                 onToggle={(slot) => { setDate(slot.date); setStartTime(slot.startTime); setEndTime(slot.endTime); setFindingTime(false); }}
                 max={1} skipMeeting={editingMeeting?.id || null} />

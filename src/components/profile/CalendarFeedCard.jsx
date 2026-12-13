@@ -1,10 +1,26 @@
 import { useEffect, useState } from 'react';
-import { LuCalendarPlus, LuCopy, LuRefreshCw, LuLink } from 'react-icons/lu';
-import { CardHeader } from '../ui';
+import { LuCalendarPlus, LuCopy, LuRefreshCw, LuChevronDown, LuCheck } from 'react-icons/lu';
+import { FcGoogle } from 'react-icons/fc';
+import { FaApple } from 'react-icons/fa';
+import { CardHeader, Badge } from '../ui';
 import { useNotify } from '../../context/NotificationContext';
 import { fetchCalendarLink, startGoogleCalendar, googleCalendarStatus, disconnectGoogleCalendar } from '../../firebase/calendar';
 
 const when = (ms) => (ms ? new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null);
+
+/** One option of the card: a logo, a title (+ a status badge), then its body. */
+function Option({ label, logo, title, badge, children }) {
+  return (
+    <section className="cal-option" aria-label={label}>
+      <div className="cal-option-head">
+        <span className="cal-option-logo" aria-hidden="true">{logo}</span>
+        <span className="ui-item-title">{title}</span>
+        {badge}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 /**
  * Google Calendar: connect (Google's consent page, then /calendar/google),
@@ -35,50 +51,61 @@ function GoogleCalendarConnect() {
     finally { setBusy(false); }
   };
 
-  if (!status) return <p className="ui-card-subtitle">Checking Google Calendar…</p>;
-  const broken = status.connected && status.error;
+  const broken = status?.connected && status.error;
+  const badge = !status ? null
+    : broken ? <Badge tone="danger">Needs you</Badge>
+      : status.connected ? <Badge tone="success"><LuCheck aria-hidden="true" /> Connected</Badge> : null;
+
   return (
-    <section className="ui-list-item" aria-label="Google Calendar" style={{ display: 'block', marginBottom: '16px' }}>
-      <div className="ui-item-title" style={{ marginBottom: '4px' }}>Google Calendar</div>
-      {!status.connected && (
+    <Option label="Google Calendar" logo={<FcGoogle />} title="Google Calendar" badge={badge}>
+      {!status && <p className="ui-card-subtitle">Checking…</p>}
+      {status && !status.connected && (
         <>
-          <p className="ui-card-subtitle" style={{ margin: '0 0 10px' }}>Connect it so your classes and other plans count as busy when someone picks a meeting time with you — they see only when, never what. Your SU meetings and events also go into a separate “Student Union” calendar there.</p>
-          <button type="button" className="btn-primary" onClick={connect} disabled={busy}>Connect Google Calendar</button>
+          <ul className="cal-points">
+            <li>Your SU meetings and events appear in a “Student Union” calendar.</li>
+            <li>Your classes and plans count as busy when someone picks a time with you — they see only when, never what.</li>
+          </ul>
+          <div className="cal-actions">
+            <button type="button" className="btn-primary" onClick={connect} disabled={busy}>Connect Google Calendar</button>
+          </div>
         </>
       )}
-      {status.connected && !broken && (
+      {status?.connected && !broken && (
         <>
-          <p className="ui-card-subtitle" style={{ margin: '0 0 10px' }}>
-            Connected{status.since ? ` since ${when(status.since)}` : ''}. Your Google busy times count when people pick a time.
-            {status.canWrite ? ' Your SU meetings and events are in the “Student Union” calendar in Google (updated every 15 minutes).' : ' You didn’t allow the Student Union calendar, so nothing is added to Google.'}
-            {status.canWrite && ' You don’t need the link below in Google as well.'}
+          <p className="ui-card-subtitle">
+            Connected{status.since ? ` since ${when(status.since)}` : ''}.{' '}
+            {status.canWrite
+              ? 'Your SU plans are in the “Student Union” calendar and update as soon as they change.'
+              : 'Your busy times count, but you didn’t allow the Student Union calendar.'}
           </p>
-          <button type="button" className="ui-pill-btn" onClick={disconnect} disabled={busy}>Disconnect</button>
+          <div className="cal-actions">
+            <button type="button" className="ui-pill-btn" onClick={disconnect} disabled={busy}>Disconnect</button>
+          </div>
         </>
       )}
       {broken && (
         <>
-          <p className="ui-field-error" role="alert" style={{ margin: '0 0 10px' }}>Google stopped this connection (it was removed in your Google account, or your password changed). Connect again to keep it working.</p>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <p className="ui-field-error" role="alert">Google stopped this connection (it was removed in your Google account, or your password changed). Connect again to keep it working.</p>
+          <div className="cal-actions">
             <button type="button" className="btn-primary" onClick={connect} disabled={busy}>Connect again</button>
             <button type="button" className="ui-pill-btn" onClick={disconnect} disabled={busy}>Disconnect</button>
           </div>
         </>
       )}
-    </section>
+    </Option>
   );
 }
 
 /**
- * Your own profile: a private link your phone's calendar subscribes to, so your
- * SU meetings and events show up there (Apple Calendar, Google Calendar, Outlook).
+ * The subscribe link: Apple Calendar in one tap; Outlook and others paste it.
  * The link is the only key — "New link" stops the old one at once.
  */
-export default function CalendarFeedCard() {
+function SubscribeLink() {
   const { notify, confirm } = useNotify();
   const [link, setLink] = useState(null);
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -103,34 +130,52 @@ export default function CalendarFeedCard() {
   };
 
   return (
-    <div className="ui-card ui-card-lg" id="calendar-feed" style={{ marginTop: '24px' }}>
-      <CardHeader icon={LuCalendarPlus} subtitle="Your SU meetings and events in the calendar you already use, and your busy times when people pick a meeting time.">
-        Your calendar
-      </CardHeader>
-      <GoogleCalendarConnect />
-      <div className="ui-item-title" style={{ margin: '4px 0 8px', display: 'flex', alignItems: 'center', gap: '6px' }}><LuLink aria-hidden="true" /> Or subscribe with a link</div>
+    <Option label="Apple Calendar and others" logo={<FaApple />} title="Apple, Outlook and others">
       {busy && !link && <p className="ui-card-subtitle">Getting your link…</p>}
       {failed && !link && <p className="ui-card-subtitle">Couldn’t load your calendar link. Reload the page to try again.</p>}
       {link && (
         <>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '14px' }}>
-            <a className="btn-secondary" href={link.webcal} style={{ textDecoration: 'none' }}>Add to Apple Calendar</a>
-            <button type="button" className="btn-secondary" onClick={copy}><LuCopy aria-hidden="true" /> Copy link</button>
-            <button type="button" className="ui-pill-btn" onClick={reset} disabled={busy}><LuRefreshCw aria-hidden="true" /> New link</button>
-          </div>
-          <input className="form-input" readOnly value={link.url} aria-label="Your calendar link" onFocus={(e) => e.target.select()}
-            style={{ width: '100%', fontSize: '0.8rem', marginBottom: '12px' }} />
-          <p className="ui-card-subtitle" style={{ margin: '0 0 8px' }}>It updates by itself, about every hour. Only you have this link — don’t share it.</p>
-          <ul className="ui-card-subtitle" style={{ margin: 0, paddingLeft: '18px', lineHeight: 1.6 }}>
-            <li><strong>iPhone / Mac:</strong> tap “Add to Apple Calendar”.</li>
-            <li><strong>Google Calendar:</strong> on a computer, Other calendars → + → From URL, paste the link.</li>
-            <li><strong>Outlook:</strong> Add calendar → Subscribe from web, paste the link.</li>
+          <ul className="cal-points">
+            <li>Add your SU meetings and events once — they keep themselves up to date (about every hour).</li>
+            <li>Only you have this link. Don’t share it.</li>
           </ul>
-          <p className="ui-card-subtitle" style={{ marginTop: '10px', marginBottom: 0 }}>
-            {link.lastFetchedAt ? `Last checked by a calendar app: ${when(link.lastFetchedAt)}.` : 'No calendar app has used this link yet.'}
-          </p>
+          <div className="cal-actions">
+            <a className="btn-primary" href={link.webcal}>Add to Apple Calendar</a>
+            <button type="button" className="btn-secondary" onClick={copy}><LuCopy aria-hidden="true" /> Copy link</button>
+          </div>
+          <button type="button" className="ui-link cal-more-toggle" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+            Using Outlook or another app? <LuChevronDown aria-hidden="true" className={more ? 'is-open' : ''} />
+          </button>
+          {more && (
+            <div className="cal-more">
+              <ol>
+                <li><strong>Outlook:</strong> Add calendar → Subscribe from web, paste the link.</li>
+                <li><strong>Google Calendar without connecting:</strong> on a computer, Other calendars → + → From URL.</li>
+              </ol>
+              <input className="form-input" readOnly value={link.url} aria-label="Your calendar link" onFocus={(e) => e.target.select()} />
+              <div className="cal-more-foot">
+                <span className="ui-row-sub">{link.lastFetchedAt ? `Last checked by a calendar app: ${when(link.lastFetchedAt)}.` : 'No calendar app has used this link yet.'}</span>
+                <button type="button" className="ui-pill-btn" onClick={reset} disabled={busy}><LuRefreshCw aria-hidden="true" /> New link</button>
+              </div>
+            </div>
+          )}
         </>
       )}
+    </Option>
+  );
+}
+
+/** Your own profile: your SU plans in the calendar you already use. */
+export default function CalendarFeedCard() {
+  return (
+    <div className="ui-card ui-card-lg" id="calendar-feed" style={{ marginTop: '24px' }}>
+      <CardHeader icon={LuCalendarPlus} subtitle="Your SU meetings and events, in the calendar app you already use.">
+        Your calendar
+      </CardHeader>
+      <div className="cal-options">
+        <GoogleCalendarConnect />
+        <SubscribeLink />
+      </div>
     </div>
   );
 }
