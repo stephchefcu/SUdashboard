@@ -64,7 +64,7 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
 - **Department pages** — `/app/departments/<name>`: people (with the head an admin picked in Settings →
   Departments), running projects, upcoming events, recent thanks, and the department's Telegram group.
 - **Department Telegram groups** — add the bot to a department's group; its head (or an admin) sets
-  it up in a private chat: which news to post, a morning summary, language, quiet nights. Members can
+  it up in a private chat: which news to post (a daily morning summary is off unless switched on), language, quiet nights. Members can
   ask the bot `/today`, `/week`, `/tasks` there.
 - **Looking after members on Telegram** — a member who blocked the bot is disconnected and asked (in
   Needs you) to connect again; new members get three short tips in their first week; each department

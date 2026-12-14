@@ -9,7 +9,7 @@
 // Setup runs in the head's private chat (handlePress); the dashboard edits the
 // same settings through telegramGroupUpdate. Posting: postItemOnce (new events,
 // projects, meetings, announcements), sendGroupSummaries (08:00 morning post,
-// Monday digest), postBirthdays / postKudos, and /today /tasks /week.
+// Monday digest), postBirthdays (thank-yous go in Friday wins), and /today /tasks /week.
 
 const { givenName } = require("./names");
 const crypto = require("crypto");
@@ -314,6 +314,7 @@ async function postByIdOnce(db, col, id) {
  * "digest"), once per group and day. In the morning run, a group with the
  * event-day switch on also gets each of today's events as its own post with
  * I'm going — and those events leave the summary, so nothing is said twice.
+ * On Mondays a group with the digest on gets the digest instead of the summary.
  */
 async function sendGroupSummaries(db, kind, now = Date.now()) {
   const morning = kind === "morning";
@@ -326,7 +327,8 @@ async function sendGroupSummaries(db, kind, now = Date.now()) {
   for (const g of gs) {
     const eventDay = morning && groups.wantsPost(g, "eventday");
     // eslint-disable-next-line no-await-in-loop
-    if (groups.wantsPost(g, kind) && await claimOnce(db, `g${kind}-${g.key}-${today}`)) {
+    if (groups.wantsPost(g, kind) && !(morning && groups.morningSkipped(g, today))
+      && await claimOnce(db, `g${kind}-${g.key}-${today}`)) {
       const text = groups.deptSummary({
         group: g, members, data, range: morning ? "today" : "week", today, weekEnd: addDays(today, 6), siteUrl: SITE_URL, nowMs: now, skipEvents: eventDay,
       });
@@ -532,7 +534,7 @@ async function loadWeek(db, today) {
     tasks: await tasksOf([...byId.values()]),
     projects: finished.docs.map((d) => ({ id: d.id, ...d.data() })),
     events: events.docs.map((d) => ({ id: d.id, ...d.data() })),
-    kudos: kudos.docs.map((d) => ({ to: d.data().to })),
+    kudos: kudos.docs.map((d) => ({ from: d.data().from, to: d.data().to })),
   };
 }
 
@@ -548,22 +550,6 @@ async function postBirthdays(db, now = Date.now()) {
       // eslint-disable-next-line no-await-in-loop
       if (await sendToGroup(db, g, groups.birthdayText(g, m), null, { now })) sent += 1;
     }
-  }
-  return sent;
-}
-
-/** 🙏 in the thanked person's department groups. `kudos`: { from, to, message }. */
-async function postKudos(db, kudos, now = Date.now()) {
-  const gs = (await activeGroups(db)).filter((g) => groups.wantsPost(g, "celebrations"));
-  if (!gs.length || !kudos) return 0;
-  const [fromSnap, toSnap] = await db.getAll(db.collection("members").doc(String(kudos.from)), db.collection("members").doc(String(kudos.to)));
-  const to = toSnap.exists ? toSnap.data() : null;
-  if (!to || isArchivedMember(to) || !to.department) return 0;
-  const fromName = fromSnap.exists ? fromSnap.data().name : "";
-  let sent = 0;
-  for (const g of gs.filter((x) => x.department === to.department)) {
-    // eslint-disable-next-line no-await-in-loop
-    if (await sendToGroup(db, g, groups.kudosGroupText(g, fromName, to.name, kudos.message), null, { now })) sent += 1;
   }
   return sent;
 }
@@ -610,6 +596,6 @@ exports.telegramGroupUpdate = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (r
 
 module.exports = {
   ...exports, keyOf, saveGroup, removeGroup, onMembership, migrate, handlePress, handleGroupCommand,
-  postItemOnce, postByIdOnce, sendGroupSummaries, postBirthdays, postKudos, sendToGroup,
+  postItemOnce, postByIdOnce, sendGroupSummaries, postBirthdays, sendToGroup,
   handleTaskPick, sendWeeklyGroupPosts,
 };

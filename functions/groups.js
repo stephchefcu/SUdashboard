@@ -29,19 +29,30 @@ const POSTS = [
   { key: "projects", label: "New projects" },
   { key: "meetings", label: "Department meetings" },
   { key: "announcements", label: "Admin notices" },
-  { key: "morning", label: "Morning summary at 8:00" },
+  { key: "morning", label: "Morning summary at 8:00", off: true },
   { key: "digest", label: "Weekly digest on Monday" },
   { key: "deadlines", label: "Deadlines on Thursday" },
   { key: "wins", label: "Friday wins" },
-  { key: "celebrations", label: "Birthdays and thanks" },
+  { key: "celebrations", label: "Birthdays" },
 ];
 const POST_KEYS = new Set(POSTS.map((p) => p.key));
+// Off unless a head switches it on (the daily summary was the noisiest post;
+// members get their own morning brief privately). Everything else: missing = on.
+const OFF_BY_DEFAULT = new Set(POSTS.filter((p) => p.off).map((p) => p.key));
+
+/** Is `key` switched on in this group's settings? A stored true/false wins; missing = the default. */
+function postOn(group, key) {
+  const v = group && group.posts ? group.posts[key] : undefined;
+  return typeof v === "boolean" ? v : !OFF_BY_DEFAULT.has(key);
+}
 
 /** Is this group set up for a department, with `key` switched on? */
 function wantsPost(group, key) {
-  return !!group && group.status === "active" && group.kind !== "su" && !!group.deptId
-    && !(group.posts && group.posts[key] === false);
+  return !!group && group.status === "active" && group.kind !== "su" && !!group.deptId && postOn(group, key);
 }
+
+/** On Mondays the weekly digest (also 08:00) covers today, so a group with it on gets no morning summary. */
+const morningSkipped = (group, day) => new Date(`${day}T00:00:00Z`).getUTCDay() === 1 && wantsPost(group, "digest");
 
 /* ---------- Callback data: w:<op>:<chatId>[:<arg>] (≤ 64 bytes) ---------- */
 
@@ -102,7 +113,7 @@ function applyGroupOp(group, { op, arg }, departments) {
     const d = (departments || []).find((x) => x && x.id === arg);
     return d ? { kind: "dept", deptId: d.id, department: d.name || d.id } : null;
   }
-  if (op === "post") return { posts: { ...(g.posts || {}), [arg]: !!g.posts && g.posts[arg] === false } };
+  if (op === "post") return { posts: { ...(g.posts || {}), [arg]: !postOn(g, arg) } };
   if (op === "lang") return { lang: arg };
   if (op === "quiet") return { quiet: !(g.quiet === true) };
   if (op === "done") return g.deptId || g.kind === "su" ? { status: "active" } : null;
@@ -116,14 +127,14 @@ function welcomeText() {
     "👋 <b>Hi! I'm the Student Union dashboard bot.</b>",
     "",
     "A department head (or an admin) can set me up for this group — tap the button below.",
-    "Then I'll post the department's news here: new events and projects, meetings, a morning summary, a weekly digest — in the language you choose.",
+    "Then I'll post the department's news here: new events and projects, meetings, a weekly digest and Friday wins — in the language you choose.",
     "",
     "I don't read the chat. Commands: /today · /tasks · /week — and reply to any message with /task to make it a task.",
   ].join("\n");
 }
 const welcomeKeyboard = (chatId) => ({ inline_keyboard: [[{ text: "⚙️ Set up", callback_data: cb("start", chatId) }]] });
 
-const postList = (group, lang) => POSTS.filter((p) => !(group.posts && group.posts[p.key] === false)).map((p) => t(lang, `gp.${p.key}`));
+const postList = (group, lang) => POSTS.filter((p) => postOn(group, p.key)).map((p) => t(lang, `gp.${p.key}`));
 
 /** The setup menu in the head's private chat. `step: "dept"` shows the department picker. */
 function setupMenu(group, departments, { isAdmin, member, step = null } = {}) {
@@ -145,7 +156,7 @@ function setupMenu(group, departments, { isAdmin, member, step = null } = {}) {
       markup: { inline_keyboard: [[{ text: "🔁 Change", callback_data: cb("change", chatId) }, { text: "🔕 Unlink", callback_data: cb("unlink", chatId) }]] },
     };
   }
-  const on = (k) => !(group.posts && group.posts[k] === false);
+  const on = (k) => postOn(group, k);
   const lang = LANGS.includes(group.lang) ? group.lang : "en";
   const rows = POSTS.map((p) => [{ text: `${on(p.key) ? "✅" : "⬜️"} ${p.label}`, callback_data: cb("post", chatId, p.key) }]);
   rows.push(LANGS.map((l) => ({ text: `${l === lang ? "● " : ""}${LANG_NAME[l]}`, callback_data: cb("lang", chatId, l) })));
@@ -526,8 +537,9 @@ function deadlineHeadNote({ department, members, tasks, today }) {
 
 /**
  * Friday: what the department got done this week (Monday 00:00 Tashkent on).
- * data: { tasks (with doneAt), projects, events, kudos: [{ to }] }. Names only
- * the people who finished most — never anyone who didn't. null for a blank week.
+ * data: { tasks (with doneAt), projects, events, kudos: [{ from, to }] }. Names
+ * only the people who finished most — never anyone who didn't — and who thanked
+ * whom (thank-yous aren't posted one by one any more). null for a blank week.
  */
 function weeklyWins({ group, members, data, today, siteUrl }) {
   const lang = LANGS.includes(group.lang) ? group.lang : "en";
@@ -541,8 +553,13 @@ function weeklyWins({ group, members, data, today, siteUrl }) {
     && String(p.completedAt) >= since && belongsToDept("projects", p, roster));
   const held = (data.events || []).filter((e) => e.date && e.date >= monday && e.date <= today
     && !["cancelled", "denied", "proposed"].includes(lc(e.status)) && belongsToDept("events", e, roster));
-  const thanks = (data.kudos || []).filter((k) => k && ids.has(String(k.to))).length;
-  if (!doneTasks.length && !finished.length && !held.length && !thanks) return null;
+  const fullName = (id) => {
+    const m = (members || []).find((x) => x && !isArchived(x) && (x.id === id || x.uid === id));
+    return m && String(m.name || "").trim() ? m.name : null;
+  };
+  const thanks = (data.kudos || []).filter((k) => k && ids.has(String(k.to)))
+    .map((k) => ({ from: fullName(k.from), to: fullName(k.to) })).filter((k) => k.from && k.to);
+  if (!doneTasks.length && !finished.length && !held.length && !thanks.length) return null;
 
   const tally = new Map();
   doneTasks.forEach((k) => { const n = nameOf(members, k.assignedTo); if (n) tally.set(n, (tally.get(n) || 0) + 1); });
@@ -555,14 +572,18 @@ function weeklyWins({ group, members, data, today, siteUrl }) {
     const n = Array.isArray(e.going) ? e.going.length : 0;
     lines.push(t(lang, "g.winsEvent", { title: esc(clip(e.title, 60)) }) + (n ? ` · ${t(lang, "g.wentN", { n })}` : ""));
   });
-  if (thanks) lines.push(t(lang, "g.winsThanks", { n: thanks }));
+  if (thanks.length) {
+    lines.push("", t(lang, "g.winsThanks", { n: thanks.length }));
+    thanks.slice(0, 8).forEach((k) => lines.push(kudosGroupText(group, k.from, k.to, "")));
+    if (thanks.length > 8) lines.push(`… +${thanks.length - 8}`);
+  }
   if (top.length) lines.push("", t(lang, "g.winsTop", { names: top.join(", ") }));
   lines.push("", `🔗 <b>Open in dashboard</b>\n${siteUrl}/app/departments/${encodeURIComponent(group.department || "")}`);
   return lines.join("\n");
 }
 
 module.exports = {
-  ID_RE, CHAT_RE, POSTS, POST_KEYS, wantsPost,
+  ID_RE, CHAT_RE, POSTS, POST_KEYS, OFF_BY_DEFAULT, postOn, wantsPost, morningSkipped,
   parseGroupCallback, isHeadOf, headedDepartments, setupDenial, DENIAL_REPLY, applyGroupOp,
   welcomeText, welcomeKeyboard, setupMenu, doneText, infoOf,
   deptPeople, deptRoster, involvesDept, deptShare, belongsToDept, isGroupMeeting, postsTo, deptSummary, birthdayText, kudosGroupText,

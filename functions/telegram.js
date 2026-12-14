@@ -593,7 +593,6 @@ async function createThanks(db, from, to, message) {
   if (to.telegramChatId && !isArchivedMember(to) && bot.wants(to, "social")) {
     await deliver(db, to.id, to, social.kudosText(k.data, i18n.langOf(to)) + tgDashboardFooter("/app/profile"), null, { key: `kudos_${k.id}` });
   }
-  await deptGroups.postKudos(db, k.data).catch((e) => console.warn("group kudos:", e));
   return i18n.t(i18n.langOf(from), "r.thanksSent", { name: escapeHtml(to.name || "your teammate") });
 }
 
@@ -1086,7 +1085,6 @@ exports.kudosSent = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) =>
     return k;
   });
   if (!kudos) return { notified: false };
-  await deptGroups.postKudos(db, kudos).catch((e) => console.warn("group kudos:", e));
   const toSnap = await db.collection("members").doc(String(kudos.to)).get();
   const to = toSnap.exists ? toSnap.data() : null;
   if (!to || isArchivedMember(to) || !to.telegramChatId || !bot.wants(to, "social")) return { notified: false };
