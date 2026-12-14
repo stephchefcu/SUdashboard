@@ -3,8 +3,9 @@
  * admin auth user, grants { approved: true, admin: true } custom claims, and
  * writes the member + directory docs.
  *
- *   node scripts/seedAdmin.js [email] [password]
- *   (defaults: admin@su.edu / Admin123!)
+ *   node scripts/seedAdmin.js <email> <password>
+ *   Both are required — no default account or password (the repo may be public,
+ *   and an existing user's password is overwritten). Use a strong, unique one.
  */
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
@@ -16,8 +17,12 @@ initializeApp({ credential: cert(key) });
 const auth = getAuth();
 const db = getFirestore();
 
-const email = process.argv[2] || 'admin@su.edu';
-const password = process.argv[3] || 'Admin123!';
+const email = (process.argv[2] || '').trim();
+const password = process.argv[3] || '';
+if (!email || !password) {
+  console.error('Usage: node scripts/seedAdmin.js <email> <password>  (both required)');
+  process.exit(1);
+}
 
 async function seed() {
   let user;
@@ -53,7 +58,6 @@ async function seed() {
   });
 
   console.log(`Seeded admin ${email} (uid ${user.uid}).`);
-  console.log(`Password: ${password}`);
 }
 
 seed().then(() => process.exit(0)).catch((err) => {
