@@ -1,16 +1,20 @@
 import { LuCalendarPlus, LuDownload } from 'react-icons/lu';
 import { calendarEntry, googleCalendarUrl, icsText, icsFileName } from '../utils/calendar';
 import { itemRoute } from '../utils/telegramMessage';
+import { usePeople } from '../context/DataContext';
+import { externalCalendarsOn } from '../utils/permissions';
 
 /**
  * "Add to calendar" in an event's or a meeting's details: Google Calendar (a
  * link) or an .ics file for Apple Calendar, Outlook and phone calendars.
- * Nothing shows for an undated, cancelled or denied item.
+ * Nothing shows for an undated, cancelled or denied item, nor while outside
+ * calendars are switched off (Settings → Workflow → Calendars).
  */
 export default function AddToCalendar({ kind, item }) {
+  const { settings } = usePeople();
   const url = typeof window !== 'undefined' ? `${window.location.origin}${itemRoute(kind, item?.id)}` : '';
   const entry = calendarEntry(kind, item, url);
-  if (!entry) return null;
+  if (!entry || !externalCalendarsOn(settings)) return null;
 
   const download = () => {
     const blob = new Blob([icsText(entry)], { type: 'text/calendar;charset=utf-8' });

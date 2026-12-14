@@ -224,7 +224,9 @@ npm run test:e2e   # Playwright browser tests against the emulators, incl. axe a
   `.ics` behind that link), `googleCalendarStart` / `googleCalendarFinish` / `googleCalendarStatus` /
   `googleCalendarDisconnect` (connect Google Calendar; needs the `GOOGLE_CALENDAR_SECRET` secret),
   `googleCalendarSync` (every 15 min: SU items into each connected member's Student Union calendar),
-  `googleCalendarPush` (the same at once, for one meeting / event the app just saved)
+  `googleCalendarPush` (the same at once, for one meeting / event the app just saved). Everything
+  but `freeBusy`'s SU part is behind Settings → Workflow → Calendars (`settings/calendars.external`,
+  missing = off): while off the functions stay deployed and do nothing.
 - **Requests:** `requestSent` (tells the person asked, with buttons), `requestDecide` (accept / decline;
   creates the meeting or project in their name)
 - **Secret Santa (temporary):** `santa` (public: info / join / update by personal link) and

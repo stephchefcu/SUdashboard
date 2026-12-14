@@ -11,6 +11,10 @@
  *  - calendarFeed (HTTP, the link itself): their SU meetings and events as an
  *    .ics calendar for Apple / Google Calendar to subscribe to. The key in the
  *    link is the only authority; it reads that member's own items only.
+ * The subscribe link is behind the admins' switch (settings/calendars.external,
+ * missing = off): while off, calendarLink makes none and the feed serves an
+ * empty calendar (so phones drop the old entries). Keys are kept, so turning
+ * it back on fills the same links again. freeBusy works either way.
  * Keys live in calendarFeeds/{key} and calendarFeedOwners/{memberId} —
  * server-only (the rules' catch-all denies both).
  */
@@ -91,6 +95,7 @@ exports.calendarLink = onCall(async (request) => {
   const ownerRef = db.collection("calendarFeedOwners").doc(own.id);
   const reset = (request.data || {}).reset === true;
   const remove = (request.data || {}).remove === true;
+  if (!remove && !(await gcal.externalOn(db))) throw new HttpsError("failed-precondition", gcal.OFF_MESSAGE);
   const current = await ownerRef.get();
   const old = current.exists ? current.data() : null;
   if (old && !reset && !remove) {
@@ -127,10 +132,13 @@ exports.calendarFeed = onRequest(async (req, res) => {
   const today = tashkentToday();
   const from = addDays(today, -FEED_PAST_DAYS);
   const to = addDays(today, FEED_AHEAD_DAYS);
-  const [meetings, events] = await Promise.all([between(db, "meetings", from, to), between(db, "events", from, to)]);
+  // Switched off: an empty calendar, so subscribed phones drop the entries
+  // instead of keeping stale ones. The link itself is kept for later.
+  const on = await gcal.externalOn(db);
+  const [meetings, events] = on ? await Promise.all([between(db, "meetings", from, to), between(db, "events", from, to)]) : [[], []];
   const body = cal.feedIcs({ ids: idsOf(member), meetings, events, from, to, siteUrl: SITE_URL });
   // When a calendar app last read it: the profile shows it as "connected".
-  feedRef.update({ lastFetchedAt: new Date().toISOString() }).catch(() => {});
+  if (on) feedRef.update({ lastFetchedAt: new Date().toISOString() }).catch(() => {});
   res.set("Content-Type", "text/calendar; charset=utf-8");
   res.set("Content-Disposition", "inline; filename=\"student-union.ics\"");
   res.set("Cache-Control", "private, max-age=900");

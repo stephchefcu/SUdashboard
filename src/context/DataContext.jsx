@@ -3,7 +3,7 @@ import { db } from '../firebase/config';
 import { registerAccount, loginAccount, loginWithGoogle as loginWithGoogleFn, logoutAccount, subscribeToAuthState, approveMemberAccount, rejectApplicationAccount, sendPasswordReset, changeAccountPassword, changeMemberEmailAccount, archiveMemberAccount, restoreMemberAccount, deleteMemberAccount, promoteMemberToAdmin, fetchAdminRoster, removeAdminRights, checkPasswordPolicy as checkPasswordPolicyFn, getMinPasswordLength as getMinPasswordLengthFn } from '../firebase/auth';
 import { notifyTelegram, connectTelegram as connectTelegramFn, adminTelegramLink as adminTelegramLinkFn, fetchMemberActivity, sendTelegramNudge, announceChatMessage, announceKudos, announceAction, announceRsvp, announceRequest, announceNotice, announceSuggestionAnswer, decideRequestFn } from '../firebase/telegram';
 import { announceMemberChange, touchesDirectory } from '../firebase/directory';
-import { pushCalendar } from '../firebase/calendar';
+import { pushCalendar, setCalendarPush } from '../firebase/calendar';
 import { useNotify } from './NotificationContext';
 import {
   collection,
@@ -31,7 +31,7 @@ import {
 } from 'firebase/firestore';
 import { generateId, isArchivedMember } from '../utils/helpers';
 import { buildTelegramNotice, buildJoinNotice, buildNudgeText, describeChanges } from '../utils/telegramMessage';
-import { findOwnMember } from '../utils/permissions';
+import { findOwnMember, externalCalendarsOn } from '../utils/permissions';
 import { computeSavePatch, isEmptyPatch, applyPatch, withoutUndefined, toUpdateArgs } from '../utils/savePatch';
 import { toUsageWrite } from '../utils/usage';
 import { chatKey, isChatMember, isUnread, unreadCount, myChatKeys, CHAT_PAGE } from '../utils/chat';
@@ -258,7 +258,9 @@ export function DataProvider({ children }) {
     // No built-in fallback: cities / branches / departments come only from
     // Settings (settings/registration). Without it, the dropdowns are empty.
     const unsubSettings = onSnapshot(collection(db, 'settings'), (snap) => {
-      setSettings(Object.fromEntries(snap.docs.map((d) => [d.id, { ...d.data(), id: d.id }])));
+      const next = Object.fromEntries(snap.docs.map((d) => [d.id, { ...d.data(), id: d.id }]));
+      setCalendarPush(externalCalendarsOn(next)); // instant Google Calendar updates only while switched on
+      setSettings(next);
     }, (err) => console.error('Firestore subscription error (settings):', err));
     return () => { unsubDirectory(); unsubDepartments(); unsubSettings(); };
   }, []);

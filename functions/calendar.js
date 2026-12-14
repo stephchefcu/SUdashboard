@@ -144,7 +144,15 @@ function feedIcs({ ids = [], meetings = [], events = [], from, to, siteUrl, nowM
   return `${lines.map(fold).join("\r\n")}\r\n`;
 }
 
+/**
+ * The switch for outside calendars (Settings → Workflow → Calendars,
+ * settings/calendars.external): Google Calendar, the subscribe link and
+ * "Add to calendar". Missing = OFF. The free-time picker doesn't depend on it.
+ * Twin: externalCalendarsOn() in src/utils/permissions.js.
+ */
+const externalOn = (settingsDoc) => !!settingsDoc && settingsDoc.external === true;
+
 /** A feed key: 32+ URL-safe characters (calendarIo makes 32 random bytes). */
 const FEED_KEY_RE = /^[A-Za-z0-9_-]{32,64}$/;
 
-module.exports = { peopleOn, timeOf, isOn, freeBusy, feedIcs, FEED_KEY_RE };
+module.exports = { peopleOn, timeOf, isOn, freeBusy, feedIcs, externalOn, FEED_KEY_RE };
