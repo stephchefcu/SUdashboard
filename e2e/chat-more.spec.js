@@ -255,13 +255,18 @@ test.describe('on a phone', () => {
     await page.waitForTimeout(500);
     await expect(sheet).toHaveCount(0);
     // Two quick taps open the menu; the click that ends the second tap doesn't close it.
-    // A busy CI machine can put more than DOUBLE_TAP_MS between two simulated taps
-    // (each is a round trip to the browser), so the pair is retried until it lands.
-    await expect(async () => {
-      await page.touchscreen.tap(x, y);
-      await page.touchscreen.tap(x, y);
-      await expect(sheet.getByRole('button', { name: 'Reply' })).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 15000 });
+    // Fired inside the page: a CI runner can't put two simulated taps (each a round
+    // trip to the browser) inside DOUBLE_TAP_MS, so touchscreen.tap() flaked there.
+    await bubble.evaluate((el, at) => {
+      const opts = { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y };
+      const pointer = (type) => new PointerEvent(type, { ...opts, pointerType: 'touch', isPrimary: true, pointerId: 1 });
+      for (let i = 0; i < 2; i += 1) {
+        el.dispatchEvent(pointer('pointerdown'));
+        el.dispatchEvent(pointer('pointerup'));
+        el.dispatchEvent(new MouseEvent('click', opts));
+      }
+    }, { x, y });
+    await expect(sheet.getByRole('button', { name: 'Reply' })).toBeVisible();
     await page.waitForTimeout(600);
     await expect(sheet).toBeVisible();
     await sheet.getByRole('button', { name: 'Reply' }).click();
