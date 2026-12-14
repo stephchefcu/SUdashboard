@@ -172,14 +172,3 @@ describe('needsApproval', () => {
     expect(needsApproval({ approvals: { events: true } }, 'events')).toBe(true);
   });
 });
-
-describe('externalCalendarsOn', () => {
-  it('is off unless an admin switched it on — and matches the server', async () => {
-    const { externalCalendarsOn } = await import('./permissions');
-    const { createRequire } = await import('node:module');
-    const server = createRequire(import.meta.url)('../../functions/calendar.js');
-    const cases = [undefined, {}, { calendars: {} }, { calendars: { external: false } }, { calendars: { external: 'yes' } }, { calendars: { external: true } }];
-    expect(cases.map(externalCalendarsOn)).toEqual([false, false, false, false, false, true]);
-    expect(cases.map((s) => server.externalOn(s?.calendars))).toEqual(cases.map(externalCalendarsOn));
-  });
-});

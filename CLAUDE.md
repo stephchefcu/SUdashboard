@@ -673,20 +673,23 @@ upcoming, meetings not when proposed or completed.
 
 Phase 1 (SU busy time, the picker, the subscribe link) and Phase 2 (connect Google, below);
 Phase 3 (an Apple iCloud link) isn't built.
-- **Outside calendars are behind a switch, OFF by default** (since 2026-12-14, the owner's choice:
-  "too much for us for now, but quick to turn back on"). Settings → Workflow → **Calendars**
-  (`CalendarsCard`) writes `settings/calendars.external`; **missing = off** (unlike approvals).
-  It covers Connect Google Calendar, the subscribe link and "Add to calendar" — the free-time
-  picker (SU meetings / events) works either way. Client: `externalCalendarsOn` (`permissions.js`)
-  hides the buttons and the profile card, and stops `pushCalendar`. Server (decides for itself,
-  `externalOn` in `functions/calendar.js` / `googleCalIo.js`): `googleCalendarStart` / `Finish` and
-  `calendarLink` refuse (`failed-precondition`), `googleCalendarSync` / `Push` do nothing after one
-  settings read, `freeBusy` skips Google busy times, and `calendarFeed` serves an **empty** calendar
-  (so phones drop the entries; keys are kept). Nothing is deleted: Google connections and links stay,
-  Status / Disconnect still work (a connected member sees "Turned off for now" + Disconnect), so
-  switching it on resumes at once — no deploy. The user guide's calendar topic is commented out in
-  `docs/guide/guide.html`; when turning it back on, un-comment it and `npm run guide`.
-  `e2e/calendar.spec.js` turns it on first and tests off → on last. Pure parts in `functions/calendar.js` and
+- **Outside calendars are OFF, in code — internal calendar only** (since 2026-12-14, the owner's
+  choice). `EXTERNAL_CALENDARS = false` in `src/utils/features.js` and its twin `functions/features.js`
+  (a unit test keeps them equal). **There is deliberately no Settings switch**: the owner wants only
+  Claude (a commit, which CI deploys) to turn it on, never an admin from the app — don't add one, and
+  don't read it from a Firestore doc admins can write. It covers Connect Google Calendar, the
+  subscribe link and "Add to calendar"; the free-time picker (SU meetings / events, `freeBusy`) works
+  either way. While off: the app hides the buttons and the profile card and sends no `pushCalendar`;
+  the server decides for itself — `googleCalendarStart` / `Finish` and `calendarLink` refuse
+  (`failed-precondition`), `googleCalendarSync` / `Push` return at once, `freeBusy` skips Google busy
+  times, `calendarFeed` serves an **empty** calendar (phones drop the entries; keys kept). Nothing is
+  deleted: connections and links stay, Status / Disconnect still work (a connected member sees
+  "Turned off for now" + Disconnect), so turning it on resumes. **To turn it on:** set both constants
+  to `true`, un-comment the calendar topic (and the `.ics` row) in `docs/guide/guide.html`, `npm run
+  guide`, push. **Tests:** emulator-only hooks turn it on so the code stays tested —
+  `e2eFlags/calendars { external: true }` for the functions (only with `FUNCTIONS_EMULATOR` and a
+  `demo-` project) and `window.__SU_EXTERNAL_CALENDARS__` for the app (only in a `VITE_USE_EMULATORS`
+  build). `e2e/calendar.spec.js` uses them and checks the real default (off) last. Pure parts in `functions/calendar.js` and
 `src/utils/availability.js` (unit-tested), I/O in `functions/calendarIo.js`.
 - **Free/busy says when, never what.** `freeBusy` (callable; an approved/admin claim **and** a
   non-archived member doc, `requireActive`) returns, for 1–10 people and up to 28 days, merged busy

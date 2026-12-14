@@ -16,8 +16,8 @@
  *  - googleCalendarPush (callable): the app calls it after saving or deleting
  *    a meeting / event, or an "I'm going", so the people on it see the change
  *    at once instead of at the next 15-minute run.
- * All of it is behind the admins' switch (settings/calendars.external, missing
- * = off — externalOn below): while off, nothing new connects, nothing syncs and
+ * All of it is behind EXTERNAL_CALENDARS (functions/features.js — in code, off;
+ * no admin can switch it): while off, nothing new connects, nothing syncs and
  * Google busy times aren't asked for. Connections are KEPT, so turning it back
  * on picks up where it left off (the next sync catches up); Status and
  * Disconnect keep working so a member can still remove theirs.
@@ -31,7 +31,7 @@ const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const g = require("./googleCal");
-const cal = require("./calendar");
+const { externalCalendarsOn } = require("./features");
 const { api, FAKE } = require("./googleApi");
 const { SITE_URL, findOwnMemberDoc, isArchivedMember, isStubMember, tashkentToday } = require("./shared");
 
@@ -59,11 +59,7 @@ async function requireOwnMember(request, db) {
 }
 
 const OFF_MESSAGE = "Calendar connections are turned off for now.";
-/** Settings → Workflow → Calendars. One read; missing = off. */
-async function externalOn(db) {
-  const s = await db.collection("settings").doc("calendars").get().catch(() => null);
-  return cal.externalOn(s && s.exists ? s.data() : null);
-}
+const externalOn = (db) => externalCalendarsOn(db);
 
 // Access tokens last an hour; keep them for this instance's life.
 const accessCache = new Map();
@@ -270,7 +266,7 @@ exports.googleCalendarSync = onSchedule(
   { schedule: "every 15 minutes", secrets: [GOOGLE_CALENDAR_SECRET] },
   async () => {
     const db = admin.firestore();
-    if (!(await externalOn(db))) return; // switched off: one settings read, nothing else
+    if (!(await externalOn(db))) return; // switched off (in code): nothing else runs
     const r = await syncMembers(db);
     if (r.writes) console.log(`googleCalendarSync: ${r.writes} change(s) for ${r.members} member(s).`);
   },

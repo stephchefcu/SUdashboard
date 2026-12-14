@@ -4,8 +4,7 @@ import { FcGoogle } from 'react-icons/fc';
 import { FaApple } from 'react-icons/fa';
 import { CardHeader, Badge } from '../ui';
 import { useNotify } from '../../context/NotificationContext';
-import { usePeople } from '../../context/DataContext';
-import { externalCalendarsOn } from '../../utils/permissions';
+import { externalCalendarsOn } from '../../utils/features';
 import { fetchCalendarLink, startGoogleCalendar, googleCalendarStatus, disconnectGoogleCalendar } from '../../firebase/calendar';
 
 const when = (ms) => (ms ? new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null);
@@ -168,7 +167,7 @@ function SubscribeLink() {
 }
 
 /**
- * Outside calendars switched off (Settings → Workflow → Calendars), but this
+ * Outside calendars off (EXTERNAL_CALENDARS, src/utils/features.js), but this
  * member connected Google earlier: say it's paused and let them disconnect.
  * Everyone else sees nothing.
  */
@@ -194,7 +193,7 @@ function PausedGoogle() {
 
   return (
     <div className="ui-card ui-card-lg" id="calendar-feed" style={{ marginTop: '24px' }}>
-      <CardHeader icon={LuCalendarPlus} subtitle="Turned off for now by the Student Union admins.">
+      <CardHeader icon={LuCalendarPlus} subtitle="Turned off for now.">
         Your calendar
       </CardHeader>
       <section className="cal-option" aria-label="Google Calendar">
@@ -212,8 +211,7 @@ function PausedGoogle() {
 
 /** Your own profile: your SU plans in the calendar you already use. */
 export default function CalendarFeedCard() {
-  const { settings } = usePeople();
-  if (!externalCalendarsOn(settings)) return <PausedGoogle />;
+  if (!externalCalendarsOn()) return <PausedGoogle />;
   return (
     <div className="ui-card ui-card-lg" id="calendar-feed" style={{ marginTop: '24px' }}>
       <CardHeader icon={LuCalendarPlus} subtitle="Your SU meetings and events, in the calendar app you already use.">

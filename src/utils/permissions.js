@@ -118,15 +118,5 @@ export function needsApproval(settings, type) {
   return settings?.approvals?.[type] !== false;
 }
 
-/**
- * Outside calendars (Settings → Workflow → Calendars, settings/calendars):
- * Connect Google Calendar, the private subscribe link and "Add to calendar".
- * Missing = OFF (unlike approvals). The free-time picker doesn't depend on it.
- * The server decides for itself (externalOn in functions/calendar.js).
- */
-export function externalCalendarsOn(settings) {
-  return settings?.calendars?.external === true;
-}
-
 /** The live status a type starts in when it's published without approval. */
 export const LIVE_STATUS = { projects: 'todo', events: 'upcoming', meetings: 'upcoming', announcements: 'published' };

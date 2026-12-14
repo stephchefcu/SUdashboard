@@ -11,8 +11,8 @@
  *  - calendarFeed (HTTP, the link itself): their SU meetings and events as an
  *    .ics calendar for Apple / Google Calendar to subscribe to. The key in the
  *    link is the only authority; it reads that member's own items only.
- * The subscribe link is behind the admins' switch (settings/calendars.external,
- * missing = off): while off, calendarLink makes none and the feed serves an
+ * The subscribe link is behind EXTERNAL_CALENDARS (functions/features.js — in
+ * code, off; no admin can switch it): while off, calendarLink makes none and the feed serves an
  * empty calendar (so phones drop the old entries). Keys are kept, so turning
  * it back on fills the same links again. freeBusy works either way.
  * Keys live in calendarFeeds/{key} and calendarFeedOwners/{memberId} —

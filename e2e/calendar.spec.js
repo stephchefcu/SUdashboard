@@ -9,7 +9,9 @@ import { resetEmulators, seedStandard, db, account, callFn, read, FUNCTIONS, sig
 
 test.describe.configure({ mode: 'serial' });
 
-const axeIssues = async (page, selector) => (await new AxeBuilder({ page }).include(selector)
+// Cards fade in: scan once the animations are over, or half-faded text reads as low contrast.
+const settled = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming?.().iterations === Infinity));
+const axeIssues = async (page, selector) => (await settled(page), await new AxeBuilder({ page }).include(selector)
   .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations
   .filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.help} — ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(', ')}`);
 const dayButton = (scope, n) => scope.getByRole('group', { name: 'Day' }).getByRole('button').nth(n);
@@ -19,9 +21,14 @@ test.beforeAll(async () => {
   await resetEmulators();
   await seedStandard();
   await account('newbie', {}); // signed up, not approved yet
-  // Outside calendars (Google, the subscribe link) are off unless an admin
-  // turns them on (Settings → Workflow → Calendars); the last test turns them off.
-  await db.doc('settings/calendars').set({ external: true });
+  // Outside calendars (Google, the subscribe link, Add to calendar) are OFF in
+  // code (EXTERNAL_CALENDARS). The tests turn them on through the emulator-only
+  // hooks — e2eFlags/calendars for the functions, window.__SU_EXTERNAL_CALENDARS__
+  // for the app — so the code stays tested; the last test checks the real default.
+  await db.doc('e2eFlags/calendars').set({ external: true });
+});
+test.beforeEach(async ({ page }) => {
+  if (!test.info().title.startsWith('off')) await page.addInitScript(() => { window.__SU_EXTERNAL_CALENDARS__ = true; });
 });
 
 test('freeBusy tells times, never titles — and only to active members', async () => {
@@ -253,22 +260,17 @@ test('removed in Google: the card asks to connect again; Disconnect removes ever
   expect(g.calendarId).toBe(null);
 });
 
-test('switched off in Settings: links and Google pause, the feed empties, the picker still works — and back on', async ({ page }) => {
+test('off — the default, set in code: no switch in Settings, links and Google pause, the feed empties, the picker still works', async ({ page }) => {
   const ciaUrl = (await callFn('calendarLink', 'c@x.com', {})).result.url;
   expect((await feed(ciaUrl)).text).toContain('SUMMARY:Debate Cup');
-  // Boss connected Google earlier (a stand-in token): while off, only a note and Disconnect show.
+  // Boss connected Google before it was turned off (a stand-in token).
   await db.doc('gcalTokens/boss').set({ token: 'not-a-real-token', canWrite: true, connectedAt: new Date().toISOString(), calendarId: null, synced: {}, error: null });
+  await db.doc('e2eFlags/calendars').delete(); // the functions back to the real default
 
-  await signIn(page, 'boss');
-  await go(page, '/app/events?open=e1');
-  await expect(page.getByRole('group', { name: 'Add to calendar' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await signIn(page, 'boss'); // no window hook: the app's real default
   await go(page, '/app/settings?tab=workflow');
-  const sw = page.getByLabel('Outside calendars on');
-  await expect(sw).toBeChecked();
-  await sw.uncheck();
-  await expect.poll(async () => (await read('settings/calendars'))?.external).toBe(false);
-  expect(await axeIssues(page, '#calendars-card')).toEqual([]);
+  await expect(page.getByRole('heading', { name: 'Approvals' })).toBeVisible();
+  await expect(page.getByText('Outside calendars', { exact: false })).toHaveCount(0); // admins can't turn it on
 
   await go(page, '/app/events?open=e1');
   await expect(page.getByRole('dialog').getByText('Autumn Gala').first()).toBeVisible();
@@ -279,26 +281,26 @@ test('switched off in Settings: links and Google pause, the feed empties, the pi
   await expect(card.getByText('Turned off for now', { exact: false })).toBeVisible();
   await expect(card.getByRole('link', { name: 'Add to Apple Calendar' })).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Connect Google Calendar' })).toHaveCount(0);
+  expect(await axeIssues(page, '#calendar-feed')).toEqual([]);
   await card.getByRole('button', { name: 'Disconnect' }).click();
   await page.locator('.modal-overlay.is-confirm').getByRole('button', { name: 'Disconnect' }).click();
   await expect(page.locator('#calendar-feed')).toHaveCount(0); // not connected + off: no card at all
   expect((await db.doc('gcalTokens/boss').get()).exists).toBe(false);
 
-  // The server holds the line too.
+  // The server holds the line too — whatever an admin writes to settings.
+  await db.doc('settings/calendars').set({ external: true });
   expect((await callFn('calendarLink', 'c@x.com', {})).error?.status).toBe('FAILED_PRECONDITION');
   expect((await callFn('googleCalendarStart', 'c@x.com')).error?.status).toBe('FAILED_PRECONDITION');
   const empty = await feed(ciaUrl);
   expect(empty.status).toBe(200);
   expect(empty.text).toContain('BEGIN:VCALENDAR');
   expect(empty.text).not.toContain('BEGIN:VEVENT');
-  // The picker is internal: still works (Bek's Weekly sync, plus what earlier tests booked after it).
+  // The internal calendar (the picker) still works (Bek's Weekly sync, plus what earlier tests booked after it).
   expect((await callFn('freeBusy', 'c@x.com', { people: ['b'], from: day(0), days: 7 })).result.people.b.busy)
     .toContainEqual(expect.objectContaining({ date: day(1), start: '15:00' }));
 
-  // Back on: the same link fills again, nothing to redo.
-  await go(page, '/app/settings?tab=workflow');
-  await page.getByLabel('Outside calendars on').check();
-  await expect.poll(async () => (await read('settings/calendars'))?.external).toBe(true);
+  // Turned on again (in code): the same link fills again, nothing to redo.
+  await db.doc('e2eFlags/calendars').set({ external: true });
   expect((await callFn('calendarLink', 'c@x.com', {})).result.url).toBe(ciaUrl);
   expect((await feed(ciaUrl)).text).toContain('SUMMARY:Debate Cup');
 });
