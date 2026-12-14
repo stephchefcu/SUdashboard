@@ -803,9 +803,15 @@ https://web.telegram.org` (the Mini App in Telegram Web) replaced `X-Frame-Optio
 ## Deploy
 
 - **CI deploys everything from `main`** (since 2026-10-31; verified end to end by a manual run — rules + all 18 functions): hosting on every push,
-  `firestore.rules` when it changed in the push, Cloud Functions when anything under
+  `firestore.rules` when it changed, Cloud Functions when anything under
   `functions/` changed, `storage.rules` when it changed (last; until Storage is switched on in
-  the console the step only warns). A manual run (Actions → CI → Run workflow, tick
+  the console the step only warns). "Changed" means since the **last push that deployed** (the
+  newest successful CI run on `main`, looked up with the run's token), not since the previous
+  push — that one may have been cancelled or failed, and its functions would never deploy.
+  **Saving Actions minutes (since 2026-12-14):** pushes that touch only `**.md`, `docs/**` or
+  `.claude/**` don't run CI at all; a newer push cancels the older run's build / rules / e2e
+  jobs (job-level `concurrency`, so a deploy already running is never cancelled); e2e has 30
+  minutes (a slow runner once took 18.6 and the old 20-minute limit threw away a passing run). A manual run (Actions → CI → Run workflow, tick
   *deploy_backend*) deploys rules + functions regardless. Functions need the
   `FUNCTIONS_ENV` secret (the contents of `functions/.env`: `MAIL_USER`, `MAIL_FROM`,
   `OWNER_UIDS`);

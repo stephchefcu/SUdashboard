@@ -1,9 +1,14 @@
 name: CI
 
+# Docs-only changes (Markdown, docs/) don't run CI at all: nothing to test or
+# deploy, and Actions minutes on a private repo cost money. (The user guide PDF
+# lives in public/, so rebuilding it still deploys.)
 on:
   pull_request:
+    paths-ignore: ["**.md", "docs/**", ".claude/**"]
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", ".claude/**"]
   workflow_dispatch:
     inputs:
       deploy_backend:
@@ -27,8 +32,14 @@ env:
   VITE_TELEGRAM_BOT_USERNAME: student_union_team_bot
 
 jobs:
+  # The test jobs of an older run on the same branch are cancelled when a newer
+  # push arrives (only the latest gets tested and deployed). Deliberately per
+  # job, not for the whole workflow: a deploy that has started is never cancelled.
   build:
     runs-on: ubuntu-latest
+    concurrency:
+      group: build-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -51,6 +62,9 @@ jobs:
   # job below depends on this, so a rules regression blocks a release.
   rules:
     runs-on: ubuntu-latest
+    concurrency:
+      group: rules-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -73,7 +87,12 @@ jobs:
   # and functions get dummy secrets (e2e/emulator-env.mjs). Deploy depends on it.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # ~13 min normally; a slow runner took 18.6 and the old 20-minute limit
+    # cancelled a run whose tests had all passed. Only minutes used are billed.
+    timeout-minutes: 30
+    concurrency:
+      group: e2e-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -106,8 +125,8 @@ jobs:
   # Deploys to production only from main (a push, or a manual run), and only
   # after the build (lint + test + build), rules and browser-test jobs pass:
   #  - Hosting: every time.
-  #  - Firestore rules: when firestore.rules changed in this push.
-  #  - Cloud Functions: when anything under functions/ changed in this push.
+  #  - Firestore rules: when firestore.rules changed since the last deploy.
+  #  - Cloud Functions: when anything under functions/ changed since the last deploy.
   # A manual run with "deploy_backend" ticked deploys rules + functions anyway.
   # All three use the FIREBASE_SERVICE_ACCOUNT key; functions also need the
   # FUNCTIONS_ENV secret (the contents of functions/.env: MAIL_USER / MAIL_FROM),
@@ -117,6 +136,9 @@ jobs:
     needs: [build, rules, e2e]
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # to find the last deployed commit (below)
     concurrency:
       group: deploy-production
       cancel-in-progress: false
@@ -157,14 +179,20 @@ jobs:
         if: env.HAS_SERVICE_ACCOUNT == 'true'
         env:
           FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_backend }}
-          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        # Compared with the last push that DEPLOYED (a successful CI run on main),
+        # not the previous push: that one may have been cancelled by a newer push,
+        # failed, or never started, and its rules / functions changes would
+        # otherwise never deploy.
         run: |
           if [ "$FORCE" = "true" ]; then
             echo "rules=true" >> "$GITHUB_OUTPUT"; echo "functions=true" >> "$GITHUB_OUTPUT"; echo "storage=true" >> "$GITHUB_OUTPUT"
             echo "Manual run with deploy_backend: deploying rules and functions."; exit 0
           fi
           if [ "${{ github.event_name }}" != "push" ]; then echo "Not a push: hosting only."; exit 0; fi
-          # Unknown previous commit (first push, force-push): deploy both to be safe.
+          BEFORE="$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null || true)"
+          echo "Last deployed commit: ${BEFORE:-unknown}"
+          # Unknown (first run, API error, history rewritten): deploy everything to be safe.
           if [ -z "$BEFORE" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             echo "rules=true" >> "$GITHUB_OUTPUT"; echo "functions=true" >> "$GITHUB_OUTPUT"; echo "storage=true" >> "$GITHUB_OUTPUT"
             echo "Can't tell what changed: deploying rules and functions."; exit 0
