@@ -248,13 +248,28 @@ test.describe('on a phone', () => {
     const bubble = page.locator('.chat-panel .chat-bubble', { hasText: 'Morning all' });
     await expect(bubble).toBeVisible();
     const sheet = page.getByRole('dialog', { name: 'Message' });
-    const at = await bubble.boundingBox();
-    const [x, y] = [at.x + 12, at.y + at.height / 2];
+    // Measure where to tap only once the chat has stopped scrolling to its newest
+    // message: a spot taken mid-scroll landed on the reaction chip under the bubble,
+    // toggled a reaction, and left the message pending (no menu) — that was the flake.
+    const spot = async () => {
+      let last = '';
+      for (let i = 0; i < 40; i += 1) {
+        const b = await bubble.boundingBox();
+        const now = JSON.stringify(b);
+        if (b && now === last) return [b.x + 12, b.y + b.height / 2];
+        last = now;
+        await page.waitForTimeout(150);
+      }
+      throw new Error('the chat never stopped moving');
+    };
+    const [x, y] = await spot();
     // One tap does nothing.
     await page.touchscreen.tap(x, y);
     await page.waitForTimeout(500);
     await expect(sheet).toHaveCount(0);
     // Two quick taps open the menu; the click that ends the second tap doesn't close it.
+    // A message waiting for the server has no menu, by design: never tap one.
+    await expect(bubble).not.toHaveClass(/is-pending/);
     // Fired inside the page: a CI runner can't put two simulated taps (each a round
     // trip to the browser) inside DOUBLE_TAP_MS, so touchscreen.tap() flaked there.
     const seen = await bubble.evaluate((el, at) => {
