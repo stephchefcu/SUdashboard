@@ -14,6 +14,7 @@ import DepartmentsCard from '../components/settings/DepartmentsCard';
 import ApprovalsCard from '../components/settings/ApprovalsCard';
 import TemplatesCard from '../components/settings/TemplatesCard';
 import AimsCard from '../components/settings/AimsCard';
+import CalendarsCard from '../components/settings/CalendarsCard';
 import EventTypesSettings from '../components/EventTypesSettings';
 import NoticesSettings from '../components/NoticesSettings';
 import TelegramGroupSettings from '../components/TelegramGroupSettings';
@@ -104,6 +105,7 @@ export default function Settings() {
             <ApprovalsCard />
             <EventTypesSettings />
             <TemplatesCard />
+            <CalendarsCard />
           </>
         )}
 

@@ -9,8 +9,7 @@
  *   cd functions
  *   node ../scripts/bootstrap_admin.js <email-or-uid>
  * 
- * Example:
- *   node ../scripts/bootstrap_admin.js admin@studentunion.edu
+ * The target is required — there is no default account.
  */
 
 let admin;
@@ -30,7 +29,11 @@ if (!admin.apps.length) {
 }
 
 const db = admin.firestore();
-const targetInput = (process.argv[2] || 'admin@studentunion.edu').trim();
+const targetInput = (process.argv[2] || '').trim();
+if (!targetInput) {
+  console.error('Usage: node ../scripts/bootstrap_admin.js <email-or-uid>');
+  process.exit(1);
+}
 
 async function bootstrapAdmin() {
   console.log(`Searching for target user: "${targetInput}"...`);

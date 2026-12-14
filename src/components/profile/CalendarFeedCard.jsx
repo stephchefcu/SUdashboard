@@ -4,6 +4,8 @@ import { FcGoogle } from 'react-icons/fc';
 import { FaApple } from 'react-icons/fa';
 import { CardHeader, Badge } from '../ui';
 import { useNotify } from '../../context/NotificationContext';
+import { usePeople } from '../../context/DataContext';
+import { externalCalendarsOn } from '../../utils/permissions';
 import { fetchCalendarLink, startGoogleCalendar, googleCalendarStatus, disconnectGoogleCalendar } from '../../firebase/calendar';
 
 const when = (ms) => (ms ? new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null);
@@ -165,8 +167,53 @@ function SubscribeLink() {
   );
 }
 
+/**
+ * Outside calendars switched off (Settings → Workflow → Calendars), but this
+ * member connected Google earlier: say it's paused and let them disconnect.
+ * Everyone else sees nothing.
+ */
+function PausedGoogle() {
+  const { notify, confirm } = useNotify();
+  const [connected, setConnected] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    googleCalendarStatus().then((s) => { if (live) setConnected(!!s?.connected); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  if (!connected) return null;
+
+  const disconnect = async () => {
+    if (!(await confirm({ title: 'Disconnect Google Calendar?', message: 'The Student Union calendar is removed from your Google account.', confirmText: 'Disconnect', tone: 'danger' }))) return;
+    setBusy(true);
+    try { await disconnectGoogleCalendar(); setConnected(false); notify('Google Calendar disconnected.', 'success'); }
+    catch { notify('Couldn’t disconnect. Try again.', 'error'); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className="ui-card ui-card-lg" id="calendar-feed" style={{ marginTop: '24px' }}>
+      <CardHeader icon={LuCalendarPlus} subtitle="Turned off for now by the Student Union admins.">
+        Your calendar
+      </CardHeader>
+      <section className="cal-option" aria-label="Google Calendar">
+        <p className="ui-card-subtitle">
+          Your Google Calendar is still connected, but the “Student Union” calendar in it isn’t updated while this is off.
+          It catches up when it’s turned back on — or disconnect it now.
+        </p>
+        <div className="cal-actions">
+          <button type="button" className="ui-pill-btn" onClick={disconnect} disabled={busy}>Disconnect</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 /** Your own profile: your SU plans in the calendar you already use. */
 export default function CalendarFeedCard() {
+  const { settings } = usePeople();
+  if (!externalCalendarsOn(settings)) return <PausedGoogle />;
   return (
     <div className="ui-card ui-card-lg" id="calendar-feed" style={{ marginTop: '24px' }}>
       <CardHeader icon={LuCalendarPlus} subtitle="Your SU meetings and events, in the calendar app you already use.">

@@ -19,6 +19,9 @@ test.beforeAll(async () => {
   await resetEmulators();
   await seedStandard();
   await account('newbie', {}); // signed up, not approved yet
+  // Outside calendars (Google, the subscribe link) are off unless an admin
+  // turns them on (Settings → Workflow → Calendars); the last test turns them off.
+  await db.doc('settings/calendars').set({ external: true });
 });
 
 test('freeBusy tells times, never titles — and only to active members', async () => {
@@ -248,4 +251,54 @@ test('removed in Google: the card asks to connect again; Disconnect removes ever
   const g = (await db.doc('gcalFake/c').get()).data();
   expect(g.revokedAt).toBeTruthy();
   expect(g.calendarId).toBe(null);
+});
+
+test('switched off in Settings: links and Google pause, the feed empties, the picker still works — and back on', async ({ page }) => {
+  const ciaUrl = (await callFn('calendarLink', 'c@x.com', {})).result.url;
+  expect((await feed(ciaUrl)).text).toContain('SUMMARY:Debate Cup');
+  // Boss connected Google earlier (a stand-in token): while off, only a note and Disconnect show.
+  await db.doc('gcalTokens/boss').set({ token: 'not-a-real-token', canWrite: true, connectedAt: new Date().toISOString(), calendarId: null, synced: {}, error: null });
+
+  await signIn(page, 'boss');
+  await go(page, '/app/events?open=e1');
+  await expect(page.getByRole('group', { name: 'Add to calendar' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await go(page, '/app/settings?tab=workflow');
+  const sw = page.getByLabel('Outside calendars on');
+  await expect(sw).toBeChecked();
+  await sw.uncheck();
+  await expect.poll(async () => (await read('settings/calendars'))?.external).toBe(false);
+  expect(await axeIssues(page, '#calendars-card')).toEqual([]);
+
+  await go(page, '/app/events?open=e1');
+  await expect(page.getByRole('dialog').getByText('Autumn Gala').first()).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Add to calendar' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await go(page, '/app/profile');
+  const card = page.locator('#calendar-feed');
+  await expect(card.getByText('Turned off for now', { exact: false })).toBeVisible();
+  await expect(card.getByRole('link', { name: 'Add to Apple Calendar' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Connect Google Calendar' })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Disconnect' }).click();
+  await page.locator('.modal-overlay.is-confirm').getByRole('button', { name: 'Disconnect' }).click();
+  await expect(page.locator('#calendar-feed')).toHaveCount(0); // not connected + off: no card at all
+  expect((await db.doc('gcalTokens/boss').get()).exists).toBe(false);
+
+  // The server holds the line too.
+  expect((await callFn('calendarLink', 'c@x.com', {})).error?.status).toBe('FAILED_PRECONDITION');
+  expect((await callFn('googleCalendarStart', 'c@x.com')).error?.status).toBe('FAILED_PRECONDITION');
+  const empty = await feed(ciaUrl);
+  expect(empty.status).toBe(200);
+  expect(empty.text).toContain('BEGIN:VCALENDAR');
+  expect(empty.text).not.toContain('BEGIN:VEVENT');
+  // The picker is internal: still works (Bek's Weekly sync, plus what earlier tests booked after it).
+  expect((await callFn('freeBusy', 'c@x.com', { people: ['b'], from: day(0), days: 7 })).result.people.b.busy)
+    .toContainEqual(expect.objectContaining({ date: day(1), start: '15:00' }));
+
+  // Back on: the same link fills again, nothing to redo.
+  await go(page, '/app/settings?tab=workflow');
+  await page.getByLabel('Outside calendars on').check();
+  await expect.poll(async () => (await read('settings/calendars'))?.external).toBe(true);
+  expect((await callFn('calendarLink', 'c@x.com', {})).result.url).toBe(ciaUrl);
+  expect((await feed(ciaUrl)).text).toContain('SUMMARY:Debate Cup');
 });

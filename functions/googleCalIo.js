@@ -16,6 +16,11 @@
  *  - googleCalendarPush (callable): the app calls it after saving or deleting
  *    a meeting / event, or an "I'm going", so the people on it see the change
  *    at once instead of at the next 15-minute run.
+ * All of it is behind the admins' switch (settings/calendars.external, missing
+ * = off — externalOn below): while off, nothing new connects, nothing syncs and
+ * Google busy times aren't asked for. Connections are KEPT, so turning it back
+ * on picks up where it left off (the next sync catches up); Status and
+ * Disconnect keep working so a member can still remove theirs.
  * gcalStates, gcalTokens, gcalEver and gcalFake are server-only (the rules'
  * catch-all). gcalEver counts everyone who ever connected: an unverified
  * Google app serves 100 people in total, so new connections stop at 95.
@@ -26,6 +31,7 @@ const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const g = require("./googleCal");
+const cal = require("./calendar");
 const { api, FAKE } = require("./googleApi");
 const { SITE_URL, findOwnMemberDoc, isArchivedMember, isStubMember, tashkentToday } = require("./shared");
 
@@ -50,6 +56,13 @@ async function requireOwnMember(request, db) {
   if (!own || isStubMember(own.data())) throw new HttpsError("failed-precondition", "Your member profile isn't set up yet.");
   if (isArchivedMember(own.data())) throw new HttpsError("permission-denied", "Not an active member.");
   return own;
+}
+
+const OFF_MESSAGE = "Calendar connections are turned off for now.";
+/** Settings → Workflow → Calendars. One read; missing = off. */
+async function externalOn(db) {
+  const s = await db.collection("settings").doc("calendars").get().catch(() => null);
+  return cal.externalOn(s && s.exists ? s.data() : null);
 }
 
 // Access tokens last an hour; keep them for this instance's life.
@@ -78,6 +91,7 @@ async function accessFor(db, memberId, doc) {
 exports.googleCalendarStart = onCall({ secrets: [GOOGLE_CALENDAR_SECRET] }, async (request) => {
   const db = admin.firestore();
   const own = await requireOwnMember(request, db);
+  if (!(await externalOn(db))) throw new HttpsError("failed-precondition", OFF_MESSAGE);
   const ever = await db.collection("gcalEver").doc(own.id).get();
   if (!ever.exists) {
     const n = (await db.collection("gcalEver").count().get()).data().count;
@@ -94,6 +108,7 @@ exports.googleCalendarStart = onCall({ secrets: [GOOGLE_CALENDAR_SECRET] }, asyn
 exports.googleCalendarFinish = onCall({ secrets: [GOOGLE_CALENDAR_SECRET] }, async (request) => {
   const db = admin.firestore();
   const own = await requireOwnMember(request, db);
+  if (!(await externalOn(db))) throw new HttpsError("failed-precondition", OFF_MESSAGE);
   const d = request.data || {};
   const code = String(d.code || "");
   const state = String(d.state || "");
@@ -175,7 +190,7 @@ exports.googleCalendarDisconnect = onCall({ secrets: [GOOGLE_CALENDAR_SECRET] },
  */
 async function googleBusy(db, people, from, to) {
   const asked = people.filter((p) => p.memberId);
-  if (!asked.length) return {};
+  if (!asked.length || !(await externalOn(db))) return {};
   const snaps = await db.getAll(...asked.map((p) => tokens(db).doc(String(p.memberId))));
   const { timeMin, timeMax } = g.timeWindow(from, to);
   const out = {};
@@ -254,7 +269,9 @@ async function syncMembers(db, only = null) {
 exports.googleCalendarSync = onSchedule(
   { schedule: "every 15 minutes", secrets: [GOOGLE_CALENDAR_SECRET] },
   async () => {
-    const r = await syncMembers(admin.firestore());
+    const db = admin.firestore();
+    if (!(await externalOn(db))) return; // switched off: one settings read, nothing else
+    const r = await syncMembers(db);
     if (r.writes) console.log(`googleCalendarSync: ${r.writes} change(s) for ${r.members} member(s).`);
   },
 );
@@ -272,6 +289,7 @@ exports.googleCalendarPush = onCall({ secrets: [GOOGLE_CALENDAR_SECRET] }, async
   const own = await requireOwnMember(request, db);
   const d = request.data || {};
   if (!g.PUSH_KINDS.includes(d.kind) || !g.PUSH_ID_RE.test(String(d.id || ""))) throw new HttpsError("invalid-argument", "Bad item.");
+  if (!(await externalOn(db))) return { ok: true };
   const snap = await db.collection(d.kind).doc(String(d.id)).get();
   const people = g.pushPeople(d.kind, snap.exists ? snap.data() : null, d.people);
   if (!people.length || !g.mayPush(idsOf({ ...own.data(), id: own.id }).concat(request.auth.uid), people, request.auth.token.admin)) return { ok: true };
@@ -295,4 +313,6 @@ exports.googleCalendarPush = onCall({ secrets: [GOOGLE_CALENDAR_SECRET] }, async
 
 exports.GOOGLE_CALENDAR_SECRET = GOOGLE_CALENDAR_SECRET;
 exports.googleBusy = googleBusy;
+exports.externalOn = externalOn;
+exports.OFF_MESSAGE = OFF_MESSAGE;
 exports.syncMembers = syncMembers;

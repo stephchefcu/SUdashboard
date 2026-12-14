@@ -3,7 +3,8 @@
  * client SDK (same paths the app uses):
  *   register -> members read denied (pending) -> admin approves -> access granted.
  *
- *   node scripts/testAuthFlow.js
+ *   TEST_ADMIN_EMAIL=… TEST_ADMIN_PASSWORD=… node scripts/testAuthFlow.js
+ *   (an admin account to approve with — never hard-code one here)
  *
  * Clean-up: delete the test account it created from the Firebase console
  * (Authentication → Users) and remove its member/application docs. There is
@@ -24,6 +25,13 @@ const env = Object.fromEntries(
     return [l.slice(0, i).trim(), l.slice(i + 1).trim()];
   }),
 );
+
+const adminEmail = process.env.TEST_ADMIN_EMAIL;
+const adminPassword = process.env.TEST_ADMIN_PASSWORD;
+if (!adminEmail || !adminPassword) {
+  console.error('Set TEST_ADMIN_EMAIL and TEST_ADMIN_PASSWORD (an admin account to approve with).');
+  process.exit(1);
+}
 
 const app = initializeApp({
   apiKey: env.VITE_FIREBASE_API_KEY,
@@ -65,7 +73,7 @@ async function main() {
   await signOut(auth);
 
   // 3. Admin approves via the Cloud Function
-  await signInWithEmailAndPassword(auth, 'admin@su.edu', 'Admin123!');
+  await signInWithEmailAndPassword(auth, adminEmail, adminPassword);
   await httpsCallable(functions, 'approveMember')({
     uid,
     memberData: { name: 'Test User', email: testEmail, username: 'testuser', department: 'Events', role: 'Officer' },
