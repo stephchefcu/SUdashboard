@@ -41,6 +41,7 @@ const el = (page, name, sel) => page.locator(sel).first().screenshot({ path: `${
 test.beforeAll(async () => {
   await resetEmulators();
   await seedStandard();
+  await db.doc('settings/calendars').set({ external: true }); // shots of the calendar features (off in the guide's text while switched off)
   await db.doc('projects/p1').update({ description: 'Stalls, games and a welcome pack for new students on the first week of term.' });
   await db.doc('projects/p1/tasks/t3').update({ title: 'Order banners' });
   for (const id of ['p2', 'p3', 'p4']) await db.doc(`projects/${id}`).update({ description: 'Plan, budget and volunteers for this initiative.' });

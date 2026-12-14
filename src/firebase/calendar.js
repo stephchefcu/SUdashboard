@@ -38,13 +38,18 @@ const peopleOn = (kind, item) => {
   return [it.organizer, it.proposedBy, ...more].filter((x) => typeof x === 'string' && x);
 };
 
+// Outside calendars switched on (settings/calendars.external)? Set by
+// DataContext from the live settings; while off, no push is sent at all.
+let pushOn = false;
+export function setCalendarPush(on) { pushOn = !!on; }
+
 /**
  * A meeting / event was just saved, deleted or RSVP'd: put the change in its
  * people's Google Calendars now, not at the next 15-minute sync. `before` is
  * the item as it was (people taken off, or a deleted item). Fire-and-forget.
  */
 export function pushCalendar(kind, id, before = null) {
-  if (!isFirebaseConfigured || !functions || !['meetings', 'events'].includes(kind) || !id) return;
+  if (!pushOn || !isFirebaseConfigured || !functions || !['meetings', 'events'].includes(kind) || !id) return;
   httpsCallable(functions, 'googleCalendarPush')({ kind, id: String(id), people: [...new Set(peopleOn(kind, before))].slice(0, 60) })
     .catch((err) => console.debug('googleCalendarPush skipped:', err?.message || err));
 }
