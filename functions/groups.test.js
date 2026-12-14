@@ -325,14 +325,14 @@ describe('Thursday deadlines and Friday wins', () => {
         { status: 'done', assignedTo: 'z', doneAt: '2026-12-09T05:00:00.000Z' }, // other department
         { status: 'todo', assignedTo: 'b' },
       ],
-      projects: [{ title: 'Yearbook', status: 'done', completedAt: '2026-12-09T10:00:00.000Z', assignedMembers: ['b'] }],
+      projects: [{ title: 'Yearbook', status: 'done', completedAt: '2026-12-09T10:00:00.000Z', assignedMembers: ['b'], targetValue: 200, targetUnit: 'copies', actualValue: 240 }],
       events: [{ title: 'Gala', date: '2026-12-09', status: 'archived', organizer: 'c', going: ['b', 'c', 'z'] },
         { title: 'Next week', date: '2026-12-16', status: 'upcoming', organizer: 'c' }],
       kudos: [{ to: 'b' }, { to: 'z' }],
     };
     const text = g.weeklyWins({ group, members, data, today: fri, siteUrl: 'https://x' });
     expect(text).toContain('Tasks done: <b>3</b>');
-    expect(text).toContain('Finished: Yearbook');
+    expect(text).toContain('Finished: Yearbook · 🎯 target hit: 240 of 200 copies');
     expect(text).toContain('Held: Gala · 3 went');
     expect(text).not.toContain('Next week');
     expect(text).toContain('Thank-yous: 1');

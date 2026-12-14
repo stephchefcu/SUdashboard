@@ -195,7 +195,9 @@ export function FieldRow({ children, min = 180 }) {
  * Pick members: search by name / role / department, quick-add my
  * department (and optionally everyone), clear. `value` is a list of member ids.
  */
-export function MemberPicker({ members = [], value = [], onChange, myDepartment, allowAll = false, label = 'People', emptyText = 'No team members available.' }) {
+// `hint(member)` → a short note after a name (e.g. "3 projects", how busy they
+// are), or '' for none; `hintNote` explains it under the list.
+export function MemberPicker({ members = [], value = [], onChange, myDepartment, allowAll = false, label = 'People', emptyText = 'No team members available.', hint, hintNote }) {
   const [q, setQ] = useState('');
   const selected = Array.isArray(value) ? value : [];
   const query = q.trim().toLowerCase();
@@ -217,14 +219,17 @@ export function MemberPicker({ members = [], value = [], onChange, myDepartment,
         {members.length > 0 && options.length === 0 && <span className="ui-empty">No members match “{q}”.</span>}
         {options.map((m) => {
           const on = selected.includes(m.id);
+          const note = hint ? hint(m) : '';
           return (
-            <button type="button" key={m.id} className={cx('ui-chip', on && 'is-on')} aria-pressed={on} onClick={() => toggle(m.id)} title={[m.role, m.department].filter(Boolean).join(' · ')}>
+            <button type="button" key={m.id} className={cx('ui-chip', on && 'is-on')} aria-pressed={on} onClick={() => toggle(m.id)} title={[m.role, m.department, note].filter(Boolean).join(' · ')}>
               <Avatar member={m} size={22} />
               <span>{m.name}</span>
+              {note && <span className="ui-chip-hint">· {note}</span>}
             </button>
           );
         })}
       </div>
+      {hintNote && members.length > 0 && <div className="ui-field-hint">{hintNote}</div>}
     </Field>
   );
 }

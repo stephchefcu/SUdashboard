@@ -80,3 +80,41 @@ describe('monthlyHighlights', () => {
     expect(highlightsText(h1, '', 'xx')).toContain('2 new members');
   });
 });
+
+describe('targets hit (SMART)', () => {
+  it('lists finished projects that reached their target, in the post too', async () => {
+    const { targetHitText } = await import('./highlights.mjs');
+    const projects = [
+      { title: 'Fair', status: 'done', completedAt: '2026-10-10T10:00:00Z', targetValue: 20, targetUnit: 'stalls', actualValue: 22 },
+      { title: 'Short', status: 'done', completedAt: '2026-10-11T10:00:00Z', targetValue: 50, targetUnit: 'people', actualValue: 30 },
+      { title: 'No target', status: 'done', completedAt: '2026-10-12T10:00:00Z' },
+    ];
+    const h = monthlyHighlights({ projects }, NOW);
+    expect(h.targetsHit.map((x) => x.project.title)).toEqual(['Fair']);
+    expect(h.targetsHit[0].text).toBe('22 of 20 stalls');
+    expect(highlightsText(h)).toContain('🎯 Targets hit: Fair (22 of 20 stalls)');
+    expect(highlightsText(h, '', 'ru')).toContain('🎯 Цели достигнуты');
+    expect(targetHitText({ targetValue: 20, actualValue: 19 })).toBe('');
+  });
+
+  it('says the same as the app and the department groups', async () => {
+    const { targetHitText } = await import('./highlights.mjs');
+    const { createRequire } = await import('node:module');
+    const g = createRequire(import.meta.url)('./groups.js');
+    const { resultOf } = await import('../src/utils/smart.js');
+    const cases = [
+      { targetValue: 20, targetUnit: 'stalls', actualValue: 22 },
+      { targetValue: '1500', targetUnit: ' views ', actualValue: '1,500' },
+      { targetValue: 10, actualValue: 12 },
+      { targetValue: 10, actualValue: 9 },
+      { targetValue: 0, actualValue: 3 },
+      {},
+    ];
+    cases.forEach((p) => {
+      const r = resultOf(p);
+      const app = r && r.hit ? r.text.replace(/ · \d+%$/, '') : '';
+      expect(targetHitText(p)).toBe(app);
+      expect(g.targetHit(p)).toBe(app);
+    });
+  });
+});

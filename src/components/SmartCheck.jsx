@@ -1,11 +1,13 @@
 import { smartCheck } from '../utils/smart';
+import { useAims } from '../hooks/useAims';
 
 /**
  * The SMART check: five letters, lit when that part is there. A nudge only —
  * nothing needs all five. `hints` lists what's still open under the letters.
  */
 export default function SmartCheck({ project, hints = false, size = 'md', className = '' }) {
-  const parts = smartCheck(project);
+  const aims = useAims();
+  const parts = smartCheck(project, aims);
   const done = parts.filter((p) => p.ok).length;
   const open = parts.filter((p) => !p.ok);
   return (

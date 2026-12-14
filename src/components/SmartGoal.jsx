@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { LuFlag, LuHeart, LuTarget, LuCalendarRange, LuPencil, LuCirclePlus } from 'react-icons/lu';
+import { LuFlag, LuHeart, LuTarget, LuCalendarRange, LuPencil, LuCirclePlus, LuCompass } from 'react-icons/lu';
 import { Field, FieldRow } from './ui';
 import Modal from './Modal';
 import SmartCheck from './SmartCheck';
-import { resultOf, smartCheck, smartFields, targetText } from '../utils/smart';
+import { aimOf, resultOf, smartCheck, smartFields, targetText } from '../utils/smart';
+import { useAims } from '../hooks/useAims';
 import { recordResult } from '../utils/recordResult';
 import { formatDate } from '../utils/helpers';
 
@@ -12,6 +13,9 @@ import { formatDate } from '../utils/helpers';
  * "Edit goal". `form` holds raw input values; `onChange(field, value)`.
  */
 export function SmartFields({ form, onChange, showResult = false }) {
+  const aims = useAims();
+  // A removed aim reads as none (the select can't show an id it doesn't know).
+  const aimId = aimOf(form, aims)?.id || '';
   return (
     <>
       <Field label="What does done look like?" optional>
@@ -30,6 +34,14 @@ export function SmartFields({ form, onChange, showResult = false }) {
           </Field>
         )}
       </FieldRow>
+      {aims.length > 0 && (
+        <Field label="Which term aim does it serve?" optional>
+          <select className="form-select" value={aimId} onChange={(e) => onChange('aimId', e.target.value)}>
+            <option value="">None of them</option>
+            {aims.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        </Field>
+      )}
       <Field label="Why it matters" optional>
         <input className="form-input" maxLength={300} value={form.why || ''} onChange={(e) => onChange('why', e.target.value)} placeholder="e.g. New students find societies in their first week" />
       </Field>
@@ -53,11 +65,13 @@ const finished = (p) => ['done', 'archived'].includes(String(p?.status || '').to
  */
 export default function SmartGoal({ project, canEdit, saveProject, promptText, notify }) {
   const [editing, setEditing] = useState(null);
+  const aims = useAims();
+  const aim = aimOf(project, aims);
   const target = targetText(project);
   const result = resultOf(project);
-  const any = project.goal || project.why || target || project.startDate;
+  const any = project.goal || project.why || aim || target || project.startDate;
   if (!any && !canEdit) return null;
-  const open = smartCheck(project).some((x) => !x.ok);
+  const open = smartCheck(project, aims).some((x) => !x.ok);
 
   const save = async () => {
     const next = { ...project, ...smartFields(editing), dueDate: editing.dueDate || undefined };
@@ -78,6 +92,7 @@ export default function SmartGoal({ project, canEdit, saveProject, promptText, n
         )}
       </div>
       {project.goal && <p className="smart-goal-line"><LuFlag aria-hidden="true" /><span><span className="ui-field-label">Goal</span> {project.goal}</span></p>}
+      {aim && <p className="smart-goal-line"><LuCompass aria-hidden="true" /><span><span className="ui-field-label">Term aim</span> {aim.name}</span></p>}
       {project.why && <p className="smart-goal-line"><LuHeart aria-hidden="true" /><span><span className="ui-field-label">Why</span> {project.why}</span></p>}
       {target && !result && <p className="smart-goal-line"><LuTarget aria-hidden="true" /><span><span className="ui-field-label">Target</span> {target}</span></p>}
       {result && (

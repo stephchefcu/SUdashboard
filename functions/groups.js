@@ -524,6 +524,25 @@ function deadlineHeadNote({ department, members, tasks, today }) {
   return lines.join("\n");
 }
 
+const num = (v) => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(String(v).replace(",", ".").replace(/\s/g, ""));
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
+};
+
+/**
+ * A finished project's SMART target when it was reached ("22 of 20 stalls"),
+ * else "". The twin of targetHitText in highlights.mjs (ESM; a test compares them).
+ */
+function targetHit(p = {}) {
+  const actual = num(p.actualValue);
+  const target = num(p.targetValue);
+  if (actual === null || target === null || target <= 0 || actual < target) return "";
+  const unit = typeof p.targetUnit === "string" ? p.targetUnit.trim() : "";
+  const f = (n) => n.toLocaleString("en-GB");
+  return `${f(actual)} of ${f(target)}${unit ? ` ${unit}` : ""}`;
+}
+
 /**
  * Friday: what the department got done this week (Monday 00:00 Tashkent on).
  * data: { tasks (with doneAt), projects, events, kudos: [{ to }] }. Names only
@@ -550,7 +569,10 @@ function weeklyWins({ group, members, data, today, siteUrl }) {
 
   const lines = [t(lang, "g.wins", { dept: esc(group.department || "") }), ""];
   if (doneTasks.length) lines.push(t(lang, "g.winsTasks", { n: doneTasks.length }));
-  finished.slice(0, 5).forEach((p) => lines.push(t(lang, "g.winsProject", { title: esc(clip(p.title, 60)) })));
+  finished.slice(0, 5).forEach((p) => {
+    const hit = targetHit(p);
+    lines.push(t(lang, "g.winsProject", { title: esc(clip(p.title, 60)) }) + (hit ? ` · ${t(lang, "g.winsHit", { result: esc(hit) })}` : ""));
+  });
   held.slice(0, 5).forEach((e) => {
     const n = Array.isArray(e.going) ? e.going.length : 0;
     lines.push(t(lang, "g.winsEvent", { title: esc(clip(e.title, 60)) }) + (n ? ` · ${t(lang, "g.wentN", { n })}` : ""));
@@ -568,5 +590,5 @@ module.exports = {
   deptPeople, deptRoster, involvesDept, deptShare, belongsToDept, isGroupMeeting, postsTo, deptSummary, birthdayText, kudosGroupText,
   eventsToday, eventDayText,
   parseTaskPick, TASK_TTL_MS, taskFromCommand, taskProjectChoices, taskPickKeyboard, decideTaskPick, newGroupTask, taskAddedText, taskForYouText,
-  mondayOf, weeklyPostDue, deadlineHeadsUp, deadlineHeadNote, weeklyWins,
+  mondayOf, weeklyPostDue, deadlineHeadsUp, deadlineHeadNote, weeklyWins, targetHit,
 };

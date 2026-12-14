@@ -39,6 +39,9 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
   (`finishPastEvents`). Event types are managed in Settings.
 - **SMART goals** — a project can have a goal, a target number, why it matters and dates; five letters
   show what's still open (never required), and the result is recorded against the target when it's done.
+  Admins set the term's aims (Settings → Workflow) and a project says which one it serves; the team
+  picker shows how many open projects each person is on; Analytics → Project goals shows targets hit,
+  and the monthly highlights and Friday wins mention them.
 - **Meetings** — its own menu item: attendees, rooms, reminders and minutes.
 - **Add to calendar** — event and meeting details link to Google Calendar or download an .ics file
   (Apple Calendar, Outlook, phones).

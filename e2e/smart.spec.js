@@ -77,3 +77,81 @@ test('once it is done, Needs you asks for the result; the card shows it against 
   await go(page, '/app/projects');
   await expect(page.locator('.project-card', { hasText: 'Societies fair' }).getByText('Hit: 22 of 20 stalls · 110%')).toBeVisible();
 });
+
+/* ---------- Phase 2: term aims; Phase 3: workload hints, results in Analytics ---------- */
+
+const card = (page, title) => page.locator('.ui-card', { has: page.locator('h3', { hasText: new RegExp(`^${title}$`) }) });
+const aimRow = (c, name) => c.locator('.ui-list-item', { has: c.page().getByRole('button', { name: `Rename aim ${name}` }) });
+
+test('admins set the term aims in Settings; an aim nobody works on says so', async ({ page }) => {
+  await signIn(page, 'boss');
+  await go(page, '/app/settings?tab=workflow');
+  const aims = card(page, 'Term aims');
+  await expect(aims).toContainText('No aims yet');
+  for (const name of ['More first-years at societies', 'Better welfare']) {
+    await aims.getByLabel('New aim').fill(name);
+    await aims.getByLabel('New aim').press('Enter');
+    await expect(aimRow(aims, name)).toContainText('No projects yet');
+  }
+  await aims.getByRole('button', { name: 'Rename aim Better welfare' }).click();
+  await aims.getByLabel('New name for aim Better welfare').fill('Student welfare');
+  await aims.getByRole('button', { name: 'Save the new name' }).click();
+  await expect(aimRow(aims, 'Student welfare')).toBeVisible();
+  await expect.poll(async () => (await read('settings/aims'))?.list?.map((a) => a.name)).toEqual(['More first-years at societies', 'Student welfare']);
+  expect(await axeIssues(page, '#term-aims')).toEqual([]);
+});
+
+test('a project says which aim it serves: R lights up, the page and Settings show it', async ({ page }) => {
+  await signIn(page, 'b');
+  await go(page, `/app/projects/${pid}`);
+  const goal = page.getByRole('region', { name: 'Goal' });
+  await goal.getByRole('button', { name: 'Edit goal' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Goal' });
+  await dlg.getByLabel('Why it matters').fill('');
+  await expect(letters(dlg)).toHaveAccessibleName('SMART check: 4 of 5');
+  await expect(dlg.locator('.smart-hints')).toContainText('Pick the term aim it serves, or say why it matters.');
+  await dlg.getByLabel('Which term aim does it serve?').selectOption({ label: 'More first-years at societies' });
+  await expect(letters(dlg)).toHaveAccessibleName('SMART check: 5 of 5');
+  await dlg.getByRole('button', { name: 'Save goal' }).click();
+  await expect(goal.getByText('More first-years at societies')).toBeVisible();
+  const { list } = await read('settings/aims');
+  await expect.poll(async () => (await read(`projects/${pid}`))?.aimId).toBe(list[0].id);
+});
+
+test('Settings counts the projects on each aim; removing a used one asks first, and Undo keeps the links', async ({ page }) => {
+  const { list } = await read('settings/aims');
+  await signIn(page, 'boss');
+  await go(page, '/app/settings?tab=workflow');
+  const aims = card(page, 'Term aims');
+  await expect(aimRow(aims, 'More first-years at societies')).toContainText('1 project');
+  // Removing an aim a project serves asks first; Undo brings it back with the same id.
+  await aims.getByRole('button', { name: 'Remove aim More first-years at societies' }).click();
+  await expect(page.locator('.modal-overlay.is-confirm')).toContainText('1 project serves it');
+  await page.locator('.modal-overlay.is-confirm').getByRole('button', { name: 'Remove' }).click();
+  await expect.poll(async () => (await read('settings/aims'))?.list?.length).toBe(1);
+  await page.locator('.ui-toast-action', { hasText: 'Undo' }).last().click();
+  await expect.poll(async () => (await read('settings/aims'))?.list?.[0]?.id).toBe(list[0].id);
+});
+
+test('picking a team shows how many open projects each person is already on', async ({ page }) => {
+  await signIn(page, 'boss');
+  await go(page, '/app/projects');
+  await page.getByRole('button', { name: 'Add project' }).click();
+  const dlg = page.getByRole('dialog');
+  await dlg.getByRole('button', { name: /More details/ }).click();
+  // Bek is on Freshers Fair (open); Yearbook and Societies fair are finished.
+  await expect(dlg.getByRole('button', { name: /^Bek Tursunov/ })).toContainText('· 1 project');
+  await expect(dlg.getByText('The number after a name is how many open projects they’re already on.')).toBeVisible();
+  expect(await axeIssues(page, '[role="dialog"]')).toEqual([]);
+});
+
+test('Analytics shows targets hit, the aims and the latest results', async ({ page }) => {
+  await signIn(page, 'boss');
+  await go(page, '/app/analytics');
+  const panel = page.locator('.ui-card', { has: page.getByRole('heading', { name: 'Project goals' }) });
+  await expect(panel.locator('.ui-stat', { hasText: 'Targets hit' })).toContainText('1 of 1');
+  await expect(panel.locator('.ui-row', { hasText: 'More first-years at societies' })).toContainText('1 finished · 1 hit the target');
+  await expect(panel.locator('.ui-row', { hasText: 'Student welfare' })).toContainText('Nobody on it');
+  await expect(panel.locator('.ui-row', { hasText: 'Societies fair' })).toContainText('22 of 20 stalls · 110%');
+  expect(await axeIssues(page, '#project-goals')).toEqual([]);
+});

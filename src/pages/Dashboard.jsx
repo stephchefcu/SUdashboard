@@ -295,7 +295,9 @@ export default function Dashboard() {
         <Collapsible id="dash-highlights" icon={LuSparkles} title={`${highlights.month.label} highlights`}>
           <div className="ui-stat-grid">
             <StatTile icon={LuUserPlus} label="New members" value={highlights.newMembers.length} hint={who(highlights.newMembers, 3)} />
-            <StatTile icon={LuCircleCheck} label="Projects finished" value={highlights.projectsFinished.length} hint={who(highlights.projectsFinished.map((p) => ({ name: p.title })), 2)} />
+            <StatTile icon={LuCircleCheck} label="Projects finished" value={highlights.projectsFinished.length} hint={highlights.targetsHit.length
+              ? `${highlights.targetsHit.length} hit ${highlights.targetsHit.length === 1 ? 'its' : 'their'} target`
+              : who(highlights.projectsFinished.map((p) => ({ name: p.title })), 2)} />
             <StatTile icon={LuCalendarCheck} label="Events held" value={highlights.eventsHeld.length} hint={who(highlights.eventsHeld.map((e) => ({ name: e.title })), 2)} />
             <StatTile icon={LuHeartHandshake} label="Most thanked" value={highlights.mostThanked.count ? who(highlights.mostThanked.members, 2) : '—'} hint={highlights.mostThanked.count ? `${highlights.mostThanked.count} thanks` : ''} />
             <StatTile icon={LuTrophy} label="Busiest department" value={highlights.busiestDepartment?.name || '—'} />

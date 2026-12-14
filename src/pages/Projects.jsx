@@ -5,6 +5,7 @@ import ProjectCard from '../components/ProjectCard';
 import { chatKey } from '../utils/chat';
 import { tasksFromTemplate, templateSummary } from '../utils/templates';
 import { smartFields } from '../utils/smart';
+import { openProjectCounts, loadText } from '../utils/workload';
 import SmartCheck from '../components/SmartCheck';
 import { SmartFields } from '../components/SmartGoal';
 import Modal from '../components/Modal';
@@ -93,6 +94,9 @@ export default function Projects() {
   };
 
   // What the SMART check sees: the form, with you on the team as saving adds you.
+  // How many open projects each person is already on (a hint in the picker).
+  const load = useMemo(() => (modalOpen ? openProjectCounts(projects || [], activeMembers, editingItem?.id) : new Map()),
+    [modalOpen, projects, activeMembers, editingItem]);
   const smartPreview = useMemo(() => {
     const team = Array.isArray(form.assignedMembers) ? form.assignedMembers : [];
     const me = currentUser && !currentUser.isAdmin && currentUser.id;
@@ -369,7 +373,9 @@ export default function Projects() {
             </FormSection>
             <FormSection title="People">
               <MemberPicker label="Team" members={activeMembers} value={form.assignedMembers || []}
-                onChange={(ids) => handleChange('assignedMembers', ids)} myDepartment={currentUser?.department} />
+                onChange={(ids) => handleChange('assignedMembers', ids)} myDepartment={currentUser?.department}
+                hint={(m) => loadText(load.get(m.id))}
+                hintNote={load.size > 0 ? 'The number after a name is how many open projects they’re already on.' : ''} />
             </FormSection>
           </MoreDetails>
           <div className="ui-form-actions">

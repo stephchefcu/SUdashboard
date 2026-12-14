@@ -36,10 +36,31 @@ function monthKey(v) {
 
 const ids = (list) => (Array.isArray(list) ? list.map(String) : []);
 
+const num = (v) => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(String(v).replace(',', '.').replace(/\s/g, ''));
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
+};
+
+/**
+ * A finished project's SMART target, when it was reached: "22 of 20 stalls",
+ * else '' (no target, no result, or short of it). Same numbers as resultOf in
+ * src/utils/smart.js (a test compares them).
+ */
+export function targetHitText(p = {}) {
+  const actual = num(p.actualValue);
+  const target = num(p.targetValue);
+  if (actual === null || target === null || target <= 0 || actual < target) return '';
+  const unit = typeof p.targetUnit === 'string' ? p.targetUnit.trim() : '';
+  const f = (n) => n.toLocaleString('en-GB');
+  return `${f(actual)} of ${f(target)}${unit ? ` ${unit}` : ''}`;
+}
+
 /**
  * Highlights for `month` (default: last month) from data both sides can read.
- * Returns { month, newMembers, projectsFinished, eventsHeld, mostThanked:
- * { members, count }, busiestDepartment: { name, score } | null, empty }.
+ * Returns { month, newMembers, projectsFinished, targetsHit: [{ project, text }],
+ * eventsHeld, mostThanked: { members, count }, busiestDepartment: { name, score }
+ * | null, empty }.
  * Only active members are named; a department scores one point per project
  * finished or event held that its members took part in, plus each thanks
  * its members received.
@@ -51,6 +72,7 @@ export function monthlyHighlights({ members = [], projects = [], events = [], ku
   const newMembers = members.filter((m) => active(m) && String(m.joinDate || '').slice(0, 7) === key)
     .sort((a, b) => String(a.joinDate).localeCompare(String(b.joinDate)) || String(a.name || '').localeCompare(String(b.name || '')));
   const projectsFinished = projects.filter((p) => ['done', 'archived'].includes(lc(p.status)) && monthKey(p.completedAt) === key);
+  const targetsHit = projectsFinished.map((p) => ({ project: p, text: targetHitText(p) })).filter((x) => x.text);
   const eventsHeld = events.filter((e) => !['proposed', 'denied', 'cancelled'].includes(lc(e.status || 'upcoming'))
     && typeof e.date === 'string' && e.date.slice(0, 7) === key);
   const thanks = kudos.filter((k) => monthKey(k.createdAt) === key && byId.has(String(k.to)));
@@ -75,7 +97,7 @@ export function monthlyHighlights({ members = [], projects = [], events = [], ku
     .forEach(([name, s]) => { busiestDepartment = { name, score: s }; });
 
   const empty = !newMembers.length && !projectsFinished.length && !eventsHeld.length && !thanks.length;
-  return { month, newMembers, projectsFinished, eventsHeld, mostThanked, busiestDepartment, empty };
+  return { month, newMembers, projectsFinished, targetsHit, eventsHeld, mostThanked, busiestDepartment, empty };
 }
 
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -85,21 +107,21 @@ const WORDS = {
   en: {
     title: 'SU highlights', more: '{list} and {n} more',
     members: (n) => `${n} new member${n === 1 ? '' : 's'}`, projects: (n) => `${n} project${n === 1 ? '' : 's'} finished`,
-    events: (n) => `${n} event${n === 1 ? '' : 's'} held`, thanked: 'Most thanked', thanks: (n) => `${n} thanks`,
+    events: (n) => `${n} event${n === 1 ? '' : 's'} held`, hit: 'Targets hit', thanked: 'Most thanked', thanks: (n) => `${n} thanks`,
     busiest: 'Busiest department', end: 'Thanks for a great month!',
     months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   },
   uz: {
     title: 'SU yutuqlari', more: '{list} va yana {n} ta',
     members: (n) => `${n} ta yangi a’zo`, projects: (n) => `${n} ta loyiha yakunlandi`,
-    events: (n) => `${n} ta tadbir o‘tkazildi`, thanked: 'Eng ko‘p rahmat olgan', thanks: (n) => `${n} ta rahmat`,
+    events: (n) => `${n} ta tadbir o‘tkazildi`, hit: 'Maqsadga erishildi', thanked: 'Eng ko‘p rahmat olgan', thanks: (n) => `${n} ta rahmat`,
     busiest: 'Eng faol bo‘lim', end: 'Ajoyib oy uchun rahmat!',
     months: ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'],
   },
   ru: {
     title: 'Итоги SU', more: '{list} и ещё {n}',
     members: (n) => `Новые участники (${n})`, projects: (n) => `Завершённые проекты (${n})`,
-    events: (n) => `Прошедшие мероприятия (${n})`, thanked: 'Больше всего благодарностей', thanks: (n) => `${n}`,
+    events: (n) => `Прошедшие мероприятия (${n})`, hit: 'Цели достигнуты', thanked: 'Больше всего благодарностей', thanks: (n) => `${n}`,
     busiest: 'Самый активный отдел', end: 'Спасибо за отличный месяц!',
     months: ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'],
   },
@@ -116,6 +138,7 @@ export function highlightsText(h, siteUrl = '', lang = 'en') {
   const lines = [`✨ <b>${W.title} — ${esc(month)}</b>`, ''];
   if (h.newMembers.length) lines.push(`👋 ${W.members(h.newMembers.length)}: ${names(h.newMembers)}`);
   if (h.projectsFinished.length) lines.push(`✅ ${W.projects(h.projectsFinished.length)}: ${names(h.projectsFinished.map((p) => ({ name: p.title })), 4)}`);
+  if (h.targetsHit?.length) lines.push(`🎯 ${W.hit}: ${h.targetsHit.slice(0, 3).map((x) => `${esc(x.project.title)} (${esc(x.text)})`).join(', ')}`);
   if (h.eventsHeld.length) lines.push(`📅 ${W.events(h.eventsHeld.length)}: ${names(h.eventsHeld.map((e) => ({ name: e.title })), 4)}`);
   if (h.mostThanked.count) lines.push(`🙏 ${W.thanked}: <b>${names(h.mostThanked.members, 3)}</b> (${W.thanks(h.mostThanked.count)})`);
   if (h.busiestDepartment) lines.push(`🏆 ${W.busiest}: <b>${esc(h.busiestDepartment.name)}</b>`);

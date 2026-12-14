@@ -13,6 +13,7 @@ import RegistrationListCard from '../components/settings/RegistrationListCard';
 import DepartmentsCard from '../components/settings/DepartmentsCard';
 import ApprovalsCard from '../components/settings/ApprovalsCard';
 import TemplatesCard from '../components/settings/TemplatesCard';
+import AimsCard from '../components/settings/AimsCard';
 import EventTypesSettings from '../components/EventTypesSettings';
 import NoticesSettings from '../components/NoticesSettings';
 import TelegramGroupSettings from '../components/TelegramGroupSettings';
@@ -99,6 +100,7 @@ export default function Settings() {
 
         {current.value === 'workflow' && (
           <>
+            <AimsCard />
             <ApprovalsCard />
             <EventTypesSettings />
             <TemplatesCard />

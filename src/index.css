@@ -2154,6 +2154,9 @@ button.ui-row-main { background: none; border: none; padding: 0; text-align: lef
 .ui-more-details:hover { border-color: var(--accent-start); color: var(--accent-text); }
 .ui-more-details > .ui-optional { font-weight: 500; }
 .ui-chip.is-on { background: var(--accent-soft); border-color: var(--accent-start); color: var(--accent-text); font-weight: 650; }
+/* How busy someone is ("· 3 projects"), after the name in a picker. */
+.ui-chip-hint { color: var(--text-secondary); font-weight: 500; font-size: 0.74rem; white-space: nowrap; }
+.ui-chip.is-on .ui-chip-hint { color: inherit; }
 
 .ui-collapse-head {
   display: flex;

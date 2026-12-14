@@ -6,6 +6,7 @@ import PageHeader from '../components/PageHeader';
 import MemberActivityPanel from '../components/MemberActivityPanel';
 import WebsiteUsagePanel from '../components/WebsiteUsagePanel';
 import EngagementPanel from '../components/EngagementPanel';
+import ProjectGoalsPanel from '../components/ProjectGoalsPanel';
 import { departmentStaffing, recentActivity } from '../utils/teamStats';
 
 // Analytics is about how the dashboard itself is used: website usage (time,
@@ -125,6 +126,11 @@ export default function Analytics() {
       {/* Who comes to meetings and events */}
       <div style={{ marginTop: '20px' }}>
         <EngagementPanel />
+      </div>
+
+      {/* SMART goals: targets hit, results missing, term aims */}
+      <div style={{ marginTop: '20px' }}>
+        <ProjectGoalsPanel />
       </div>
 
       {/* Who uses the dashboard, and a way to bring people back */}

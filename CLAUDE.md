@@ -724,19 +724,34 @@ Phase 3 (an Apple iCloud link) isn't built. Pure parts in `functions/calendar.js
 
 ## SMART goals on projects (since 2026-12-14)
 
-Phase 1 of the SMART framework, **projects only, a nudge — never required** (the owner's choice).
+The SMART framework, **projects only, a nudge — never required** (the owner's choice).
 Pure parts in `src/utils/smart.js` (unit-tested). Optional project fields: `goal` (what done looks
 like), `targetValue` + `targetUnit` ("20 stalls"), `actualValue` (the result, recorded when it's
-finished), `why` (why it matters — stands in for "Relevant" until term priorities, Phase 2) and
-`startDate`; `dueDate` is the existing field. `smartCheck` lights S / M / A (someone on the team) /
-R / T (a due date, the start not after it). `SmartCheck` (five letters) shows in the project form's
-"Goal" section, on proposal cards (so the approver sees what's missing) and in the project page's
-goal panel (`SmartGoal`: goal, why, target against the result, "Edit goal", "Add the result").
-Cards show "Target: 20 stalls" / "Hit: 22 of 20 stalls · 110%". Needs you asks a project's people
-for the result (`needsResult`: finished in the last 30 days, a target, no result yet;
-`recordResult`). No rules change (projects have no key list). `e2e/smart.spec.js`.
-Not built yet: term priorities (Phase 2), workload hints when picking people, results in
-Analytics / Telegram (Phase 3).
+finished), `why` (why it matters), `aimId` (the term aim it serves) and `startDate`; `dueDate` is
+the existing field. `smartCheck(p, aims)` lights S / M / A (someone on the team) / R (an aim **or**
+a why) / T (a due date, the start not after it). `SmartCheck` (five letters) shows in the project
+form's "Goal" section, on proposal cards (so the approver sees what's missing) and in the project
+page's goal panel (`SmartGoal`: goal, term aim, why, target against the result, "Edit goal", "Add
+the result"). Cards show "Target: 20 stalls" / "Hit: 22 of 20 stalls · 110%". Needs you asks a
+project's people for the result (`needsResult`: finished in the last 30 days, a target, no result
+yet; `recordResult`). No rules change (projects have no key list). `e2e/smart.spec.js`.
+- **Term aims** (Phase 2): what the SU wants this term ("More first-years at societies"), set by
+  admins in Settings → Workflow (`AimsCard`, the shared `NameList`) and stored as
+  `settings/aims.list: [{ id, name }]` — `settings` is readable without sign-in (the sign-up form
+  needs it), so aims are public text: fine for aims, never put anything private there. Projects
+  store the **id** (`aimId`), so a rename writes nothing else; removing a used aim asks first and
+  Undo puts it back with the same id. A removed aim reads as none (`aimOf`). `useAims()` reads them.
+  Each row shows its usage, "No projects yet" for an aim nobody works on.
+- **Workload hints** (Phase 3): `MemberPicker`'s optional `hint(member)` / `hintNote` (don't fork the
+  picker); the project form passes "· 3 projects" = open projects each person is already on
+  (`openProjectCounts`, `src/utils/workload.js`, the edited project left out). Projects only —
+  tasks are subcollections, and counting them across projects would need a collection-group query.
+- **Results** (Phase 3): Analytics → "Project goals" (`ProjectGoalsPanel`, `goalStats`: targets hit
+  of results recorded, results missing, SMART ✓ count, by term aim, latest results; 90 / 180 / 365
+  days). Monthly highlights list "🎯 Targets hit" (`targetHitText`, `highlights.mjs`) and the Friday
+  wins add "🎯 target hit: 22 of 20 stalls" to a finished project (`targetHit`, `groups.js`,
+  `g.winsHit` in en / uz / ru). The three wordings are twins — `functions/highlights.test.js`
+  compares them with `resultOf`.
 
 ## Comfort features — how they're meant to work
 
@@ -840,7 +855,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 150 tests (+ 4 guide
+so the real rules and the real Cloud Functions run, with no credentials. 155 tests (+ 4 guide
 screenshots, skipped by default): the dashboard (notices, Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram
