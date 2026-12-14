@@ -58,7 +58,7 @@ export default function DepartmentGroups({ deptId = null, canManage = false }) {
 
   return (
     <div className="ui-card ui-card-lg" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <CardHeader icon={LuUsersRound} subtitle={deptId ? 'The department’s Telegram group: news, a morning summary, /today /week /tasks, and /task to make a task' : 'Each department’s own group: its news, a morning summary, /today /week /tasks, and /task to make a task'}>
+      <CardHeader icon={LuUsersRound} subtitle={deptId ? 'The department’s Telegram group: news, a weekly digest, /today /week /tasks, and /task to make a task' : 'Each department’s own group: its news, a weekly digest, /today /week /tasks, and /task to make a task'}>
         {deptId ? 'Telegram group' : 'Department Telegram groups'}
       </CardHeader>
       {groups === null ? <div className="ui-empty">Loading…</div> : groups.length === 0 ? steps : groups.map((g) => (

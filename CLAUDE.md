@@ -301,10 +301,14 @@ The bot can sit in each department's own Telegram group. Pure decisions in `func
   admin (by **claim**; `setupDenial`), sends them the menu privately: department (a head sees only
   theirs; admins all, plus "the SU group", admins only), what to post, language, quiet nights,
   Save. Presses on menu buttons in the group itself change nothing. `/settings`, `/unlink` too.
-- **What it posts** (`POSTS`, all on unless switched off; `wantsPost`): new events (with I'm going),
-  projects, meetings with **3+ people** (one-to-ones stay private), admin notices (the
-  `announcements` switch), a morning summary
-  (`morningBrief`), the Monday digest (`weeklyDigest`), birthdays and thanks. An item is a
+- **What it posts** (`POSTS`, all on unless switched off — except the morning summary; `wantsPost`):
+  new events (with I'm going), projects, meetings with **3+ people** (one-to-ones stay private), admin
+  notices (the `announcements` switch), the Monday digest (`weeklyDigest`), birthdays (the
+  `celebrations` switch). **Less noise (since 2026-12-14):** the daily morning summary (`morningBrief`)
+  is **off by default** (`off: true` in `POSTS` / `GROUP_POSTS`, `OFF_BY_DEFAULT`; `postOn`: a stored
+  true/false wins, missing = the default — so groups that never touched it went quiet) and skipped on
+  Mondays when the digest is on (`morningSkipped`); thank-yous are no longer posted one by one — Friday
+  wins lists who thanked whom. An item is a
   department's news by `belongsToDept` (`groups.js`, since 2026-12-12), **not** because one of its
   people is on it — that posted a meeting with one Marketing member and two from other departments
   to Marketing's group. A meeting: at least half its people (and 2+) are the department's, whoever
@@ -325,7 +329,8 @@ The bot can sit in each department's own Telegram group. Pure decisions in `func
     tasks of the department's people and an overdue **count** — task names only, never who is behind.
     The head (`departments.headId`, linked) gets the by-person list privately (`deadlineHeadNote`).
   - *Friday wins* (from 17:00): tasks done since Monday by `doneAt`, projects finished
-    (`completedAt`), events held, thank-yous, and the top finishers by name — nobody else.
+    (`completedAt`), events held, the week's thank-yous (who thanked whom, up to 8), and the top
+    finishers by name — nobody else.
     **`doneAt`** is stamped when a task becomes done and cleared when it's re-opened: `withDoneAt`
     in `saveTask` (`src/utils/projectProgress.js`) and the bot's ✔️ Done. Tasks from before have none
     and simply don't count.
@@ -813,9 +818,15 @@ https://web.telegram.org` (the Mini App in Telegram Web) replaced `X-Frame-Optio
 ## Deploy
 
 - **CI deploys everything from `main`** (since 2026-10-31; verified end to end by a manual run — rules + all 18 functions): hosting on every push,
-  `firestore.rules` when it changed in the push, Cloud Functions when anything under
+  `firestore.rules` when it changed, Cloud Functions when anything under
   `functions/` changed, `storage.rules` when it changed (last; until Storage is switched on in
-  the console the step only warns). A manual run (Actions → CI → Run workflow, tick
+  the console the step only warns). "Changed" means since the **last push that deployed** (the
+  newest successful CI run on `main`, looked up with the run's token), not since the previous
+  push — that one may have been cancelled or failed, and its functions would never deploy.
+  **Saving Actions minutes (since 2026-12-14):** pushes that touch only `**.md`, `docs/**` or
+  `.claude/**` don't run CI at all; a newer push cancels the older run's build / rules / e2e
+  jobs (job-level `concurrency`, so a deploy already running is never cancelled); e2e has 30
+  minutes (a slow runner once took 18.6 and the old 20-minute limit threw away a passing run). A manual run (Actions → CI → Run workflow, tick
   *deploy_backend*) deploys rules + functions regardless. Functions need the
   `FUNCTIONS_ENV` secret (the contents of `functions/.env`: `MAIL_USER`, `MAIL_FROM`,
   `OWNER_UIDS`);

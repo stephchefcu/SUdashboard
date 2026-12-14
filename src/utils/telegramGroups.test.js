@@ -13,8 +13,13 @@ describe('department group settings: the app and the bot agree', () => {
   it('the same languages', () => {
     expect(GROUP_LANGS.map((l) => l.value)).toEqual(i18n.LANGS);
   });
-  it('missing means on', () => {
+  it('missing means on, except the kinds that are off by default', () => {
     expect(postOn({}, 'events')).toBe(true);
     expect(postOn({ posts: { events: false } }, 'events')).toBe(false);
+    expect(postOn({}, 'morning')).toBe(false);
+    expect(postOn({ posts: { morning: true } }, 'morning')).toBe(true);
+  });
+  it('the same defaults as the bot', () => {
+    GROUP_POSTS.forEach((p) => expect(postOn({}, p.key)).toBe(server.postOn({}, p.key)));
   });
 });

@@ -71,6 +71,7 @@ describe('the setup menu', () => {
     const texts = m.markup.inline_keyboard.flat().map((b) => b.text);
     expect(texts).toContain('⬜️ Weekly digest on Monday');
     expect(texts).toContain('✅ New events');
+    expect(texts).toContain('⬜️ Morning summary at 8:00'); // off unless switched on
     expect(texts).toContain('● O‘zbekcha');
     expect(texts).toContain('✔️ Save and start');
     expect(m.text).toContain('Team &lt;b&gt;');
@@ -78,6 +79,8 @@ describe('the setup menu', () => {
   it('applies a press as a patch', () => {
     expect(g.applyGroupOp({ posts: { digest: false } }, { op: 'post', arg: 'digest' }, DEPTS)).toEqual({ posts: { digest: true } });
     expect(g.applyGroupOp({}, { op: 'post', arg: 'events' }, DEPTS)).toEqual({ posts: { events: false } });
+    expect(g.applyGroupOp({}, { op: 'post', arg: 'morning' }, DEPTS)).toEqual({ posts: { morning: true } });
+    expect(g.applyGroupOp({ posts: { morning: true } }, { op: 'post', arg: 'morning' }, DEPTS)).toEqual({ posts: { morning: false } });
     expect(g.applyGroupOp({}, { op: 'dept', arg: 'd1' }, DEPTS)).toEqual({ kind: 'dept', deptId: 'd1', department: 'Events' });
     expect(g.applyGroupOp({}, { op: 'dept', arg: 'nope' }, DEPTS)).toBeNull();
     expect(g.applyGroupOp({}, { op: 'done' }, DEPTS)).toBeNull(); // no department yet
@@ -86,7 +89,8 @@ describe('the setup menu', () => {
   });
   it('the confirmation in the group lists what is switched on, in its language', () => {
     expect(g.doneText({ department: 'Events', posts: { digest: false, celebrations: false }, lang: 'en' }, 'Bek Tursunov'))
-      .toBe("✅ Set up for the <b>Events</b> department by Bek. I'll post here: new events, event-day reminders, new projects, department meetings, announcements, a morning summary, Thursday deadlines, Friday wins.");
+      .toBe("✅ Set up for the <b>Events</b> department by Bek. I'll post here: new events, event-day reminders, new projects, department meetings, announcements, Thursday deadlines, Friday wins.");
+    expect(g.doneText({ department: 'Events', posts: { morning: true }, lang: 'en' }, 'Bek')).toContain('a morning summary');
     expect(g.doneText({ department: 'Events', lang: 'ru' }, 'Bek')).toContain('для отдела');
   });
   it('the dashboard view never carries the chat id', () => {
@@ -150,6 +154,17 @@ describe('what belongs to a department', () => {
     expect(g.wantsPost({ status: 'active', deptId: 'd1', posts: { events: false } }, 'events')).toBe(false);
     expect(g.wantsPost({ status: 'pending', deptId: 'd1' }, 'events')).toBe(false);
     expect(g.wantsPost({ status: 'active', kind: 'su', deptId: 'd1' }, 'events')).toBe(false);
+  });
+  it('the morning summary is off unless a group switched it on', () => {
+    expect(g.wantsPost({ status: 'active', deptId: 'd1' }, 'morning')).toBe(false);
+    expect(g.wantsPost({ status: 'active', deptId: 'd1', posts: { morning: true } }, 'morning')).toBe(true);
+    expect(g.wantsPost({ status: 'active', deptId: 'd1', posts: { morning: false } }, 'morning')).toBe(false);
+  });
+  it('skips the morning summary on Mondays when the weekly digest is on', () => {
+    const on = { status: 'active', deptId: 'd1', posts: { morning: true } };
+    expect(g.morningSkipped(on, '2026-12-14')).toBe(true); // Monday, digest on (missing = on)
+    expect(g.morningSkipped({ ...on, posts: { morning: true, digest: false } }, '2026-12-14')).toBe(false);
+    expect(g.morningSkipped(on, '2026-12-15')).toBe(false); // Tuesday
   });
 });
 
@@ -328,7 +343,7 @@ describe('Thursday deadlines and Friday wins', () => {
       projects: [{ title: 'Yearbook', status: 'done', completedAt: '2026-12-09T10:00:00.000Z', assignedMembers: ['b'], targetValue: 200, targetUnit: 'copies', actualValue: 240 }],
       events: [{ title: 'Gala', date: '2026-12-09', status: 'archived', organizer: 'c', going: ['b', 'c', 'z'] },
         { title: 'Next week', date: '2026-12-16', status: 'upcoming', organizer: 'c' }],
-      kudos: [{ to: 'b' }, { to: 'z' }],
+      kudos: [{ from: 'c', to: 'b' }, { from: 'b', to: 'z' }, { from: 'gone', to: 'c' }],
     };
     const text = g.weeklyWins({ group, members, data, today: fri, siteUrl: 'https://x' });
     expect(text).toContain('Tasks done: <b>3</b>');
@@ -336,6 +351,8 @@ describe('Thursday deadlines and Friday wins', () => {
     expect(text).toContain('Held: Gala · 3 went');
     expect(text).not.toContain('Next week');
     expect(text).toContain('Thank-yous: 1');
+    expect(text).toContain('🙏 <b>Cia'); // who thanked whom, now that thanks aren't posted one by one
+    expect(text).not.toContain('Zed');
     expect(text).toContain('Most tasks done: Bek, Cia');
     expect(g.weeklyWins({ group, members, data: { tasks: [], projects: [], events: [], kudos: [] }, today: fri, siteUrl: 'https://x' })).toBeNull();
   });
