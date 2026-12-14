@@ -3,7 +3,10 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { resetEmulators, seedStandard, db, read, signIn, go } from './helpers.js';
 
-const axeIssues = async (page, sel) => (await new AxeBuilder({ page }).include(sel).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze())
+// Pages fade in: scan once the animations are over, or a half-faded badge reads as low contrast.
+const settled = (page) => page.waitForFunction(() => document.getAnimations()
+  .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+const axeIssues = async (page, sel) => (await settled(page), await new AxeBuilder({ page }).include(sel).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze())
   .violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`);
 const letters = (scope) => scope.getByRole('list', { name: /^SMART check: \d of 5$/ });
 let pid;
