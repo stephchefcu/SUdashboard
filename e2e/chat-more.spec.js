@@ -257,7 +257,10 @@ test.describe('on a phone', () => {
     // Two quick taps open the menu; the click that ends the second tap doesn't close it.
     // Fired inside the page: a CI runner can't put two simulated taps (each a round
     // trip to the browser) inside DOUBLE_TAP_MS, so touchscreen.tap() flaked there.
-    await bubble.evaluate((el, at) => {
+    const seen = await bubble.evaluate((el, at) => {
+      const log = [];
+      const note = (e) => log.push(`${e.type}@${e.target?.className || e.target?.tagName}${e.defaultPrevented ? ' prevented' : ''}`);
+      ['pointerdown', 'pointerup', 'click'].forEach((t) => document.addEventListener(t, note, true));
       const opts = { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y };
       const pointer = (type) => new PointerEvent(type, { ...opts, pointerType: 'touch', isPrimary: true, pointerId: 1 });
       for (let i = 0; i < 2; i += 1) {
@@ -265,8 +268,26 @@ test.describe('on a phone', () => {
         el.dispatchEvent(pointer('pointerup'));
         el.dispatchEvent(new MouseEvent('click', opts));
       }
+      ['pointerdown', 'pointerup', 'click'].forEach((t) => document.removeEventListener(t, note, true));
+      const props = el[Object.keys(el).find((k) => k.startsWith('__reactProps')) || ''] || {};
+      return { log, bubbleClass: el.className, handlers: Object.keys(props).filter((k) => k.startsWith('on')),
+        sheetsNow: document.querySelectorAll('.chat-sheet').length };
     }, { x, y });
-    await expect(sheet.getByRole('button', { name: 'Reply' })).toBeVisible();
+    try {
+      await expect(sheet.getByRole('button', { name: 'Reply' })).toBeVisible();
+    } catch (err) {
+      // Only on failure: what the page saw, so a CI log says why (CI's screenshots
+      // can't be fetched from every machine).
+      const after = await page.evaluate(() => ({
+        sheets: document.querySelectorAll('.chat-sheet').length,
+        dialogs: [...document.querySelectorAll('[role="dialog"]')].map((d) => d.getAttribute('aria-label')),
+        bubbles: [...document.querySelectorAll('.chat-panel .chat-bubble')].filter((b) => b.textContent.includes('Morning all')).length,
+        hoverNone: window.matchMedia('(hover: none)').matches,
+        url: location.href,
+      }));
+      console.log('DOUBLE-TAP DIAGNOSTICS', JSON.stringify({ seen, after }));
+      throw err;
+    }
     await page.waitForTimeout(600);
     await expect(sheet).toBeVisible();
     await sheet.getByRole('button', { name: 'Reply' }).click();
