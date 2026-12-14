@@ -3,7 +3,8 @@
 // the data and performs the actions. Dates are Tashkent days.
 
 import { newMessagesText } from './chat';
-import { canApproveProposal } from './permissions';
+import { canApproveProposal, isMine } from './permissions';
+import { needsResult, targetText } from './smart';
 import { hasNewAnswer, ideaStatusLabel } from './ideas';
 
 const DAY = 864e5;
@@ -32,7 +33,7 @@ const dayLabel = (date, today) => {
  * Items, most urgent first: { key, kind, tone, title, detail, rank, action, item, to }
  * (tone: 'danger' overdue · 'warning' due today / waiting on you · 'info' · 'accent' · 'neutral')
  * kind/action: task → 'done' · actionItem → 'done' · approval → 'approve' ·
- * chat → 'open' · event → 'going' · applications → 'open' · request → 'answer'.
+ * chat → 'open' · event → 'going' · applications → 'open' · request → 'answer' · result → 'result'.
  * - tasks / action items: open, mine, due within `dueDays` days or overdue
  *   (tasks in finished projects and action items sent to a project are skipped);
  * - approvals: proposals routed to me (admins: all);
@@ -41,6 +42,7 @@ const dayLabel = (date, today) => {
  * - events: live events in the next 7 days I haven't said I'm going to (max 3);
  * - applications (admins): one row with the count;
  * - my suggestions with an answer I haven't read yet;
+ * - results: my projects finished in the last 30 days with a target and no result yet (SMART);
  * - Telegram lost (the bot was blocked / the chat deleted): reconnect;
  * - data health (admins): one row with the count of records to fix (last).
  */
@@ -126,6 +128,15 @@ export function needsYou({
       title: e.title || 'Event', detail: [dayLabel(e.date, today), e.time, e.location].filter(Boolean).join(' · '),
       action: 'going', item: e, to: `/app/events?open=${e.id}`,
     }));
+
+  projects.forEach((p) => {
+    if (!p || !isMine(p, user) || !needsResult(p, now)) return;
+    out.push({
+      key: `result-${p.id}`, kind: 'result', tone: 'info', rank: 3, sort: String(p.completedAt || p.dueDate || ''),
+      title: `How did “${p.title || 'the project'}” go?`, detail: `Add the result · target ${targetText(p)}`,
+      action: 'result', item: p, to: `/app/projects/${p.id}`,
+    });
+  });
 
   suggestions.forEach((s) => {
     if (!s || String(s.author) !== String(user.id) || !hasNewAnswer(s, ideasSeen)) return;

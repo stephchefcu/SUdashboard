@@ -5,11 +5,12 @@ import { useNotify } from '../context/NotificationContext';
 import { needsYou } from '../utils/needsYou';
 import { dataHealth } from '../utils/dataHealth';
 import { LIVE_STATUS } from '../utils/permissions';
-import { LuListChecks, LuNotebookPen, LuKanban, LuCalendarDays, LuClock, LuMessageCircle, LuTicket, LuUserPlus, LuCheck, LuBellRing, LuStethoscope, LuInbox, LuLightbulb, LuSend } from 'react-icons/lu';
+import { LuListChecks, LuNotebookPen, LuKanban, LuCalendarDays, LuClock, LuMessageCircle, LuTicket, LuUserPlus, LuCheck, LuBellRing, LuStethoscope, LuInbox, LuLightbulb, LuSend, LuTarget } from 'react-icons/lu';
 import { Card, SectionTitle } from './ui';
 import { RequestAnswerModal } from './Requests';
+import { recordResult } from '../utils/recordResult';
 
-const ICON = { task: LuListChecks, actionItem: LuNotebookPen, chat: LuMessageCircle, event: LuTicket, applications: LuUserPlus, dataHealth: LuStethoscope, request: LuInbox, idea: LuLightbulb, telegram: LuSend };
+const ICON = { task: LuListChecks, actionItem: LuNotebookPen, chat: LuMessageCircle, event: LuTicket, applications: LuUserPlus, dataHealth: LuStethoscope, request: LuInbox, idea: LuLightbulb, telegram: LuSend, result: LuTarget };
 const APPROVAL_ICON = { projects: LuKanban, events: LuCalendarDays, meetings: LuClock };
 
 const MAX = 6;
@@ -24,7 +25,7 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
   const { projects = [], events = [], meetings = [], requests = [] } = useWork();
   const { unreadChats = {}, ideasSeen = {} } = useChatState();
   const { saveTask, setActionDone, setGoing, saveProject, saveEvent, saveMeeting } = useActions();
-  const { notify, undoable } = useNotify();
+  const { notify, undoable, promptText } = useNotify();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(null);
   const [showAll, setShowAll] = useState(false);
@@ -61,6 +62,7 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
   const act = async (it) => {
     if (it.action === 'open') { navigate(it.to); return; }
     if (it.action === 'answer') { setAnswering(it.item.id); return; }
+    if (it.action === 'result') { await recordResult(it.item, { promptText, saveProject, notify }); return; }
     setBusy(it.key);
     try {
       if (it.kind === 'task') {
@@ -90,7 +92,7 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
     }
   };
 
-  const LABEL = { done: 'Done', approve: 'Approve', going: "I'm going", open: 'Open', answer: 'Answer' };
+  const LABEL = { done: 'Done', approve: 'Approve', going: "I'm going", open: 'Open', answer: 'Answer', result: 'Add result' };
   const answerModal = answeringReq && <RequestAnswerModal request={answeringReq} onClose={() => setAnswering(null)} />;
   const shown = showAll ? items : items.slice(0, MAX);
 

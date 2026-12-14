@@ -37,6 +37,8 @@ plus inline styles. There is no TypeScript; the codebase is `.jsx`.
   The Events page is All / My events (branch filter only when events span branches), with
   past events behind "See past events"; dated events finish on their own the night after
   (`finishPastEvents`). Event types are managed in Settings.
+- **SMART goals** — a project can have a goal, a target number, why it matters and dates; five letters
+  show what's still open (never required), and the result is recorded against the target when it's done.
 - **Meetings** — its own menu item: attendees, rooms, reminders and minutes.
 - **Add to calendar** — event and meeting details link to Google Calendar or download an .ics file
   (Apple Calendar, Outlook, phones).

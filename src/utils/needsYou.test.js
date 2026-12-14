@@ -100,3 +100,14 @@ describe('needsYou — Telegram stopped working', () => {
     expect(needsYou({ user: { id: 'c' } })).toEqual([]);
   });
 });
+
+describe('needsYou — SMART results', () => {
+  it('asks the project’s people for the result of a project they just finished', () => {
+    const done = { id: 'p9', title: 'Fair', status: 'done', completedAt: '2026-11-09T10:00:00Z', targetValue: 20, targetUnit: 'stalls', assignedMembers: ['me'] };
+    const rows = needsYou({ user: { id: 'me' }, now: NOW, projects: [done] });
+    expect(rows.map((r) => [r.key, r.action, r.detail])).toEqual([['result-p9', 'result', 'Add the result · target 20 stalls']]);
+    // Not someone else's, not once it has a result.
+    expect(needsYou({ user: { id: 'other' }, now: NOW, projects: [done] })).toEqual([]);
+    expect(needsYou({ user: { id: 'me' }, now: NOW, projects: [{ ...done, actualValue: 18 }] })).toEqual([]);
+  });
+});

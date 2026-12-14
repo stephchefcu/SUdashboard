@@ -13,6 +13,7 @@ import { Field, FieldRow, Badge, Avatar, Tabs, Breadcrumb, LoadingPast } from '.
 import ProjectResources from '../components/ProjectResources';
 import ProjectEvents from '../components/ProjectEvents';
 import ThankButton from '../components/ThankButton';
+import SmartGoal from '../components/SmartGoal';
 import { taskItemId } from '../utils/kudos';
 import { templateFromProject } from '../utils/templates';
 import { chatKey } from '../utils/chat';
@@ -62,7 +63,7 @@ export default function ProjectDetail() {
   const focusTask = tab === 'tasks' ? searchParams.get('task') : null;
   const focusMsg = tab === 'chat' ? searchParams.get('msg') : null;
   const [flashTask, setFlashTask] = useState('');
-  const { confirm, notify } = useNotify();
+  const { confirm, notify, promptText } = useNotify();
 
   const project = useMemo(() => projects.find((p) => String(p.id) === String(projectId)), [projects, projectId]);
   // An old archived project isn't among the recent ones: load history to find it.
@@ -318,6 +319,7 @@ export default function ProjectDetail() {
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', maxWidth: '800px', margin: 0, lineHeight: 1.5 }}>
               {project.description}
             </p>
+            <SmartGoal project={project} canEdit={canEdit} saveProject={saveProject} promptText={promptText} notify={notify} />
             {/* Actions on their own row — not among the status badges, where they read as badges. */}
             <div className="project-detail-actions">
                 {/* Leave: for a member on the team who didn't create it (e.g. joined by mistake). */}

@@ -3967,3 +3967,29 @@ a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 .cal-more ol { margin: 0; padding-left: 18px; font-size: 0.82rem; line-height: 1.55; color: var(--text-secondary); }
 .cal-more .form-input { width: 100%; margin: 0; font-size: 0.78rem; }
 .cal-more-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+/* ============================================================
+   SMART CHECK (projects — SmartCheck, src/utils/smart.js)
+   ============================================================ */
+.smart-check { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.smart-check-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.smart-letters { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.smart-letters li {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  border-radius: var(--radius-full); border: 1.5px dashed var(--border-hover);
+  font-size: 0.8rem; font-weight: 800; color: var(--text-muted); background: transparent;
+}
+.smart-letters li.is-ok { border: 1.5px solid var(--success-solid); background: var(--success-solid); color: #ffffff; }
+.smart-check.is-sm .smart-letters li { width: 22px; height: 22px; font-size: 0.68rem; }
+.smart-check-count { font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); }
+.smart-hints { margin: 0; padding-left: 18px; font-size: 0.8rem; line-height: 1.55; color: var(--text-secondary); }
+.smart-goal { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding: 14px 16px; border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--bg-secondary); }
+.smart-goal-line { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--text-primary); }
+.smart-goal-line svg { flex: none; margin-top: 3px; color: var(--accent-text); }
+.smart-goal-line .ui-field-label { margin: 0 4px 0 0; }
+.smart-result { display: flex; flex-direction: column; gap: 6px; }
+.smart-result-bar { height: 8px; border-radius: var(--radius-full); background: var(--bg-tertiary); overflow: hidden; }
+.smart-result-bar > span { display: block; height: 100%; border-radius: var(--radius-full); background: var(--accent-start); }
+.smart-result-bar.is-hit > span { background: var(--success); }
+.smart-goal-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.project-card-smart { margin-top: 12px; }

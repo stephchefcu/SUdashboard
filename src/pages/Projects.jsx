@@ -4,6 +4,9 @@ import { LuPlus, LuTriangleAlert, LuRotateCcw } from 'react-icons/lu';
 import ProjectCard from '../components/ProjectCard';
 import { chatKey } from '../utils/chat';
 import { tasksFromTemplate, templateSummary } from '../utils/templates';
+import { smartFields } from '../utils/smart';
+import SmartCheck from '../components/SmartCheck';
+import { SmartFields } from '../components/SmartGoal';
 import Modal from '../components/Modal';
 import { useSession, usePeople, useWork, useChatState, useActions, useHistory } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
@@ -89,6 +92,13 @@ export default function Projects() {
     if (await joinProject(p)) notify(`You joined “${p.title || 'the project'}” 🎉`, 'success');
   };
 
+  // What the SMART check sees: the form, with you on the team as saving adds you.
+  const smartPreview = useMemo(() => {
+    const team = Array.isArray(form.assignedMembers) ? form.assignedMembers : [];
+    const me = currentUser && !currentUser.isAdmin && currentUser.id;
+    return { ...form, assignedMembers: me && !team.includes(me) ? [...team, me] : team };
+  }, [form, currentUser]);
+
   const handleSave = async () => {
     if (!(form.title || '').trim()) return; // the button is disabled too
     // templateId is a form-only choice, never stored on the project.
@@ -100,6 +110,7 @@ export default function Projects() {
     }
     const base = {
       ...formFields,
+      ...smartFields(form), // goal, target, result, why, start — blanks removed
       id: editingItem ? editingItem.id : generateId('project'),
       priority: form.priority || 'medium',
       progress: parseInt(form.progress) || 0,
@@ -323,10 +334,15 @@ export default function Projects() {
               <input className="form-input" value={form.title || ''} onChange={(e) => handleChange('title', e.target.value)} placeholder="Project title" autoFocus={!editingItem} />
             </Field>
           </FormSection>
-          <MoreDetails open={!!editingItem}>
+          {/* SMART (src/utils/smart.js): all optional — the letters only show what's still open. */}
+          <FormSection title="Goal" description="Optional, but it helps: the five letters light up as the goal gets SMART.">
+            <SmartCheck project={smartPreview} hints />
+            <SmartFields form={form} onChange={handleChange} showResult={!!editingItem} />
+          </FormSection>
+          <MoreDetails open={!!editingItem} hint="description, priority and the team">
             <FormSection title="Details">
               <Field label="Description" optional>
-                <textarea className="form-textarea" rows={3} value={form.description || ''} onChange={(e) => handleChange('description', e.target.value)} placeholder="The goal, in a sentence or two" />
+                <textarea className="form-textarea" rows={3} value={form.description || ''} onChange={(e) => handleChange('description', e.target.value)} placeholder="What the project is about" />
               </Field>
               <FieldRow min={140}>
                 {currentUser?.isAdmin && (
@@ -345,9 +361,6 @@ export default function Projects() {
                     <option value="high">High</option>
                     <option value="urgent">Urgent</option>
                   </select>
-                </Field>
-                <Field label="Due date" optional>
-                  <input className="form-input" type="date" value={form.dueDate || ''} onChange={(e) => handleChange('dueDate', e.target.value)} />
                 </Field>
                 <Field label="Progress (%)">
                   <input className="form-input" type="number" min="0" max="100" value={form.progress ?? 0} onChange={(e) => handleChange('progress', e.target.value)} />

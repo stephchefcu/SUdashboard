@@ -1,8 +1,10 @@
 import { newMessagesText } from '../utils/chat';
-import { LuCalendarDays, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX, LuLock, LuUserPlus, LuMessageCircle } from 'react-icons/lu';
+import { LuCalendarDays, LuTarget, LuPencil, LuTrash2, LuArchive, LuCircleCheck, LuCircleX, LuLock, LuUserPlus, LuMessageCircle } from 'react-icons/lu';
 import { formatDate } from '../utils/helpers';
 import { priorityTone, statusLabel } from '../utils/tones';
 import { AvatarLinks, Badge } from './ui';
+import SmartCheck from './SmartCheck';
+import { targetText, resultOf } from '../utils/smart';
 
 const MAX_AVATARS = 3;
 
@@ -15,6 +17,8 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
   );
   const visibleMembers = assignedMembers.slice(0, MAX_AVATARS);
   const overflow = assignedMembers.length - MAX_AVATARS;
+  const target = targetText(project);
+  const result = resultOf(project);
 
 
 
@@ -117,10 +121,14 @@ export default function ProjectCard({ project, members = [], onEdit, onDelete, o
         </div>
       )}
 
-      {/* Due date and people laid out like the event and meeting cards (ItemCard). */}
-      {project.dueDate && (
+      {/* A proposal shows its SMART check, so whoever approves sees what's missing. */}
+      {isProposed && <SmartCheck project={project} size="sm" className="project-card-smart" />}
+
+      {/* Target, due date and people laid out like the event and meeting cards (ItemCard). */}
+      {(project.dueDate || target) && (
         <ul className="ui-item-card-meta" style={{ marginTop: '12px' }}>
-          <li><LuCalendarDays aria-hidden="true" /><span>Due {formatDate(project.dueDate)}</span></li>
+          {target && <li><LuTarget aria-hidden="true" /><span>{result ? `${result.hit ? 'Hit: ' : 'Result: '}${result.text}` : `Target: ${target}`}</span></li>}
+          {project.dueDate && <li><LuCalendarDays aria-hidden="true" /><span>Due {formatDate(project.dueDate)}</span></li>}
         </ul>
       )}
       {assignedMembers.length > 0 && (

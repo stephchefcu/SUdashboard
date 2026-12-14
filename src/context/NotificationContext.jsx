@@ -187,6 +187,8 @@ export function NotificationProvider({ children }) {
                   <input
                     className="form-input"
                     autoFocus
+                    aria-label={dialog.label || dialog.title || 'Your answer'}
+                    inputMode={dialog.inputMode || undefined}
                     value={promptValue}
                     placeholder={dialog.placeholder || ''}
                     onChange={(e) => setPromptValue(e.target.value)}

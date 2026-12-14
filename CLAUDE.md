@@ -722,6 +722,22 @@ Phase 3 (an Apple iCloud link) isn't built. Pure parts in `functions/calendar.js
   holds test busy times and the written events; codes `fake-ok` / `fake-denied`.
 - `e2e/calendar.spec.js` (and the picker in `e2e/requests.spec.js`).
 
+## SMART goals on projects (since 2026-12-14)
+
+Phase 1 of the SMART framework, **projects only, a nudge — never required** (the owner's choice).
+Pure parts in `src/utils/smart.js` (unit-tested). Optional project fields: `goal` (what done looks
+like), `targetValue` + `targetUnit` ("20 stalls"), `actualValue` (the result, recorded when it's
+finished), `why` (why it matters — stands in for "Relevant" until term priorities, Phase 2) and
+`startDate`; `dueDate` is the existing field. `smartCheck` lights S / M / A (someone on the team) /
+R / T (a due date, the start not after it). `SmartCheck` (five letters) shows in the project form's
+"Goal" section, on proposal cards (so the approver sees what's missing) and in the project page's
+goal panel (`SmartGoal`: goal, why, target against the result, "Edit goal", "Add the result").
+Cards show "Target: 20 stalls" / "Hit: 22 of 20 stalls · 110%". Needs you asks a project's people
+for the result (`needsResult`: finished in the last 30 days, a target, no result yet;
+`recordResult`). No rules change (projects have no key list). `e2e/smart.spec.js`.
+Not built yet: term priorities (Phase 2), workload hints when picking people, results in
+Analytics / Telegram (Phase 3).
+
 ## Comfort features — how they're meant to work
 
 - **Undo** (`undoable` in `NotificationContext`): `done(msg, undo)` after a write that can be reverted
@@ -824,7 +840,7 @@ npm run test:e2e    # browser tests (Playwright) against the emulators — JDK 2
 
 **Browser tests (`e2e/`, since 2026-11-13).** The real app in Chromium against the
 Auth + Firestore + Functions emulators of the `demo-su-e2e` project (`firebase.e2e.json`),
-so the real rules and the real Cloud Functions run, with no credentials. 146 tests (+ 4 guide
+so the real rules and the real Cloud Functions run, with no credentials. 150 tests (+ 4 guide
 screenshots, skipped by default): the dashboard (notices, Needs you, one-tap actions, quick add, `?open=` links, phone tab bar), every
 form, highlights / anniversaries / profile stats / approval switches / data health, Undo, remembered
 views, engagement, repeating meetings, owner-only admins, department heads and their Telegram
