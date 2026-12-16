@@ -1008,3 +1008,86 @@ describe('approval switches (settings/approvals)', () => {
     await assertSucceeds(setDoc(doc(admin(), 'settings/approvals'), { events: false }, { merge: true }));
   });
 });
+
+describe('Your department — department lock, deputies, regions (since 2026-12-16)', () => {
+  beforeEach(async () => {
+    await seed('departments/fa', { id: 'fa', name: 'Foreign Affairs', headId: 'head', deputyIds: ['dep'], features: ['regions'] });
+    await seed('departments/ev', { id: 'ev', name: 'Events', headId: 'evhead' });
+    await seed('members/head', { id: 'head', name: 'Head', department: 'Foreign Affairs' });
+    await seed('members/dep', { id: 'dep', name: 'Deputy', department: 'Foreign Affairs' });
+    await seed('members/fam', { id: 'fam', name: 'FA member', department: 'Foreign Affairs' });
+    await seed('members/evm', { id: 'evm', name: 'Events member', department: 'Events' });
+    await seed('members/gone', { id: 'gone', name: 'Former', department: 'Foreign Affairs', status: 'archived' });
+    await seed('regions/r1', { deptId: 'fa', name: 'Andijan', order: 1, managerId: 'fam', headId: null, memberCount: 180 });
+  });
+
+  it("members can't change their own department (it decides what they see); admins can", async () => {
+    await assertFails(updateDoc(doc(approved('evm'), 'members/evm'), { department: 'Foreign Affairs' }));
+    await assertSucceeds(updateDoc(doc(approved('evm'), 'members/evm'), { name: 'Still me' }));
+    await assertSucceeds(updateDoc(doc(admin(), 'members/evm'), { department: 'Foreign Affairs' }));
+  });
+
+  it("the department's members, its leads and admins read its regions; nobody else", async () => {
+    await assertSucceeds(getDoc(doc(approved('fam'), 'regions/r1')));
+    await assertSucceeds(getDoc(doc(approved('head'), 'regions/r1')));
+    await assertSucceeds(getDoc(doc(admin(), 'regions/r1')));
+    await assertFails(getDoc(doc(approved('evm'), 'regions/r1')));
+    await assertFails(getDoc(doc(approved('gone'), 'regions/r1')));
+    await assertFails(getDoc(doc(approved('nodoc'), 'regions/r1')));
+    await assertFails(getDoc(doc(anon(), 'regions/r1')));
+  });
+
+  it("the app's query (regions of one department) passes for its members, fails for others", async () => {
+    await assertSucceeds(getDocs(query(collection(approved('fam'), 'regions'), where('deptId', '==', 'fa'))));
+    await assertFails(getDocs(query(collection(approved('evm'), 'regions'), where('deptId', '==', 'fa'))));
+    await assertFails(getDocs(collection(approved('fam'), 'regions')));
+  });
+
+  it('head, deputies and admins add and edit regions; members and other heads cannot', async () => {
+    const r = { deptId: 'fa', name: 'Nukus', order: 2, managerId: null, headId: null, createdAt: '2026-12-16', createdBy: 'head' };
+    await assertSucceeds(setDoc(doc(approved('head'), 'regions/r2'), r));
+    await assertSucceeds(setDoc(doc(approved('dep'), 'regions/r3'), { ...r, december: { members: 24, colour: 'Y' } }));
+    await assertSucceeds(setDoc(doc(admin(), 'regions/r4'), r));
+    await assertFails(setDoc(doc(approved('fam'), 'regions/r5'), r));
+    await assertFails(setDoc(doc(approved('evhead'), 'regions/r6'), r));
+    await assertSucceeds(updateDoc(doc(approved('dep'), 'regions/r1'), { headId: 'fam', managerId: 'dep' }));
+    await assertFails(updateDoc(doc(approved('fam'), 'regions/r1'), { headId: 'fam' }));
+  });
+
+  it("counts and groups are the server's: leads can't write them, nor move a region to another department", async () => {
+    await assertFails(updateDoc(doc(approved('head'), 'regions/r1'), { memberCount: 9999 }));
+    await assertFails(updateDoc(doc(approved('head'), 'regions/r1'), { group: { title: 'x' } }));
+    await assertFails(updateDoc(doc(approved('head'), 'regions/r1'), { deptId: 'ev' }));
+    await assertFails(setDoc(doc(approved('head'), 'regions/r7'), { deptId: 'fa', name: 'X', order: 1, memberCount: 5 }));
+    await assertFails(setDoc(doc(approved('head'), 'regions/r8'), { deptId: 'ev', name: 'X', order: 1 }));
+  });
+
+  it('a region with a connected group cannot be deleted until it is disconnected', async () => {
+    await seed('regions/r9', { deptId: 'fa', name: 'Navoi', order: 3, group: { title: 'Navoi SU' } });
+    await assertFails(deleteDoc(doc(approved('head'), 'regions/r9')));
+    await assertSucceeds(deleteDoc(doc(approved('head'), 'regions/r1')));
+  });
+
+  it('the head names deputies and the words; deputies only the words; features and head stay admin-only', async () => {
+    await assertSucceeds(updateDoc(doc(approved('head'), 'departments/fa'), { deputyIds: ['dep', 'fam'] }));
+    await assertSucceeds(updateDoc(doc(approved('head'), 'departments/fa'), { units: { one: 'club', many: 'clubs' } }));
+    await assertSucceeds(updateDoc(doc(approved('dep'), 'departments/fa'), { units: { one: 'region', many: 'regions' } }));
+    await assertFails(updateDoc(doc(approved('dep'), 'departments/fa'), { deputyIds: ['dep', 'evm'] }));
+    await assertFails(updateDoc(doc(approved('head'), 'departments/fa'), { features: [] }));
+    await assertFails(updateDoc(doc(approved('head'), 'departments/fa'), { headId: 'fam' }));
+    await assertFails(updateDoc(doc(approved('evhead'), 'departments/fa'), { deputyIds: [] }));
+    await assertFails(updateDoc(doc(approved('evm'), 'departments/fa'), { units: { one: 'x', many: 'y' } }));
+    await assertSucceeds(updateDoc(doc(admin(), 'departments/ev'), { features: ['regions'] }));
+  });
+
+  it('community groups, pending links and day counts are server-only', async () => {
+    await seed('tgRegionGroups/-100', { regionId: 'r1', deptId: 'fa' });
+    await seed('regionDays/r1_2026-12-16', { regionId: 'r1', messages: 3 });
+    await seed('regionStats/r1_2026-12-15', { regionId: 'r1', members: 180 });
+    for (const path of ['tgRegionGroups/-100', 'regionDays/r1_2026-12-16', 'regionStats/r1_2026-12-15', 'regionLinks/rgabc']) {
+      await assertFails(getDoc(doc(approved('head'), path)));
+      await assertFails(getDoc(doc(admin(), path)));
+    }
+    await assertFails(setDoc(doc(approved('head'), 'regionLinks/rgabc'), { regionId: 'r1', byChat: '1' }));
+  });
+});

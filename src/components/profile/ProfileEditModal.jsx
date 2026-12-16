@@ -105,7 +105,7 @@ export default function ProfileEditModal({ member, onClose, onSaved }) {
       { key: 'name', label: 'Full name' },
       { key: 'username', label: 'Username' },
       { key: 'telegram', label: 'Telegram' },
-      { key: 'department', label: 'Department' },
+      ...(isAdmin ? [{ key: 'department', label: 'Department' }] : []),
     ]);
     if (missing.length > 0) {
       setSaveError(`Please fill in: ${missing.join(', ')}.`);
@@ -131,6 +131,12 @@ export default function ProfileEditModal({ member, onClose, onSaved }) {
     // the stored value byte-for-byte (including its absence) so a self-edit
     // never trips that rule.
     if (!isAdmin) {
+      // Same for department (only an admin or the department's head moves people).
+      // Kept as the form's base had it, so the field-level save writes nothing for it.
+      delete updatedMember.department;
+      if (Object.prototype.hasOwnProperty.call(base, 'department')) {
+        updatedMember.department = base.department;
+      }
       delete updatedMember.reportsTo;
       if (Object.prototype.hasOwnProperty.call(member, 'reportsTo')) {
         updatedMember.reportsTo = member.reportsTo;
@@ -184,8 +190,13 @@ export default function ProfileEditModal({ member, onClose, onSaved }) {
 
         <FormSection title="Your role in the SU">
           <FieldRow>
-            <Field label="Department" required>
-              <OptionSelect required value={form.department} options={departmentOptions} onChange={(v) => set('department', v)} emptyLabel="Choose a department" emptyDisabled />
+            {/* A member's department decides what they see ("Your department"), so only
+                an admin changes it here (the rules lock it on self-edits); a department's
+                head moves people in Your department → Team. */}
+            <Field label="Department" required={isAdmin} hint={isAdmin ? undefined : 'Changed by an admin or your department’s head.'}>
+              {isAdmin
+                ? <OptionSelect required value={form.department} options={departmentOptions} onChange={(v) => set('department', v)} emptyLabel="Choose a department" emptyDisabled />
+                : <input type="text" className="form-input" value={form.department || 'No department yet'} disabled />}
             </Field>
             <Field label="Title / role" hint={isAdmin ? undefined : 'Set by an administrator.'}>
               <input type="text" {...input('role')} className="form-input" disabled={!isAdmin} title={isAdmin ? undefined : 'Only an admin can change your role'} />

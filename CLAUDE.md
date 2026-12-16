@@ -376,6 +376,52 @@ The bot can sit in each department's own Telegram group. Pure decisions in `func
   members who joined in the last 30 days. Names and last dates only; nothing when nobody is quiet.
 - `e2e/telegram-care.spec.js`; the timed parts are unit-tested (`welcome.test.js`, `quiet.test.js`).
 
+## Your department — regions (since 2026-12-16)
+
+Department-specific tools, built to be reused: `departments.features` (admin-only, e.g. `['regions']`)
+switches them on. The sidebar's **Your department** (`/app/your-department`) shows only for members of a
+department with tools, and for admins, who get a department switcher and can do what a head does
+(`toolDepartments`, `canLead` in `src/utils/regions.js`; server twin `functions/regions.js`). Phase 1
+of the Foreign Affairs plan (the "Regions proposal" artifact): the map, the bot counting, the team,
+December's import. Health signals / automatic colours (phase 2), weekly reports (3) and goals (4)
+are not built.
+- **Belonging comes from the department, so `members.department` is locked on self-edits** (rules;
+  the profile form shows it read-only for non-admins). It changes through `setMemberDepartment`
+  (`regionsIo.js`): an admin anywhere, or a department's **head** into or out of their own
+  department (`moveDenial`, unit-tested); deputies can't. Don't re-open the field — a member could
+  then put themselves in Foreign Affairs and read its regions.
+- **Who's who:** head = `departments.headId` (admins pick it); deputies = `departments.deputyIds`
+  (the head writes them, stored as **uids** because the rules compare them with `request.auth.uid`);
+  each region's `managerId` / `headId` (member doc ids) are written by the head, deputies and admins.
+  The rules (`isDeptMember`, `isDeptHead`, `isDeptLead`) read the department doc; the department's
+  members read its regions (query `deptId ==` only — the rules prove it), leads write
+  `name / order / managerId / headId` (plus `december` at create). A head of region sees the whole map
+  but opens only their own region (UI). Unit words (`units.one/many`): head or deputies.
+- **The bot in community groups — counts, never posts, never reads for keeps.** Region groups live in
+  `tgRegionGroups/{chatId}` (server-only), **apart from `tgGroups`**, so nothing that posts to
+  department groups can reach them; the webhook offers every `my_chat_member` / group message to
+  `regionsIo` first. Connecting: a lead presses Connect group → `regionGroupLink` stores
+  `regionLinks/{code}` (30 min, their own linked chat) and returns `t.me/<bot>?startgroup=<code>&admin=…`;
+  the `my_chat_member` from that same Telegram user (or a `/start <code>` in the group) links it — no
+  welcome, a DM to the lead. Per message: `regionDays/{region}_{day}` gets counts and an **HMAC hash** of
+  the poster (keyed by the webhook secret), deleted after 8 days; never text, names or Telegram ids.
+  Joins / leaves also from `chat_member` updates (the bot must be an admin; `ensureChatMemberUpdates`
+  adds `chat_member` to the webhook's `allowed_updates` once). **The region doc never holds the chat
+  id** (members read it; a chat id plus the bot token is enough to post as the bot).
+- **Nightly** `regionCounts` (00:10 Tashkent): Telegram's member count, `regionStats/{region}_{day}`
+  (server-only, kept for phase 2's signals), and on the region doc `memberCount`, `last7`, `weekly`
+  (26 weeks); a group the bot was removed from keeps its last count and gets `group.lost`.
+  `headPosted` compares the head of region's own linked chat id, hashed the same way.
+- **December** (`DECEMBER_2026`, `planDecemberImport`): 13 regions with `december { members, october,
+  colour, manager, head }`; people are matched only by a **single** unambiguous name, the rest listed
+  for the head. Until phase 2 the map's colours are December's (`regionColour`); members show the
+  bot's count once there is one, and a big gap to December's number is shown, not read as growth.
+- **Projects and events** carry optional `deptId` / `regionId` (`DeptRegionFields`, Department
+  pre-filled with yours); a region's page lists what names it. The Department page links here.
+- **Emulator only:** `tgFakeCount/{chatId} { count }` answers `getChatMemberCount` (demo project).
+  `e2e/your-department.spec.js`; rules tests "Your department …"; `functions/regions.test.js`,
+  `src/utils/regions.test.js`.
+
 ## Requests — ask someone for a meeting or a project (since 2026-12-07)
 
 A member asks another (profile → "Ask for a meeting or project", or "Ask the head" on a

@@ -44,6 +44,42 @@ service cloud.firestore {
     // claim without (or before) a member doc, and failing closed here would lock
     // them out of every collection at once. (get() returns null for a missing
     // doc; && short-circuits, so .data is never touched on null.)
+    // ---- Department tools ("Your department", since 2026-12-16) ----
+    // A member belongs to a department by its NAME (members.department). They
+    // can't change that field themselves (members rule below), so belonging
+    // comes from an admin or the department's head (setMemberDepartment).
+    function deptDoc(deptId) {
+      return get(/databases/$(database)/documents/departments/$(deptId));
+    }
+    function isDeptMember(deptId) {
+      let d = deptDoc(deptId);
+      let m = memberDoc(request.auth.uid);
+      return isApproved() && d != null && m != null
+        && m.data.get('department', '') is string && m.data.get('department', '') != ''
+        && m.data.get('department', '') == d.data.get('name', '');
+    }
+    function isDeptHead(deptId) {
+      let d = deptDoc(deptId);
+      return isApproved() && d != null && d.data.get('headId', '') == request.auth.uid;
+    }
+    // The head, a deputy (departments.deputyIds, set by the head) or an admin.
+    function isDeptLead(deptId) {
+      let d = deptDoc(deptId);
+      return isAdmin() || (isApproved() && d != null
+        && (d.data.get('headId', '') == request.auth.uid || request.auth.uid in d.data.get('deputyIds', [])));
+    }
+    function isShortIdOrNull(v) {
+      return v == null || (v is string && v.size() <= 128);
+    }
+    // What a lead may write on a region; the counts (memberCount, last7,
+    // weekly, countedAt, group) are written only by the server.
+    function isValidRegion(r) {
+      return r.name is string && r.name.size() > 0 && r.name.size() <= 40
+        && r.deptId is string
+        && isShortIdOrNull(r.get('managerId', null)) && isShortIdOrNull(r.get('headId', null))
+        && (r.get('order', 0) is int || r.get('order', 0) is float);
+    }
+
     function isArchived(uid) {
       let m = memberDoc(uid);
       return m != null && m.data.get('status', '') == 'archived';
@@ -346,6 +382,9 @@ service cloud.firestore {
       //                      (written only by the bot's webhook after a one-time
       //                       /start link — otherwise a member could point their
       //                       notifications at any chat id they like)
+      //  - department        (decides what they see — "Your department". Moved only
+      //                       by an admin or the department's head, through the
+      //                       setMemberDepartment callable. Since 2026-12-16.)
       //  - uid / id / email  (who this record IS: server code finds a member's
       //                       Auth account through them. Until 2026-12-07 a member
       //                       could set `uid` to an admin's and be signed in as that
@@ -359,7 +398,7 @@ service cloud.firestore {
       //    stores ~50 KB; 300K chars leaves room). Checked only when the avatar
       //    changes, so an older large photo never blocks other profile edits.
       allow update: if isAdmin() || (isApproved() && isOwner(uid)
-                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role', 'status', 'archivedAt', 'reportsTo', 'telegramChatId', 'telegramLinkedAt', 'uid', 'id', 'email'])
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role', 'status', 'archivedAt', 'reportsTo', 'telegramChatId', 'telegramLinkedAt', 'uid', 'id', 'email', 'department'])
                     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatar'])
                         || !(request.resource.data.get('avatar', '') is string)
                         || request.resource.data.get('avatar', '').size() <= 300000));
@@ -611,6 +650,41 @@ service cloud.firestore {
     match /departments/{docId} {
       allow read: if true;
       allow write: if isAdmin();
+      // The head names deputies and the department's words ("region" / "regions");
+      // deputies change only the words. Which tools a department has (`features`)
+      // and who heads it stay admin-only.
+      allow update: if (isDeptHead(docId)
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deputyIds', 'units', 'updatedAt'])
+                        && request.resource.data.get('deputyIds', []) is list
+                        && request.resource.data.get('deputyIds', []).size() <= 10
+                        && isValidUnits(request.resource.data.get('units', null)))
+                    || (isDeptLead(docId)
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['units', 'updatedAt'])
+                        && isValidUnits(request.resource.data.get('units', null)));
+    }
+    function isValidUnits(u) {
+      return u == null || (u is map && u.keys().hasOnly(['one', 'many'])
+        && u.get('one', '') is string && u.get('one', '').size() <= 30
+        && u.get('many', '') is string && u.get('many', '').size() <= 30);
+    }
+
+    // A department's regions (Your department → Regions). The department's
+    // members read them (the map); its head, deputies and admins write the
+    // names and people. Counts come only from the server (regionsIo.js). The
+    // community groups themselves (tgRegionGroups), pending links and the
+    // per-day counts are server-only (the catch-all rule).
+    match /regions/{regionId} {
+      allow read: if isAdmin() || isDeptMember(resource.data.deptId) || isDeptLead(resource.data.deptId);
+      allow create: if isDeptLead(request.resource.data.deptId)
+                    && request.resource.data.keys().hasOnly(['deptId', 'name', 'order', 'managerId', 'headId', 'december', 'createdAt', 'createdBy', 'updatedAt'])
+                    && isValidRegion(request.resource.data)
+                    && (!('december' in request.resource.data) || request.resource.data.december is map);
+      allow update: if isDeptLead(resource.data.deptId)
+                    && request.resource.data.deptId == resource.data.deptId
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'order', 'managerId', 'headId', 'updatedAt'])
+                    && isValidRegion(request.resource.data);
+      // Disconnect its community group first, so the bot never counts a group for nothing.
+      allow delete: if isDeptLead(resource.data.deptId) && resource.data.get('group', null) == null;
     }
     match /eventTypes/{docId} {
       allow read: if isApproved();

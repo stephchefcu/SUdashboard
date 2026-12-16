@@ -12,6 +12,8 @@ import { canApproveProposal, needsApproval } from '../utils/permissions';
 import MoreDetails from '../components/MoreDetails';
 import { FormSection, Field, FieldRow, MemberPicker, Badge, PersonChip, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList, LoadingPast } from '../components/ui';
 import PageHeader from '../components/PageHeader';
+import DeptRegionFields from '../components/regions/DeptRegionFields';
+import { useMyDeptId } from '../hooks/useMyDeptId';
 import ChatPanel from '../components/ChatPanel';
 import ThankButton from '../components/ThankButton';
 import { chatKey } from '../utils/chat';
@@ -36,6 +38,7 @@ const eventStatusLabels = {
 export default function Events() {
   const { currentUser } = useSession();
   const { members = [], activeMembers = [], settings = {}, eventTypes = [] } = usePeople();
+  const myDeptId = useMyDeptId();
   const { events, projects = [] } = useWork();
   const { unreadChats = {} } = useChatState();
   const { saveEvent: saveEventCtx, deleteEvent: delEventCtx, setGoing } = useActions();
@@ -110,7 +113,7 @@ export default function Events() {
 
   const openAddEvent = () => {
     setEditingEvent(null);
-    setEventForm({ assignedMembers: currentUser?.id ? [currentUser.id] : [] });
+    setEventForm({ assignedMembers: currentUser?.id ? [currentUser.id] : [], ...(myDeptId ? { deptId: myDeptId } : {}) });
    
     setEventModalOpen(true);
   };
@@ -436,6 +439,7 @@ export default function Events() {
             </FormSection>
 
             <FormSection title="Where">
+              <DeptRegionFields deptId={eventForm.deptId} regionId={eventForm.regionId} onChange={(v) => setEventForm((f) => ({ ...f, ...v }))} />
               <FieldRow>
                 <Field label="City" optional>
                   <select className="form-select" value={eventForm.city || ''} onChange={(e) => handleEventFormChange('city', e.target.value)}>

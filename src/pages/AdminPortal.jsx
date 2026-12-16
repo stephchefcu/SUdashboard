@@ -28,6 +28,7 @@ const TermHandover = lazyPage(() => import('./TermHandover'));
 const ProjectDetail = lazyPage(() => import('./ProjectDetail'));
 const Settings = lazyPage(() => import('./Settings'));
 const Analytics = lazyPage(() => import('./Analytics'));
+const YourDepartment = lazyPage(() => import('./YourDepartment'));
 
 // Projects and Events: one menu item ("Projects & Events") with tabs.
 const PROJECT_TABS = [
@@ -506,6 +507,8 @@ export default function AdminPortal() {
             <Route path="team" element={teamSection(<Team />)} />
             <Route path="team/:memberId" element={<MemberProfile />} />
             <Route path="departments/:name" element={<Department />} />
+            <Route path="your-department" element={<YourDepartment />} />
+            <Route path="your-department/:regionId" element={<YourDepartment />} />
             <Route path="members/*" element={<Navigate to="/app/team" replace />} />
             {/* Projects and Events: one menu item with tabs; each keeps its own URL. */}
             <Route path="projects" element={<SectionTabs label="Projects and events" tabs={PROJECT_TABS}><Projects /></SectionTabs>} />

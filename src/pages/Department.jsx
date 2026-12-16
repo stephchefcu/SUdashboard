@@ -9,6 +9,7 @@ import { birthdayOn } from '../utils/birthdays';
 import { formatDate } from '../utils/helpers';
 import { LuUsers, LuKanban, LuCalendarDays, LuHeartHandshake } from 'react-icons/lu';
 import { Card, SectionTitle, Avatar, Badge, Breadcrumb } from '../components/ui';
+import { hasTools } from '../utils/regions';
 
 /**
  * A department's own page: its people, the projects and events they're
@@ -66,6 +67,9 @@ export default function Department() {
       <Breadcrumb items={[{ label: 'Team', to: '/app/team' }]} current={/department$/i.test(name) ? name : `${name} department`} />
       <PageHeader
         title={/department$/i.test(name) ? name : `${name} department`}
+        actions={dept && hasTools(dept) && (mine || currentUser?.isAdmin === true) ? (
+          <button type="button" className="btn-secondary" onClick={() => navigate(`/app/your-department?dept=${encodeURIComponent(dept.id)}`)}>Open Your department</button>
+        ) : null}
         subtitle={`${people.length} member${people.length === 1 ? '' : 's'} · ${running.length} running project${running.length === 1 ? '' : 's'}${mine ? ' · your department' : ''}${description && description !== 'Added via Settings' ? ` — ${description}` : ''}`}
       />
 

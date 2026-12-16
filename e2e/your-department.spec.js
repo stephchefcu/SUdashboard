@@ -1,0 +1,202 @@
+// "Your department" — regions (CLAUDE.md, "Your department — regions"):
+// an admin switches regions on for a department; only its members (and admins)
+// get the sidebar item; the head loads December's map, names people, connects a
+// region's community group through a one-time link — the bot joins silently and
+// only counts — and projects / events can name a region.
+// b = head of Foreign Affairs (Telegram chat 2); c = Events (chat 3).
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { resetEmulators, seedStandard, db, read, telegram, callFn, signIn, go, settle } from './helpers.js';
+
+test.describe.configure({ mode: 'serial' });
+
+const GROUP = -100555;
+const groupChat = { id: GROUP, type: 'supergroup', title: 'Andijan SU community' };
+const user = (id, bot = false) => ({ id, is_bot: bot, first_name: 'x' });
+const botAdded = (byId, status = 'administrator') => telegram({ my_chat_member: {
+  chat: groupChat, from: user(byId), date: 1,
+  old_chat_member: { user: user(999, true), status: 'left' },
+  new_chat_member: { user: user(999, true), status },
+} });
+const says = (fromId, text, bot = false) => telegram({ message: { message_id: Math.floor(Math.random() * 1e6), from: user(fromId, bot), chat: groupChat, text } });
+const outbox = async (chatId) => (await db.collection('tgOutbox').where('chatId', '==', String(chatId)).get()).docs.map((d) => d.data());
+const regionsOf = async () => (await db.collection('regions').where('deptId', '==', 'fa').get()).docs.map((d) => ({ ...d.data(), id: d.id }));
+const regionNamed = async (name) => (await regionsOf()).find((r) => r.name === name);
+const today = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+
+test.beforeAll(async () => {
+  await resetEmulators();
+  await seedStandard();
+  await db.doc('departments/fa').set({ id: 'fa', name: 'Foreign Affairs', headId: 'b' });
+  await db.doc('members/b').update({ department: 'Foreign Affairs', role: 'Head of Foreign Affairs' });
+  await db.doc('members/c').update({ telegramChatId: '3' });
+  await db.doc('members/j').set({ id: 'j', uid: 'j', name: "Jo'rabek Toshev", department: 'Foreign Affairs', role: 'Member', status: 'active' });
+  await db.doc('members/h').set({ id: 'h', uid: 'h', name: 'Hamidullo Karimov', department: 'Foreign Affairs', role: 'Member', status: 'active', telegramChatId: '77' });
+  await db.doc(`tgFakeCount/${GROUP}`).set({ count: 176 });
+});
+
+test('admins switch regions on for a department; until then its members see nothing', async ({ page }) => {
+  await signIn(page, 'boss');
+  await page.getByRole('button', { name: 'Your department' }).click();
+  await page.getByLabel('Department').selectOption('fa');
+  await expect(page.getByText('Regions are off for Foreign Affairs')).toBeVisible();
+  await page.getByRole('button', { name: 'Turn on regions' }).click();
+  await expect.poll(async () => (await read('departments/fa'))?.features).toEqual(['regions']);
+  await expect(page.getByRole('tab', { name: 'Regions' })).toBeVisible();
+});
+
+test('only the department\'s people get "Your department"', async ({ page }) => {
+  await signIn(page, 'c');
+  await expect(page.getByRole('button', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Your department' })).toHaveCount(0);
+  await go(page, '/app/your-department');
+  await expect(page).toHaveURL(/\/app$/);
+  // …and they can't put themselves in the department: the field is locked, the rules refuse.
+  const r = await callFn('setMemberDepartment', 'c@x.com', { memberId: 'c', department: 'Foreign Affairs' });
+  expect(r.error?.message).toMatch(/Only an admin or the department's head/);
+});
+
+test("the head loads December's Health Map", async ({ page }) => {
+  await signIn(page, 'b');
+  await page.getByRole('button', { name: 'Your department' }).click();
+  await expect(page.getByText('No regions yet')).toBeVisible();
+  await page.getByRole('button', { name: "Load December's Health Map" }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('13 regions with their December counts and colours.')).toBeVisible();
+  await expect(dialog.getByText('Andijan: head of region “Muhammadaziz”')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Load 13 regions' }).click();
+  await expect.poll(async () => (await regionsOf()).length).toBe(13);
+  const andijan = await regionNamed('Andijan');
+  expect(andijan).toMatchObject({ managerId: 'h', headId: null, december: { members: 180, october: 179, colour: 'R' } });
+  expect((await regionNamed('Nukus')).managerId).toBe('j');
+  await expect(page.getByRole('button', { name: /^Andijan: 180 members, Red/ })).toBeVisible();
+  await expect(page.getByText('847', { exact: true })).toBeVisible();
+});
+
+test('the head adds people, names a deputy and a head of region', async ({ page }) => {
+  await signIn(page, 'b');
+  await go(page, '/app/your-department?tab=team');
+  await page.getByLabel('Add someone to Foreign Affairs').selectOption('c');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Move' }).click();
+  await expect.poll(async () => (await read('members/c'))?.department).toBe('Foreign Affairs');
+  await expect.poll(async () => (await read('directory/c'))?.department).toBe('Foreign Affairs');
+  await page.locator('.ui-row', { hasText: 'Cia Rahimova' }).getByRole('button', { name: 'Deputy' }).click();
+  await expect.poll(async () => (await read('departments/fa'))?.deputyIds).toEqual(['c']);
+  await page.getByLabel('Andijan: head of region').selectOption('c');
+  await expect.poll(async () => (await regionNamed('Andijan')).headId).toBe('c');
+});
+
+test('connecting a group: a one-time link, the bot joins silently and counts members', async ({ page }) => {
+  await signIn(page, 'b');
+  const andijan = await regionNamed('Andijan');
+  await go(page, `/app/your-department/${andijan.id}`);
+  await expect(page.getByRole('heading', { name: 'Andijan', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Connect group' }).click();
+  await expect(page.getByText(/The link works for 30 minutes/)).toBeVisible();
+  await expect.poll(async () => (await db.collection('regionLinks').where('byChat', '==', '2').get()).size).toBe(1);
+
+  await botAdded(3); // someone else adding the bot elsewhere: not this link's
+  await expect.poll(async () => (await read(`tgGroups/${GROUP}`))?.status).toBe('pending');
+  await db.doc(`tgGroups/${GROUP}`).delete();
+  for (const d of (await db.collection('tgOutbox').get()).docs) await d.ref.delete();
+  for (const d of (await db.collection('tgGroupInfo').get()).docs) await d.ref.delete();
+
+  await botAdded(2);
+  await expect.poll(async () => (await read(`tgRegionGroups/${GROUP}`))?.regionId).toBe(andijan.id);
+  await expect.poll(async () => (await regionNamed('Andijan')).memberCount).toBe(176);
+  const r = await regionNamed('Andijan');
+  expect(r.group).toMatchObject({ title: 'Andijan SU community', botAdmin: true, linkedBy: 'b' });
+  expect(JSON.stringify(r)).not.toContain(String(GROUP)); // no chat id where members can read it
+  expect(await read(`tgGroups/${GROUP}`)).toBeNull();
+  await expect.poll(async () => (await outbox(2)).some((m) => m.text.includes("is now Andijan's community group"))).toBe(true);
+  expect((await outbox(GROUP)).filter((m) => m.text)).toEqual([]); // nothing posted in the group
+  await expect(page.getByText('Counting')).toBeVisible();
+  await expect(page.getByText(/The bot counts 176 members; December's map said 180/)).toHaveCount(0); // a small gap isn't flagged
+});
+
+test('the group is counted, never answered: numbers only', async () => {
+  await says(501, 'Salom hammaga!');
+  await says(502, 'Hello');
+  await says(501, 'again');
+  await says(999, 'I am a bot', true);
+  await says(503, '/today');
+  await telegram({ message: { message_id: 9, from: user(504), chat: groupChat, new_chat_members: [user(504)] } });
+  const id = (await regionNamed('Andijan')).id;
+  await expect.poll(async () => (await read(`regionDays/${id}_${today()}`))?.messages).toBe(4);
+  const d = await read(`regionDays/${id}_${today()}`);
+  expect(d.posters).toHaveLength(3);
+  expect(d.joins).toBe(1);
+  expect(JSON.stringify(d)).not.toMatch(/Salom|Hello|501|502/);
+  await new Promise((r) => setTimeout(r, 1500));
+  expect((await outbox(GROUP)).filter((m) => m.text)).toEqual([]);
+});
+
+test('a project can name its region; the region page lists it', async ({ page }) => {
+  await signIn(page, 'b');
+  await go(page, '/app/projects');
+  await page.getByRole('button', { name: /Add project|Propose/ }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByPlaceholder('Project title').fill('Mock exam in Andijan');
+  await expect(dialog.getByLabel('Department')).toHaveValue('fa');
+  await dialog.getByLabel('Region').selectOption({ label: 'Andijan' });
+  await dialog.getByRole('button', { name: /Submit proposal|Add project/ }).click();
+  const id = (await regionNamed('Andijan')).id;
+  await expect.poll(async () => (await db.collection('projects').where('regionId', '==', id).get()).size).toBe(1);
+  await go(page, `/app/your-department/${id}`);
+  await expect(page.getByRole('button', { name: /Mock exam in Andijan/ })).toBeVisible();
+});
+
+test('a head of region sees the map but opens only their own region', async ({ page }) => {
+  await db.doc('departments/fa').update({ deputyIds: [] }); // c is now only Andijan's head
+  await signIn(page, 'c');
+  await page.getByRole('button', { name: 'Your department' }).click();
+  await expect(page.getByRole('button', { name: /^Andijan: 176 members/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /^Samarqand: 383 members/ })).toBeDisabled();
+  await expect(page.getByRole('tab', { name: 'Settings' })).toHaveCount(0);
+  const nukus = await regionNamed('Nukus');
+  await go(page, `/app/your-department/${nukus.id}`);
+  await expect(page.getByText('Only your own region')).toBeVisible();
+});
+
+test('disconnecting: the bot leaves, counting stops, the region can then be removed', async ({ page }) => {
+  await signIn(page, 'b');
+  const id = (await regionNamed('Andijan')).id;
+  await go(page, `/app/your-department/${id}`);
+  await page.getByRole('button', { name: 'Disconnect' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
+  await expect.poll(async () => read(`tgRegionGroups/${GROUP}`)).toBeNull();
+  await expect.poll(async () => (await regionNamed('Andijan')).group).toBeUndefined();
+  await expect.poll(async () => (await db.collection('tgOutbox').where('method', '==', 'leaveChat').get()).size).toBe(1);
+  await expect(page.getByRole('button', { name: 'Connect group' })).toBeVisible();
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`the map and a region page pass axe in ${theme} mode, and nothing scrolls sideways on a phone`, async ({ page }) => {
+    await page.addInitScript((t) => { try { localStorage.setItem('su-theme', t); } catch { /* */ } }, theme);
+    await signIn(page, 'b');
+    const id = (await regionNamed('Andijan')).id;
+    const issues = [];
+    for (const route of ['/app/your-department?tab=regions', `/app/your-department/${id}`, '/app/your-department?tab=team', '/app/your-department?tab=settings']) {
+      await go(page, route);
+      await expect(page.locator('main')).not.toBeEmpty();
+      await page.waitForTimeout(400);
+      await settle(page);
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+      issues.push(...violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${route}: ${v.id} — ${v.help} ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`));
+    }
+    expect(issues).toEqual([]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const route of ['/app/your-department?tab=regions', `/app/your-department/${id}`, '/app/your-department?tab=team']) {
+      await go(page, route);
+      await page.waitForTimeout(400);
+      const wide = await page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        const over = [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().right > vw + 1)
+          .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} (${Math.round(el.getBoundingClientRect().right)})`);
+        return { by: document.documentElement.scrollWidth - vw, over: over.slice(0, 4) };
+      });
+      expect(wide.by, `${route} scrolls sideways: ${wide.over.join(', ')}`).toBeLessThanOrEqual(0);
+    }
+  });
+}

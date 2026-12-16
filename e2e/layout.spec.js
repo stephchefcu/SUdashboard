@@ -10,7 +10,7 @@ test.beforeAll(async () => { await resetEmulators(); await seedStandard(); });
 
 const PAGES = ['/app', '/app/team', '/app/profile', '/app/team/b', '/app/projects?scope=all', '/app/projects/p1', '/app/events',
   '/app/meetings', '/app/applications', '/app/suggestions', '/app/analytics', '/app/settings?tab=organisation', '/app/settings?tab=workflow', '/app/settings?tab=admins', '/app/settings?tab=telegram', '/app/settings?tab=term',
-  '/app/departments/Events', '/app/handover'];
+  '/app/departments/Events', '/app/handover', '/app/your-department'];
 
 // Real barriers only: a missing label, a button with no name, unreadable
 // contrast… "moderate" / "minor" findings (best-practice hints) don't fail.
@@ -25,7 +25,7 @@ const sideways = (page) => page.evaluate(() => document.documentElement.scrollWi
 
 for (const theme of ['light', 'dark']) {
   test(`every page renders in ${theme} mode without errors`, async ({ page }) => {
-    test.setTimeout(300_000); // 19 pages (Settings once per tab), each with an axe scan
+    test.setTimeout(300_000); // 20 pages (Settings once per tab), each with an axe scan
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript((t) => { try { localStorage.setItem('su-theme', t); } catch { /* */ } }, theme);

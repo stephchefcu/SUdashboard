@@ -12,11 +12,14 @@ import {
   LuSettings,
   LuChartColumn,
   LuSun,
-  LuMoon, LuBookOpen } from 'react-icons/lu';
+  LuMoon, LuBookOpen, LuLandmark } from 'react-icons/lu';
+import { toolDepartments } from '../utils/regions';
 import { useSession, usePeople, useWork, useChatState } from '../context/DataContext';
 
 const navItems = [
   { label: 'Overview', icon: <LuLayoutDashboard />, route: '/app' },
+  // Only for members of a department with tools (and admins) — see toolDepartments.
+  { label: 'Your department', icon: <LuLandmark />, route: '/app/your-department', deptTools: true },
   // Team: admins get a Members | Applications tab bar inside (see SectionTabs).
   { label: 'Team', icon: <LuUsers />, route: '/app/team', also: ['/app/applications'] },
   // Projects + Events as one item (tabs inside — see SectionTabs).
@@ -31,7 +34,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
   const location = useLocation();
   const navigate = useNavigate();
   const { currentUser } = useSession();
-  const { applications = [] } = usePeople();
+  const { applications = [], departments = [] } = usePeople();
   const { projects = [], events = [], meetings = [] } = useWork();
   const { unreadChats = {} } = useChatState();
 
@@ -42,6 +45,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
   // bell in AdminPortal so the two never disagree.
   const uid = currentUser?.id;
   const isAdmin = currentUser?.isAdmin;
+  const hasDeptTools = toolDepartments(currentUser, departments, isAdmin).length > 0;
   const awaitingApproval = (list) =>
     list.filter((i) => i.status === 'proposed' && (isAdmin || i.proposedTo === uid)).length;
 
@@ -189,7 +193,7 @@ export default function Sidebar({ collapsed, onToggle, onSignOut, mobileOpen, on
       </div>
 
       <nav className="sidebar-nav">
-        {navItems.filter(item => !item.adminOnly || currentUser?.isAdmin).map((item) => (
+        {navItems.filter(item => (!item.adminOnly || currentUser?.isAdmin) && (!item.deptTools || hasDeptTools)).map((item) => (
           <button
             key={item.route}
             className={`sidebar-item${isActive(item.route, item.also) ? ' active' : ''}`}

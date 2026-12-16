@@ -23,6 +23,7 @@ const morning = require("./morningBrief");
 const { NON_ADMIN_RECIPIENT_CAP, SITE_URL, TELEGRAM_BOT_TOKEN, TELEGRAM_LINK_TTL_DELIVERED_MS, TELEGRAM_LINK_TTL_SELF_MS, TELEGRAM_WEBHOOK_SECRET, allowedRecipientsFor, createTelegramLink, escapeHtml, findOwnMemberDoc, isArchivedMember, isStubMember, requireAdmin, sanitizeTgHtml, settleMsgs, tashkentToday, tgCall, tgDashboardFooter, tgSend, tgSendMsg, writeAudit } = require("./shared");
 const { approveApplicant } = require("./members");
 const deptGroups = require("./deptGroups");
+const regionsIo = require("./regionsIo");
 const groups = require("./groups");
 const requests = require("./requests");
 const noticeBoard = require("./noticeBoard");
@@ -720,6 +721,8 @@ async function handlePrivateMessage(db, msg) {
  * (a linked member: the replied-to message becomes a task on a project of theirs).
  */
 async function handleGroupMessage(db, msg) {
+  // A region's community group: counted (numbers only), never answered.
+  if (await regionsIo.onGroupMessage(db, msg)) return;
   if (msg.migrate_to_chat_id) {
     await deptGroups.migrate(db, msg.chat.id, msg.migrate_to_chat_id);
     return;
@@ -1112,8 +1115,18 @@ exports.telegramWebhook = onRequest(
     }
     try {
       // The bot was added to / removed from a group.
+      // A region's community group is handled first (regionsIo.js): connecting one
+      // must not trigger the department-group welcome — the bot never posts there.
       if (req.body && req.body.my_chat_member) {
-        await deptGroups.onMembership(admin.firestore(), req.body.my_chat_member);
+        if (!await regionsIo.onMembership(admin.firestore(), req.body.my_chat_member)) {
+          await deptGroups.onMembership(admin.firestore(), req.body.my_chat_member);
+        }
+        res.status(200).send("ok");
+        return;
+      }
+      // Someone joined / left a group where the bot is an admin (only region groups count it).
+      if (req.body && req.body.chat_member) {
+        await regionsIo.onChatMember(admin.firestore(), req.body.chat_member);
         res.status(200).send("ok");
         return;
       }

@@ -15,6 +15,8 @@ import { canAccess, isMine as isPartyMine, canApproveProposal as canApprovePropo
 import MoreDetails from '../components/MoreDetails';
 import { FormSection, Field, FieldRow, MemberPicker, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList, LoadingPast } from '../components/ui';
 import PageHeader from '../components/PageHeader';
+import DeptRegionFields from '../components/regions/DeptRegionFields';
+import { useMyDeptId } from '../hooks/useMyDeptId';
 import { useRememberedView } from '../hooks/useRememberedView';
 
 const priorities = ['All', 'urgent', 'high', 'medium', 'low'];
@@ -28,6 +30,7 @@ const withStatus = (p, status) => (status === 'done' ? { ...p, status, progress:
 export default function Projects() {
   const { currentUser } = useSession();
   const { members, activeMembers = [], templates = [], settings = {} } = usePeople();
+  const myDeptId = useMyDeptId();
   const { projects } = useWork();
   const { unreadChats = {} } = useChatState();
   const { saveProject: saveProjectCtx, deleteProject: delProjectCtx, joinProject, saveTask } = useActions();
@@ -54,7 +57,7 @@ export default function Projects() {
 
   const openAdd = () => {
     setEditingItem(null);
-    resetForm();
+    setForm(myDeptId ? { deptId: myDeptId } : {});
     setModalOpen(true);
   };
 
@@ -337,6 +340,7 @@ export default function Projects() {
             <Field label="Title" required>
               <input className="form-input" value={form.title || ''} onChange={(e) => handleChange('title', e.target.value)} placeholder="Project title" autoFocus={!editingItem} />
             </Field>
+            <DeptRegionFields deptId={form.deptId} regionId={form.regionId} onChange={(v) => setForm((f) => ({ ...f, ...v }))} />
           </FormSection>
           {/* SMART (src/utils/smart.js): all optional — the letters only show what's still open. */}
           <FormSection title="Goal" description="Optional, but it helps: the five letters light up as the goal gets SMART.">
