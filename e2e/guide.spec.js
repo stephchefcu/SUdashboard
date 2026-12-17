@@ -100,8 +100,7 @@ test('member screens', async ({ page }) => {
 
   await go(page, '/app/projects/p1');
   await page.waitForTimeout(1000);
-  // The task board: a task's checklist open, the Done column's "Show N older".
-  await page.locator('#task-t2').getByRole('button', { name: /steps/ }).click();
+  // The task board: a task's checklist (open on the card), the Done column's "Show N older".
   await mark(page, '#task-t2 .task-steps');
   await mark(page, '.task-done-more');
   await page.locator('.task-board').scrollIntoViewIfNeeded();

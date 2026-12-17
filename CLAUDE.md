@@ -829,7 +829,8 @@ yet; `recordResult`). No rules change (projects have no key list). `e2e/smart.sp
 
 Pure parts in `src/utils/taskBoard.js` (unit-tested), UI in `ProjectDetail.jsx`.
 - **Checklist** = `task.checklist: [{ id, text, done }]` (≤ 30 steps, 200 chars; `cleanChecklist`),
-  edited in the task form and ticked on the card ("2 of 5 steps"). Steps are **not tasks**: no
+  edited in the task form or right on the card: the list is open by default (collapsible), ticked there,
+  "Add a step" saves at once, and a card with no steps has a checklist icon next to edit. Steps are **not tasks**: no
   owner, date, reminder or bot notice, and they **don't move project progress** — that stays whole
   tasks (`progressFromTasks`). Don't count steps there. No rules change (task docs have no key
   list). Templates keep the step texts (`steps`), created unticked.

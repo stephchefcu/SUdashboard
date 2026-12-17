@@ -37,19 +37,44 @@ test('a task gets a checklist; ticking a step on the card saves it and leaves pr
   expect(stored.checklist.map((s) => [s.text, s.done])).toEqual([['Get three quotes', false], ['Confirm the date', false]]);
   const progressBefore = (await read('projects/p1')).progress;
 
+  // The list is open on the card: tick straight away, no dialog.
   const card = page.locator(`#task-${id}`);
   const toggle = card.getByRole('button', { name: /0 of 2 steps/ });
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await card.getByLabel('Get three quotes').check();
   await expect(card.getByRole('button', { name: /1 of 2 steps/ })).toBeVisible();
   await expect.poll(async () => (await read(`projects/p1/tasks/${id}`)).checklist[0].done).toBe(true);
   expect((await read('projects/p1')).progress).toBe(progressBefore);
   expect(await axeIssues(page, `#task-${id}`)).toEqual([]);
 
+  // Add a step on the card: saved at once, the box stays for the next one; Escape closes it.
+  await card.getByRole('button', { name: 'Add a step' }).click();
+  const box = card.getByRole('textbox', { name: 'New step for Book the DJ' });
+  await box.fill('Send the contract');
+  await box.press('Enter');
+  await expect(card.getByRole('button', { name: /1 of 3 steps/ })).toBeVisible();
+  await expect(box).toHaveValue('');
+  await expect.poll(async () => (await read(`projects/p1/tasks/${id}`)).checklist.map((s) => s.text)).toEqual(['Get three quotes', 'Confirm the date', 'Send the contract']);
+  await box.press('Escape');
+  await expect(box).toHaveCount(0);
+
+  // Collapsing still works.
+  await card.getByRole('button', { name: /1 of 3 steps/ }).click();
+  await expect(card.getByLabel('Get three quotes')).toHaveCount(0);
+
+  // A task with no steps starts a checklist from the icon next to edit.
+  const posters = page.locator('#task-t1');
+  await posters.getByRole('button', { name: 'Add a checklist to Print posters' }).click();
+  await posters.getByRole('textbox', { name: 'New step for Print posters' }).fill('Get the artwork');
+  await posters.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(posters.getByRole('button', { name: /0 of 1 steps/ })).toBeVisible();
+  await expect.poll(async () => (await read('projects/p1/tasks/t1')).checklist?.[0]?.text).toBe('Get the artwork');
+  expect((await read('projects/p1')).progress).toBe(progressBefore);
+
   // Emptying the checklist removes the field.
   await card.getByRole('button', { name: 'Edit task Book the DJ' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit task' });
+  await edit.getByRole('button', { name: 'Remove step 3' }).click();
   await edit.getByRole('button', { name: 'Remove step 2' }).click();
   await edit.getByRole('button', { name: 'Remove step 1' }).click();
   await edit.getByRole('button', { name: 'Save task' }).click();

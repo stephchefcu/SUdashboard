@@ -92,7 +92,8 @@ export default function ProjectDetail() {
   const [newStep, setNewStep] = useState('');
   // Board: older done tasks behind "Show N older"; which cards have their checklist open.
   const [showAllDone, setShowAllDone] = useState(false);
-  const [openSteps, setOpenSteps] = useState({});
+  const [openSteps, setOpenSteps] = useState({}); // { [taskId]: false } = collapsed; open by default
+  const [stepDraft, setStepDraft] = useState({ taskId: null, text: '' }); // "Add a step" on a card
 
   // Manual Progress Override Modal/State
   const [editingProgress, setEditingProgress] = useState(false);
@@ -275,6 +276,19 @@ export default function ProjectDetail() {
     const next = { ...t, checklist: toggleStep(cleanChecklist(t.checklist), id) };
     // Show the tick at once; the listener brings the saved version back.
     setTasks((list) => list.map((x) => (x.id === t.id ? next : x)));
+    saveTask(projectId, next, { base: t }).catch(() => setTasks((list) => list.map((x) => (x.id === t.id ? t : x))));
+  };
+
+  // "Add a step" on the card itself: saved at once, the box stays open for the next one.
+  const handleAddStepOnCard = (t) => {
+    const text = stepDraft.text.trim();
+    if (!canEdit || !text) return;
+    const current = cleanChecklist(t.checklist);
+    if (current.length >= MAX_STEPS) return;
+    const next = { ...t, checklist: [...current, { id: stepId(), text: text.slice(0, MAX_STEP_CHARS), done: false }] };
+    setTasks((list) => list.map((x) => (x.id === t.id ? next : x)));
+    setOpenSteps((o) => ({ ...o, [t.id]: true }));
+    setStepDraft({ taskId: t.id, text: '' });
     saveTask(projectId, next, { base: t }).catch(() => setTasks((list) => list.map((x) => (x.id === t.id ? t : x))));
   };
 
@@ -567,8 +581,15 @@ export default function ProjectDetail() {
                   const person = who
                     ? <Link to={`/app/profile/${encodeURIComponent(who.id)}`} state={{ from: { label: project.title || 'Project', path: `/app/projects/${project.id}` } }} style={{ ...personStyle, textDecoration: 'none' }} onClick={(e) => e.stopPropagation()}>{personInner}</Link>
                     : <span style={personStyle}>{personInner}</span>;
+                  const steps = checklistProgress(t.checklist);
+                  const addingStep = stepDraft.taskId === t.id;
                   const editButtons = canEdit && (
                     <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                      {!isDone && steps.total === 0 && !addingStep && (
+                        <button type="button" className="card-action-btn" onClick={(e) => { e.stopPropagation(); setStepDraft({ taskId: t.id, text: '' }); }} aria-label={`Add a checklist to ${t.title}`} title="Add a checklist">
+                          <LuListChecks size={14} />
+                        </button>
+                      )}
                       <button type="button" className="card-action-btn" onClick={(e) => { e.stopPropagation(); handleEditTask(t); }} aria-label={`Edit task ${t.title}`} title="Edit task">
                         <LuPencil size={14} />
                       </button>
@@ -580,7 +601,8 @@ export default function ProjectDetail() {
                   const dragProps = {
                     id: `task-${t.id}`,
                     'data-flash': flashTask === String(t.id) ? 'true' : undefined,
-                    draggable: canEdit,
+                    // Not while typing a step on it, so selecting text doesn't start a drag.
+                    draggable: canEdit && !addingStep,
                     onDragStart: (e) => { e.dataTransfer.setData('text/plain', t.id); setDraggedTaskId(t.id); },
                     onDragEnd: () => setDraggedTaskId(null),
                   };
@@ -602,8 +624,7 @@ export default function ProjectDetail() {
                     );
                   }
 
-                  const steps = checklistProgress(t.checklist);
-                  const stepsOpen = openSteps[t.id] === true;
+                  const stepsOpen = openSteps[t.id] !== false;
                   return (
                     <div key={t.id} {...dragProps} className="task-card" style={{ borderLeft: `4px solid ${col.color}`, cursor: canEdit ? 'grab' : 'default' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
@@ -617,16 +638,16 @@ export default function ProjectDetail() {
                         </p>
                       )}
                       {/* Checklist: small steps inside the task; tick them right here. */}
-                      {steps.total > 0 && (
+                      {(steps.total > 0 || addingStep) && (
                         <div className="task-steps">
-                          <button type="button" className="task-steps-toggle" aria-expanded={stepsOpen}
+                          {steps.total > 0 && <button type="button" className="task-steps-toggle" aria-expanded={stepsOpen}
                             onClick={(e) => { e.stopPropagation(); setOpenSteps((o) => ({ ...o, [t.id]: !stepsOpen })); }}>
                             <LuListChecks size={14} aria-hidden="true" />
                             <span>{steps.done} of {steps.total} steps</span>
                             <span className="task-steps-bar" aria-hidden="true"><span style={{ width: `${Math.round((steps.done / steps.total) * 100)}%` }} /></span>
                             <LuChevronDown size={14} className="task-steps-chevron" aria-hidden="true" />
-                          </button>
-                          {stepsOpen && (
+                          </button>}
+                          {(stepsOpen || steps.total === 0) && (
                             <ul className="task-steps-list">
                               {cleanChecklist(t.checklist).map((s) => (
                                 <li key={s.id} className={s.done ? 'is-done' : undefined}>
@@ -637,6 +658,24 @@ export default function ProjectDetail() {
                                   </label>
                                 </li>
                               ))}
+                              {canEdit && steps.total < MAX_STEPS && (
+                                <li className="task-steps-new">
+                                  {addingStep ? (
+                                    <form onSubmit={(e) => { e.preventDefault(); handleAddStepOnCard(t); }}>
+                                      <input type="text" className="form-input" autoFocus value={stepDraft.text} maxLength={MAX_STEP_CHARS}
+                                        placeholder="New step, then Enter" aria-label={`New step for ${t.title}`}
+                                        onChange={(e) => setStepDraft({ taskId: t.id, text: e.target.value })}
+                                        onKeyDown={(e) => { if (e.key === 'Escape') setStepDraft({ taskId: null, text: '' }); }}
+                                        onBlur={() => { if (!stepDraft.text.trim()) setStepDraft({ taskId: null, text: '' }); }} />
+                                      <button type="submit" className="ui-pill-btn is-primary" disabled={!stepDraft.text.trim()}>Add</button>
+                                    </form>
+                                  ) : (
+                                    <button type="button" className="ui-link task-steps-add-link" onClick={(e) => { e.stopPropagation(); setStepDraft({ taskId: t.id, text: '' }); }}>
+                                      <LuPlus size={12} aria-hidden="true" /> Add a step
+                                    </button>
+                                  )}
+                                </li>
+                              )}
                             </ul>
                           )}
                         </div>

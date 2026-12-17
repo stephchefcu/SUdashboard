@@ -4081,3 +4081,6 @@ a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 .task-steps-add { display: flex; gap: 8px; }
 .task-steps-add .form-input { flex: 1; min-width: 0; }
 .task-steps-add .btn-secondary { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.task-steps-new form { display: flex; gap: 6px; align-items: center; }
+.task-steps-new .form-input { flex: 1; min-width: 0; padding: 6px 10px; font-size: 0.82rem; }
+.task-steps-add-link { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; padding: 2px 0; }
