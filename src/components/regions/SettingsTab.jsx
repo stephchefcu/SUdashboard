@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { LuSettings2, LuMap, LuDownload, LuToggleRight, LuTrash2 } from 'react-icons/lu';
+import { LuSettings2, LuMap, LuDownload, LuToggleRight, LuTrash2, LuShieldCheck } from 'react-icons/lu';
 import { CardHeader, Card, Field, FieldRow } from '../ui';
 import { useNotify } from '../../context/NotificationContext';
 import { hasRegions } from '../../utils/regions';
+import { DEFAULT_RULES, RULE_LIMITS, TRIAL_DAYS, healthState, rulesOf } from '../../utils/regionHealth';
+import { formatDate } from '../../utils/helpers';
 import { addRegion, deleteRegion, setDeptFeatures, updateDeptTools, updateRegion } from '../../firebase/regions';
 
 /**
@@ -85,6 +87,8 @@ export default function SettingsTab({ ctx, onImport }) {
         </form>
       </Card>
 
+      <HealthSettings dept={dept} words={words} />
+
       {!decemberDone && (
         <Card variant="quiet">
           <CardHeader icon={LuDownload} subtitle="The 13 regions with December's counts, colours, managers and heads. Regions already here are skipped." action={<button type="button" className="btn-secondary" onClick={onImport}>Load</button>}>
@@ -102,5 +106,77 @@ export default function SettingsTab({ ctx, onImport }) {
         </Card>
       )}
     </div>
+  );
+}
+
+const RULE_FIELDS = [
+  ['growthGood', 'Growth over 4 weeks counts as good from', '%', 'Shrinking is bad.'],
+  ['lifeDays', 'Group life is good with posts on at least', 'of 7 days', null],
+  ['lifeShare', '…and at least this share of members posting', '%', 'No posts in 7 days is bad.'],
+  ['headGood', 'The head of region posted within', 'days: good', null],
+  ['headBad', 'No post from the head for', 'days: bad', 'In between is weak.'],
+  ['silentRed', 'The whole group silent for', 'days: red', 'Whatever the other signals say.'],
+];
+
+/** Automatic colours (phase 2): start the trial, open it, stop it; the head's numbers. */
+function HealthSettings({ dept, words }) {
+  const { notify, confirm } = useNotify();
+  const state = healthState(dept);
+  const rules = rulesOf(dept);
+  const [draft, setDraft] = useState(() => Object.fromEntries(Object.keys(DEFAULT_RULES).map((k) => [k, String(rules[k])])));
+  const day = (iso) => formatDate(String(iso).slice(0, 10));
+
+  const save = async (patch, msg) => {
+    try { await updateDeptTools(dept.id, patch); notify(msg, 'success'); } catch (err) { notify(err?.message || 'Could not save.', 'error'); }
+  };
+  const start = () => save({ health: { startedAt: new Date().toISOString() } },
+    `Automatic colours are on. Only leads and managers see them for ${TRIAL_DAYS / 7} weeks.`);
+  const openNow = () => save({ health: { ...(dept.health || {}), openedAt: new Date().toISOString() } }, `Everyone in ${dept.name} now sees the automatic colours.`);
+  const stop = async () => {
+    if (!await confirm({ title: 'Turn automatic colours off?', message: "The map goes back to December's colours. Colours set by hand and notes are kept.", confirmText: 'Turn off', tone: 'danger' })) return;
+    save({ health: null }, "Back to December's colours.");
+  };
+  const saveRule = (k) => {
+    const [lo, hi] = RULE_LIMITS[k];
+    const n = Number(draft[k]);
+    if (draft[k] === '' || !Number.isFinite(n) || n < lo || n > hi) {
+      notify(`Use a number from ${lo} to ${hi}.`, 'error');
+      setDraft((d) => ({ ...d, [k]: String(rules[k]) }));
+      return;
+    }
+    if (n === rules[k]) return;
+    save({ healthRules: { ...(dept.healthRules || {}), [k]: n } }, 'Saved. The map uses it now.');
+  };
+
+  return (
+    <Card>
+      <CardHeader icon={LuShieldCheck} subtitle={`Each ${words.one}'s colour from four signals the bot and the dashboard see: growth, group life, the head of ${words.one} present, events held.`}
+        action={!state.started
+          ? <button type="button" className="btn-primary" onClick={start}>Start the trial</button>
+          : <button type="button" className="btn-secondary" onClick={stop}>Turn off</button>}>
+        Automatic colours: {!state.started ? 'off' : state.open ? 'on for everyone' : 'on trial'}
+      </CardHeader>
+      {!state.started && <p className="ui-muted">Until then the map shows December's colours. For the first {TRIAL_DAYS / 7} weeks only the head, deputies, managers and admins see the new colours, so you can tune the numbers below.</p>}
+      {state.started && !state.open && (
+        <div className="ui-notice" data-tone="info" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <span>On trial since {day(state.startedAt)}: everyone else sees them from {day(state.opensAt)}.</span>
+          <button type="button" className="btn-secondary" onClick={openNow}>Show everyone now</button>
+        </div>
+      )}
+      <div style={{ marginTop: 8 }}>
+        {RULE_FIELDS.map(([k, label, unit, note]) => (
+          <div key={k} className="ui-list-item">
+            <label htmlFor={`rule-${k}`} style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: 'block' }}>{label}</span>
+              {note && <span className="ui-row-sub" style={{ whiteSpace: 'normal' }}>{note}</span>}
+            </label>
+            <input id={`rule-${k}`} className="form-input" type="number" inputMode="numeric" min={RULE_LIMITS[k][0]} max={RULE_LIMITS[k][1]}
+              style={{ width: 80 }} value={draft[k]} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))}
+              onBlur={() => saveRule(k)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+            <span className="ui-row-sub" style={{ whiteSpace: 'nowrap', minWidth: 64 }}>{unit}</span>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }

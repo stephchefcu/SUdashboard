@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LuUsers, LuMessageSquare, LuUserCheck, LuTrendingUp, LuBot, LuCalendarDays, LuKanban, LuHistory, LuLock, LuExternalLink } from 'react-icons/lu';
+import RegionHealthCard from './RegionHealthCard';
+import RegionNotes from './RegionNotes';
 import PageHeader from '../PageHeader';
 import { Card, SectionTitle, StatTile, Badge, Breadcrumb, Field, FieldRow } from '../ui';
 import { useWork } from '../../context/DataContext';
 import { useNotify } from '../../context/NotificationContext';
-import { COLOURS, regionColour, regionMembers, countGap, growth, itemsOfRegion } from '../../utils/regions';
-import { regionGroupLink, regionGroupUnlink, updateRegion } from '../../firebase/regions';
+import { COLOURS, regionMembers, countGap, growth, itemsOfRegion } from '../../utils/regions';
+import { canSteer } from '../../utils/regionHealth';
+import { regionGroupLink, regionGroupUnlink, updateRegion, useRegionNotes } from '../../firebase/regions';
 import { formatDate } from '../../utils/helpers';
 
 const day = (iso) => (iso ? formatDate(String(iso).slice(0, 10)) : '');
@@ -14,12 +17,14 @@ const daysAgo = (d) => (d ? Math.round((Date.now() - Date.parse(`${d}T12:00:00+0
 
 /** One region: its numbers, its community group, its people, its projects and events. */
 export default function RegionPage({ ctx, region }) {
-  const { dept, words, base, lead, byId, people, canOpen } = ctx;
+  const { dept, words, base, lead, byId, people, canOpen, colourOf, healthOf, seen, me } = ctx;
   const navigate = useNavigate();
   const { notify, confirm } = useNotify();
   const { projects = [], events = [] } = useWork();
   const [link, setLink] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Notes (and the reasons for colours set by hand): only for those who steer the region.
+  const notes = useRegionNotes(region?.id, !!region && canSteer(region, me, lead) && canOpen(region));
 
   const items = useMemo(() => [
     ...itemsOfRegion(projects, region?.id).map((p) => ({ ...p, kind: 'project' })),
@@ -41,14 +46,18 @@ export default function RegionPage({ ctx, region }) {
     );
   }
 
-  const colour = regionColour(region);
+  const colour = colourOf(region);
+  const health = healthOf(region);
+  const steer = canSteer(region, me, lead);
   const members = regionMembers(region);
   const gap = countGap(region);
   const g = growth(region);
   const w = region.last7;
   const manager = byId.get(region.managerId);
   const head = byId.get(region.headId);
-  const headDays = daysAgo(w?.headLastPosted);
+  // Kept from night to night by the bot (headSeen); the 7-day count as a fallback.
+  const headSeenDay = region.headSeen && region.headSeen.headId === region.headId ? region.headSeen.day : w?.headLastPosted;
+  const headDays = daysAgo(headSeenDay);
 
   const connect = async () => {
     setBusy(true);
@@ -84,7 +93,7 @@ export default function RegionPage({ ctx, region }) {
       <PageHeader
         title={region.name}
         subtitle={`${dept.name} · ${manager ? `managed by ${manager.name}` : 'no regional manager yet'}`}
-        actions={colour ? <Badge tone={COLOURS[colour.key].tone}>{COLOURS[colour.key].label}{colour.source === 'december' ? ' · December' : ''}</Badge> : null}
+        actions={colour ? <Badge tone={COLOURS[colour.key].tone}>{COLOURS[colour.key].label}{colour.source === 'december' ? ' · December' : colour.source === 'override' ? ' · set by hand' : ''}</Badge> : null}
       />
 
       <div className="region-stats">
@@ -107,6 +116,7 @@ export default function RegionPage({ ctx, region }) {
 
       <div className="region-grid">
         <div className="region-stack">
+          {seen && health?.signals && <RegionHealthCard region={region} health={health} steer={steer} ctx={ctx} notes={notes} />}
           <Card>
             <SectionTitle icon={LuBot}>Community group</SectionTitle>
             {region.group ? (
@@ -188,6 +198,8 @@ export default function RegionPage({ ctx, region }) {
             )}
             {lead && options.length === 0 && <p className="ui-muted">Add people to {dept.name} first (Team tab).</p>}
           </Card>
+
+          {steer && <RegionNotes region={region} ctx={ctx} notes={notes} />}
 
           {Array.isArray(region.weekly) && region.weekly.length > 1 && (
             <Card>

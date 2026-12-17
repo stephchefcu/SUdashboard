@@ -4,7 +4,7 @@
  * region come only from the server (functions/regionsIo.js).
  */
 import { useEffect, useState } from 'react';
-import { collection, doc, onSnapshot, query, where, writeBatch, updateDoc, deleteDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, where, writeBatch, updateDoc, deleteDoc, setDoc, orderBy, limit, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from './config';
 
@@ -66,3 +66,47 @@ export const regionGroupUnlink = (regionId) => call('regionGroupUnlink', { regio
 
 /** Move a member into ('Foreign Affairs') or out of ('') a department: admins, or that department's head. */
 export const setMemberDepartment = (memberId, department) => call('setMemberDepartment', { memberId, department });
+
+/* ---------- Phase 2: colours by hand, notes ---------- */
+
+/**
+ * A region's notes, newest first — only for those who steer it (its manager,
+ * the leads, admins; never its head of region). `enabled` false: nothing read.
+ */
+export function useRegionNotes(regionId, enabled) {
+  const [state, setState] = useState({ key: null, notes: null });
+  const key = enabled && regionId ? regionId : null;
+  useEffect(() => {
+    if (!key || !db) return undefined;
+    return onSnapshot(query(collection(db, 'regions', key, 'notes'), orderBy('at', 'desc'), limit(50)), (snap) => {
+      setState({ key, notes: snap.docs.map((d) => ({ ...d.data(), id: d.id })) });
+    }, (error) => {
+      console.error('Firestore subscription error (region notes):', error);
+      setState({ key, notes: [] });
+    });
+  }, [key]);
+  return state.key === key ? state.notes : null;
+}
+
+export const addRegionNote = (regionId, uid, text) => setDoc(doc(collection(db, 'regions', regionId, 'notes')), {
+  text: String(text).trim().slice(0, 1000), by: uid, at: serverTimestamp(), kind: 'note',
+});
+export const deleteRegionNote = (regionId, noteId) => deleteDoc(doc(db, 'regions', regionId, 'notes', noteId));
+
+/**
+ * Set a region's colour by hand until `until` (the end of the month), or put it
+ * back to automatic (colour null). The reason goes in its notes, which only
+ * those who steer it read — so the head of region doesn't see it on the map.
+ */
+export async function setRegionOverride(regionId, uid, colour, reason, until) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'regions', regionId), {
+    override: colour ? { colour, until: Timestamp.fromDate(until), at: serverTimestamp(), by: uid } : null,
+    updatedAt: now(),
+  });
+  batch.set(doc(collection(db, 'regions', regionId, 'notes')), {
+    text: String(reason || '').trim().slice(0, 1000) || 'Back to the automatic colour',
+    by: uid, at: serverTimestamp(), kind: 'override', colour: colour || null,
+  });
+  await batch.commit();
+}

@@ -387,8 +387,8 @@ the owner's choice 2026-12-17): admins see and can switch on only those, not eve
 tool already on stays listed (and can be turned off) after a rename. It's a UI limit — `features`
 stays admin-write in the rules. Phase 1
 of the Foreign Affairs plan (the "Regions proposal" artifact): the map, the bot counting, the team,
-December's import. Health signals / automatic colours (phase 2), weekly reports (3) and goals (4)
-are not built.
+December's import. Phase 2 (since 2026-12-17): automatic colours, colours set by hand, notes — below.
+Weekly reports (3) and goals (4) are not built.
 - **Belonging comes from the department, so `members.department` is locked on self-edits** (rules;
   the profile form shows it read-only for non-admins). It changes through `setMemberDepartment`
   (`regionsIo.js`): an admin anywhere, or a department's **head** into or out of their own
@@ -420,11 +420,30 @@ are not built.
   colour, manager, head }`; people are matched only by a **single** unambiguous name, the rest listed
   for the head. Until phase 2 the map's colours are December's (`regionColour`); members show the
   bot's count once there is one, and a big gap to December's number is shown, not read as growth.
+- **Automatic colours (phase 2)** — `src/utils/regionHealth.js` (pure, unit-tested), worked out **in the app**
+  so a changed number or a newly tagged event shows at once (phase 3's alerts will need a server twin). Four
+  signals, each good / weak / bad / can't tell: growth over 4 weeks (`weekly`), group life over 7 days
+  (`last7`), head of region present (`headSeen` / `headSince`), work done = events tagged with the region
+  held in 30 days (weekly reports join it in phase 3). Green: no bad, ≤ 1 weak; red: 2 bad or the group
+  silent `silentRed` days (`lastPostDay`); not started: no group / 0 members; fewer than 2 known signals: no
+  colour. A signal the bot can't tell (too new, a head not on Telegram — `headTracked`) never counts as bad.
+  The nightly count keeps `lastPostDay`, `headSince`, `headSeen`, `headTracked` (`trackPresence`,
+  `functions/regions.js`) because `regionDays` lasts 8 days. The head's numbers: `departments.healthRules`
+  (leads write, the rules bound each number). **Trial:** `departments.health.startedAt` (a lead presses Start);
+  for 28 days only leads and regional managers see automatic colours (`seesHealth`), everyone else keeps
+  December's; `openedAt` opens it early; `health: null` turns it off.
+- **Colours by hand and notes:** `region.override { colour, until, at, by }` — until the end of the month in
+  Tashkent (`overrideUntil`; the rules cap it at 32 days and pin `by` / `at`). The **reason goes in the notes**,
+  not on the region doc, because every department member reads the region doc and the head of region must not
+  see it. `regions/{id}/notes` — read and written by `canSteerRegion` (rules) / `canSteer` (app): the region's
+  manager, the department's leads, admins, **never that region's head of region** (even if they're also a lead).
+  Notes are never edited; the author or an admin deletes. Manager / head ids are member doc ids, matched to the
+  caller through `isMemberAccount` (id == uid, or the doc's `uid`).
 - **Projects and events** carry optional `deptId` / `regionId` (`DeptRegionFields`, Department
   pre-filled with yours); a region's page lists what names it. The Department page links here.
 - **Emulator only:** `tgFakeCount/{chatId} { count }` answers `getChatMemberCount` (demo project).
   `e2e/your-department.spec.js`; rules tests "Your department …"; `functions/regions.test.js`,
-  `src/utils/regions.test.js`.
+  `src/utils/regions.test.js`, `src/utils/regionHealth.test.js`.
 
 ## Requests — ask someone for a meeting or a project (since 2026-12-07)
 

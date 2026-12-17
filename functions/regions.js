@@ -146,6 +146,25 @@ function lastWeek(days, day, headHash) {
 }
 
 /** Monday (YYYY-MM-DD) of the week holding `day`. */
+/**
+ * What the region doc keeps from night to night (phase 2's signals need more
+ * than the 8 days of regionDays): the last day anyone posted, and for the
+ * current head of region the day they were named (first seen here) and the
+ * last day they posted. A new head starts afresh.
+ */
+function trackPresence(region, days, day, headHash) {
+  const r = region || {};
+  const latest = (a, b) => (!a ? b || null : !b ? a : (a > b ? a : b));
+  let lastPost = r.lastPostDay || null;
+  for (const d of list(days)) if (d && Number(d.messages) > 0) lastPost = latest(lastPost, d.day);
+  const out = { lastPostDay: lastPost || null, headTracked: !!headHash };
+  const hid = r.headId ? String(r.headId) : null;
+  if (!hid) return { ...out, headSince: null, headSeen: null };
+  const since = r.headSince && r.headSince.headId === hid ? r.headSince : { headId: hid, day };
+  let seen = r.headSeen && r.headSeen.headId === hid ? r.headSeen.day : null;
+  if (headHash) for (const d of list(days)) if (d && list(d.posters).includes(headHash)) seen = latest(seen, d.day);
+  return { ...out, headSince: since, headSeen: seen ? { headId: hid, day: seen } : null };
+}
 function mondayOf(day) {
   const dow = new Date(`${day}T00:00:00Z`).getUTCDay(); // 0 = Sunday
   return addDays(day, -((dow + 6) % 7));
@@ -162,7 +181,7 @@ function pushWeekly(weekly, day, members) {
 
 module.exports = {
   DAY_KEEP, LINK_TTL_MS, WEEKS_KEPT,
-  addDays, tashkentDay, featuresOf, hasRegions, idsOf, isLead, moveDenial,
+  addDays, tashkentDay, trackPresence, featuresOf, hasRegions, idsOf, isLead, moveDenial,
   newLinkCode, isLinkCode, startGroupUrl, linkDenial, posterHash,
   countMessage, memberChange, lastWeek, mondayOf, pushWeekly,
 };

@@ -3,14 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { LuMap, LuUsers, LuTriangleAlert, LuBot, LuDownload } from 'react-icons/lu';
 import { Card, SectionTitle, StatTile, Badge, Segmented, Avatar } from '../ui';
 import RegionMap from './RegionMap';
-import { COLOURS, attention, regionColour, regionMembers } from '../../utils/regions';
+import { COLOURS, attention, regionMembers } from '../../utils/regions';
+import { formatDate } from '../../utils/helpers';
 
 /**
  * Your department → Regions: totals, the map, what needs attention (leads and
  * managers) and each manager's regions.
  */
 export default function RegionsTab({ ctx, onImport }) {
-  const { regions, words, base, lead, role, canOpen, byId } = ctx;
+  const { regions, words, base, lead, role, canOpen, byId, colourOf, health, seen } = ctx;
   const navigate = useNavigate();
   const [view, setView] = useState('status');
 
@@ -21,11 +22,11 @@ export default function RegionsTab({ ctx, onImport }) {
       t.members += m.count;
       if (m.source === 'bot') t.fromBot += 1;
       if (r.group && !r.group.lost) t.groups += 1;
-      const c = regionColour(r);
+      const c = colourOf(r);
       if (c) t.colours[c.key] += 1;
     }
     return t;
-  }, [regions]);
+  }, [regions, colourOf]);
 
   const managers = useMemo(() => {
     const map = new Map();
@@ -39,7 +40,7 @@ export default function RegionsTab({ ctx, onImport }) {
   }, [regions, byId]);
   const managerNames = useMemo(() => new Map(managers.map((m) => [m.id, m.member?.name || 'Former member'])), [managers]);
 
-  const todo = useMemo(() => attention(regions), [regions]);
+  const todo = useMemo(() => attention(regions, colourOf), [regions, colourOf]);
   const showTodo = lead || role === 'manager';
 
   if (regions.length === 0) {
@@ -76,12 +77,12 @@ export default function RegionsTab({ ctx, onImport }) {
           <SectionTitle icon={LuMap} action={(
             <Segmented label="Colour the map" value={view} onChange={setView} options={[{ value: 'status', label: 'By status' }, { value: 'manager', label: 'By manager' }]} />
           )}>Where each {words.one} stands</SectionTitle>
-          <RegionMap regions={regions} base={base} canOpen={canOpen} view={view} managers={managerNames} />
+          <RegionMap regions={regions} base={base} canOpen={canOpen} view={view} managers={managerNames} colourOf={colourOf} />
           <div className="region-legend">
             <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {legend.map(([k, c]) => <Badge key={k} tone={c.tone}>{c.label} · {totals.colours[k]}</Badge>)}
             </span>
-            <span>Colours are December's, set by hand. Automatic colours come in phase 2.</span>
+            <span>{legendNote(health, seen, words)}</span>
           </div>
         </Card>
 
@@ -89,13 +90,13 @@ export default function RegionsTab({ ctx, onImport }) {
           <Card>
             <SectionTitle icon={LuTriangleAlert} count={todo.length}>Needs attention</SectionTitle>
             {todo.length === 0 ? <div className="ui-empty">Nothing right now.</div> : todo.slice(0, 8).map(({ region: r, why }) => {
-              const c = regionColour(r);
+              const c = colourOf(r);
               return (
                 <div key={r.id} className="ui-row">
                   <span className="ui-row-icon" data-tone={c?.key === 'R' ? 'danger' : 'info'} aria-hidden="true"><LuMap /></span>
                   <button type="button" className="ui-row-main" onClick={() => navigate(`${base}/${encodeURIComponent(r.id)}`)}>
                     <span className="ui-row-title">{r.name}{managerNames.get(r.managerId) ? ` · ${managerNames.get(r.managerId)}` : ''}</span>
-                    <span className="ui-row-sub">{why.filter((w) => w !== 'Red').join(' · ') || 'Red in December'}</span>
+                    <span className="ui-row-sub">{why.filter((w) => !/^Red/.test(w)).join(' · ') || (c?.source === 'december' ? 'Red in December' : 'Red')}</span>
                   </button>
                   {c && <Badge tone={COLOURS[c.key].tone}>{COLOURS[c.key].label}</Badge>}
                 </div>
@@ -118,7 +119,7 @@ export default function RegionsTab({ ctx, onImport }) {
               </div>
               <div className="region-chips">
                 {m.regions.map((r) => {
-                  const c = regionColour(r);
+                  const c = colourOf(r);
                   return <Badge key={r.id} tone={c ? COLOURS[c.key].tone : 'neutral'}>{r.name}</Badge>;
                 })}
               </div>
@@ -128,4 +129,13 @@ export default function RegionsTab({ ctx, onImport }) {
       )}
     </>
   );
+}
+
+/** Where the map's colours come from, for this viewer. */
+function legendNote(health, seen, words) {
+  const until = health?.opensAt ? formatDate(health.opensAt.slice(0, 10)) : '';
+  if (!health?.started) return "Colours are December's, set by hand.";
+  if (!seen) return `Colours are December's for now. Automatic colours are on trial with the leads until ${until}.`;
+  if (!health.open) return `Automatic colours, on trial: only leads and managers see them until ${until}. Open a ${words.one} to see why it has its colour.`;
+  return `Automatic colours from the bot's counts and tagged events, updated every night. Open a ${words.one} to see why.`;
 }

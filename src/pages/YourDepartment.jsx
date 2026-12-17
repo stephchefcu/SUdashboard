@@ -4,7 +4,7 @@ import { LuLandmark, LuToggleRight } from 'react-icons/lu';
 import PageHeader from '../components/PageHeader';
 import Modal from '../components/Modal';
 import { Card, CardHeader, Tabs, PageSkeleton } from '../components/ui';
-import { useSession, usePeople } from '../context/DataContext';
+import { useSession, usePeople, useWork } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { useRememberedView } from '../hooks/useRememberedView';
 import RegionsTab from '../components/regions/RegionsTab';
@@ -15,6 +15,7 @@ import {
   toolDepartments, hasRegions, canHaveRegions, canLead, roleIn, unitWords, planDecemberImport, regionMembers,
 } from '../utils/regions';
 import { useRegions, createRegions, setDeptFeatures } from '../firebase/regions';
+import { healthState, seesHealth, regionHealth } from '../utils/regionHealth';
 
 const BASE = '/app/your-department';
 
@@ -33,6 +34,7 @@ export default function YourDepartment() {
   const { notify } = useNotify();
   const { currentUser } = useSession();
   const { members = [], departments = [] } = usePeople();
+  const { events = [] } = useWork();
   const isAdmin = currentUser?.isAdmin === true;
 
   const choices = useMemo(() => toolDepartments(currentUser, departments, isAdmin), [currentUser, departments, isAdmin]);
@@ -65,12 +67,20 @@ export default function YourDepartment() {
     const myIds = [currentUser?.id, currentUser?.uid].filter(Boolean);
     // A head of region opens only their own region; everyone else in the department, all.
     const onlyOwn = !isAdmin && role === 'regionHead';
+    const isLead = canLead(dept, currentUser, isAdmin);
+    // Phase 2: automatic colours — for leads and managers during the trial, then everyone.
+    const health = healthState(dept);
+    const seen = seesHealth(health, { lead: isLead, role });
+    const healthById = new Map(list.map((r) => [r.id, regionHealth(r, { dept, events, seen })]));
+    const healthOf = (r) => healthById.get(r.id) ?? regionHealth(r, { dept, events, seen });
     return {
       dept, regions: list, people, allMembers: members, byId, words: unitWords(dept), base: BASE,
-      isAdmin, lead: canLead(dept, currentUser, isAdmin), role, me: currentUser,
+      isAdmin, lead: isLead, role, me: currentUser,
       canOpen: (r) => !onlyOwn || myIds.includes(r.headId),
+      health, seen, healthOf,
+      colourOf: (r) => { const h = healthOf(r); return h && h.key ? h : null; },
     };
-  }, [dept, regions, members, currentUser, isAdmin]);
+  }, [dept, regions, members, currentUser, isAdmin, events]);
 
   if (choices.length === 0) return <Navigate to="/app" replace />;
   if (!dept || !ctx) return <PageSkeleton cards={2} />;

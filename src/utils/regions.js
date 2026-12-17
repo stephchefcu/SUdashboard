@@ -134,17 +134,20 @@ export function growth(region) {
 }
 
 /** What needs a lead's attention, most urgent first. */
-export function attention(regions) {
+export function attention(regions, colourOf = regionColour) {
   const out = [];
   for (const r of list(regions)) {
-    const c = regionColour(r);
+    const c = colourOf(r);
     const why = [];
+    // Phase 2: what made it red or yellow (bad signals, a silent group).
+    if (c?.source === 'auto' && c.silent != null && c.auto?.key === 'R' && /silent/.test(c.auto.why)) why.push(c.auto.why);
+    list(c?.signals).filter((s) => s.rating === 'bad').forEach((s) => why.push(`${s.label.split(',')[0]}: ${s.value}`));
     if (r.group?.lost) why.push('The bot was removed from the group');
     else if (!r.group) why.push('No community group connected');
     else if (r.group.botAdmin === false) why.push('The bot isn’t an admin in the group');
     if (!r.headId) why.push('No head of region');
     if (!r.managerId) why.push('No regional manager');
-    if (c?.key === 'R') why.unshift('Red');
+    if (c?.key === 'R') why.unshift(c.source === 'override' ? 'Red (set by hand)' : 'Red');
     if (why.length) out.push({ region: r, why, red: c?.key === 'R' });
   }
   return out.sort((a, b) => (b.red - a.red) || (b.why.length - a.why.length) || String(a.region.name).localeCompare(String(b.region.name)));
