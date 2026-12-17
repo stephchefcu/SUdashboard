@@ -23,6 +23,7 @@ const {
 } = require("./shared");
 const directory = require("./directory");
 const R = require("./regions");
+const deptGroups = require("./deptGroups");
 
 const groupsCol = (db) => db.collection("tgRegionGroups");
 const regionsCol = (db) => db.collection("regions");
@@ -137,6 +138,9 @@ async function linkGroup(db, chat, link, botAdmin) {
     return { region: { ...region, id: rs.id }, left: others.map((d) => d.id) };
   });
   if (!result) return false;
+  // Added to the group before without a code, the bot took it for a department's group
+  // (a welcome with "Set up"). A region's group is never posted to: forget that.
+  await deptGroups.removeGroup(db, chatId).catch((e) => console.error("region link: removeGroup", e));
   for (const old of result.left) await tgCall("leaveChat", { chat_id: old });
   const count = await memberCount(chatId);
   if (count !== null) await regionRef.update({ memberCount: count, countedAt: now });

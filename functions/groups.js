@@ -130,6 +130,8 @@ function welcomeText() {
     "Then I'll post the department's news here: new events and projects, meetings, a weekly digest and Friday wins — in the language you choose.",
     "",
     "I don't read the chat. Commands: /today · /tasks · /week — and reply to any message with /task to make it a task.",
+    "",
+    "<i>A region's community group? Don't set me up here — connect it from the dashboard instead: Your department → the region → Connect group. Then I only count, and post nothing.</i>",
   ].join("\n");
 }
 const welcomeKeyboard = (chatId) => ({ inline_keyboard: [[{ text: "⚙️ Set up", callback_data: cb("start", chatId) }]] });

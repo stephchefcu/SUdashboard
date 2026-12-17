@@ -97,11 +97,12 @@ test('connecting a group: a one-time link, the bot joins silently and counts mem
   await expect(page.getByText(/The link works for 30 minutes/)).toBeVisible();
   await expect.poll(async () => (await db.collection('regionLinks').where('byChat', '==', '2').get()).size).toBe(1);
 
-  await botAdded(3); // someone else adding the bot elsewhere: not this link's
+  // Someone added the bot without the link first: it took the group for a department's
+  // (a welcome with Set up, which now points to Connect group). Connecting it forgets that.
+  await botAdded(3);
   await expect.poll(async () => (await read(`tgGroups/${GROUP}`))?.status).toBe('pending');
-  await db.doc(`tgGroups/${GROUP}`).delete();
+  await expect.poll(async () => (await outbox(GROUP)).some((m) => /Connect group/.test(m.text || ''))).toBe(true);
   for (const d of (await db.collection('tgOutbox').get()).docs) await d.ref.delete();
-  for (const d of (await db.collection('tgGroupInfo').get()).docs) await d.ref.delete();
 
   await botAdded(2);
   await expect.poll(async () => (await read(`tgRegionGroups/${GROUP}`))?.regionId).toBe(andijan.id);
@@ -109,11 +110,34 @@ test('connecting a group: a one-time link, the bot joins silently and counts mem
   const r = await regionNamed('Andijan');
   expect(r.group).toMatchObject({ title: 'Andijan SU community', botAdmin: true, linkedBy: 'b' });
   expect(JSON.stringify(r)).not.toContain(String(GROUP)); // no chat id where members can read it
-  expect(await read(`tgGroups/${GROUP}`)).toBeNull();
+  await expect.poll(async () => read(`tgGroups/${GROUP}`)).toBeNull();
+  expect((await db.collection('tgGroupInfo').get()).size).toBe(0);
   await expect.poll(async () => (await outbox(2)).some((m) => m.text.includes("is now Andijan's community group"))).toBe(true);
   expect((await outbox(GROUP)).filter((m) => m.text)).toEqual([]); // nothing posted in the group
   await expect(page.getByText('Counting')).toBeVisible();
   await expect(page.getByText(/The bot counts 176 members; December's map said 180/)).toHaveCount(0); // a small gap isn't flagged
+});
+
+test('a group the bot is already in (it greeted with Set up) is connected by sending the code there', async ({ page }) => {
+  const G2 = -100777;
+  const chat = { id: G2, type: 'supergroup', title: 'Student Union | Nukus', is_forum: true };
+  await telegram({ my_chat_member: { chat, from: user(3), date: 1, old_chat_member: { user: user(999, true), status: 'left' }, new_chat_member: { user: user(999, true), status: 'administrator' } } });
+  await expect.poll(async () => (await read(`tgGroups/${G2}`))?.status).toBe('pending');
+  await signIn(page, 'b');
+  const nukus = await regionNamed('Nukus');
+  await go(page, `/app/your-department/${nukus.id}`);
+  await page.getByRole('button', { name: 'Connect group' }).click();
+  await expect.poll(async () => (await db.collection('regionLinks').where('regionId', '==', nukus.id).get()).size).toBe(1);
+  const code = (await db.collection('regionLinks').where('regionId', '==', nukus.id).get()).docs[0].id;
+  await expect(page.locator('code', { hasText: code })).toHaveCount(1); // no bot username in the emulator: the code alone
+  // Someone else's Telegram can't use it; the head's can.
+  await telegram({ message: { message_id: 70, from: user(3), chat, text: `/start@student_union_team_bot ${code}` } });
+  await new Promise((r) => setTimeout(r, 800));
+  expect(await read(`tgRegionGroups/${G2}`)).toBeNull();
+  await telegram({ message: { message_id: 71, from: user(2), chat, text: `/start@student_union_team_bot ${code}` } });
+  await expect.poll(async () => (await read(`tgRegionGroups/${G2}`))?.regionId).toBe(nukus.id);
+  await expect.poll(async () => read(`tgGroups/${G2}`)).toBeNull(); // no longer a department's group: nothing will be posted there
+  await expect(page.getByText(/Student Union \| Nukus/)).toBeVisible();
 });
 
 test('the group is counted, never answered: numbers only', async () => {
@@ -191,8 +215,8 @@ test('automatic colours: the head starts the trial, sees why, sets a colour by h
   const notes = page.locator('.ui-card', { has: page.getByRole('heading', { name: /^Notes/ }) });
   await notes.getByLabel('New note on Andijan').fill('Call Muhammadaziz on Friday');
   await notes.getByRole('button', { name: 'Add' }).click();
-  await expect(notes.getByText('Call Muhammadaziz on Friday')).toBeVisible();
-  await expect(notes.getByText('New head starting next week')).toBeVisible();
+  await expect(notes.locator('.region-note-text', { hasText: 'Call Muhammadaziz on Friday' })).toBeVisible();
+  await expect(notes.locator('.region-note-text', { hasText: 'New head starting next week' })).toBeVisible();
   await expect.poll(async () => (await db.collection(`regions/${id}/notes`).get()).size).toBe(2);
 
   await go(page, '/app/your-department?tab=regions');
