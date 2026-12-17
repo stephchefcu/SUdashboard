@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  hasRegions, toolDepartments, canLead, roleIn, unitWords, regionColour, regionMembers, countGap, growth,
+  hasRegions, toolDepartments, toolsFor, canHaveRegions, canLead, roleIn, unitWords, regionColour, regionMembers, countGap, growth,
   attention, mapLayout, matchPerson, planDecemberImport, DECEMBER_2026, deptOf,
 } from './regions';
 
@@ -14,8 +14,15 @@ describe('who gets "Your department"', () => {
     expect(toolDepartments({ id: 'm', department: 'Events' }, departments, false)).toEqual([]);
     expect(toolDepartments({ id: 'm' }, departments, false)).toEqual([]);
   });
-  it('admins get every department, those with tools first', () => {
-    expect(toolDepartments({ id: 'a' }, departments, true).map((d) => d.id)).toEqual(['fa', 'ev']);
+  it('admins get only the departments a tool is made for — regions are Foreign Affairs\' own', () => {
+    expect(toolDepartments({ id: 'a' }, departments, true).map((d) => d.id)).toEqual(['fa']);
+    const faOff = { id: 'fa', name: ' foreign  AFFAIRS ' };
+    expect(toolDepartments({ id: 'a' }, [ev, faOff], true).map((d) => d.id)).toEqual(['fa']);
+    expect(canHaveRegions(faOff)).toBe(true);
+    expect(canHaveRegions(ev)).toBe(false);
+    expect(toolsFor(ev)).toEqual([]);
+    // Already on and renamed later: still listed, so it can be used or turned off.
+    expect(toolDepartments({ id: 'a' }, [{ ...fa, name: 'International Relations' }], true).map((d) => d.id)).toEqual(['fa']);
   });
   it('leads and roles', () => {
     expect(canLead(fa, { id: 'h' }, false)).toBe(true);

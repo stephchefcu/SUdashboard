@@ -59,6 +59,8 @@ export async function seedStandard() {
   for (const [i, n] of ['Executive', 'Events', 'Marketing', 'Finance'].entries()) {
     await db.doc(`departments/dept-${i + 1}`).set({ id: `dept-${i + 1}`, name: n });
   }
+  // Regions are Foreign Affairs' own tool (TOOL_DEPARTMENTS): an empty department, so admins have "Your department".
+  await db.doc('departments/fa').set({ id: 'fa', name: 'Foreign Affairs' });
   await db.doc('settings/registration').set({ cities: ['Tashkent', 'Samarkand'], branches: ['Main Campus', 'North Campus'], departments: ['Executive', 'Events', 'Marketing', 'Finance'] });
   const p = (id, title, status, extra = {}) => db.doc(`projects/${id}`).set({
     id, title, status, priority: 'medium', progress: 40, description: 'A project description.', assignedMembers: ['boss', 'b', 'c'], createdBy: 'boss', createdAt: day(-30), dueDate: day(12), ...extra,
