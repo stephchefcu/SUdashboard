@@ -23,6 +23,7 @@ const pushNudge = require("./pushNudge");
 const { deliver, flushHeld, sendMinutesOnce, sendDueNotices } = require("./telegram");
 const deptGroups = require("./deptGroups");
 const memberCare = require("./memberCare");
+const regionLoopIo = require("./regionLoopIo");
 
 /**
  * Auto-archive projects that have been "done" for at least 30 minutes.
@@ -318,6 +319,11 @@ exports.sendReminders = onSchedule(
     });
     sent += await memberCare.sendHeadQuietNotes(db, now).catch((err) => {
       console.warn("head quiet notes failed:", err);
+      return 0;
+    });
+    // Your department: weekly report reminders, Monday summaries, red alerts, the month's best head of region.
+    sent += await regionLoopIo.runRegionLoop(db, now).catch((err) => {
+      console.warn("region loop failed:", err);
       return 0;
     });
     // Monthly highlights: the 1st from 10:00 Tashkent, once — every linked member.

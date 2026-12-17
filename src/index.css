@@ -4038,6 +4038,24 @@ a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 .region-bars { display: flex; align-items: flex-end; gap: 6px; height: 110px; margin-top: 10px; }
 .region-bars > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0.7rem; color: var(--text-secondary); }
 .region-bars span.bar { width: 100%; border-radius: var(--radius-xs) var(--radius-xs) 0 0; background: var(--accent-soft); border: 1px solid var(--border-color); }
+/* Weekly reports and goals (phases 3 and 4) */
+.region-table-wrap { overflow-x: auto; margin: 4px calc(-1 * var(--space-xs, 4px)) 0; }
+.region-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.region-table th, .region-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border-color); vertical-align: middle; white-space: nowrap; }
+.region-table thead th { font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); text-transform: none; }
+.region-table tbody th { font-weight: 600; }
+.region-table tbody tr:last-child > * { border-bottom: none; }
+.region-week-nav { display: inline-flex; gap: 4px; }
+.region-fieldset { border: none; padding: 0; margin: 4px 0 0; display: grid; gap: 6px; }
+.region-check { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; cursor: pointer; }
+.region-check input { width: 16px; height: 16px; accent-color: var(--accent-start); }
+.region-answer { padding: 10px 0; border-bottom: 1px solid var(--border-color); }
+.region-answer:last-of-type { border-bottom: none; }
+.region-answer p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.region-progress { display: inline-block; width: 64px; height: 6px; border-radius: var(--radius-full); background: var(--neutral-bg); overflow: hidden; vertical-align: middle; margin-right: 8px; }
+.region-progress > span { display: block; height: 100%; background: var(--success-solid); }
+.region-place { width: 28px; flex: none; text-align: center; font-size: 1.1rem; }
+.region-goal-input { width: 84px; padding: 6px 8px; }
 @media (max-width: 1000px) { .region-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
   .region-map { gap: 3px; }

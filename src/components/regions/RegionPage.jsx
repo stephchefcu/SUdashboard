@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LuUsers, LuMessageSquare, LuUserCheck, LuTrendingUp, LuBot, LuCalendarDays, LuKanban, LuHistory, LuLock, LuExternalLink } from 'react-icons/lu';
 import RegionHealthCard from './RegionHealthCard';
 import RegionNotes from './RegionNotes';
+import RegionReportsCard from './RegionReportsCard';
 import PageHeader from '../PageHeader';
 import { Card, SectionTitle, StatTile, Badge, Breadcrumb, Field, FieldRow } from '../ui';
 import { useWork } from '../../context/DataContext';
 import { useNotify } from '../../context/NotificationContext';
 import { COLOURS, regionMembers, countGap, growth, itemsOfRegion } from '../../utils/regions';
-import { canSteer } from '../../utils/regionHealth';
+import { canSteer, goalOf, monthOf, tashkentDay } from '../../utils/regionHealth';
 import { regionGroupLink, regionGroupUnlink, updateRegion, useRegionNotes } from '../../firebase/regions';
 import { formatDate } from '../../utils/helpers';
 
@@ -17,8 +18,10 @@ const daysAgo = (d) => (d ? Math.round((Date.now() - Date.parse(`${d}T12:00:00+0
 
 /** One region: its numbers, its community group, its people, its projects and events. */
 export default function RegionPage({ ctx, region }) {
-  const { dept, words, base, lead, byId, people, canOpen, colourOf, healthOf, seen, me } = ctx;
+  const { dept, words, base, lead, byId, people, canOpen, colourOf, healthOf, seen, me, reportRules, reports } = ctx;
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const openWeek = /^\d{4}-\d{2}-\d{2}$/.test(params.get('report') || '') ? params.get('report') : null;
   const { notify, confirm } = useNotify();
   const { projects = [], events = [] } = useWork();
   const [link, setLink] = useState(null);
@@ -58,6 +61,8 @@ export default function RegionPage({ ctx, region }) {
   // Kept from night to night by the bot (headSeen); the 7-day count as a fallback.
   const headSeenDay = region.headSeen && region.headSeen.headId === region.headId ? region.headSeen.day : w?.headLastPosted;
   const headDays = daysAgo(headSeenDay);
+  const writer = !!region.headId && [me?.id, me?.uid].filter(Boolean).map(String).includes(String(region.headId));
+  const goal = goalOf(region, monthOf(tashkentDay()));
 
   const connect = async () => {
     setBusy(true);
@@ -98,7 +103,7 @@ export default function RegionPage({ ctx, region }) {
 
       <div className="region-stats">
         <StatTile icon={LuUsers} label="Members" value={members.count}
-          hint={members.source === 'bot' ? `counted by the bot${region.countedAt ? ` · ${day(region.countedAt)}` : ''}` : members.source === 'december' ? "December's number" : 'Not counted yet'} />
+          hint={[members.source === 'bot' ? `counted by the bot${region.countedAt ? ` · ${day(region.countedAt)}` : ''}` : members.source === 'december' ? "December's number" : 'Not counted yet', goal ? `goal ${goal} this month` : null].filter(Boolean).join(' · ')} />
         <StatTile icon={LuTrendingUp} label="Growth" value={g ? `${g.pct > 0 ? '+' : ''}${g.pct}%` : '—'}
           tone={g ? (g.pct > 0 ? 'success' : g.pct < 0 ? 'danger' : undefined) : undefined}
           hint={g ? `${g.from} → ${g.to} since ${g.since === 'December' ? 'December' : day(g.since)}` : 'Needs a starting number'} />
@@ -117,6 +122,10 @@ export default function RegionPage({ ctx, region }) {
       <div className="region-grid">
         <div className="region-stack">
           {seen && health?.signals && <RegionHealthCard region={region} health={health} steer={steer} ctx={ctx} notes={notes} />}
+          {reportRules?.on && (writer || steer) && (
+            <RegionReportsCard region={region} ctx={ctx} reports={reports?.[region.id] ?? null} openWeek={openWeek}
+              onOpened={() => { const n = new URLSearchParams(params); n.delete('report'); setParams(n, { replace: true }); }} />
+          )}
           <Card>
             <SectionTitle icon={LuBot}>Community group</SectionTitle>
             {region.group ? (

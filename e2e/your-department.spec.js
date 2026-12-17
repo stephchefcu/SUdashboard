@@ -247,6 +247,116 @@ test('a head of region sees the map but opens only their own region', async ({ p
   await expect(page.getByText('Only your own region')).toBeVisible();
 });
 
+const as = async (browser, uid) => { const p = await (await browser.newContext()).newPage(); await signIn(p, uid); return p; };
+const mondayOf = (day) => { const d = new Date(`${day}T00:00:00Z`); return new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10); };
+const reportOf = async (regionId, week) => read(`regions/${regionId}/reports/${week}`);
+const told = async (chatId, re) => (await outbox(chatId)).filter((m) => re.test(m.text || m.payload?.text || JSON.stringify(m))).length;
+
+test('weekly reports: the head starts them; the head of region sends one; it is sent back, fixed and approved', async ({ browser }) => {
+  const id = (await regionNamed('Andijan')).id;
+  const week = mondayOf(today());
+  const bek = await as(browser, 'b');
+  const cia = await as(browser, 'c');
+  let page = bek;
+  await go(page, '/app/your-department?tab=reports');
+  await expect(page.getByText('Weekly reports are off')).toBeVisible();
+  await page.getByRole('button', { name: 'Start weekly reports' }).click();
+  await expect.poll(async () => (await read('departments/fa'))?.reports?.dueDay).toBe(5);
+  await expect(page.getByRole('row', { name: /Andijan.*Cia Rahimova/ })).toBeVisible();
+
+  // The head of region writes it: the required answers are checked before it goes.
+  page = cia;
+  await go(page, `/app/your-department/${id}`);
+  await page.getByRole('button', { name: "Write this week's report" }).click();
+  const form = page.getByRole('dialog');
+  await expect(form.getByText('Filled in by the bot')).toBeVisible();
+  await form.getByRole('button', { name: 'Send report' }).click();
+  await expect(form.getByText('Needed before you send it.').first()).toBeVisible();
+  await form.getByLabel('What happened').fill('Ran an IELTS mock with 28 students.');
+  await form.getByLabel('Plan for next week').fill('Team meeting to give roles.');
+  await form.getByRole('button', { name: 'Send report' }).click();
+  await expect(form).toBeHidden();
+  await expect.poll(async () => (await reportOf(id, week))?.status).toBe('sent');
+  const first = (await reportOf(id, week)).firstSentAt;
+  // Its manager (Hamidullo) is told on Telegram, and the region's summary counts it at once.
+  await expect.poll(() => told(77, /Andijan's weekly report is in/)).toBe(1);
+  await expect.poll(async () => (await regionNamed('Andijan')).reportWeeks?.find((w) => w.week === week)?.sent).toBe(true);
+  // The head of region can't review their own.
+  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+
+  // The head of department sends it back with a note…
+  page = bek;
+  await go(page, '/app/your-department?tab=reports');
+  await expect(page.getByRole('tab', { name: /Reports\s*1/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Review' }).click();
+  const view = page.getByRole('dialog');
+  await expect(view.getByText('Ran an IELTS mock with 28 students.')).toBeVisible();
+  await view.getByRole('button', { name: 'Ask for changes' }).click();
+  await expect(view.getByText('Say what to change')).toBeVisible();
+  await view.getByLabel(/Note to the head of region/).fill('Add how many joined the group.');
+  await view.getByRole('button', { name: 'Ask for changes' }).click();
+  await expect.poll(async () => (await reportOf(id, week))?.status).toBe('changes');
+  await expect.poll(() => told(3, /asked for changes to your Andijan report/)).toBe(1);
+
+  // …the head of region opens the bot's link, fixes it and sends it again (still "on time" by the first send)…
+  page = cia;
+  await go(page, `/app/your-department/${id}?report=${week}`);
+  const again = page.getByRole('dialog');
+  await expect(again.getByText('Add how many joined the group.')).toBeVisible();
+  await again.getByLabel('What happened').fill('Ran an IELTS mock with 28 students; 9 joined the group.');
+  await again.getByRole('button', { name: 'Send again' }).click();
+  await expect.poll(async () => (await reportOf(id, week))?.status).toBe('sent');
+  expect((await reportOf(id, week)).firstSentAt).toEqual(first);
+  await expect.poll(() => told(77, /Andijan's weekly report is in/)).toBe(2);
+
+  // …and it's approved.
+  page = bek;
+  await go(page, '/app/your-department?tab=reports');
+  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+  await expect.poll(async () => (await reportOf(id, week))?.status).toBe('approved');
+  await expect.poll(() => told(3, /Your Andijan report was approved/)).toBe(1);
+  await expect(page.getByText('Nothing waiting.')).toBeVisible();
+  // Calling it again tells nobody twice.
+  await callFn('regionReportChanged', 'b@x.com', { regionId: id, week });
+  expect(await told(3, /Your Andijan report was approved/)).toBe(1);
+});
+
+test('"Remind everyone missing" reaches heads of region who haven\'t sent theirs — at most every 3 hours', async ({ page }) => {
+  await db.doc(`regions/${(await regionNamed('Nukus')).id}`).update({ headId: 'b' }); // b (Telegram 2) heads Nukus too
+  await signIn(page, 'b');
+  await go(page, '/app/your-department?tab=reports');
+  await page.getByRole('button', { name: 'Remind everyone missing' }).click();
+  // (The emulator can't reach Telegram, so the count of delivered ones is 0 here; the outbox shows what was sent.)
+  await expect(page.getByText(/Reminded \d+ heads? of region on Telegram/)).toBeVisible();
+  await expect.poll(() => told(2, /Nukus: this week's report/)).toBe(1);
+  expect(await told(3, /this week's report/)).toBe(0); // Andijan's is in
+  await page.getByRole('button', { name: 'Remind everyone missing' }).click();
+  await expect(page.getByText('less than 3 hours ago')).toBeVisible();
+  // Only leads may.
+  const r = await callFn('regionReportRemind', 'c@x.com', { deptId: 'fa' });
+  expect(r.error?.message).toMatch(/Only the department's head/);
+});
+
+test('goals and the best head of region: a lead sets the goal, everyone in the department sees how it goes', async ({ page, browser }) => {
+  const month = today().slice(0, 7);
+  const id = (await regionNamed('Andijan')).id;
+  await db.doc(`regions/${id}`).update({ monthly: [{ month, start: 150, end: 176 }] });
+  await signIn(page, 'b');
+  await go(page, '/app/your-department?tab=growth');
+  await page.getByLabel('Goal for Andijan').fill('200');
+  await page.getByLabel('Goal for Andijan').press('Enter');
+  await expect.poll(async () => (await regionNamed('Andijan')).goals?.[month]).toBe(200);
+  await expect(page.getByRole('row', { name: /Andijan\s+150\s+176/ })).toBeVisible();
+  await expect(page.getByText(/Cia Rahimova · Andijan/)).toBeVisible();
+  // A member of the department sees it, without the goal fields.
+  await db.doc('departments/fa').update({ deputyIds: [] });
+  const cia = await as(browser, 'c');
+  await go(cia, '/app/your-department?tab=growth');
+  await expect(cia.getByRole('row', { name: /Andijan\s+150\s+176.*200/ })).toBeVisible();
+  await expect(cia.getByLabel('Goal for Andijan')).toHaveCount(0);
+});
+
 test('disconnecting: the bot leaves, counting stops, the region can then be removed', async ({ page }) => {
   await signIn(page, 'b');
   const id = (await regionNamed('Andijan')).id;
@@ -265,7 +375,7 @@ for (const theme of ['light', 'dark']) {
     await signIn(page, 'b');
     const id = (await regionNamed('Andijan')).id;
     const issues = [];
-    for (const route of ['/app/your-department?tab=regions', `/app/your-department/${id}`, '/app/your-department?tab=team', '/app/your-department?tab=settings']) {
+    for (const route of ['/app/your-department?tab=regions', `/app/your-department/${id}`, '/app/your-department?tab=reports', '/app/your-department?tab=growth', '/app/your-department?tab=team', '/app/your-department?tab=settings']) {
       await go(page, route);
       await expect(page.locator('main')).not.toBeEmpty();
       await page.waitForTimeout(400);
@@ -275,7 +385,7 @@ for (const theme of ['light', 'dark']) {
     }
     expect(issues).toEqual([]);
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const route of ['/app/your-department?tab=regions', `/app/your-department/${id}`, '/app/your-department?tab=team']) {
+    for (const route of ['/app/your-department?tab=regions', `/app/your-department/${id}`, '/app/your-department?tab=reports', '/app/your-department?tab=growth', '/app/your-department?tab=team']) {
       await go(page, route);
       await page.waitForTimeout(400);
       const wide = await page.evaluate(() => {

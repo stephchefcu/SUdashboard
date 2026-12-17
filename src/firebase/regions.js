@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { collection, doc, onSnapshot, query, where, writeBatch, updateDoc, deleteDoc, setDoc, orderBy, limit, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from './config';
+import { DEFAULT_QUESTIONS } from '../utils/regionHealth';
 
 const call = (name, data) => httpsCallable(functions, name)(data).then((r) => r.data);
 
@@ -109,4 +110,80 @@ export async function setRegionOverride(regionId, uid, colour, reason, until) {
     by: uid, at: serverTimestamp(), kind: 'override', colour: colour || null,
   });
   await batch.commit();
+}
+
+/* ---------- Phase 3: weekly reports ---------- */
+
+/**
+ * The last 8 weekly reports of each region in `regionIds`, live: { [regionId]: [report…] }.
+ * Pass only regions this person may read (the rules refuse the rest: the head of that
+ * region, its manager, the leads, admins). `null` while loading.
+ */
+export function useRegionReports(regionIds) {
+  const key = [...new Set((regionIds || []).filter(Boolean))].sort().join(',');
+  const [state, setState] = useState({ key: null, byRegion: null });
+  useEffect(() => {
+    if (!key || !db) return undefined;
+    const ids = key.split(',');
+    const got = {};
+    const unsubs = ids.map((id) => onSnapshot(query(collection(db, 'regions', id, 'reports'), orderBy('week', 'desc'), limit(8)), (snap) => {
+      got[id] = snap.docs.map((d) => ({ ...d.data({ serverTimestamps: 'estimate' }), id: d.id, regionId: id }));
+      if (ids.every((x) => got[x])) setState({ key, byRegion: { ...got } });
+    }, (error) => {
+      console.error('Firestore subscription error (region reports):', error);
+      got[id] = [];
+      if (ids.every((x) => got[x])) setState({ key, byRegion: { ...got } });
+    }));
+    return () => unsubs.forEach((u) => u());
+  }, [key]);
+  if (!key) return {};
+  return state.key === key ? state.byRegion : null;
+}
+
+/**
+ * Save the head of region's report: a draft, or sent (send = true). `existing`
+ * is the report as loaded (or null): the first send is stamped once, and is what
+ * "on time" goes by. After a send the server tells the region's reviewers.
+ */
+export async function saveReport({ regionId, deptId, week, uid, answers, eventIds, send, existing }) {
+  const ref = doc(db, 'regions', regionId, 'reports', week);
+  const patch = { answers, eventIds: (eventIds || []).slice(0, 20), status: send ? 'sent' : 'draft', by: uid, updatedAt: serverTimestamp() };
+  if (send) {
+    patch.sentAt = serverTimestamp();
+    if (!existing?.firstSentAt) patch.firstSentAt = serverTimestamp();
+  }
+  if (existing) await updateDoc(ref, patch);
+  else await setDoc(ref, { regionId, deptId, week, ...patch });
+  if (send) reportChanged(regionId, week);
+}
+
+/** Approve a sent report, or send it back with a note (status 'changes'). The head of region is told. */
+export async function reviewReport({ regionId, week, uid, status, note }) {
+  await updateDoc(doc(db, 'regions', regionId, 'reports', week), {
+    status, reviewedBy: uid, reviewedAt: serverTimestamp(), reviewNote: String(note || '').trim().slice(0, 500),
+  });
+  reportChanged(regionId, week);
+}
+
+/** Fire-and-forget: the server refreshes the region's summary and tells the other side (once). */
+export function reportChanged(regionId, week) {
+  call('regionReportChanged', { regionId, week }).catch((err) => console.warn('regionReportChanged failed:', err?.message || err));
+}
+
+/** Turn weekly reports on: the default questions, due Friday, the bot's reminder Thursday 12:00. */
+export const startReports = (dept) => updateDeptTools(dept.id, {
+  reports: { dueDay: 5, remindDay: 4, remindHour: 12, questions: DEFAULT_QUESTIONS, ...(dept.reports || {}), startedAt: new Date().toISOString() },
+});
+
+/** "Remind everyone missing" (leads): { sent, notLinked }. */
+export const regionReportRemind = (deptId) => call('regionReportRemind', { deptId });
+
+/* ---------- Phase 4: goals ---------- */
+
+/** A region's members goal for a month (n = null to clear). Keeps the 23 latest months. */
+export function setRegionGoal(region, month, n) {
+  const goals = { ...(region.goals || {}) };
+  if (n == null) delete goals[month]; else goals[month] = n;
+  const kept = Object.fromEntries(Object.entries(goals).sort(([a], [b]) => b.localeCompare(a)).slice(0, 23));
+  return updateRegion(region.id, { goals: kept });
 }

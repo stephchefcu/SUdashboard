@@ -91,15 +91,29 @@ service cloud.firestore {
         && o.until is timestamp && o.until > request.time && o.until < request.time + duration.value(32, 'd'));
     }
     function isValidHealthRules(h) {
-      return h == null || (h is map && h.keys().hasOnly(['growthGood', 'lifeDays', 'lifeShare', 'headGood', 'headBad', 'silentRed'])
+      return h == null || (h is map && h.keys().hasOnly(['growthGood', 'lifeDays', 'lifeShare', 'headGood', 'headBad', 'silentRed', 'eventsGood', 'reportsGood'])
         && isRuleNum(h, 'growthGood', 0, 100) && isRuleNum(h, 'lifeDays', 1, 7) && isRuleNum(h, 'lifeShare', 0, 100)
-        && isRuleNum(h, 'headGood', 1, 60) && isRuleNum(h, 'headBad', 2, 90) && isRuleNum(h, 'silentRed', 3, 90));
+        && isRuleNum(h, 'headGood', 1, 60) && isRuleNum(h, 'headBad', 2, 90) && isRuleNum(h, 'silentRed', 3, 90)
+        && isRuleNum(h, 'eventsGood', 0, 20) && isRuleNum(h, 'reportsGood', 0, 4));
     }
     function isRuleNum(h, k, lo, hi) {
       return !(k in h) || (h[k] is number && h[k] >= lo && h[k] <= hi);
     }
     function isValidHealth(h) {
       return h == null || (h is map && h.keys().hasOnly(['startedAt', 'openedAt']));
+    }
+    // Weekly reports (phase 3): when they started, the due day, the bot's reminder, the questions.
+    function isValidReports(r) {
+      return r == null || (r is map && r.keys().hasOnly(['startedAt', 'dueDay', 'remindDay', 'remindHour', 'questions'])
+        && r.get('startedAt', '') is string
+        && r.get('dueDay', 5) is int && r.get('dueDay', 5) >= 1 && r.get('dueDay', 5) <= 7
+        && r.get('remindDay', 4) is int && r.get('remindDay', 4) >= 1 && r.get('remindDay', 4) <= 7
+        && r.get('remindHour', 12) is int && r.get('remindHour', 12) >= 8 && r.get('remindHour', 12) <= 20
+        && r.get('questions', []) is list && r.get('questions', []).size() <= 8);
+    }
+    // A region's members goal per month (phase 4): { 'YYYY-MM': n }.
+    function isValidGoals(g) {
+      return g == null || (g is map && g.size() <= 24);
     }
     function isValidRegion(r) {
       return r.name is string && r.name.size() > 0 && r.name.size() <= 40
@@ -682,17 +696,19 @@ service cloud.firestore {
       // deputies change only the words. Which tools a department has (`features`)
       // and who heads it stay admin-only.
       allow update: if (isDeptHead(docId)
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deputyIds', 'units', 'healthRules', 'health', 'updatedAt'])
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deputyIds', 'units', 'healthRules', 'health', 'reports', 'updatedAt'])
                         && request.resource.data.get('deputyIds', []) is list
                         && request.resource.data.get('deputyIds', []).size() <= 10
                         && isValidUnits(request.resource.data.get('units', null))
                         && isValidHealthRules(request.resource.data.get('healthRules', null))
-                        && isValidHealth(request.resource.data.get('health', null)))
+                        && isValidHealth(request.resource.data.get('health', null))
+                        && isValidReports(request.resource.data.get('reports', null)))
                     || (isDeptLead(docId)
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['units', 'healthRules', 'health', 'updatedAt'])
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['units', 'healthRules', 'health', 'reports', 'updatedAt'])
                         && isValidUnits(request.resource.data.get('units', null))
                         && isValidHealthRules(request.resource.data.get('healthRules', null))
-                        && isValidHealth(request.resource.data.get('health', null)));
+                        && isValidHealth(request.resource.data.get('health', null))
+                        && isValidReports(request.resource.data.get('reports', null)));
     }
     function isValidUnits(u) {
       return u == null || (u is map && u.keys().hasOnly(['one', 'many'])
@@ -713,8 +729,9 @@ service cloud.firestore {
                     && (!('december' in request.resource.data) || request.resource.data.december is map);
       allow update: if isDeptLead(resource.data.deptId)
                     && request.resource.data.deptId == resource.data.deptId
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'order', 'managerId', 'headId', 'updatedAt'])
-                    && isValidRegion(request.resource.data);
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'order', 'managerId', 'headId', 'goals', 'updatedAt'])
+                    && isValidRegion(request.resource.data)
+                    && isValidGoals(request.resource.data.get('goals', null));
       // A colour set by hand (phase 2), until the end of the month — not by the head of that region.
       allow update: if canSteerRegion(resource.data)
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['override', 'updatedAt'])
@@ -735,6 +752,50 @@ service cloud.firestore {
                       && request.resource.data.get('colour', null) in [null, 'G', 'Y', 'R'];
         allow update: if false;
         allow delete: if isAdmin() || (canSteerRegion(region()) && resource.data.by == request.auth.uid);
+      }
+
+      // Weekly reports (phase 3), one per week (its Monday): the head of region writes and
+      // sends theirs; the region's manager, the department's leads and admins read and review
+      // (approve, or send it back with a note) — never the head of region their own. Once
+      // approved it's final. firstSentAt (the first send) decides "on time"; the server
+      // summarises it on the region doc (reportWeeks) and tells the other side.
+      match /reports/{week} {
+        function region() { return get(/databases/$(database)/documents/regions/$(regionId)).data; }
+        function isWriter() { return isApproved() && isMemberAccount(region().get('headId', null)); }
+        function isReportShape(d) {
+          return d.keys().hasOnly(['regionId', 'deptId', 'week', 'answers', 'eventIds', 'status', 'by', 'updatedAt',
+                                   'sentAt', 'firstSentAt', 'reviewedBy', 'reviewedAt', 'reviewNote'])
+            && d.regionId == regionId && d.week == week && d.deptId == region().deptId
+            && d.answers is map && d.answers.size() <= 8
+            && d.get('eventIds', []) is list && d.get('eventIds', []).size() <= 20
+            && d.status in ['draft', 'sent'] && d.by == request.auth.uid && d.updatedAt == request.time;
+        }
+        allow read: if isWriter() || canSteerRegion(region());
+        allow create: if isWriter() && week.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+                      && isReportShape(request.resource.data)
+                      && !('reviewedBy' in request.resource.data) && !('reviewedAt' in request.resource.data) && !('reviewNote' in request.resource.data)
+                      && (request.resource.data.status == 'sent'
+                          ? request.resource.data.get('sentAt', null) == request.time && request.resource.data.get('firstSentAt', null) == request.time
+                          : !('sentAt' in request.resource.data) && !('firstSentAt' in request.resource.data));
+        // The head of region edits and (re)sends it — until it's approved.
+        allow update: if isWriter() && resource.data.status in ['draft', 'sent', 'changes']
+                      && isReportShape(request.resource.data)
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'eventIds', 'status', 'by', 'updatedAt', 'sentAt', 'firstSentAt'])
+                      && (request.resource.data.status == 'sent'
+                          ? request.resource.data.get('sentAt', null) == request.time
+                          : request.resource.data.get('sentAt', null) == resource.data.get('sentAt', null))
+                      && (resource.data.get('firstSentAt', null) != null
+                          ? request.resource.data.get('firstSentAt', null) == resource.data.get('firstSentAt', null)
+                          : (request.resource.data.status == 'sent'
+                             ? request.resource.data.get('firstSentAt', null) == request.time
+                             : request.resource.data.get('firstSentAt', null) == null));
+        // Its reviewers approve it or send it back, with a note.
+        allow update: if canSteerRegion(region()) && resource.data.status == 'sent'
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt', 'reviewNote'])
+                      && request.resource.data.status in ['approved', 'changes']
+                      && request.resource.data.reviewedBy == request.auth.uid && request.resource.data.reviewedAt == request.time
+                      && request.resource.data.get('reviewNote', '') is string && request.resource.data.get('reviewNote', '').size() <= 500;
+        allow delete: if isAdmin();
       }
     }
     match /eventTypes/{docId} {

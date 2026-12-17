@@ -267,6 +267,28 @@ const S = {
     "hn.intro": "Nothing from these people in the last 30 days: no meeting check-in, no “I'm going”, no task done. A short message from you can help.",
     "hn.line": "• <b>{name}</b>, last {date}",
     "hn.foot": "From check-ins, “I'm going” and finished tasks. Members who joined in the last 30 days aren't listed.",
+    // Your department — weekly reports, summaries, alerts, the month's best head of region (regionLoop.js).
+    "rg.remind": "📝 <b>{region}: this week's report</b>\nIt's due {due}. A few short answers: what happened, any problems, the plan for next week.",
+    "rg.remindChanges": "✏️ <b>{region}: your report is waiting for your changes</b>\nFix it and send it again by {due}.",
+    "rg.sent": "📝 <b>{region}'s weekly report is in</b>\nFrom {name}, week of {week}. Please review it.",
+    "rg.approved": "✅ <b>Your {region} report was approved</b> by {name} (week of {week}). Thank you!",
+    "rg.changes": "✏️ <b>{name} asked for changes to your {region} report</b> (week of {week}):\n“{note}”",
+    "rg.sumHead": "📋 <b>Your regions, week of {week}</b>",
+    "rg.sumLine": "• <b>{region}</b>: {status}",
+    "rg.overview": "📋 <b>{dept}, week of {week}</b>\n{sent} of {n} reports in.",
+    "rg.noReport": "No report: {list}",
+    "rg.reds": "Red: {list}",
+    "rg.st.approved": "report approved",
+    "rg.st.sent": "report waiting for review",
+    "rg.st.changes": "changes asked",
+    "rg.st.missing": "no report",
+    "rg.st.noHead": "no head of region",
+    "rg.c.G": "🟢 green", "rg.c.Y": "🟡 yellow", "rg.c.R": "🔴 red", "rg.c.N": "⚪ not started",
+    "rg.alert": "⚠️ <b>{region} is red now</b> on the automatic map. Open it to see why, and note what you'll do.",
+    "rg.best": "🏆 <b>{dept}: the best head of region in {month}</b>",
+    "rg.bestLine": "{place} <b>{name}</b> — {region}, {score} points",
+    "rg.bestFoot": "Points: the month's members goal, weekly reports on time and events held.",
+    "rg.bestYou": "🏆 <b>Congratulations, {name}!</b>\nYou're {dept}'s best head of region for {month}, with {region}: {score} points. Thank you for your work!",
   },
 
   uz: {
@@ -521,6 +543,27 @@ const S = {
     "hn.intro": "Bu kishilardan so‘nggi 30 kunda hech narsa yo‘q: uchrashuvda belgilanmagan, «Boraman» bosilmagan, vazifa bajarilmagan. Sizdan qisqa xabar yordam berishi mumkin.",
     "hn.line": "• <b>{name}</b>, oxirgi marta {date}",
     "hn.foot": "Uchrashuv belgilari, «Boraman» va bajarilgan vazifalar bo‘yicha. So‘nggi 30 kunda qo‘shilganlar ko‘rsatilmaydi.",
+    "rg.remind": "📝 <b>{region}: shu haftalik hisobot</b>\nMuddati: {due}. Bir nechta qisqa javob: nima bo‘ldi, qanday muammolar bor, keyingi hafta rejasi.",
+    "rg.remindChanges": "✏️ <b>{region}: hisobotingiz tuzatishlaringizni kutmoqda</b>\nTuzatib, {due} gacha qayta yuboring.",
+    "rg.sent": "📝 <b>{region} haftalik hisoboti keldi</b>\n{name}dan, {week} haftasi. Iltimos, ko‘rib chiqing.",
+    "rg.approved": "✅ <b>{region} hisobotingiz tasdiqlandi</b>, {name} tomonidan ({week} haftasi). Rahmat!",
+    "rg.changes": "✏️ <b>{name} {region} hisobotingizga tuzatish so‘radi</b> ({week} haftasi):\n“{note}”",
+    "rg.sumHead": "📋 <b>Hududlaringiz, {week} haftasi</b>",
+    "rg.sumLine": "• <b>{region}</b>: {status}",
+    "rg.overview": "📋 <b>{dept}, {week} haftasi</b>\n{n} tadan {sent} ta hisobot keldi.",
+    "rg.noReport": "Hisobot yo‘q: {list}",
+    "rg.reds": "Qizil: {list}",
+    "rg.st.approved": "hisobot tasdiqlandi",
+    "rg.st.sent": "hisobot ko‘rib chiqishni kutmoqda",
+    "rg.st.changes": "tuzatish so‘raldi",
+    "rg.st.missing": "hisobot yo‘q",
+    "rg.st.noHead": "hudud rahbari yo‘q",
+    "rg.c.G": "🟢 yashil", "rg.c.Y": "🟡 sariq", "rg.c.R": "🔴 qizil", "rg.c.N": "⚪ boshlanmagan",
+    "rg.alert": "⚠️ <b>{region} endi qizil</b> avtomatik xaritada. Sababini ko‘rish uchun oching va nima qilishingizni yozib qo‘ying.",
+    "rg.best": "🏆 <b>{dept}: {month} oyining eng yaxshi hudud rahbari</b>",
+    "rg.bestLine": "{place} <b>{name}</b> — {region}, {score} ball",
+    "rg.bestFoot": "Ballar: oylik a’zolar maqsadi, o‘z vaqtida topshirilgan haftalik hisobotlar va o‘tkazilgan tadbirlar.",
+    "rg.bestYou": "🏆 <b>Tabriklaymiz, {name}!</b>\nSiz {month} oyida {dept}ning eng yaxshi hudud rahbarisiz — {region}: {score} ball. Mehnatingiz uchun rahmat!",
   },
 
   ru: {
@@ -775,6 +818,27 @@ const S = {
     "hn.intro": "От этих людей ничего за последние 30 дней: ни отметки на встрече, ни «Я иду», ни выполненной задачи. Короткое сообщение от вас может помочь.",
     "hn.line": "• <b>{name}</b>, последний раз {date}",
     "hn.foot": "По отметкам на встречах, «Я иду» и выполненным задачам. Те, кто присоединился за последние 30 дней, не показаны.",
+    "rg.remind": "📝 <b>{region}: отчёт за эту неделю</b>\nСрок: {due}. Несколько коротких ответов: что произошло, какие проблемы, план на следующую неделю.",
+    "rg.remindChanges": "✏️ <b>{region}: отчёт ждёт ваших исправлений</b>\nИсправьте и отправьте снова до {due}.",
+    "rg.sent": "📝 <b>Пришёл недельный отчёт: {region}</b>\nОт {name}, неделя с {week}. Пожалуйста, проверьте.",
+    "rg.approved": "✅ <b>Ваш отчёт по {region} одобрен</b>, одобрил(а) {name} (неделя с {week}). Спасибо!",
+    "rg.changes": "✏️ <b>{name} просит исправить ваш отчёт по {region}</b> (неделя с {week}):\n«{note}»",
+    "rg.sumHead": "📋 <b>Ваши регионы, неделя с {week}</b>",
+    "rg.sumLine": "• <b>{region}</b>: {status}",
+    "rg.overview": "📋 <b>{dept}, неделя с {week}</b>\nОтчётов: {sent} из {n}.",
+    "rg.noReport": "Нет отчёта: {list}",
+    "rg.reds": "Красные: {list}",
+    "rg.st.approved": "отчёт одобрен",
+    "rg.st.sent": "отчёт ждёт проверки",
+    "rg.st.changes": "попросили исправить",
+    "rg.st.missing": "нет отчёта",
+    "rg.st.noHead": "нет главы региона",
+    "rg.c.G": "🟢 зелёный", "rg.c.Y": "🟡 жёлтый", "rg.c.R": "🔴 красный", "rg.c.N": "⚪ не начат",
+    "rg.alert": "⚠️ <b>{region} теперь красный</b> на автоматической карте. Откройте, чтобы увидеть причину, и запишите, что будете делать.",
+    "rg.best": "🏆 <b>{dept}: лучший глава региона за {month}</b>",
+    "rg.bestLine": "{place} <b>{name}</b> — {region}, {score} баллов",
+    "rg.bestFoot": "Баллы: цель месяца по участникам, недельные отчёты вовремя и проведённые мероприятия.",
+    "rg.bestYou": "🏆 <b>Поздравляем, {name}!</b>\nВы лучший глава региона в {dept} за {month}: {region}, {score} баллов. Спасибо за вашу работу!",
   },
 };
 
@@ -843,6 +907,21 @@ function fmtDate(lang, dateStr, nowMs = Date.now()) {
   return `${day} ${+m[3]} ${mon}${year}`;
 }
 
+// Months on their own ("December 2026"), nominative.
+const MONTHS_ALONE = {
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  uz: MONTHS.uz,
+  ru: ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"],
+};
+/** "2026-12" -> "December 2026" / "2026-yil dekabr" / "декабрь 2026". */
+function fmtMonth(lang, month) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(month || ""));
+  if (!m) return String(month || "");
+  const L = MONTHS_ALONE[lang] ? lang : "en";
+  const name = MONTHS_ALONE[L][+m[2] - 1];
+  return L === "uz" ? `${m[1]}-yil ${name}` : `${name} ${m[1]}`;
+}
+
 /** "Mon 16 Nov, 18:00–20:00" from a date and optional times. */
 function fmtWhen(lang, dateStr, time, endTime, nowMs) {
   const hours = time ? `${time}${endTime ? `–${endTime}` : ""}` : "";
@@ -852,4 +931,4 @@ function fmtWhen(lang, dateStr, time, endTime, nowMs) {
 /** The keys one language defines (tests compare languages). */
 const keysOf = (lang) => Object.keys(S[lang] || {});
 
-module.exports = { LANGS, LANG_NAME, langOf, langFromCode, keysOf, t, heading, fmtDate, fmtWhen };
+module.exports = { LANGS, LANG_NAME, langOf, langFromCode, keysOf, t, heading, fmtDate, fmtWhen, fmtMonth };

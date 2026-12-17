@@ -150,3 +150,19 @@ describe('presence kept from night to night (phase 2)', () => {
     expect(r.trackPresence({}, days, '2026-12-12', null)).toMatchObject({ headSince: null, headSeen: null, headTracked: false });
   });
 });
+
+describe('members by month (phase 4)', () => {
+  it('this month\'s end moves; a new month starts from the last end; kept 13 months', async () => {
+    const { pushMonthly } = r;
+    let m = pushMonthly([], '2026-12-05', 100);
+    expect(m).toEqual([{ month: '2026-12', start: 100, end: 100 }]);
+    m = pushMonthly(m, '2026-12-31', 130);
+    expect(m).toEqual([{ month: '2026-12', start: 100, end: 130 }]);
+    m = pushMonthly(m, '2027-01-01', 131);
+    expect(m).toEqual([{ month: '2026-12', start: 100, end: 130 }, { month: '2027-01', start: 130, end: 131 }]);
+    expect(pushMonthly(m, '2026-11-30', 5)).toEqual(m); // an older day never rewrites history
+    let long = [];
+    for (let i = 0; i < 20; i += 1) long = pushMonthly(long, `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-02`, i);
+    expect(long).toHaveLength(13);
+  });
+});

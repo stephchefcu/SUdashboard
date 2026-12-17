@@ -11,7 +11,7 @@
 //                           after regions.DAY_KEEP days.
 // regionStats/{region_day}  server-only: the day's counts, kept (for the health
 //                           signals in phase 2). The region doc carries what the
-//                           app shows (memberCount, last7, weekly).
+//                           app shows (memberCount, last7, weekly, monthly).
 
 const admin = require("firebase-admin");
 const { FieldValue } = require("firebase-admin/firestore");
@@ -300,7 +300,11 @@ async function countRegions(db, now = Date.now()) {
       counted: live.ok,
     });
     const patch = { last7, countedAt: new Date(now).toISOString(), ...R.trackPresence(region, days, day, headHash) };
-    if (live.ok) { patch.memberCount = members; patch.weekly = R.pushWeekly(region.weekly, day, members); }
+    if (live.ok) {
+      patch.memberCount = members;
+      patch.weekly = R.pushWeekly(region.weekly, day, members);
+      patch.monthly = R.pushMonthly(region.monthly, day, members);
+    }
     if (gone) patch["group.lost"] = true;
     batch.update(regionRef, patch);
     await batch.commit();
@@ -376,4 +380,4 @@ exports.setMemberDepartment = onCall(async (request) => {
   return { changed: true };
 });
 
-module.exports = { ...exports, onMembership, onGroupMessage, onChatMember, countRegions, linkGroup };
+module.exports = { ...exports, onMembership, onGroupMessage, onChatMember, countRegions, linkGroup, callerOf, regionAndDept, tgResult };

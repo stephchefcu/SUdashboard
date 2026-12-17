@@ -387,8 +387,9 @@ the owner's choice 2026-12-17): admins see and can switch on only those, not eve
 tool already on stays listed (and can be turned off) after a rename. It's a UI limit — `features`
 stays admin-write in the rules. Phase 1
 of the Foreign Affairs plan (the "Regions proposal" artifact): the map, the bot counting, the team,
-December's import. Phase 2 (since 2026-12-17): automatic colours, colours set by hand, notes — below.
-Weekly reports (3) and goals (4) are not built.
+December's import. Phase 2 (since 2026-12-17): automatic colours, colours set by hand, notes. Phase 3
+(since 2026-12-17): weekly reports, the bot's reminders, summaries and red alerts. Phase 4: monthly members
+goals and the month's best head of region. All below. Not built: photos in reports, a "weekly call" column.
 - **Belonging comes from the department, so `members.department` is locked on self-edits** (rules;
   the profile form shows it read-only for non-admins). It changes through `setMemberDepartment`
   (`regionsIo.js`): an admin anywhere, or a department's **head** into or out of their own
@@ -426,11 +427,15 @@ Weekly reports (3) and goals (4) are not built.
   colour, manager, head }`; people are matched only by a **single** unambiguous name, the rest listed
   for the head. Until phase 2 the map's colours are December's (`regionColour`); members show the
   bot's count once there is one, and a big gap to December's number is shown, not read as growth.
-- **Automatic colours (phase 2)** — `src/utils/regionHealth.js` (pure, unit-tested), worked out **in the app**
-  so a changed number or a newly tagged event shows at once (phase 3's alerts will need a server twin). Four
+- **Automatic colours (phase 2)** — `functions/regionHealth.mjs` (pure ESM, unit-tested in
+  `src/utils/regionHealth.test.js`; the app imports it through `src/utils/regionHealth.js`, the bot with `import()`,
+  like `highlights.mjs` — **one module, so the map and the bot's alerts never disagree**), worked out **in the app**
+  so a changed number or a newly tagged event shows at once. Four
   signals, each good / weak / bad / can't tell: growth over 4 weeks (`weekly`), group life over 7 days
   (`last7`), head of region present (`headSeen` / `headSince`), work done = events tagged with the region
-  held in 30 days (weekly reports join it in phase 3). Green: no bad, ≤ 1 weak; red: 2 bad or the group
+  held in 30 days (`eventsGood`) and, once reports are on and the region has a head, weekly reports on time in
+  the last 4 weeks past their due time (`reportsGood` of 4, scaled when fewer are due); no events and no report
+  at all is bad. Green: no bad, ≤ 1 weak; red: 2 bad or the group
   silent `silentRed` days (`lastPostDay`); not started: no group / 0 members; fewer than 2 known signals: no
   colour. A signal the bot can't tell (too new, a head not on Telegram — `headTracked`) never counts as bad.
   The nightly count keeps `lastPostDay`, `headSince`, `headSeen`, `headTracked` (`trackPresence`,
@@ -447,9 +452,37 @@ Weekly reports (3) and goals (4) are not built.
   caller through `isMemberAccount` (id == uid, or the doc's `uid`).
 - **Projects and events** carry optional `deptId` / `regionId` (`DeptRegionFields`, Department
   pre-filled with yours); a region's page lists what names it. The Department page links here.
+- **Weekly reports (phase 3)** — `regions/{id}/reports/{week}` (week = its Monday, Tashkent). Settings:
+  `departments.reports { startedAt, dueDay, remindDay, remindHour, questions[≤8] }` (leads write; `null` = off;
+  `reportRules`); weeks before `startedAt` never count as missing. **The head of region writes** (rules:
+  `isMemberAccount(region.headId)`): `draft` → `sent`, editable until approved; `firstSentAt` is stamped once
+  and decides "on time" (≤ the end of the due day). **Reviewers = `canSteerRegion`** (manager, leads, admins —
+  never the head of region their own): only `sent` → `approved` / `changes` + `reviewNote`; approved is final.
+  Only the writer and reviewers read reports, so the server keeps a summary on the region doc,
+  **`reportWeeks`** (`summariseReports`: last 8 weeks, `{ week, sent, onTime, status }`), which the colours and
+  scores use. After a send / review the app calls `regionReportChanged` (`functions/regionLoopIo.js`): it
+  refreshes `reportWeeks` and tells the other side once per state (`botState/rrep-…` markers) — reviewers
+  (the manager, else the leads) "the report is in"; the head of region "approved" / "changes asked". UI:
+  Reports tab (leads: every region's week + Waiting for your review + "Remind everyone missing" →
+  `regionReportRemind`, ≤ once per 3 h, `botState/rremnow-<dept>`; managers: their regions; a head of region:
+  their own card), the region page's Weekly reports card, `?report=<week>` opens one (the bot's links).
+- **The bot's weekly loop** — `runRegionLoop`, from the hourly `sendReminders`, decisions pure in
+  `functions/regionLoop.js` (unit-tested), all private DMs in the reader's language (`rg.*` in en / uz / ru),
+  daytime only (9–21), each once via a `botState` marker: daily `reportWeeks` refresh + **red alerts**
+  (`ralert-<region>` keeps the last colour; alert on a turn to red, shown colour incl. an override; only while
+  automatic colours are on) to the manager, else the leads; the department's reminder day / hour → heads of
+  region whose report isn't sent (`rrem-<dept>-<week>`); Monday 09:00 → each manager's regions and the leads'
+  overview (`rsum-`); the 1st from 10:00 → last month's best head of region to the leads, and congratulations
+  to the winner (`rbest-<dept>-<month>`). These are work, not settings: not gated by `members.notify`.
+- **Goals and the best head (phase 4)** — `region.goals { 'YYYY-MM': members by the month's end }` (leads,
+  ≤ 24 months), measured by `region.monthly [{ month, start, end }]` that the nightly count keeps
+  (`pushMonthly`: a new month starts from the last month's end). Growth tab: progress per region
+  (`goalProgress`: reached / on track — as far along as the month — / behind) and the ranking (`headScore`:
+  goal 40, reports on time 35, events 25 — 2 is full —, only the parts known, scaled to 100; no goal → growth,
+  10% full). Everyone in the department sees it; leads set this and next month's goals there.
 - **Emulator only:** `tgFakeCount/{chatId} { count }` answers `getChatMemberCount` (demo project).
   `e2e/your-department.spec.js`; rules tests "Your department …"; `functions/regions.test.js`,
-  `src/utils/regions.test.js`, `src/utils/regionHealth.test.js`.
+  `functions/regionLoop.test.js`, `src/utils/regions.test.js`, `src/utils/regionHealth.test.js`.
 
 ## Requests — ask someone for a meeting or a project (since 2026-12-07)
 

@@ -183,7 +183,7 @@ describe('the bot answers in the member\'s language', () => {
     expect(cmds(bot.helpText('uz'))).toEqual(cmds(bot.HELP_TEXT));
   });
   it('every reply, /start and digest text exists in all three languages', () => {
-    const keys = ['help.', 'r.', 'res.', 'start.', 'dg.', 'wel.', 'hn.', 'n.joined', 'btn.openChat', 'btn.dashboard', 'btn.noTips', 'set.alreadyDecided'];
+    const keys = ['help.', 'r.', 'res.', 'start.', 'dg.', 'wel.', 'hn.', 'rg.', 'n.joined', 'btn.openChat', 'btn.dashboard', 'btn.noTips', 'set.alreadyDecided'];
     for (const lang of ['uz', 'ru']) {
       for (const k of i18n.keysOf('en').filter((k) => keys.some((p) => k.startsWith(p)))) {
         expect(i18n.keysOf(lang), `${lang} ${k}`).toContain(k);

@@ -246,5 +246,13 @@ export function planDecemberImport({ dept, members, existing, rows = DECEMBER_20
   return { regions, unmatched, skipped: rows.length - regions.length };
 }
 
+/** "Week of 14 Dec" — a weekly report's week (its Monday). */
+export const weekLabel = (week) => {
+  const d = new Date(`${week}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? String(week) : `Week of ${d.getUTCDate()} ${d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}`;
+};
+/** This member is the region's head of region (the one who writes its weekly reports). */
+export const isRegionHead = (region, m) => !!region?.headId && idsOf(m).includes(String(region.headId));
+
 /** Projects / events of a region: the ones that name it (regionId). */
 export const itemsOfRegion = (items, regionId) => list(items).filter((x) => x && x.regionId === regionId);

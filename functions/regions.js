@@ -184,8 +184,23 @@ function pushWeekly(weekly, day, members) {
     .slice(-WEEKS_KEPT);
 }
 
+/**
+ * Members by month (phase 4's goals): this month's end replaced; a new month
+ * starts from the last month's end (the count when it began).
+ */
+const MONTHS_KEPT = 13;
+function pushMonthly(monthly, day, members) {
+  const month = String(day).slice(0, 7);
+  const n = Number(members) || 0;
+  const all = list(monthly).filter((m) => m && m.month).sort((a, b) => a.month.localeCompare(b.month));
+  const last = all[all.length - 1];
+  if (last && last.month === month) return [...all.slice(0, -1), { ...last, end: n }];
+  if (last && last.month > month) return all;
+  return [...all, { month, start: last ? Number(last.end) || 0 : n, end: n }].slice(-MONTHS_KEPT);
+}
+
 module.exports = {
-  DAY_KEEP, LINK_TTL_MS, WEEKS_KEPT,
+  DAY_KEEP, LINK_TTL_MS, WEEKS_KEPT, MONTHS_KEPT, pushMonthly,
   addDays, tashkentDay, trackPresence, featuresOf, hasRegions, idsOf, isLead, moveDenial,
   newLinkCode, isLinkCode, startGroupUrl, linkDenial, posterHash,
   countMessage, memberChange, lastWeek, mondayOf, pushWeekly,

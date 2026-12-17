@@ -1160,3 +1160,79 @@ describe('Your department — colours by hand, notes, the head\'s numbers (phase
     await assertFails(updateDoc(doc(approved('fam'), 'departments/fa'), { health: { startedAt: '2026-12-17' } }));
   });
 });
+
+describe('Your department — weekly reports and goals (phases 3 and 4, since 2026-12-17)', () => {
+  const W = '2026-12-14';
+  const draft = (uid, extra = {}) => ({ regionId: 'r1', deptId: 'fa', week: W, answers: { what: 'Ran a mock' }, eventIds: [], status: 'draft', by: uid, updatedAt: serverTimestamp(), ...extra });
+  const sentNow = { status: 'sent', sentAt: serverTimestamp(), firstSentAt: serverTimestamp() };
+  const review = (uid, status = 'approved', extra = {}) => ({ status, reviewedBy: uid, reviewedAt: serverTimestamp(), reviewNote: '', ...extra });
+  beforeEach(async () => {
+    await seed('departments/fa', { id: 'fa', name: 'Foreign Affairs', headId: 'head', deputyIds: ['dep'], features: ['regions'] });
+    await seed('members/head', { id: 'head', name: 'Head', department: 'Foreign Affairs' });
+    await seed('members/dep', { id: 'dep', name: 'Deputy', department: 'Foreign Affairs' });
+    await seed('members/mgrdoc', { id: 'mgrdoc', uid: 'mgr', name: 'Manager', department: 'Foreign Affairs' });
+    await seed('members/rhdoc', { id: 'rhdoc', uid: 'rh', name: 'Head of region', department: 'Foreign Affairs' });
+    await seed('members/rh2', { id: 'rh2', name: 'Other head of region', department: 'Foreign Affairs' });
+    await seed('members/fam', { id: 'fam', name: 'FA member', department: 'Foreign Affairs' });
+    await seed('regions/r1', { deptId: 'fa', name: 'Andijan', order: 1, managerId: 'mgrdoc', headId: 'rhdoc' });
+    await seed('regions/r2', { deptId: 'fa', name: 'Navoi', order: 2, managerId: 'mgrdoc', headId: 'rh2' });
+    await seed('regions/r1/reports/2026-12-07', { regionId: 'r1', deptId: 'fa', week: '2026-12-07', answers: {}, status: 'sent', by: 'rh', sentAt: Timestamp.fromMillis(Date.now() - 864e5), firstSentAt: Timestamp.fromMillis(Date.now() - 864e5) });
+    await seed('regions/r1/reports/2026-11-30', { regionId: 'r1', deptId: 'fa', week: '2026-11-30', answers: {}, status: 'approved', by: 'rh' });
+  });
+
+  it('the head of region writes a draft and sends it; the first send is stamped once', async () => {
+    const ref = doc(approved('rh'), `regions/r1/reports/${W}`);
+    await assertSucceeds(setDoc(ref, draft('rh')));
+    await assertSucceeds(updateDoc(ref, { answers: { what: 'Ran a mock', plan: 'SAT' }, ...sentNow, by: 'rh', updatedAt: serverTimestamp() }));
+    // Re-sent after an edit: a new sentAt, but firstSentAt stays.
+    await assertFails(updateDoc(ref, { answers: { what: 'x' }, ...sentNow, by: 'rh', updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref, { answers: { what: 'x' }, status: 'sent', sentAt: serverTimestamp(), by: 'rh', updatedAt: serverTimestamp() }));
+    // Sent straight away, in one go.
+    await assertSucceeds(setDoc(doc(approved('rh'), 'regions/r1/reports/2026-12-21'), draft('rh', { week: '2026-12-21', ...sentNow })));
+  });
+
+  it("nobody else writes it, nor fakes a review, a time or another region; approved is final", async () => {
+    await assertFails(setDoc(doc(approved('rh2'), `regions/r1/reports/${W}`), draft('rh2')));
+    await assertFails(setDoc(doc(approved('mgr'), `regions/r1/reports/${W}`), draft('mgr')));
+    await assertFails(setDoc(doc(approved('rh'), `regions/r1/reports/${W}`), draft('rh', { status: 'approved' })));
+    await assertFails(setDoc(doc(approved('rh'), `regions/r1/reports/${W}`), draft('rh', { reviewedBy: 'rh' })));
+    await assertFails(setDoc(doc(approved('rh'), `regions/r1/reports/${W}`), draft('rh', { status: 'sent', sentAt: Timestamp.fromMillis(1), firstSentAt: Timestamp.fromMillis(1) })));
+    await assertFails(setDoc(doc(approved('rh'), `regions/r1/reports/${W}`), draft('rh', { regionId: 'r2' })));
+    await assertFails(setDoc(doc(approved('rh'), `regions/r1/reports/${W}`), draft('rh', { week: '2026-12-21' })));
+    await assertFails(setDoc(doc(approved('rh'), `regions/r1/reports/${W}`), draft('rh', { photos: ['x'] })));
+    await assertFails(updateDoc(doc(approved('rh'), 'regions/r1/reports/2026-11-30'), { answers: { what: 'edited' }, status: 'draft', by: 'rh', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(approved('rh'), 'regions/r1/reports/2026-12-07'), review('rh')));
+  });
+
+  it('its manager, the leads and admins read and review it; the head of region reads only their own', async () => {
+    await assertSucceeds(getDoc(doc(approved('rh'), 'regions/r1/reports/2026-12-07')));
+    await assertSucceeds(getDocs(collection(approved('mgr'), 'regions/r1/reports')));
+    await assertSucceeds(getDocs(query(collection(approved('dep'), 'regions/r1/reports'), orderBy('week', 'desc'), limit(8))));
+    await assertFails(getDocs(collection(approved('rh2'), 'regions/r1/reports')));
+    await assertFails(getDocs(collection(approved('fam'), 'regions/r1/reports')));
+    await assertFails(updateDoc(doc(approved('fam'), 'regions/r1/reports/2026-12-07'), review('fam')));
+    await assertFails(updateDoc(doc(approved('mgr'), 'regions/r1/reports/2026-12-07'), review('dep')));
+    await assertFails(updateDoc(doc(approved('mgr'), 'regions/r1/reports/2026-12-07'), { ...review('mgr'), answers: { what: 'rewritten' } }));
+    await assertFails(updateDoc(doc(approved('mgr'), 'regions/r1/reports/2026-12-07'), review('mgr', 'missing')));
+    await assertSucceeds(updateDoc(doc(approved('mgr'), 'regions/r1/reports/2026-12-07'), review('mgr', 'changes', { reviewNote: 'Add the plan' })));
+    // Sent back: the head of region fixes it and sends it again; then a deputy approves.
+    await assertSucceeds(updateDoc(doc(approved('rh'), 'regions/r1/reports/2026-12-07'), { answers: { plan: 'SAT' }, status: 'sent', sentAt: serverTimestamp(), by: 'rh', updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(approved('dep'), 'regions/r1/reports/2026-12-07'), review('dep')));
+    await assertFails(updateDoc(doc(approved('mgr'), 'regions/r1/reports/2026-12-07'), review('mgr', 'changes')));
+    await assertFails(deleteDoc(doc(approved('dep'), 'regions/r1/reports/2026-12-07')));
+  });
+
+  it('leads set the report settings and the goals; managers and members can\'t', async () => {
+    const reports = { startedAt: '2026-12-17T10:00:00Z', dueDay: 5, remindDay: 4, remindHour: 12, questions: [{ id: 'what', text: 'What happened', required: true }] };
+    await assertSucceeds(updateDoc(doc(approved('dep'), 'departments/fa'), { reports }));
+    await assertSucceeds(updateDoc(doc(approved('head'), 'departments/fa'), { healthRules: { eventsGood: 2, reportsGood: 4 } }));
+    await assertFails(updateDoc(doc(approved('head'), 'departments/fa'), { healthRules: { reportsGood: 5 } }));
+    await assertFails(updateDoc(doc(approved('head'), 'departments/fa'), { reports: { ...reports, remindHour: 23 } }));
+    await assertFails(updateDoc(doc(approved('head'), 'departments/fa'), { reports: { ...reports, extra: true } }));
+    await assertFails(updateDoc(doc(approved('mgr'), 'departments/fa'), { reports }));
+    await assertSucceeds(updateDoc(doc(approved('dep'), 'regions/r1'), { goals: { '2026-12': 220 } }));
+    await assertFails(updateDoc(doc(approved('mgr'), 'regions/r1'), { goals: { '2026-12': 999 } }));
+    await assertFails(updateDoc(doc(approved('rh'), 'regions/r1'), { goals: { '2026-12': 999 } }));
+    await assertFails(updateDoc(doc(approved('dep'), 'regions/r1'), { goals: 'lots' }));
+  });
+});

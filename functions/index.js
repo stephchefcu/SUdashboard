@@ -10,6 +10,7 @@
  *   calendarIo.js calendars: free/busy, the private subscribe link and its feed
  *   googleCalIo.js Google Calendar: connect, busy times, the Student Union calendar
  *   regionsIo.js  "Your department": regions, their community groups, moving members
+ *   regionLoopIo.js  …its weekly reports, reminders, alerts, the month's best head of region
  *   santa.js      Secret Santa (temporary; see the file for how to remove it)
  * Adding a function: write it in its module, then name it here. Removing a name
  * here deletes the deployed function (CI refuses that without --force).
@@ -23,6 +24,7 @@ const calendarIo = require("./calendarIo");
 const googleCalIo = require("./googleCalIo");
 const santa = require("./santa");
 const regionsIo = require("./regionsIo");
+const regionLoopIo = require("./regionLoopIo");
 
 // members.js
 exports.syncDirectory = members.syncDirectory;
@@ -78,6 +80,9 @@ exports.regionGroupLink = regionsIo.regionGroupLink;
 exports.regionGroupUnlink = regionsIo.regionGroupUnlink;
 exports.regionCounts = regionsIo.regionCounts;
 exports.setMemberDepartment = regionsIo.setMemberDepartment;
+// regionLoopIo.js — weekly reports: the other side is told; "Remind everyone missing"
+exports.regionReportChanged = regionLoopIo.regionReportChanged;
+exports.regionReportRemind = regionLoopIo.regionReportRemind;
 
 // santa.js — temporary (Secret Santa, /santa)
 exports.santa = santa.santa;

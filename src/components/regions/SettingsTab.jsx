@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { LuSettings2, LuMap, LuDownload, LuToggleRight, LuTrash2, LuShieldCheck } from 'react-icons/lu';
+import { LuSettings2, LuMap, LuDownload, LuToggleRight, LuTrash2, LuShieldCheck, LuClipboardList, LuPlus } from 'react-icons/lu';
 import { CardHeader, Card, Field, FieldRow } from '../ui';
 import { useNotify } from '../../context/NotificationContext';
 import { hasRegions } from '../../utils/regions';
-import { DEFAULT_RULES, RULE_LIMITS, TRIAL_DAYS, healthState, rulesOf } from '../../utils/regionHealth';
+import { DEFAULT_RULES, RULE_LIMITS, TRIAL_DAYS, healthState, rulesOf, reportRules, MAX_QUESTIONS, WEEKDAYS } from '../../utils/regionHealth';
 import { formatDate } from '../../utils/helpers';
-import { addRegion, deleteRegion, setDeptFeatures, updateDeptTools, updateRegion } from '../../firebase/regions';
+import { addRegion, deleteRegion, setDeptFeatures, updateDeptTools, updateRegion, startReports } from '../../firebase/regions';
 
 /**
  * Your department → Settings (the head, deputies and admins). Saved as you go,
@@ -89,6 +89,8 @@ export default function SettingsTab({ ctx, onImport }) {
 
       <HealthSettings dept={dept} words={words} />
 
+      <ReportSettings dept={dept} words={words} />
+
       {!decemberDone && (
         <Card variant="quiet">
           <CardHeader icon={LuDownload} subtitle="The 13 regions with December's counts, colours, managers and heads. Regions already here are skipped." action={<button type="button" className="btn-secondary" onClick={onImport}>Load</button>}>
@@ -116,6 +118,8 @@ const RULE_FIELDS = [
   ['headGood', 'The head of region posted within', 'days: good', null],
   ['headBad', 'No post from the head for', 'days: bad', 'In between is weak.'],
   ['silentRed', 'The whole group silent for', 'days: red', 'Whatever the other signals say.'],
+  ['eventsGood', 'Work done is good with events held in 30 days, at least', 'events', 'Events tagged with the region.'],
+  ['reportsGood', '…and weekly reports on time, of the last 4', 'of 4', 'Once weekly reports are on. No events and no reports at all is bad.'],
 ];
 
 /** Automatic colours (phase 2): start the trial, open it, stop it; the head's numbers. */
@@ -150,7 +154,7 @@ function HealthSettings({ dept, words }) {
 
   return (
     <Card>
-      <CardHeader icon={LuShieldCheck} subtitle={`Each ${words.one}'s colour from four signals the bot and the dashboard see: growth, group life, the head of ${words.one} present, events held.`}
+      <CardHeader icon={LuShieldCheck} subtitle={`Each ${words.one}'s colour from four signals the bot and the dashboard see: growth, group life, the head of ${words.one} present, work done (events and weekly reports).`}
         action={!state.started
           ? <button type="button" className="btn-primary" onClick={start}>Start the trial</button>
           : <button type="button" className="btn-secondary" onClick={stop}>Turn off</button>}>
@@ -177,6 +181,83 @@ function HealthSettings({ dept, words }) {
           </div>
         ))}
       </div>
+    </Card>
+  );
+}
+
+/** Weekly reports (phase 3): on / off, the due day, the bot's reminder, the questions. Saved as you go. */
+function ReportSettings({ dept, words }) {
+  const { notify, confirm } = useNotify();
+  const rules = reportRules(dept);
+  const [qs, setQs] = useState(() => rules.questions.map((q) => ({ ...q })));
+  const [seen, setSeen] = useState(dept.reports);
+  if (seen !== dept.reports) { setSeen(dept.reports); setQs(reportRules(dept).questions.map((q) => ({ ...q }))); }
+
+  const save = async (patch, msg = 'Saved.') => {
+    try {
+      await updateDeptTools(dept.id, { reports: { dueDay: rules.dueDay, remindDay: rules.remindDay, remindHour: rules.remindHour, questions: rules.questions, ...(dept.reports || {}), ...patch } });
+      notify(msg, 'success');
+    } catch (err) { notify(err?.message || 'Could not save.', 'error'); }
+  };
+  const saveQuestions = (next) => {
+    const clean = next.map((q) => ({ id: q.id, text: String(q.text || '').trim().slice(0, 120), required: q.required === true })).filter((q) => q.text);
+    if (!clean.length) { notify('Keep at least one question.', 'error'); setQs(rules.questions.map((q) => ({ ...q }))); return; }
+    if (JSON.stringify(clean) === JSON.stringify(rules.questions)) return;
+    save({ questions: clean });
+  };
+  const stop = async () => {
+    if (!await confirm({ title: 'Turn weekly reports off?', message: 'The bot stops reminding, and reports stop counting toward the colours. Reports already written are kept.', confirmText: 'Turn off', tone: 'danger' })) return;
+    try { await updateDeptTools(dept.id, { reports: null }); notify('Weekly reports are off.', 'success'); } catch (err) { notify(err?.message || 'Could not save.', 'error'); }
+  };
+  const hours = Array.from({ length: 13 }, (_, i) => i + 8);
+
+  return (
+    <Card>
+      <CardHeader icon={LuClipboardList} subtitle={`Questions each head of ${words.one} answers every week. Member counts come from the bot.`}
+        action={rules.on
+          ? <button type="button" className="btn-secondary" onClick={stop}>Turn off</button>
+          : <button type="button" className="btn-primary" onClick={() => startReports(dept).then(() => notify('Weekly reports are on.', 'success'), (err) => notify(err?.message || 'Could not save.', 'error'))}>Start weekly reports</button>}>
+        Weekly reports: {rules.on ? 'on' : 'off'}
+      </CardHeader>
+      <div style={{ marginTop: 8 }}>
+        {qs.map((q, i) => (
+          <div key={q.id} className="ui-list-item">
+            <input className="form-input" value={q.text} maxLength={120} aria-label={`Question ${i + 1}`}
+              onChange={(e) => setQs((all) => all.map((x) => (x.id === q.id ? { ...x, text: e.target.value } : x)))}
+              onBlur={() => saveQuestions(qs)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+            <label className="region-check" style={{ whiteSpace: 'nowrap' }}>
+              <input type="checkbox" checked={q.required} onChange={(e) => { const next = qs.map((x) => (x.id === q.id ? { ...x, required: e.target.checked } : x)); setQs(next); saveQuestions(next); }} />
+              <span>Required</span>
+            </label>
+            <button type="button" className="card-action-btn hover-danger" aria-label={`Remove question ${i + 1}`} disabled={qs.length <= 1}
+              onClick={() => { const next = qs.filter((x) => x.id !== q.id); setQs(next); saveQuestions(next); }}><LuTrash2 /></button>
+          </div>
+        ))}
+        {qs.length < MAX_QUESTIONS && (
+          <button type="button" className="ui-pill-btn" style={{ marginTop: 8 }}
+            onClick={() => setQs((all) => [...all, { id: `q${Date.now().toString(36)}`, text: '', required: false }])}><LuPlus aria-hidden="true" /> Add a question</button>
+        )}
+      </div>
+      <FieldRow min={150}>
+        <Field label="Due">
+          <select className="form-select" value={rules.dueDay} onChange={(e) => save({ dueDay: Number(e.target.value) })}>
+            {WEEKDAYS.map((d, i) => <option key={d} value={i + 1}>{d}</option>)}
+          </select>
+        </Field>
+        <Field label="Bot's reminder">
+          <select className="form-select" value={rules.remindDay} onChange={(e) => save({ remindDay: Number(e.target.value) })}>
+            {WEEKDAYS.map((d, i) => <option key={d} value={i + 1}>{d}</option>)}
+          </select>
+        </Field>
+        <Field label="At">
+          <select className="form-select" value={rules.remindHour} onChange={(e) => save({ remindHour: Number(e.target.value) })}>
+            {hours.map((h) => <option key={h} value={h}>{`${h}:00`}</option>)}
+          </select>
+        </Field>
+      </FieldRow>
+      <p className="ui-muted" style={{ marginBottom: 0 }}>
+        Heads of {words.many} who haven't sent theirs get the reminder on Telegram. Managers get a summary on Monday morning, and a note when one of their {words.many} turns red.
+      </p>
     </Card>
   );
 }

@@ -11,11 +11,13 @@ import RegionsTab from '../components/regions/RegionsTab';
 import RegionPage from '../components/regions/RegionPage';
 import TeamTab from '../components/regions/TeamTab';
 import SettingsTab from '../components/regions/SettingsTab';
+import ReportsTab from '../components/regions/ReportsTab';
+import GrowthTab from '../components/regions/GrowthTab';
 import {
   toolDepartments, hasRegions, canHaveRegions, canLead, roleIn, unitWords, planDecemberImport, regionMembers,
 } from '../utils/regions';
-import { useRegions, createRegions, setDeptFeatures } from '../firebase/regions';
-import { healthState, seesHealth, regionHealth } from '../utils/regionHealth';
+import { useRegions, useRegionReports, createRegions, setDeptFeatures } from '../firebase/regions';
+import { healthState, seesHealth, regionHealth, reportRules, canSteer } from '../utils/regionHealth';
 
 const BASE = '/app/your-department';
 
@@ -24,8 +26,9 @@ const BASE = '/app/your-department';
  * switched on by admins). Members of such a department see their own; admins
  * see the departments a tool is made for (TOOL_DEPARTMENTS — regions: Foreign
  * Affairs only), with a switcher, and can do what a head does.
- * Foreign Affairs' regions are the first tool: Regions | Team | Settings,
- * and a page per region (/app/your-department/:regionId).
+ * Foreign Affairs' regions are the first tool: Regions | Reports | Growth |
+ * Team | Settings, and a page per region (/app/your-department/:regionId).
+ * Reports shows for leads, regional managers and heads of region.
  */
 export default function YourDepartment() {
   const { regionId } = useParams();
@@ -45,8 +48,20 @@ export default function YourDepartment() {
   const { regions } = useRegions(dept && hasRegions(dept) ? dept.id : null);
   const tabParam = params.get('tab');
   const lead = !!dept && canLead(dept, currentUser, isAdmin);
+  const rules = useMemo(() => reportRules(dept), [dept]);
+  // Weekly reports (phase 3): only the regions this person may read — the rules refuse the rest.
+  const myIds = useMemo(() => [currentUser?.id, currentUser?.uid].filter(Boolean).map(String), [currentUser]);
+  const readable = useMemo(() => (!rules.on || !regions ? [] : regions
+    .filter((r) => lead || canSteer(r, currentUser, lead) || (r.headId && myIds.includes(String(r.headId))))
+    .map((r) => r.id)), [rules.on, regions, lead, currentUser, myIds]);
+  const reports = useRegionReports(readable);
+  const reviews = !reports || !regions ? 0 : regions.filter((r) => canSteer(r, currentUser, lead))
+    .reduce((n, r) => n + (reports[r.id] || []).filter((x) => x.status === 'sent').length, 0);
+  const showReports = lead || readable.length > 0;
   const tabs = [
     { value: 'regions', label: unitWords(dept).Many },
+    ...(showReports ? [{ value: 'reports', label: 'Reports', badge: reviews }] : []),
+    { value: 'growth', label: 'Growth' },
     { value: 'team', label: 'Team' },
     ...(lead ? [{ value: 'settings', label: 'Settings' }] : []),
   ];
@@ -79,8 +94,9 @@ export default function YourDepartment() {
       canOpen: (r) => !onlyOwn || myIds.includes(r.headId),
       health, seen, healthOf,
       colourOf: (r) => { const h = healthOf(r); return h && h.key ? h : null; },
+      events, reportRules: rules, reports,
     };
-  }, [dept, regions, members, currentUser, isAdmin, events]);
+  }, [dept, regions, members, currentUser, isAdmin, events, rules, reports]);
 
   if (choices.length === 0) return <Navigate to="/app" replace />;
   if (!dept || !ctx) return <PageSkeleton cards={2} />;
@@ -140,7 +156,9 @@ export default function YourDepartment() {
       <div style={{ marginTop: 'var(--space-lg)' }}>
         {tab === 'team' ? <TeamTab ctx={ctx} />
           : tab === 'settings' && lead ? <SettingsTab ctx={ctx} onImport={openImport} />
-            : <RegionsTab ctx={ctx} onImport={openImport} />}
+            : tab === 'reports' && showReports ? <ReportsTab ctx={ctx} reports={reports} />
+              : tab === 'growth' ? <GrowthTab ctx={ctx} />
+                : <RegionsTab ctx={ctx} onImport={openImport} />}
       </div>
 
       <Modal isOpen={!!plan} onClose={() => !importing && setPlan(null)} title="Load December's Health Map" subtitle="The map the Foreign Affairs team made by hand. The bot's own counts take over region by region.">
