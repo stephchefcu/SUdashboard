@@ -140,13 +140,13 @@ export default function RegionPage({ ctx, region }) {
                 {lead && link && (
                   <>
                     <ol className="region-steps">
-                      <li>Open the link on the phone or computer where your Telegram is.</li>
+                      <li>Open the link in Telegram — yours, or the head of region's.</li>
                       <li>Choose <b>{region.name}</b>'s community group and add the bot as an admin.</li>
-                      <li>That's it — you'll get a message from the bot. The link works for 30 minutes, only for your Telegram (the one connected to your profile).</li>
+                      <li>That's it — you'll get a message from the bot. The link works once, for 30 minutes, from any Telegram account (it tells you who added it).</li>
                     </ol>
                     {link.code && link.url && (
                       <p className="ui-muted">
-                        Bot already in the group, or it greeted the group with “Set up”? Send this in the group, from your Telegram:{' '}
+                        Bot already in the group, or it greeted the group with “Set up”? Send this in the group, from any account:{' '}
                         <code className="ui-tag">/start{link.botUsername ? `@${link.botUsername}` : ''} {link.code}</code>
                       </p>
                     )}

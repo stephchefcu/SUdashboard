@@ -54,7 +54,10 @@ describe('connecting a group', () => {
     const now = Date.parse('2026-12-16T10:00:00Z');
     const link = { byChat: '42', expiresAt: '2026-12-16T10:20:00Z' };
     expect(r.linkDenial(link, { fromId: 42, now })).toBeNull();
-    expect(r.linkDenial(link, { fromId: 43, now })).toBe('wrong-person');
+    // With the code, any Telegram account may use it (once, in time); without it, only the lead's own.
+    expect(r.linkDenial(link, { fromId: 43, now })).toBeNull();
+    expect(r.linkDenial(link, { fromId: 43, now, sameAccount: true })).toBe('wrong-person');
+    expect(r.linkDenial(link, { fromId: 42, now, sameAccount: true })).toBeNull();
     expect(r.linkDenial(link, { fromId: 42, now: Date.parse('2026-12-16T10:21:00Z') })).toBe('expired');
     expect(r.linkDenial(null, { fromId: 42, now })).toBe('unknown');
   });

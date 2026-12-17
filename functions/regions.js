@@ -65,11 +65,16 @@ function startGroupUrl(botUsername, code) {
   return `https://t.me/${encodeURIComponent(botUsername)}?startgroup=${code}&admin=invite_users`;
 }
 
-/** May this pending link be used, by this Telegram user, now? */
-function linkDenial(link, { fromId, now = Date.now() } = {}) {
+/**
+ * May this pending link be used now? With its code (`/start <code>` in the group)
+ * anyone holding the link may, once, within 30 minutes — the lead who made it is
+ * told who did, and can disconnect. Without the code (the bot was just added) only
+ * the lead's own Telegram matches it (`sameAccount`).
+ */
+function linkDenial(link, { fromId, now = Date.now(), sameAccount = false } = {}) {
   if (!link) return "unknown";
   if (!link.expiresAt || Date.parse(link.expiresAt) < now) return "expired";
-  if (String(link.byChat || "") !== String(fromId || "")) return "wrong-person";
+  if (sameAccount && String(link.byChat || "") !== String(fromId || "")) return "wrong-person";
   return null;
 }
 

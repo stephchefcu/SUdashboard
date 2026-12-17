@@ -116,7 +116,7 @@ async function memberCount(chatId) {
 }
 
 /** Connect this chat to the link's region (replacing the region's old group, if any). */
-async function linkGroup(db, chat, link, botAdmin) {
+async function linkGroup(db, chat, link, botAdmin, by = null) {
   const chatId = String(chat.id);
   const regionRef = regionsCol(db).doc(link.regionId);
   const title = String(chat.title || "").slice(0, 120);
@@ -140,14 +140,21 @@ async function linkGroup(db, chat, link, botAdmin) {
   if (!result) return false;
   // Added to the group before without a code, the bot took it for a department's group
   // (a welcome with "Set up"). A region's group is never posted to: forget that.
-  await deptGroups.removeGroup(db, chatId).catch((e) => console.error("region link: removeGroup", e));
+  const wasDept = await deptGroups.removeGroup(db, chatId).catch((e) => { console.error("region link: removeGroup", e); return null; });
+  if (wasDept && wasDept.welcomeMsgId && wasDept.status !== "active") {
+    await tgCall("deleteMessage", { chat_id: chatId, message_id: wasDept.welcomeMsgId }).catch(() => {});
+  }
   for (const old of result.left) await tgCall("leaveChat", { chat_id: old });
   const count = await memberCount(chatId);
   if (count !== null) await regionRef.update({ memberCount: count, countedAt: now });
   await ensureChatMemberUpdates().catch(() => {});
   const name = escapeHtml(result.region.name || "the region");
   const adminNote = botAdmin === true ? "" : "\n\n⚠️ Make me an <b>admin</b> in the group (no rights needed), or I can't see joins and activity.";
-  await tgSendMsg(link.byChat, `✅ <b>${escapeHtml(title || "The group")}</b> is now ${name}'s community group.\n\nI'll count members and activity there every day. I don't post in the group and never keep what people write.${adminNote}`);
+  // Someone else's Telegram used the link: say who, so a wrong group is noticed (Disconnect undoes it).
+  const other = by && by.id && String(by.id) !== String(link.byChat)
+    ? ` — added by <b>${escapeHtml([by.first_name, by.last_name].filter(Boolean).join(" ") || (by.username ? `@${by.username}` : "someone else"))}</b>`
+    : "";
+  await tgSendMsg(link.byChat, `✅ <b>${escapeHtml(title || "The group")}</b> is now ${name}'s community group${other}.\n\nI'll count members and activity there every day. I don't post in the group and never keep what people write.${adminNote}`);
   return true;
 }
 
@@ -188,7 +195,7 @@ async function onMembership(db, upd) {
   const q = await db.collection("regionLinks").where("byChat", "==", String(fromId)).get();
   const now = Date.now();
   const link = q.docs.map((d) => ({ ...d.data(), code: d.id }))
-    .filter((l) => !R.linkDenial(l, { fromId, now }))
+    .filter((l) => !R.linkDenial(l, { fromId, now, sameAccount: true }))
     .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))[0];
   if (!link) return false;
   await linkGroup(db, chat, link, status === "administrator");
@@ -212,7 +219,7 @@ async function onGroupMessage(db, msg) {
     const link = ls.exists ? { ...ls.data(), code: ls.id } : null;
     if (R.linkDenial(link, { fromId: msg.from && msg.from.id })) return false;
     const me = await tgResult("getChatMember", { chat_id: chatId, user_id: Number(String(TELEGRAM_BOT_TOKEN.value() || "").split(":")[0]) || 0 });
-    await linkGroup(db, chat, link, !!(me.ok && me.result && me.result.status === "administrator"));
+    await linkGroup(db, chat, link, !!(me.ok && me.result && me.result.status === "administrator"), msg.from);
     return true;
   }
   const group = snap.data();

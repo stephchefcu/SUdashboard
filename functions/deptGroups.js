@@ -121,7 +121,9 @@ async function onMembership(db, upd) {
       return;
     }
     await saveGroup(db, chatId, { title: chat.title || "", status: "pending", addedAt: new Date().toISOString() });
-    await tgSendMsg(chatId, groups.welcomeText(), groups.welcomeKeyboard(chatId));
+    const welcomeMsgId = await tgSendMsg(chatId, groups.welcomeText(), groups.welcomeKeyboard(chatId));
+    // Kept so a region's Connect code can take the welcome back (regionsIo.linkGroup).
+    if (welcomeMsgId) await groupsCol(db).doc(chatId).update({ welcomeMsgId }).catch(() => {});
   } else if (["left", "kicked"].includes(status)) {
     await removeGroup(db, chatId);
     await unlinkSuGroup(db, chatId);

@@ -94,7 +94,7 @@ test('connecting a group: a one-time link, the bot joins silently and counts mem
   await go(page, `/app/your-department/${andijan.id}`);
   await expect(page.getByRole('heading', { name: 'Andijan', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Connect group' }).click();
-  await expect(page.getByText(/The link works for 30 minutes/)).toBeVisible();
+  await expect(page.getByText(/The link works once, for 30 minutes/)).toBeVisible();
   await expect.poll(async () => (await db.collection('regionLinks').where('byChat', '==', '2').get()).size).toBe(1);
 
   // Someone added the bot without the link first: it took the group for a department's
@@ -130,13 +130,17 @@ test('a group the bot is already in (it greeted with Set up) is connected by sen
   await expect.poll(async () => (await db.collection('regionLinks').where('regionId', '==', nukus.id).get()).size).toBe(1);
   const code = (await db.collection('regionLinks').where('regionId', '==', nukus.id).get()).docs[0].id;
   await expect(page.locator('code', { hasText: code })).toHaveCount(1); // no bot username in the emulator: the code alone
-  // Someone else's Telegram can't use it; the head's can.
-  await telegram({ message: { message_id: 70, from: user(3), chat, text: `/start@student_union_team_bot ${code}` } });
-  await new Promise((r) => setTimeout(r, 800));
-  expect(await read(`tgRegionGroups/${G2}`)).toBeNull();
-  await telegram({ message: { message_id: 71, from: user(2), chat, text: `/start@student_union_team_bot ${code}` } });
+  // Sent from another Telegram account than the head's (who made the link): it still connects,
+  // once, and the head is told who added it.
+  await telegram({ message: { message_id: 71, from: { ...user(3), first_name: 'Oromiddin', last_name: 'Muzaffarovich' }, chat, text: `/start@student_union_team_bot ${code}` } });
   await expect.poll(async () => (await read(`tgRegionGroups/${G2}`))?.regionId).toBe(nukus.id);
   await expect.poll(async () => read(`tgGroups/${G2}`)).toBeNull(); // no longer a department's group: nothing will be posted there
+  await expect.poll(async () => (await outbox(2)).some((m) => /Nukus's community group — added by <b>Oromiddin Muzaffarovich<\/b>/.test(m.text || ''))).toBe(true);
+  expect(await read(`regionLinks/${code}`)).toBeNull(); // used up
+  // A used code does nothing more.
+  await telegram({ message: { message_id: 72, from: user(4), chat: { ...chat, id: -100778 }, text: `/start ${code}` } });
+  await new Promise((r) => setTimeout(r, 800));
+  expect(await read('tgRegionGroups/-100778')).toBeNull();
   await expect(page.getByText(/Student Union \| Nukus/)).toBeVisible();
 });
 

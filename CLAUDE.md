@@ -405,9 +405,15 @@ Weekly reports (3) and goals (4) are not built.
   `tgRegionGroups/{chatId}` (server-only), **apart from `tgGroups`**, so nothing that posts to
   department groups can reach them; the webhook offers every `my_chat_member` / group message to
   `regionsIo` first. Connecting: a lead presses Connect group → `regionGroupLink` stores
-  `regionLinks/{code}` (30 min, their own linked chat) and returns `t.me/<bot>?startgroup=<code>&admin=…`;
-  the `my_chat_member` from that same Telegram user (or a `/start <code>` in the group) links it — no
-  welcome, a DM to the lead. Per message: `regionDays/{region}_{day}` gets counts and an **HMAC hash** of
+  `regionLinks/{code}` (30 min, single use) and returns `t.me/<bot>?startgroup=<code>&admin=…`;
+  the `my_chat_member` from the lead's own Telegram links it at once, and the `/start <code>` Telegram
+  then sends in the group links it **from any Telegram account** (since 2026-12-17 — the owner made the link
+  on the dashboard and added the bot from a teammate's Telegram; `linkDenial`'s `sameAccount` only for
+  the code-less join). Holding the link within 30 minutes is the proof; the lead's DM names who added it,
+  and Disconnect undoes a wrong group. The join arrives before the code, so a department welcome may
+  already be posted: linking removes that `tgGroups` record (and its dashboard mirror) and deletes the
+  welcome by its stored `welcomeMsgId`. The region page also shows the `/start@bot <code>` line, for a
+  group the bot is already in. Per message: `regionDays/{region}_{day}` gets counts and an **HMAC hash** of
   the poster (keyed by the webhook secret), deleted after 8 days; never text, names or Telegram ids.
   Joins / leaves also from `chat_member` updates (the bot must be an admin; `ensureChatMemberUpdates`
   adds `chat_member` to the webhook's `allowed_updates` once). **The region doc never holds the chat
