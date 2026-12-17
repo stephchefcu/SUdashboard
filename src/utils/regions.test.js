@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   hasRegions, toolDepartments, toolsFor, canHaveRegions, canLead, roleIn, unitWords, regionColour, regionMembers, countGap, growth,
-  attention, mapLayout, matchPerson, planDecemberImport, DECEMBER_2026, deptOf,
+  attention, mapLayout, mapToSave, moveTile, resizeMap, matchPerson, planDecemberImport, DECEMBER_2026, deptOf,
 } from './regions';
 
 const fa = { id: 'fa', name: 'Foreign Affairs', headId: 'h', deputyIds: ['d'], features: ['regions'] };
@@ -84,6 +84,49 @@ describe('the map', () => {
     const clubs = mapLayout([{ name: 'Chess', order: 2 }, { name: 'Art', order: 1 }, { name: 'Film', order: 3 }]);
     expect(clubs.cells[0]).toMatchObject({ col: 1, row: 1 });
     expect(clubs.cells[0].region.name).toBe('Art');
+  });
+});
+
+describe('the map laid out by the head', () => {
+  const rs = [{ id: 'a', name: 'Andijan' }, { id: 'b', name: 'Bukhara' }, { id: 'c', name: 'Chess' }];
+
+  it('puts each region where it was saved; a new or broken one takes the first free cell', () => {
+    const m = mapLayout(rs, { cols: 3, rows: 2, at: { a: [3, 2], b: [3, 2], c: [9, 9] } });
+    expect(m).toMatchObject({ cols: 3, rows: 2 });
+    const at = Object.fromEntries(m.cells.map((x) => [x.region.id, [x.col, x.row]]));
+    expect(at).toEqual({ a: [3, 2], b: [1, 1], c: [2, 1] });
+  });
+
+  it('grows a row rather than leave anyone off', () => {
+    const m = mapLayout(rs, { cols: 3, rows: 1, at: { a: [1, 1], b: [2, 1] } });
+    expect(m.rows).toBe(1);
+    expect(m.cells.find((x) => x.region.id === 'c')).toMatchObject({ col: 3, row: 1 });
+    const full = mapLayout([...rs, { id: 'd', name: 'D' }], { cols: 3, rows: 1, at: {} });
+    expect(full.rows).toBe(2);
+    expect(full.cells.find((x) => x.region.id === 'd')).toMatchObject({ col: 1, row: 2 });
+  });
+
+  it('clamps a stored size and ignores a missing or odd map', () => {
+    expect(mapLayout(rs, { cols: 99, rows: 0, at: {} })).toMatchObject({ cols: 12, rows: 1 });
+    expect(mapLayout(rs, null).cells).toHaveLength(3);
+    expect(mapLayout(rs, { cols: 4 }).cols).not.toBe(4); // no `at` → the automatic map
+  });
+
+  it('moves a tile, swapping with one already there, and saves a plain shape', () => {
+    let m = mapLayout(rs, { cols: 3, rows: 2, at: { a: [1, 1], b: [2, 1], c: [3, 1] } });
+    m = moveTile(m, 'a', 2, 1);
+    expect(mapToSave(m)).toEqual({ cols: 3, rows: 2, at: { a: [2, 1], b: [1, 1], c: [3, 1] } });
+    m = moveTile(m, 'c', 3, 2);
+    expect(mapToSave(m).at.c).toEqual([3, 2]);
+    expect(moveTile(m, 'c', 4, 1)).toBe(m); // off the grid
+    expect(moveTile(m, 'zz', 1, 1)).toBe(m);
+  });
+
+  it('resizes only when no tile would be cut off', () => {
+    const m = mapLayout(rs, { cols: 4, rows: 3, at: { a: [1, 1], b: [2, 1], c: [4, 1] } });
+    expect(resizeMap(m, 3, 3)).toBe(m);
+    expect(resizeMap(m, 4, 1)).toMatchObject({ cols: 4, rows: 1 });
+    expect(resizeMap(m, 20, 3).cols).toBe(12);
   });
 });
 

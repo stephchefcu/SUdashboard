@@ -696,19 +696,30 @@ service cloud.firestore {
       // deputies change only the words. Which tools a department has (`features`)
       // and who heads it stay admin-only.
       allow update: if (isDeptHead(docId)
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deputyIds', 'units', 'healthRules', 'health', 'reports', 'updatedAt'])
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deputyIds', 'units', 'healthRules', 'health', 'reports', 'regionMap', 'updatedAt'])
                         && request.resource.data.get('deputyIds', []) is list
                         && request.resource.data.get('deputyIds', []).size() <= 10
                         && isValidUnits(request.resource.data.get('units', null))
                         && isValidHealthRules(request.resource.data.get('healthRules', null))
                         && isValidHealth(request.resource.data.get('health', null))
-                        && isValidReports(request.resource.data.get('reports', null)))
+                        && isValidReports(request.resource.data.get('reports', null))
+                        && isValidRegionMap(request.resource.data.get('regionMap', null)))
                     || (isDeptLead(docId)
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['units', 'healthRules', 'health', 'reports', 'updatedAt'])
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['units', 'healthRules', 'health', 'reports', 'regionMap', 'updatedAt'])
                         && isValidUnits(request.resource.data.get('units', null))
                         && isValidHealthRules(request.resource.data.get('healthRules', null))
                         && isValidHealth(request.resource.data.get('health', null))
-                        && isValidReports(request.resource.data.get('reports', null)));
+                        && isValidReports(request.resource.data.get('reports', null))
+                        && isValidRegionMap(request.resource.data.get('regionMap', null)));
+    }
+    // Where the head put each region's tile on the map (Your department → Regions →
+    // Edit map): { cols, rows, at: { regionId: [col, row] } }. Display only — the
+    // app clamps every spot — so the rules bound the size, not each position.
+    function isValidRegionMap(m) {
+      return m == null || (m is map && m.keys().hasOnly(['cols', 'rows', 'at'])
+        && m.get('cols', 0) is int && m.get('cols', 0) >= 3 && m.get('cols', 0) <= 12
+        && m.get('rows', 0) is int && m.get('rows', 0) >= 1 && m.get('rows', 0) <= 12
+        && m.get('at', null) is map && m.get('at', {}).size() <= 144);
     }
     function isValidUnits(u) {
       return u == null || (u is map && u.keys().hasOnly(['one', 'many'])

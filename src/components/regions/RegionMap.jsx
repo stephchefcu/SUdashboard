@@ -7,11 +7,12 @@ const soft = (name) => String(name || '').replace(/^(Samar|Kashka|Surkhan|Naman|
 /**
  * The department's regions as tiles: Uzbekistan roughly west to east (or rows
  * for other units), coloured, with the member count. A tile opens the region.
- * `canOpen(region)` — a head of region opens only their own.
+ * `canOpen(region)` — a head of region opens only their own. `custom` is the
+ * department's `regionMap` when the head laid the map out by hand.
  */
-export default function RegionMap({ regions, base, canOpen = () => true, view = 'status', managers = new Map(), colourOf = regionColour }) {
+export default function RegionMap({ regions, base, canOpen = () => true, view = 'status', managers = new Map(), colourOf = regionColour, custom = null }) {
   const navigate = useNavigate();
-  const { cells, cols, rows } = mapLayout(regions);
+  const { cells, cols, rows } = mapLayout(regions, custom);
   return (
     <div className="region-map" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, auto)` }}>
       {cells.map(({ region: r, col, row }) => {

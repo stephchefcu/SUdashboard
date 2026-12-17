@@ -4026,6 +4026,19 @@ a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 .region-tile[data-tone="success"] .region-tile-count { color: var(--success); }
 .region-tile[data-tone="warning"] .region-tile-count { color: var(--warning); }
 .region-tile[data-tone="danger"] .region-tile-count { color: var(--danger); }
+.region-map-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.region-map-tools { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 12px; }
+.region-stepper { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--text-secondary); }
+.region-stepper b { min-width: 1.6em; text-align: center; color: var(--text-primary); }
+.region-map.is-editing .region-tile { cursor: grab; }
+.region-map.is-editing .region-tile[aria-pressed="true"] { border-color: var(--accent-text); box-shadow: 0 0 0 2px var(--accent-text); }
+.region-slot {
+  min-height: 74px; min-width: 0; padding: 0; font: inherit; border-radius: var(--radius-md);
+  border: 2px dashed var(--border-color); background: transparent; cursor: pointer;
+}
+.region-slot:disabled { cursor: default; opacity: 0.55; }
+.region-slot:not(:disabled):hover { border-color: var(--accent-text); background: var(--accent-soft); }
+.region-slot:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
 .region-legend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin-top: 14px; font-size: 0.8rem; color: var(--text-secondary); }
 .region-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--space-lg); align-items: start; }
 .region-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: var(--space-md); }
@@ -4059,7 +4072,7 @@ a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 @media (max-width: 1000px) { .region-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
   .region-map { gap: 3px; }
-  .region-tile { min-height: 50px; padding: 4px 3px; border-width: 1.5px; }
+  .region-tile, .region-slot { min-height: 50px; padding: 4px 3px; border-width: 1.5px; }
   .region-tile-name { font-size: 0.6rem; }
   .region-tile-sub { display: none; }
   .region-tile-count { font-size: 0.9rem; }

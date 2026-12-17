@@ -1235,4 +1235,18 @@ describe('Your department — weekly reports and goals (phases 3 and 4, since 20
     await assertFails(updateDoc(doc(approved('rh'), 'regions/r1'), { goals: { '2026-12': 999 } }));
     await assertFails(updateDoc(doc(approved('dep'), 'regions/r1'), { goals: 'lots' }));
   });
+
+  it('leads lay out the map; nobody else, and only a bounded shape (since 2026-12-17)', async () => {
+    const m = { cols: 9, rows: 4, at: { r1: [9, 2], r2: [3, 2] } };
+    await assertSucceeds(updateDoc(doc(approved('head'), 'departments/fa'), { regionMap: m }));
+    await assertSucceeds(updateDoc(doc(approved('dep'), 'departments/fa'), { regionMap: { ...m, cols: 12 } }));
+    await assertSucceeds(updateDoc(doc(approved('dep'), 'departments/fa'), { regionMap: null }));
+    await assertFails(updateDoc(doc(approved('mgr'), 'departments/fa'), { regionMap: m }));
+    await assertFails(updateDoc(doc(approved('rh'), 'departments/fa'), { regionMap: m }));
+    await assertFails(updateDoc(doc(approved('fam'), 'departments/fa'), { regionMap: m }));
+    await assertFails(updateDoc(doc(approved('head'), 'departments/fa'), { regionMap: { ...m, cols: 13 } }));
+    await assertFails(updateDoc(doc(approved('head'), 'departments/fa'), { regionMap: { ...m, rows: 0 } }));
+    await assertFails(updateDoc(doc(approved('head'), 'departments/fa'), { regionMap: { ...m, at: 'x' } }));
+    await assertFails(updateDoc(doc(approved('head'), 'departments/fa'), { regionMap: { ...m, colour: 'red' } }));
+  });
 });

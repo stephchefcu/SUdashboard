@@ -164,7 +164,7 @@ const UZ = {
 };
 
 /** Grid cells for the map: { region, col, row }, cols/rows for the grid. */
-export function mapLayout(regions) {
+function autoLayout(regions) {
   const rs = list(regions);
   const placed = rs.map((r) => ({ region: r, at: UZ[norm(r.name).split(/\s+/)[0]] }));
   const geo = placed.filter((p) => p.at).length >= Math.max(1, Math.ceil(rs.length * 0.6));
@@ -182,6 +182,69 @@ export function mapLayout(regions) {
   const cols = Math.min(6, Math.max(3, Math.ceil(Math.sqrt(rs.length))));
   const sorted = [...rs].sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0) || String(a.name).localeCompare(String(b.name)));
   return { cells: sorted.map((r, i) => ({ region: r, col: (i % cols) + 1, row: Math.floor(i / cols) + 1 })), cols, rows: Math.ceil(sorted.length / cols) || 1 };
+}
+
+/** How far the head can stretch the map (the rules hold the same numbers). */
+export const MAP_LIMITS = { cols: [3, 12], rows: [1, 12] };
+const clampInt = (n, [lo, hi], dflt) => (Number.isInteger(n) ? Math.min(hi, Math.max(lo, n)) : dflt);
+
+/**
+ * The map's cells. Without `custom` (a department's `regionMap`) Uzbekistan is
+ * laid out by geography, other units in rows. With it, each region sits where
+ * the head put it; a region added since (or a broken spot) takes the first free
+ * cell, and the map grows a row if it's full — nobody is ever left off.
+ */
+export function mapLayout(regions, custom) {
+  if (!custom || typeof custom !== 'object' || !custom.at || typeof custom.at !== 'object') return autoLayout(regions);
+  const cols = clampInt(custom.cols, MAP_LIMITS.cols, 9);
+  let rows = clampInt(custom.rows, MAP_LIMITS.rows, 4);
+  const used = new Set();
+  const cells = [];
+  const rest = [];
+  for (const r of list(regions)) {
+    const at = custom.at[r.id];
+    const ok = Array.isArray(at) && Number.isInteger(at[0]) && Number.isInteger(at[1])
+      && at[0] >= 1 && at[0] <= cols && at[1] >= 1 && at[1] <= rows && !used.has(`${at[0]},${at[1]}`);
+    if (ok) { used.add(`${at[0]},${at[1]}`); cells.push({ region: r, col: at[0], row: at[1] }); } else rest.push(r);
+  }
+  for (const r of rest) {
+    let spot = null;
+    for (let row = 1; !spot; row += 1) {
+      for (let col = 1; col <= cols && !spot; col += 1) if (!used.has(`${col},${row}`)) spot = [col, row];
+    }
+    used.add(spot.join(','));
+    cells.push({ region: r, col: spot[0], row: spot[1] });
+    rows = Math.max(rows, spot[1]);
+  }
+  return { cells, cols, rows };
+}
+
+/** What a department stores for a laid-out map: `{ cols, rows, at: { regionId: [col, row] } }`. */
+export function mapToSave({ cells, cols, rows }) {
+  return { cols, rows, at: Object.fromEntries(cells.map((c) => [c.region.id, [c.col, c.row]])) };
+}
+
+/**
+ * Moves a region's tile to a cell; a tile already there swaps places with it.
+ * Returns a new layout (or the same one when nothing changes).
+ */
+export function moveTile(layout, regionId, col, row) {
+  const from = layout.cells.find((c) => c.region.id === regionId);
+  if (!from || col < 1 || row < 1 || col > layout.cols || row > layout.rows || (from.col === col && from.row === row)) return layout;
+  const cells = layout.cells.map((c) => {
+    if (c.region.id === regionId) return { ...c, col, row };
+    if (c.col === col && c.row === row) return { ...c, col: from.col, row: from.row };
+    return c;
+  });
+  return { ...layout, cells };
+}
+
+/** Resizes the editor's grid; refuses (returns the same layout) to cut off a tile. */
+export function resizeMap(layout, cols, rows) {
+  const c = Math.min(MAP_LIMITS.cols[1], Math.max(MAP_LIMITS.cols[0], cols));
+  const r = Math.min(MAP_LIMITS.rows[1], Math.max(MAP_LIMITS.rows[0], rows));
+  if (layout.cells.some((x) => x.col > c || x.row > r)) return layout;
+  return c === layout.cols && r === layout.rows ? layout : { ...layout, cols: c, rows: r };
 }
 
 /* ---------- December's Health Map (imported once) ---------- */

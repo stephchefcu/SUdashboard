@@ -450,6 +450,13 @@ goals and the month's best head of region. All below. Not built: photos in repor
   manager, the department's leads, admins, **never that region's head of region** (even if they're also a lead).
   Notes are never edited; the author or an admin deletes. Manager / head ids are member doc ids, matched to the
   caller through `isMemberAccount` (id == uid, or the doc's `uid`).
+- **The map's layout** (since 2026-12-17): the head, deputies and admins press **Edit map** (Regions tab) and
+  move tiles — tap a tile then a spot (a tile there swaps), drag, or arrow keys — and resize the grid
+  (3–12 columns, 1–12 rows). Saved for the whole department as `departments.regionMap { cols, rows,
+  at: { regionId: [col, row] } }` (rules: `isValidRegionMap` bounds the size only — positions are display,
+  `mapLayout` clamps them); "Back to the original" saves `null`, the automatic geography. A region added
+  later (or a broken spot) takes the first free cell and the map grows a row, so nobody is left off
+  (`mapLayout`, `moveTile`, `resizeMap` in `src/utils/regions.js`, unit-tested).
 - **Projects and events** carry optional `deptId` / `regionId` (`DeptRegionFields`, Department
   pre-filled with yours); a region's page lists what names it. The Department page links here.
 - **Weekly reports (phase 3)** — `regions/{id}/reports/{week}` (week = its Monday, Tashkent). Settings:

@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LuMap, LuUsers, LuTriangleAlert, LuBot, LuDownload } from 'react-icons/lu';
+import { LuMap, LuUsers, LuTriangleAlert, LuBot, LuDownload, LuMove } from 'react-icons/lu';
 import { Card, SectionTitle, StatTile, Badge, Segmented, Avatar } from '../ui';
 import RegionMap from './RegionMap';
+import RegionMapEditor from './RegionMapEditor';
 import { COLOURS, attention, regionMembers } from '../../utils/regions';
 import { formatDate } from '../../utils/helpers';
 
@@ -11,9 +12,10 @@ import { formatDate } from '../../utils/helpers';
  * managers) and each manager's regions.
  */
 export default function RegionsTab({ ctx, onImport }) {
-  const { regions, words, base, lead, role, canOpen, byId, colourOf, health, seen } = ctx;
+  const { dept, regions, words, base, lead, role, canOpen, byId, colourOf, health, seen } = ctx;
   const navigate = useNavigate();
   const [view, setView] = useState('status');
+  const [editing, setEditing] = useState(false);
 
   const totals = useMemo(() => {
     const t = { members: 0, groups: 0, colours: { G: 0, Y: 0, R: 0, N: 0 }, fromBot: 0 };
@@ -74,16 +76,25 @@ export default function RegionsTab({ ctx, onImport }) {
 
       <div className="region-grid">
         <Card>
-          <SectionTitle icon={LuMap} action={(
-            <Segmented label="Colour the map" value={view} onChange={setView} options={[{ value: 'status', label: 'By status' }, { value: 'manager', label: 'By manager' }]} />
-          )}>Where each {words.one} stands</SectionTitle>
-          <RegionMap regions={regions} base={base} canOpen={canOpen} view={view} managers={managerNames} colourOf={colourOf} />
-          <div className="region-legend">
-            <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {legend.map(([k, c]) => <Badge key={k} tone={c.tone}>{c.label} · {totals.colours[k]}</Badge>)}
+          <SectionTitle icon={LuMap} action={editing ? null : (
+            <span className="region-map-actions">
+              <Segmented label="Colour the map" value={view} onChange={setView} options={[{ value: 'status', label: 'By status' }, { value: 'manager', label: 'By manager' }]} />
+              {lead && <button type="button" className="ui-pill-btn" onClick={() => setEditing(true)}><LuMove aria-hidden="true" /> Edit map</button>}
             </span>
-            <span>{legendNote(health, seen, words)}</span>
-          </div>
+          )}>{editing ? 'Edit the map' : `Where each ${words.one} stands`}</SectionTitle>
+          {editing ? (
+            <RegionMapEditor dept={dept} regions={regions} words={words} onDone={() => setEditing(false)} />
+          ) : (
+            <>
+              <RegionMap regions={regions} base={base} canOpen={canOpen} view={view} managers={managerNames} colourOf={colourOf} custom={dept.regionMap} />
+              <div className="region-legend">
+                <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {legend.map(([k, c]) => <Badge key={k} tone={c.tone}>{c.label} · {totals.colours[k]}</Badge>)}
+                </span>
+                <span>{legendNote(health, seen, words)}</span>
+              </div>
+            </>
+          )}
         </Card>
 
         {showTodo && (

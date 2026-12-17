@@ -235,6 +235,7 @@ test('a head of region sees the map but opens only their own region', async ({ p
   await expect(page.getByRole('button', { name: /^Andijan: 176 members/ })).toBeEnabled();
   await expect(page.getByRole('button', { name: /^Samarqand: 383 members/ })).toBeDisabled();
   await expect(page.getByRole('tab', { name: 'Settings' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit map' })).toHaveCount(0);
   // The colours are on trial: a head of region keeps December's, and never sees the notes or the override.
   await expect(page.getByRole('button', { name: /^Andijan: 176 members, Red/ })).toBeVisible();
   await go(page, `/app/your-department/${(await regionNamed('Andijan')).id}`);
@@ -245,6 +246,37 @@ test('a head of region sees the map but opens only their own region', async ({ p
   const nukus = await regionNamed('Nukus');
   await go(page, `/app/your-department/${nukus.id}`);
   await expect(page.getByText('Only your own region')).toBeVisible();
+});
+
+test('the head lays out the map: tap and tap, arrow keys, saved for everyone; back to the original', async ({ page }) => {
+  await signIn(page, 'b');
+  await page.getByRole('button', { name: 'Your department' }).click();
+  const andijan = (await regionNamed('Andijan')).id;
+  await page.getByRole('button', { name: 'Edit map' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit the map' })).toBeVisible();
+  await page.waitForTimeout(400);
+  await settle(page);
+  const { violations } = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ') + ' ' + n.failureSummary).join(' | ')}`)).toEqual([]);
+  const tile = page.getByRole('button', { name: /^Andijan\W*column 9, row 2/ });
+  await tile.click();
+  await expect(tile).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Move Andijan to column 1, row 1' }).click();
+  await expect(page.getByRole('button', { name: /^Andijan\W*column 1, row 1/ })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('button', { name: /^Andijan\W*column 2, row 1/ })).toBeVisible();
+  await page.getByRole('button', { name: 'More columns' }).click();
+  await page.getByRole('button', { name: 'Save map' }).click();
+  await expect.poll(async () => (await read('departments/fa'))?.regionMap?.at?.[andijan]).toEqual([2, 1]);
+  expect((await read('departments/fa')).regionMap.cols).toBe(10);
+  // Everyone in the department sees it, the head of region too.
+  const tileOnMap = page.getByRole('button', { name: /^Andijan: 176 members/ });
+  await expect(tileOnMap).toHaveCSS('grid-column-start', '2');
+  await page.getByRole('button', { name: 'Edit map' }).click();
+  await page.getByRole('button', { name: 'Back to the original' }).click();
+  await page.getByRole('button', { name: 'Save map' }).click();
+  await expect.poll(async () => (await read('departments/fa'))?.regionMap).toBeNull();
+  await expect(tileOnMap).toHaveCSS('grid-column-start', '9');
 });
 
 const as = async (browser, uid) => { const p = await (await browser.newContext()).newPage(); await signIn(p, uid); return p; };
