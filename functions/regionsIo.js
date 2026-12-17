@@ -288,7 +288,7 @@ async function countRegions(db, now = Date.now()) {
       posters: Array.isArray(y.posters) ? y.posters.length : 0, headPosted: !!headHash && Array.isArray(y.posters) && y.posters.includes(headHash),
       counted: live.ok,
     });
-    const patch = { last7, countedAt: new Date(now).toISOString() };
+    const patch = { last7, countedAt: new Date(now).toISOString(), ...R.trackPresence(region, days, day, headHash) };
     if (live.ok) { patch.memberCount = members; patch.weekly = R.pushWeekly(region.weekly, day, members); }
     if (gone) patch["group.lost"] = true;
     batch.update(regionRef, patch);

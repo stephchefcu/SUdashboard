@@ -148,6 +148,58 @@ test('a project can name its region; the region page lists it', async ({ page })
   await expect(page.getByRole('button', { name: /Mock exam in Andijan/ })).toBeVisible();
 });
 
+const daysAgo = (n) => new Date(Date.now() + 5 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
+
+test('automatic colours: the head starts the trial, sees why, sets a colour by hand and keeps notes', async ({ page }) => {
+  // What the nightly count leaves on the region (functions/regions.js trackPresence): a group
+  // with no posts this week and a head of region (c) not seen for 30 days.
+  const id = (await regionNamed('Andijan')).id;
+  await db.doc(`regions/${id}`).update({
+    weekly: [{ week: daysAgo(35), members: 170 }, { week: daysAgo(7), members: 175 }],
+    last7: { messages: 0, posters: 0, activeDays: 0, joins: 0, leaves: 0 }, lastPostDay: daysAgo(8),
+    headSince: { headId: 'c', day: daysAgo(30) }, headSeen: null, headTracked: true,
+  });
+  await signIn(page, 'b');
+  await go(page, '/app/your-department?tab=settings');
+  await expect(page.getByText('Automatic colours: off')).toBeVisible();
+  await page.getByRole('button', { name: 'Start the trial' }).click();
+  await expect.poll(async () => (await read('departments/fa'))?.health?.startedAt).toBeTruthy();
+  await expect(page.getByText('Automatic colours: on trial')).toBeVisible();
+  await page.getByLabel('No post from the head for').fill('21');
+  await page.getByLabel('No post from the head for').press('Enter');
+  await expect.poll(async () => (await read('departments/fa'))?.healthRules?.headBad).toBe(21);
+
+  await go(page, `/app/your-department/${id}`);
+  const health = page.locator('.ui-card', { has: page.getByRole('heading', { name: 'Health' }) });
+  await expect(health.getByText('Red · suggested')).toBeVisible();
+  await expect(health.locator('.region-signal', { hasText: 'Group life' }).getByText('Bad')).toBeVisible();
+  await expect(health.getByText('No posts in 7 days')).toBeVisible();
+  await expect(health.locator('.region-signal', { hasText: 'Head present' }).getByText('Bad')).toBeVisible();
+  await expect(health.getByText('No post in 30 days')).toBeVisible();
+  await expect(health.locator('.region-signal', { hasText: 'Growth' }).getByText('Weak')).toBeVisible();
+
+  await health.getByRole('button', { name: 'Set a different colour' }).click();
+  await health.getByRole('button', { name: 'Save' }).click();
+  await expect(health.getByText(/Say why/)).toBeVisible();
+  await health.getByLabel('Colour').selectOption('Y');
+  await health.getByLabel('Why').fill('New head starting next week');
+  await health.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(async () => (await regionNamed('Andijan')).override?.colour).toBe('Y');
+  await expect(page.getByText('Yellow · set by hand')).toBeVisible();
+  await expect(health.getByText(/Reason: “New head starting next week”/)).toBeVisible();
+
+  const notes = page.locator('.ui-card', { has: page.getByRole('heading', { name: /^Notes/ }) });
+  await notes.getByLabel('New note on Andijan').fill('Call Muhammadaziz on Friday');
+  await notes.getByRole('button', { name: 'Add' }).click();
+  await expect(notes.getByText('Call Muhammadaziz on Friday')).toBeVisible();
+  await expect(notes.getByText('New head starting next week')).toBeVisible();
+  await expect.poll(async () => (await db.collection(`regions/${id}/notes`).get()).size).toBe(2);
+
+  await go(page, '/app/your-department?tab=regions');
+  await expect(page.getByRole('button', { name: /^Andijan: 176 members, Yellow/ })).toBeVisible();
+  await expect(page.getByText(/Automatic colours, on trial/)).toBeVisible();
+});
+
 test('a head of region sees the map but opens only their own region', async ({ page }) => {
   await db.doc('departments/fa').update({ deputyIds: [] }); // c is now only Andijan's head
   await signIn(page, 'c');
@@ -155,6 +207,13 @@ test('a head of region sees the map but opens only their own region', async ({ p
   await expect(page.getByRole('button', { name: /^Andijan: 176 members/ })).toBeEnabled();
   await expect(page.getByRole('button', { name: /^Samarqand: 383 members/ })).toBeDisabled();
   await expect(page.getByRole('tab', { name: 'Settings' })).toHaveCount(0);
+  // The colours are on trial: a head of region keeps December's, and never sees the notes or the override.
+  await expect(page.getByRole('button', { name: /^Andijan: 176 members, Red/ })).toBeVisible();
+  await go(page, `/app/your-department/${(await regionNamed('Andijan')).id}`);
+  await expect(page.getByRole('heading', { name: 'Andijan', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Health' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /^Notes/ })).toHaveCount(0);
+  await expect(page.getByText('New head starting next week')).toHaveCount(0);
   const nukus = await regionNamed('Nukus');
   await go(page, `/app/your-department/${nukus.id}`);
   await expect(page.getByText('Only your own region')).toBeVisible();

@@ -1091,3 +1091,72 @@ describe('Your department — department lock, deputies, regions (since 2026-12-
     await assertFails(setDoc(doc(approved('head'), 'regionLinks/rgabc'), { regionId: 'r1', byChat: '1' }));
   });
 });
+
+describe('Your department — colours by hand, notes, the head\'s numbers (phase 2, since 2026-12-17)', () => {
+  const inDays = (n) => Timestamp.fromMillis(Date.now() + n * 864e5);
+  const override = (uid, extra = {}) => ({ override: { colour: 'R', until: inDays(10), at: serverTimestamp(), by: uid, ...extra } });
+  const note = (uid, extra = {}) => ({ text: 'Head being replaced', by: uid, at: serverTimestamp(), kind: 'note', ...extra });
+  beforeEach(async () => {
+    await seed('departments/fa', { id: 'fa', name: 'Foreign Affairs', headId: 'head', deputyIds: ['dep'], features: ['regions'] });
+    await seed('members/head', { id: 'head', name: 'Head', department: 'Foreign Affairs' });
+    await seed('members/dep', { id: 'dep', name: 'Deputy', department: 'Foreign Affairs' });
+    await seed('members/mgrdoc', { id: 'mgrdoc', uid: 'mgr', name: 'Manager', department: 'Foreign Affairs' });
+    await seed('members/rh', { id: 'rh', name: 'Head of region', department: 'Foreign Affairs' });
+    await seed('members/fam', { id: 'fam', name: 'FA member', department: 'Foreign Affairs' });
+    await seed('members/evm', { id: 'evm', name: 'Events member', department: 'Events' });
+    // The manager's member doc id isn't their uid: matched through the doc.
+    await seed('regions/r1', { deptId: 'fa', name: 'Andijan', order: 1, managerId: 'mgrdoc', headId: 'rh', memberCount: 180 });
+    await seed('regions/r2', { deptId: 'fa', name: 'Navoi', order: 2, managerId: 'fam', headId: 'head', memberCount: 25 });
+    await seed('regions/r1/notes/n1', { text: 'Old note', by: 'mgr', kind: 'note' });
+  });
+
+  it("the region's manager, the head, deputies and admins set a colour by hand, with an end", async () => {
+    await assertSucceeds(updateDoc(doc(approved('mgr'), 'regions/r1'), override('mgr')));
+    await assertSucceeds(updateDoc(doc(approved('dep'), 'regions/r1'), override('dep', { colour: 'Y' })));
+    await assertSucceeds(updateDoc(doc(admin(), 'regions/r1'), override('admin')));
+    await assertSucceeds(updateDoc(doc(approved('head'), 'regions/r1'), { override: null }));
+  });
+
+  it("not the head of that region, other members, other departments; and only a real override", async () => {
+    await assertFails(updateDoc(doc(approved('rh'), 'regions/r1'), override('rh', { colour: 'G' })));
+    await assertFails(updateDoc(doc(approved('head'), 'regions/r2'), override('head', { colour: 'G' }))); // the head is r2's head of region
+    await assertFails(updateDoc(doc(approved('fam'), 'regions/r1'), override('fam')));
+    await assertFails(updateDoc(doc(approved('evm'), 'regions/r1'), override('evm')));
+    await assertFails(updateDoc(doc(approved('mgr'), 'regions/r1'), override('mgr', { colour: 'N' })));
+    await assertFails(updateDoc(doc(approved('mgr'), 'regions/r1'), override('dep')));
+    await assertFails(updateDoc(doc(approved('mgr'), 'regions/r1'), override('mgr', { until: inDays(60) })));
+    await assertFails(updateDoc(doc(approved('mgr'), 'regions/r1'), override('mgr', { at: Timestamp.fromMillis(1) })));
+    // A manager can't use it to change anything else.
+    await assertFails(updateDoc(doc(approved('mgr'), 'regions/r1'), { ...override('mgr'), headId: 'mgrdoc' }));
+    await assertFails(updateDoc(doc(approved('mgr'), 'regions/r1'), { memberCount: 900 }));
+  });
+
+  it('notes: read and written by those who steer the region — never its head of region or plain members', async () => {
+    await assertSucceeds(getDoc(doc(approved('mgr'), 'regions/r1/notes/n1')));
+    await assertSucceeds(getDocs(collection(approved('dep'), 'regions/r1/notes')));
+    await assertSucceeds(getDocs(collection(admin(), 'regions/r1/notes')));
+    await assertFails(getDocs(collection(approved('rh'), 'regions/r1/notes')));
+    await assertFails(getDocs(collection(approved('fam'), 'regions/r1/notes')));
+    await assertFails(getDocs(collection(approved('evm'), 'regions/r1/notes')));
+    await assertSucceeds(addDoc(collection(approved('mgr'), 'regions/r1/notes'), note('mgr')));
+    await assertSucceeds(addDoc(collection(approved('head'), 'regions/r1/notes'), note('head', { kind: 'override', colour: 'R' })));
+    await assertFails(addDoc(collection(approved('rh'), 'regions/r1/notes'), note('rh')));
+    await assertFails(addDoc(collection(approved('mgr'), 'regions/r1/notes'), note('dep')));
+    await assertFails(addDoc(collection(approved('mgr'), 'regions/r1/notes'), note('mgr', { text: '' })));
+    await assertFails(addDoc(collection(approved('mgr'), 'regions/r1/notes'), note('mgr', { pinned: true })));
+    await assertFails(updateDoc(doc(approved('mgr'), 'regions/r1/notes/n1'), { text: 'Changed' }));
+    await assertFails(deleteDoc(doc(approved('dep'), 'regions/r1/notes/n1')));
+    await assertSucceeds(deleteDoc(doc(approved('mgr'), 'regions/r1/notes/n1')));
+  });
+
+  it("the head and deputies set the colour rules and start the trial; numbers stay in range; members can't", async () => {
+    await assertSucceeds(updateDoc(doc(approved('head'), 'departments/fa'), { healthRules: { growthGood: 8, lifeDays: 3 } }));
+    await assertSucceeds(updateDoc(doc(approved('dep'), 'departments/fa'), { health: { startedAt: '2026-12-17T10:00:00Z' } }));
+    await assertFails(updateDoc(doc(approved('head'), 'departments/fa'), { healthRules: { lifeDays: 9 } }));
+    await assertFails(updateDoc(doc(approved('head'), 'departments/fa'), { healthRules: { growthGood: '5' } }));
+    await assertFails(updateDoc(doc(approved('head'), 'departments/fa'), { healthRules: { other: 1 } }));
+    await assertFails(updateDoc(doc(approved('head'), 'departments/fa'), { health: { startedAt: 'x', hidden: true } }));
+    await assertFails(updateDoc(doc(approved('mgr'), 'departments/fa'), { healthRules: { growthGood: 1 } }));
+    await assertFails(updateDoc(doc(approved('fam'), 'departments/fa'), { health: { startedAt: '2026-12-17' } }));
+  });
+});

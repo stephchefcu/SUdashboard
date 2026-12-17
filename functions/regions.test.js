@@ -118,3 +118,32 @@ describe('the week', () => {
     expect(w[w.length - 1].members).toBe(130);
   });
 });
+
+describe('presence kept from night to night (phase 2)', () => {
+  const days = [
+    { day: '2026-12-10', messages: 3, posters: ['x', 'H'] },
+    { day: '2026-12-12', messages: 0, posters: [] },
+    { day: '2026-12-11', messages: 1, posters: ['x'] },
+  ];
+  it('the last day anyone posted, never going back', () => {
+    expect(r.trackPresence({}, days, '2026-12-12', null).lastPostDay).toBe('2026-12-11');
+    expect(r.trackPresence({ lastPostDay: '2026-12-01' }, [], '2026-12-12', null).lastPostDay).toBe('2026-12-01');
+    expect(r.trackPresence({ lastPostDay: '2026-12-20' }, days, '2026-12-12', null).lastPostDay).toBe('2026-12-20');
+  });
+  it('the head: since when, and when they last posted', () => {
+    const first = r.trackPresence({ headId: 'h1' }, days, '2026-12-12', 'H');
+    expect(first.headSince).toEqual({ headId: 'h1', day: '2026-12-12' });
+    expect(first.headSeen).toEqual({ headId: 'h1', day: '2026-12-10' });
+    expect(first.headTracked).toBe(true);
+    // Kept after the 8 days of counts are gone.
+    const later = r.trackPresence({ headId: 'h1', ...first }, [], '2026-12-30', 'H');
+    expect(later.headSince.day).toBe('2026-12-12');
+    expect(later.headSeen.day).toBe('2026-12-10');
+  });
+  it('a new head starts afresh; no head, nothing', () => {
+    const next = r.trackPresence({ headId: 'h2', headSince: { headId: 'h1', day: '2026-11-01' }, headSeen: { headId: 'h1', day: '2026-12-10' } }, [], '2026-12-12', 'H2');
+    expect(next.headSince).toEqual({ headId: 'h2', day: '2026-12-12' });
+    expect(next.headSeen).toBeNull();
+    expect(r.trackPresence({}, days, '2026-12-12', null)).toMatchObject({ headSince: null, headSeen: null, headTracked: false });
+  });
+});

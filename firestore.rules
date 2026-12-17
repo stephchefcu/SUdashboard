@@ -73,6 +73,34 @@ service cloud.firestore {
     }
     // What a lead may write on a region; the counts (memberCount, last7,
     // weekly, countedAt, group) are written only by the server.
+    // A region's manager / head of region: member doc ids, matched to the caller's account.
+    function isMemberAccount(memberId) {
+      return memberId is string && memberId != '' && (memberId == request.auth.uid
+        || (exists(/databases/$(database)/documents/members/$(memberId))
+            && get(/databases/$(database)/documents/members/$(memberId)).data.get('uid', '') == request.auth.uid));
+    }
+    // Set a region's colour by hand and read / write its notes: its manager, the
+    // head, deputies, admins — never the head of that region (src/utils/regionHealth.js canSteer).
+    function canSteerRegion(r) {
+      return isApproved() && !isMemberAccount(r.get('headId', null))
+        && (isDeptLead(r.deptId) || isMemberAccount(r.get('managerId', null)));
+    }
+    function isValidOverride(o) {
+      return o == null || (o is map && o.keys().hasOnly(['colour', 'until', 'at', 'by'])
+        && o.colour in ['G', 'Y', 'R'] && o.by == request.auth.uid && o.at == request.time
+        && o.until is timestamp && o.until > request.time && o.until < request.time + duration.value(32, 'd'));
+    }
+    function isValidHealthRules(h) {
+      return h == null || (h is map && h.keys().hasOnly(['growthGood', 'lifeDays', 'lifeShare', 'headGood', 'headBad', 'silentRed'])
+        && isRuleNum(h, 'growthGood', 0, 100) && isRuleNum(h, 'lifeDays', 1, 7) && isRuleNum(h, 'lifeShare', 0, 100)
+        && isRuleNum(h, 'headGood', 1, 60) && isRuleNum(h, 'headBad', 2, 90) && isRuleNum(h, 'silentRed', 3, 90));
+    }
+    function isRuleNum(h, k, lo, hi) {
+      return !(k in h) || (h[k] is number && h[k] >= lo && h[k] <= hi);
+    }
+    function isValidHealth(h) {
+      return h == null || (h is map && h.keys().hasOnly(['startedAt', 'openedAt']));
+    }
     function isValidRegion(r) {
       return r.name is string && r.name.size() > 0 && r.name.size() <= 40
         && r.deptId is string
@@ -654,13 +682,17 @@ service cloud.firestore {
       // deputies change only the words. Which tools a department has (`features`)
       // and who heads it stay admin-only.
       allow update: if (isDeptHead(docId)
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deputyIds', 'units', 'updatedAt'])
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deputyIds', 'units', 'healthRules', 'health', 'updatedAt'])
                         && request.resource.data.get('deputyIds', []) is list
                         && request.resource.data.get('deputyIds', []).size() <= 10
-                        && isValidUnits(request.resource.data.get('units', null)))
+                        && isValidUnits(request.resource.data.get('units', null))
+                        && isValidHealthRules(request.resource.data.get('healthRules', null))
+                        && isValidHealth(request.resource.data.get('health', null)))
                     || (isDeptLead(docId)
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['units', 'updatedAt'])
-                        && isValidUnits(request.resource.data.get('units', null)));
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['units', 'healthRules', 'health', 'updatedAt'])
+                        && isValidUnits(request.resource.data.get('units', null))
+                        && isValidHealthRules(request.resource.data.get('healthRules', null))
+                        && isValidHealth(request.resource.data.get('health', null)));
     }
     function isValidUnits(u) {
       return u == null || (u is map && u.keys().hasOnly(['one', 'many'])
@@ -683,8 +715,27 @@ service cloud.firestore {
                     && request.resource.data.deptId == resource.data.deptId
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'order', 'managerId', 'headId', 'updatedAt'])
                     && isValidRegion(request.resource.data);
+      // A colour set by hand (phase 2), until the end of the month — not by the head of that region.
+      allow update: if canSteerRegion(resource.data)
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['override', 'updatedAt'])
+                    && isValidOverride(request.resource.data.get('override', null));
       // Disconnect its community group first, so the bot never counts a group for nothing.
       allow delete: if isDeptLead(resource.data.deptId) && resource.data.get('group', null) == null;
+
+      // Notes on a region (and the reason for each colour set by hand): its manager, the
+      // department's leads, admins. Never its head of region. Kept as written; the author or an admin deletes.
+      match /notes/{noteId} {
+        function region() { return get(/databases/$(database)/documents/regions/$(regionId)).data; }
+        allow read: if canSteerRegion(region());
+        allow create: if canSteerRegion(region())
+                      && request.resource.data.keys().hasOnly(['text', 'by', 'at', 'kind', 'colour'])
+                      && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
+                      && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+                      && request.resource.data.kind in ['note', 'override']
+                      && request.resource.data.get('colour', null) in [null, 'G', 'Y', 'R'];
+        allow update: if false;
+        allow delete: if isAdmin() || (canSteerRegion(region()) && resource.data.by == request.auth.uid);
+      }
     }
     match /eventTypes/{docId} {
       allow read: if isApproved();
