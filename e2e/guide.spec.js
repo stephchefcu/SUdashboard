@@ -46,6 +46,16 @@ test.beforeAll(async () => {
   await db.doc('e2eFlags/calendars').set({ external: true }); // shots of the calendar features (off in code; their topic is commented out in guide.html)
   await db.doc('projects/p1').update({ description: 'Stalls, games and a welcome pack for new students on the first week of term.' });
   await db.doc('projects/p1/tasks/t3').update({ title: 'Order banners' });
+  // The task board: a checklist on one task, and more finished tasks than the Done column lists.
+  await db.doc('projects/p1/tasks/t2').update({ checklist: [
+    { id: 's1', text: 'Ask three venues for prices', done: true },
+    { id: 's2', text: 'Pick the stall layout', done: true },
+    { id: 's3', text: 'Send the booking form', done: false },
+  ] });
+  const doneTitles = ['Book the main hall', 'Make the sign-up form', 'Ask societies to join', 'Order welcome-pack bags', 'Choose the date', 'Set the budget', 'Find volunteers'];
+  for (const [i, title] of doneTitles.entries()) {
+    await db.doc(`projects/p1/tasks/d${i}`).set({ id: `d${i}`, title, status: 'done', assignedTo: ['b', 'c', 'boss'][i % 3], doneAt: new Date(Date.now() - (i + 1) * 864e5).toISOString() });
+  }
   for (const id of ['p2', 'p3', 'p4']) await db.doc(`projects/${id}`).update({ description: 'Plan, budget and volunteers for this initiative.' });
   await db.doc('meetings/m1').update({ present: ['boss', 'b'], checkInSentAt: 'x' });
   await db.doc('members/x').set({ id: 'x', uid: 'x', email: 'x@x.com', name: 'Jasur Nazarov', department: 'Old Dept', reportsTo: 'g', status: 'active' });
@@ -90,8 +100,13 @@ test('member screens', async ({ page }) => {
 
   await go(page, '/app/projects/p1');
   await page.waitForTimeout(1000);
-  await mark(page, '.ui-tabs');
-  await region(page, '04-project-board', null, 600);
+  // The task board: a task's checklist open, the Done column's "Show N older".
+  await page.locator('#task-t2').getByRole('button', { name: /steps/ }).click();
+  await mark(page, '#task-t2 .task-steps');
+  await mark(page, '.task-done-more');
+  await page.locator('.task-board').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await el(page, '22-task-board', '.task-board');
 
   await go(page, '/app/events');
   await page.waitForTimeout(800);
