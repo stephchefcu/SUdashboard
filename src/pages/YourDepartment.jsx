@@ -12,7 +12,7 @@ import RegionPage from '../components/regions/RegionPage';
 import TeamTab from '../components/regions/TeamTab';
 import SettingsTab from '../components/regions/SettingsTab';
 import {
-  toolDepartments, hasRegions, canLead, roleIn, unitWords, planDecemberImport, regionMembers,
+  toolDepartments, hasRegions, canHaveRegions, canLead, roleIn, unitWords, planDecemberImport, regionMembers,
 } from '../utils/regions';
 import { useRegions, createRegions, setDeptFeatures } from '../firebase/regions';
 
@@ -21,7 +21,8 @@ const BASE = '/app/your-department';
 /**
  * "Your department" — tools for departments that have them (departments.features,
  * switched on by admins). Members of such a department see their own; admins
- * see every department, with a switcher, and can do what a head does.
+ * see the departments a tool is made for (TOOL_DEPARTMENTS — regions: Foreign
+ * Affairs only), with a switcher, and can do what a head does.
  * Foreign Affairs' regions are the first tool: Regions | Team | Settings,
  * and a page per region (/app/your-department/:regionId).
  */
@@ -94,7 +95,7 @@ export default function YourDepartment() {
         <PageHeader title={dept.name} subtitle="Your department · no tools switched on" actions={switcher} />
         <Card>
           <CardHeader icon={LuToggleRight} subtitle={`Turn on regions and ${dept.name}'s members get “Your department” in their menu: a live map of their regions, kept up to date by the SU bot.`}
-            action={isAdmin ? <button type="button" className="btn-primary" onClick={() => setDeptFeatures(dept.id, [...(dept.features || []), 'regions']).then(() => notify(`Regions are on for ${dept.name}.`, 'success'), (err) => notify(err?.message || 'Could not save.', 'error'))}>Turn on regions</button> : null}>
+            action={isAdmin && canHaveRegions(dept) ? <button type="button" className="btn-primary" onClick={() => setDeptFeatures(dept.id, [...(dept.features || []), 'regions']).then(() => notify(`Regions are on for ${dept.name}.`, 'success'), (err) => notify(err?.message || 'Could not save.', 'error'))}>Turn on regions</button> : null}>
             Regions are off for {dept.name}
           </CardHeader>
         </Card>

@@ -38,8 +38,9 @@ test.beforeAll(async () => {
 test('admins switch regions on for a department; until then its members see nothing', async ({ page }) => {
   await signIn(page, 'boss');
   await page.getByRole('button', { name: 'Your department' }).click();
-  await page.getByLabel('Department').selectOption('fa');
+  // Regions are Foreign Affairs' own: no other department is offered, so there's no switcher.
   await expect(page.getByText('Regions are off for Foreign Affairs')).toBeVisible();
+  await expect(page.getByLabel('Department')).toHaveCount(0);
   await page.getByRole('button', { name: 'Turn on regions' }).click();
   await expect.poll(async () => (await read('departments/fa'))?.features).toEqual(['regions']);
   await expect(page.getByRole('tab', { name: 'Regions' })).toBeVisible();

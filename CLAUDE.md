@@ -381,7 +381,11 @@ The bot can sit in each department's own Telegram group. Pure decisions in `func
 Department-specific tools, built to be reused: `departments.features` (admin-only, e.g. `['regions']`)
 switches them on. The sidebar's **Your department** (`/app/your-department`) shows only for members of a
 department with tools, and for admins, who get a department switcher and can do what a head does
-(`toolDepartments`, `canLead` in `src/utils/regions.js`; server twin `functions/regions.js`). Phase 1
+(`toolDepartments`, `canLead` in `src/utils/regions.js`; server twin `functions/regions.js`).
+**Each tool is made for a department** (`TOOL_DEPARTMENTS`, by name: regions → Foreign Affairs only,
+the owner's choice 2026-12-17): admins see and can switch on only those, not every department. A
+tool already on stays listed (and can be turned off) after a rename. It's a UI limit — `features`
+stays admin-write in the rules. Phase 1
 of the Foreign Affairs plan (the "Regions proposal" artifact): the map, the bot counting, the team,
 December's import. Health signals / automatic colours (phase 2), weekly reports (3) and goals (4)
 are not built.

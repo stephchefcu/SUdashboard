@@ -19,6 +19,18 @@ export const featuresOf = (dept) => list(dept?.features).filter((f) => typeof f 
 export const hasRegions = (dept) => featuresOf(dept).includes('regions');
 export const hasTools = (dept) => featuresOf(dept).length > 0;
 
+/**
+ * Which department each tool is made for (by name, accents / case ignored).
+ * Regions are Foreign Affairs' own: an admin can switch a tool on only for a
+ * department listed here. A tool already on stays on (and can be turned off)
+ * even if the department is renamed later.
+ */
+export const TOOL_DEPARTMENTS = { regions: ['foreign affairs'] };
+const deptKey = (dept) => norm(dept?.name).replace(/[^a-z0-9]+/g, ' ').trim();
+/** Tools this department may have switched on. */
+export const toolsFor = (dept) => Object.keys(TOOL_DEPARTMENTS).filter((t) => TOOL_DEPARTMENTS[t].includes(deptKey(dept)));
+export const canHaveRegions = (dept) => hasRegions(dept) || toolsFor(dept).includes('regions');
+
 const idsOf = (m) => [m?.id, m?.uid].filter(Boolean).map(String);
 const isActive = (m) => !!m && String(m.status || '').toLowerCase() !== 'archived';
 
@@ -42,7 +54,9 @@ export const canLead = (dept, m, isAdmin) => !!isAdmin || isDeptHead(dept, m) ||
 export function toolDepartments(member, departments, isAdmin) {
   const all = list(departments).filter((d) => d && d.id && d.name);
   if (isAdmin) {
-    return [...all].sort((a, b) => (hasTools(b) - hasTools(a)) || a.name.localeCompare(b.name));
+    // Only departments a tool is made for (or that already have one) — not every department.
+    return all.filter((d) => hasTools(d) || toolsFor(d).length > 0)
+      .sort((a, b) => (hasTools(b) - hasTools(a)) || a.name.localeCompare(b.name));
   }
   const own = deptOf(member, all);
   return own && hasTools(own) ? [own] : [];
