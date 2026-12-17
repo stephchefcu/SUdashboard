@@ -4040,3 +4040,44 @@ a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 }
 .ui-muted { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; }
 .region-stack { display: grid; gap: var(--space-lg); grid-template-columns: minmax(0, 1fr); min-width: 0; }
+
+/* Task board cards (ProjectDetail). Done cards are a quiet one-liner; the
+   newest DONE_SHOWN are listed, older ones behind "Show N older" (taskBoard.js). */
+.task-card {
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.task-card.is-done { padding: 10px 12px; background: var(--bg-card); box-shadow: none; }
+.task-card-head { display: flex; align-items: flex-start; gap: 8px; }
+.task-done-icon { color: var(--success); flex-shrink: 0; margin-top: 2px; }
+.task-done-title { flex: 1; min-width: 0; font-size: 0.86rem; font-weight: 600; color: var(--text-secondary); line-height: 1.35; overflow-wrap: anywhere; }
+.task-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; padding-left: 24px; }
+.task-card.is-done .card-action-btn { padding: 4px; }
+.task-done-more { align-self: center; font-size: 0.82rem; padding: 4px 8px; }
+
+/* A task's checklist: "2 of 5 steps" + bar, opens to tick boxes. */
+.task-steps { margin: 0 0 12px; }
+.task-steps-toggle {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  background: none; border: none; padding: 2px 0; cursor: pointer;
+  font: inherit; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);
+}
+.task-steps-bar { flex: 1; height: 4px; border-radius: var(--radius-full); background: var(--border-subtle); overflow: hidden; }
+.task-steps-bar > span { display: block; height: 100%; background: var(--success); border-radius: var(--radius-full); }
+.task-steps-chevron { transition: transform var(--transition-fast); }
+.task-steps-toggle[aria-expanded="true"] .task-steps-chevron { transform: rotate(180deg); }
+.task-steps-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.task-steps-list label { display: flex; align-items: flex-start; gap: 8px; font-size: 0.82rem; color: var(--text-primary); cursor: pointer; line-height: 1.35; }
+.task-steps-list input { margin-top: 2px; accent-color: var(--success-solid); flex-shrink: 0; }
+.task-steps-list li.is-done span { color: var(--text-muted); text-decoration: line-through; }
+.task-steps-edit { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.task-steps-edit li { display: flex; align-items: center; gap: 8px; }
+.task-steps-edit input[type="checkbox"] { accent-color: var(--success-solid); flex-shrink: 0; width: 16px; height: 16px; }
+.task-steps-edit .form-input { flex: 1; min-width: 0; }
+.task-steps-add { display: flex; gap: 8px; }
+.task-steps-add .form-input { flex: 1; min-width: 0; }
+.task-steps-add .btn-secondary { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }

@@ -17,6 +17,7 @@ import SmartGoal from '../components/SmartGoal';
 import { taskItemId } from '../utils/kudos';
 import { templateFromProject } from '../utils/templates';
 import { chatKey } from '../utils/chat';
+import { splitDone, DONE_SHOWN, cleanChecklist, checklistProgress, toggleStep, stepId, MAX_STEPS, MAX_STEP_CHARS } from '../utils/taskBoard';
 import {
   LuArrowLeft,
   LuPlus,
@@ -31,6 +32,10 @@ import {
   LuLink,
   LuCalendarDays,
   LuLock,
+  LuCircleCheck,
+  LuListChecks,
+  LuChevronDown,
+  LuX,
 } from 'react-icons/lu';
 
 const taskColumns = [
@@ -83,6 +88,11 @@ export default function ProjectDetail() {
   const [taskAssignee, setTaskAssignee] = useState('');
   const [taskDue, setTaskDue] = useState(''); // YYYY-MM-DD; drives the Telegram "due tomorrow" reminder
   const [taskFromMessage, setTaskFromMessage] = useState(''); // the chat message a new task was made from
+  const [taskSteps, setTaskSteps] = useState([]); // the checklist being edited: [{ id, text, done }]
+  const [newStep, setNewStep] = useState('');
+  // Board: older done tasks behind "Show N older"; which cards have their checklist open.
+  const [showAllDone, setShowAllDone] = useState(false);
+  const [openSteps, setOpenSteps] = useState({});
 
   // Manual Progress Override Modal/State
   const [editingProgress, setEditingProgress] = useState(false);
@@ -184,6 +194,8 @@ export default function ProjectDetail() {
     setTaskStatus(defaultStatus);
     setTaskAssignee(assignedMembers[0]?.id || currentUser?.id || '');
     setTaskDue('');
+    setTaskSteps([]);
+    setNewStep('');
     setShowTaskModal(true);
   };
 
@@ -199,6 +211,8 @@ export default function ProjectDetail() {
     setTaskStatus('todo');
     setTaskAssignee(assignedMembers.some((m) => String(m.id) === String(message.author)) ? String(message.author) : '');
     setTaskDue('');
+    setTaskSteps([]);
+    setNewStep('');
     setShowTaskModal(true);
   };
 
@@ -210,6 +224,8 @@ export default function ProjectDetail() {
     setTaskStatus(t.status || 'todo');
     setTaskAssignee(t.assignedTo || '');
     setTaskDue(t.dueDate || '');
+    setTaskSteps(cleanChecklist(t.checklist));
+    setNewStep('');
     setShowTaskModal(true);
   };
 
@@ -218,6 +234,8 @@ export default function ProjectDetail() {
     // Guard against an empty title and against double-submits while the save
     // is in flight (the button is disabled below, but this is the real guard).
     if (!taskTitle.trim() || savingTask) return;
+    // A step still typed in the "Add a step" box counts too.
+    const checklist = cleanChecklist(newStep.trim() ? [...taskSteps, { id: stepId(), text: newStep, done: false }] : taskSteps);
 
     const newTask = {
       id: editingTask ? editingTask.id : 'task-' + Date.now(),
@@ -229,6 +247,8 @@ export default function ProjectDetail() {
       dueDate: taskDue || undefined,
       order: editingTask ? (editingTask.order || 1) : tasks.length + 1,
       createdAt: editingTask ? (editingTask.createdAt || new Date().toISOString()) : new Date().toISOString(),
+      // No steps = no field (undefined deletes one the task had).
+      checklist: checklist.length ? checklist : undefined,
       ...(!editingTask && taskFromMessage ? { fromMessage: taskFromMessage } : {}),
     };
     // A new due date (or assignee) is a new reminder to send: clear the
@@ -247,6 +267,22 @@ export default function ProjectDetail() {
     } finally {
       setSavingTask(false);
     }
+  };
+
+  // Tick a step on the card. Only the checklist is written (base = the task as shown).
+  const handleToggleStep = (t, id) => {
+    if (!canEdit) return;
+    const next = { ...t, checklist: toggleStep(cleanChecklist(t.checklist), id) };
+    // Show the tick at once; the listener brings the saved version back.
+    setTasks((list) => list.map((x) => (x.id === t.id ? next : x)));
+    saveTask(projectId, next, { base: t }).catch(() => setTasks((list) => list.map((x) => (x.id === t.id ? t : x))));
+  };
+
+  const addStep = () => {
+    const text = newStep.trim();
+    if (!text || taskSteps.length >= MAX_STEPS) return;
+    setTaskSteps((list) => [...list, { id: stepId(), text: text.slice(0, MAX_STEP_CHARS), done: false }]);
+    setNewStep('');
   };
 
   const handleDeleteTask = async (t) => {
@@ -298,6 +334,8 @@ export default function ProjectDetail() {
     'in-progress': tasks.filter((t) => t?.status === 'in-progress'),
     done: tasks.filter((t) => t?.status === 'done'),
   };
+  // A ?task= link to an older done task still shows it.
+  const doneSplit = splitDone(tasksByColumn.done, { showAll: showAllDone, keepId: focusTask });
 
   const statusStyle = statusStyleOf((project.status || 'todo').toLowerCase());
 
@@ -520,56 +558,88 @@ export default function ProjectDetail() {
               </div>
 
               {/* Task Cards */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {colTasks.map((t) => {
+              <div style={{ display: 'flex', flexDirection: 'column', gap: col.key === 'done' ? '8px' : '12px' }}>
+                {(col.key === 'done' ? doneSplit.shown : colTasks).map((t) => {
+                  const isDone = col.key === 'done';
+                  const who = t.assignedTo && members.find((m) => m.id === t.assignedTo);
+                  const personStyle = { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: isDone ? '0.75rem' : '0.78rem', fontWeight: 600, color: isDone ? 'var(--text-secondary)' : 'var(--text-primary)', minWidth: 0 };
+                  const personInner = <>{t.assignedTo && <Avatar member={who || { name: getMemberName(t.assignedTo) }} size={isDone ? 18 : 22} />}{t.assignedTo ? getMemberName(t.assignedTo) : 'Unassigned'}</>;
+                  const person = who
+                    ? <Link to={`/app/profile/${encodeURIComponent(who.id)}`} state={{ from: { label: project.title || 'Project', path: `/app/projects/${project.id}` } }} style={{ ...personStyle, textDecoration: 'none' }} onClick={(e) => e.stopPropagation()}>{personInner}</Link>
+                    : <span style={personStyle}>{personInner}</span>;
+                  const editButtons = canEdit && (
+                    <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                      <button type="button" className="card-action-btn" onClick={(e) => { e.stopPropagation(); handleEditTask(t); }} aria-label={`Edit task ${t.title}`} title="Edit task">
+                        <LuPencil size={14} />
+                      </button>
+                      <button type="button" className="card-action-btn hover-danger" onClick={(e) => { e.stopPropagation(); handleDeleteTask(t); }} aria-label={`Delete task ${t.title}`} title="Delete task">
+                        <LuTrash2 size={14} />
+                      </button>
+                    </div>
+                  );
+                  const dragProps = {
+                    id: `task-${t.id}`,
+                    'data-flash': flashTask === String(t.id) ? 'true' : undefined,
+                    draggable: canEdit,
+                    onDragStart: (e) => { e.dataTransfer.setData('text/plain', t.id); setDraggedTaskId(t.id); },
+                    onDragEnd: () => setDraggedTaskId(null),
+                  };
+
+                  // Done: a quiet one-line card — what was done, by whom, and a thank-you.
+                  if (isDone) {
+                    return (
+                      <div key={t.id} {...dragProps} className="task-card is-done" style={{ cursor: canEdit ? 'grab' : 'default' }}>
+                        <div className="task-card-head">
+                          <LuCircleCheck size={16} className="task-done-icon" aria-hidden="true" />
+                          <span className="task-done-title">{t.title}</span>
+                          {editButtons}
+                        </div>
+                        <div className="task-card-foot">
+                          {person}
+                          {t.assignedTo && <ThankButton member={who} kind="tasks" itemId={taskItemId(project.id, t.id)} itemTitle={t.title} compact />}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const steps = checklistProgress(t.checklist);
+                  const stepsOpen = openSteps[t.id] === true;
                   return (
-                    <div
-                      key={t.id}
-                      id={`task-${t.id}`}
-                      data-flash={flashTask === String(t.id) ? 'true' : undefined}
-                      draggable={canEdit}
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData('text/plain', t.id);
-                        setDraggedTaskId(t.id);
-                      }}
-                      onDragEnd={() => setDraggedTaskId(null)}
-                      className="glass-panel"
-                      style={{
-                        padding: '16px',
-                        borderRadius: 'var(--radius-card)',
-                        background: 'var(--bg-primary)',
-                        cursor: 'grab',
-                        borderLeft: `4px solid ${col.color}`,
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
-                        transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-                      }}
-                    >
+                    <div key={t.id} {...dragProps} className="task-card" style={{ borderLeft: `4px solid ${col.color}`, cursor: canEdit ? 'grab' : 'default' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
                         <h4 className="ui-item-title">{t.title}</h4>
-                        {canEdit && (
-                          <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
-                            <button
-                              onClick={(e) => { e.stopPropagation(); handleEditTask(t); }}
-                              title="Edit task"
-                              style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '2px' }}
-                            >
-                              <LuPencil size={14} />
-                            </button>
-                            <button
-                              onClick={(e) => { e.stopPropagation(); handleDeleteTask(t); }}
-                              title="Delete task"
-                              style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '2px' }}
-                            >
-                              <LuTrash2 size={14} />
-                            </button>
-                          </div>
-                        )}
+                        {editButtons}
                       </div>
 
                       {t.description && (
                         <p style={{ margin: '0 0 12px', fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
                           {t.description}
                         </p>
+                      )}
+                      {/* Checklist: small steps inside the task; tick them right here. */}
+                      {steps.total > 0 && (
+                        <div className="task-steps">
+                          <button type="button" className="task-steps-toggle" aria-expanded={stepsOpen}
+                            onClick={(e) => { e.stopPropagation(); setOpenSteps((o) => ({ ...o, [t.id]: !stepsOpen })); }}>
+                            <LuListChecks size={14} aria-hidden="true" />
+                            <span>{steps.done} of {steps.total} steps</span>
+                            <span className="task-steps-bar" aria-hidden="true"><span style={{ width: `${Math.round((steps.done / steps.total) * 100)}%` }} /></span>
+                            <LuChevronDown size={14} className="task-steps-chevron" aria-hidden="true" />
+                          </button>
+                          {stepsOpen && (
+                            <ul className="task-steps-list">
+                              {cleanChecklist(t.checklist).map((s) => (
+                                <li key={s.id} className={s.done ? 'is-done' : undefined}>
+                                  <label>
+                                    <input type="checkbox" checked={s.done} disabled={!canEdit}
+                                      onChange={() => handleToggleStep(t, s.id)} />
+                                    <span>{s.text}</span>
+                                  </label>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
                       )}
                       {/* Where it came from: a chat message, or a meeting's action item. */}
                       {t.fromMessage && (
@@ -587,24 +657,17 @@ export default function ProjectDetail() {
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                           {t.dueDate ? `Due ${formatDate(t.dueDate)}` : ''}
                         </span>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                          {/* Done: thank whoever did it. */}
-                          {col.key === 'done' && t.assignedTo && (
-                            <ThankButton member={members.find((m) => m.id === t.assignedTo)} kind="tasks" itemId={taskItemId(project.id, t.id)} itemTitle={t.title} compact />
-                          )}
-                          {(() => {
-                            const who = t.assignedTo && members.find((m) => m.id === t.assignedTo);
-                            const style = { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)' };
-                            const inner = <>{t.assignedTo && <Avatar member={who || { name: getMemberName(t.assignedTo) }} size={22} />}{t.assignedTo ? getMemberName(t.assignedTo) : 'Unassigned'}</>;
-                            return who
-                              ? <Link to={`/app/profile/${encodeURIComponent(who.id)}`} state={{ from: { label: project.title || 'Project', path: `/app/projects/${project.id}` } }} style={{ ...style, textDecoration: 'none' }} onClick={(e) => e.stopPropagation()}>{inner}</Link>
-                              : <span style={style}>{inner}</span>;
-                          })()}
-                        </span>
+                        {person}
                       </div>
                     </div>
                   );
                 })}
+
+                {col.key === 'done' && (doneSplit.hidden.length > 0 || showAllDone) && colTasks.length > DONE_SHOWN && (
+                  <button type="button" className="ui-link task-done-more" onClick={() => setShowAllDone((v) => !v)}>
+                    {showAllDone ? 'Show fewer' : `Show ${doneSplit.hidden.length} older`}
+                  </button>
+                )}
 
                 {colTasks.length === 0 && (
                   <div style={{ padding: '32px 16px', textAlign: 'center', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--radius-card)', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
@@ -652,7 +715,36 @@ export default function ProjectDetail() {
             </Field>
           </FieldRow>
           <Field label="Details" optional>
-            <textarea value={taskDesc} onChange={(e) => setTaskDesc(e.target.value)} placeholder="Contact info, links, steps…" rows={3} className="form-textarea" />
+            <textarea value={taskDesc} onChange={(e) => setTaskDesc(e.target.value)} placeholder="Contact info, links…" rows={3} className="form-textarea" />
+          </Field>
+          <Field label="Checklist" optional hint="Small steps inside this task. Ticking them doesn’t change the project’s progress.">
+            {taskSteps.length > 0 && (
+              <ul className="task-steps-edit">
+                {taskSteps.map((s, i) => (
+                  <li key={s.id}>
+                    <input type="checkbox" checked={s.done} aria-label={`Step ${i + 1} done`}
+                      onChange={() => setTaskSteps((list) => toggleStep(list, s.id))} />
+                    <input type="text" className="form-input" value={s.text} maxLength={MAX_STEP_CHARS} aria-label={`Step ${i + 1}`}
+                      onChange={(e) => { const text = e.target.value; setTaskSteps((list) => list.map((x) => (x.id === s.id ? { ...x, text } : x))); }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
+                    <button type="button" className="card-action-btn hover-danger" aria-label={`Remove step ${i + 1}`}
+                      onClick={() => setTaskSteps((list) => list.filter((x) => x.id !== s.id))}>
+                      <LuX size={14} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {taskSteps.length < MAX_STEPS && (
+              <div className="task-steps-add">
+                <input type="text" className="form-input" value={newStep} maxLength={MAX_STEP_CHARS} placeholder="e.g. Get three quotes"
+                  aria-label="New step" onChange={(e) => setNewStep(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addStep(); } }} />
+                <button type="button" className="btn-secondary" onClick={addStep} disabled={!newStep.trim()}>
+                  <LuPlus size={14} aria-hidden="true" /> Add step
+                </button>
+              </div>
+            )}
           </Field>
           <div className="ui-form-actions">
             <button type="button" className="btn-secondary" onClick={() => setShowTaskModal(false)} disabled={savingTask}>Cancel</button>

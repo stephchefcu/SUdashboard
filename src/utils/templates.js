@@ -1,9 +1,11 @@
 // Project templates: a recurring project ("Freshers week", "Charity fair") saved
 // as a reusable task list, so next time it's one click instead of retyping it.
 // templates/{id} = { name, description, tasks: [{ title, description,
-// daysBeforeDue }] }. Due dates are stored RELATIVE to the project's due date
+// daysBeforeDue, steps? }] } — steps = the task's checklist texts, unticked. Due dates are stored RELATIVE to the project's due date
 // ("3 days before"), so they fit whatever date the new project has.
 // Admins manage templates (firestore.rules). Pure helpers.
+
+import { cleanChecklist } from './taskBoard';
 
 const DAY = 864e5;
 const dayNum = (ymd) => Math.round(Date.parse(`${ymd}T00:00:00Z`) / DAY);
@@ -24,6 +26,7 @@ export function templateFromProject(project, tasks = [], name) {
         title: String(t.title || '').trim().slice(0, 200),
         description: String(t.description || '').trim().slice(0, 2000),
         daysBeforeDue: due && isYmd(t.dueDate) ? dayNum(due) - dayNum(t.dueDate) : null,
+        ...(cleanChecklist(t.checklist).length ? { steps: cleanChecklist(t.checklist).map((c) => c.text) } : {}),
       }))
       .filter((t) => t.title),
   };
@@ -46,6 +49,8 @@ export function tasksFromTemplate(template, project, makeId, nowIso = new Date()
       order: i + 1,
       createdAt: nowIso,
     };
+    const steps = cleanChecklist((Array.isArray(t.steps) ? t.steps : []).map((text, n) => ({ id: `s${n + 1}`, text, done: false })));
+    if (steps.length) task.checklist = steps;
     if (due && Number.isInteger(t.daysBeforeDue)) {
       task.dueDate = new Date((dayNum(due) - t.daysBeforeDue) * DAY).toISOString().slice(0, 10);
     }

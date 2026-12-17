@@ -43,3 +43,17 @@ describe('tasksFromTemplate', () => {
     expect(templateSummary({ tasks: [{ title: 'a', daysBeforeDue: null }] })).toBe('1 task');
   });
 });
+
+describe('templates keep a task\'s checklist', () => {
+  it('saves the steps unticked and creates them on the new task', () => {
+    const tpl = templateFromProject({ title: 'Fair' }, [
+      { title: 'Book DJ', order: 1, checklist: [{ id: 'a', text: 'Get quotes', done: true }, { id: 'b', text: 'Pay', done: false }] },
+      { title: 'Posters', order: 2 },
+    ]);
+    expect(tpl.tasks[0].steps).toEqual(['Get quotes', 'Pay']);
+    expect(tpl.tasks[1].steps).toBeUndefined();
+    const tasks = tasksFromTemplate(tpl, {}, (i) => `t${i}`);
+    expect(tasks[0].checklist).toEqual([{ id: 's1', text: 'Get quotes', done: false }, { id: 's2', text: 'Pay', done: false }]);
+    expect(tasks[1].checklist).toBeUndefined();
+  });
+});

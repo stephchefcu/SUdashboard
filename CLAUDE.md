@@ -821,6 +821,18 @@ yet; `recordResult`). No rules change (projects have no key list). `e2e/smart.sp
   `g.winsHit` in en / uz / ru). The three wordings are twins — `functions/highlights.test.js`
   compares them with `resultOf`.
 
+## Task board — checklists and a quiet Done column (since 2026-12-17)
+
+Pure parts in `src/utils/taskBoard.js` (unit-tested), UI in `ProjectDetail.jsx`.
+- **Checklist** = `task.checklist: [{ id, text, done }]` (≤ 30 steps, 200 chars; `cleanChecklist`),
+  edited in the task form and ticked on the card ("2 of 5 steps"). Steps are **not tasks**: no
+  owner, date, reminder or bot notice, and they **don't move project progress** — that stays whole
+  tasks (`progressFromTasks`). Don't count steps there. No rules change (task docs have no key
+  list). Templates keep the step texts (`steps`), created unticked.
+- **Done column** shows the newest `DONE_SHOWN` (5) by `doneAt` as one-line cards (title, who,
+  Thank); the rest behind "Show N older". A `?task=` link to an older one still shows it (`keepId`).
+- `e2e/task-board.spec.js`.
+
 ## Comfort features — how they're meant to work
 
 - **Undo** (`undoable` in `NotificationContext`): `done(msg, undo)` after a write that can be reverted
