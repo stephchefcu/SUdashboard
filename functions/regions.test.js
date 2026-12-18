@@ -16,9 +16,21 @@ describe('features and leads', () => {
   });
   it('the head and deputies lead, by doc id or uid; nobody else', () => {
     expect(r.isLead(fa, { id: 'h' })).toBe(true);
-    expect(r.isLead(fa, { id: 'x', uid: 'd' })).toBe(true);
+    expect(r.isLead(fa, { id: 'x', uid: 'd', department: 'Foreign Affairs' })).toBe(true);
     expect(r.isLead(fa, { id: 'm' })).toBe(false);
     expect(r.isLead(null, { id: 'h' })).toBe(false);
+  });
+  it('a deputy taken out of the department leads nothing, even if still listed', () => {
+    expect(r.isLead(fa, { id: 'x', uid: 'd', department: 'Events' })).toBe(false);
+    expect(r.isLead(fa, { id: 'x', uid: 'd' })).toBe(false);
+  });
+  it('leaving a department undoes their places in it', () => {
+    const dept = { ...fa, deputyIds: ['d', 'e'] };
+    const regions = [{ id: 'r1', name: 'Andijan', managerId: 'x', headId: 'y' }, { id: 'r2', name: 'Navoi', headId: 'x' }, { id: 'r3', name: 'Nukus', managerId: 'z' }];
+    const out = r.leavingDept(dept, regions, { id: 'x', uid: 'd' });
+    expect(out.deputyIds).toEqual(['e']);
+    expect(out.regions).toEqual([{ id: 'r1', name: 'Andijan', patch: { managerId: null } }, { id: 'r2', name: 'Navoi', patch: { headId: null } }]);
+    expect(r.leavingDept(dept, regions, { id: 'q' })).toEqual({ deputyIds: null, regions: [] });
   });
 });
 

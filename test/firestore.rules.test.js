@@ -1236,6 +1236,33 @@ describe('Your department — weekly reports and goals (phases 3 and 4, since 20
     await assertFails(updateDoc(doc(approved('dep'), 'regions/r1'), { goals: 'lots' }));
   });
 
+  it('taken out of the department, a deputy, manager or head of region keeps nothing (audit 2026-12-18)', async () => {
+    await seed('regions/r1/notes/n1', { text: 'Note', by: 'head', at: Timestamp.now(), kind: 'note' });
+    // Still listed as deputy / manager / head of region, but now in another department.
+    await seed('members/dep', { id: 'dep', name: 'Deputy', department: 'Events' });
+    await seed('members/mgrdoc', { id: 'mgrdoc', uid: 'mgr', name: 'Manager', department: 'Events' });
+    await seed('members/rhdoc', { id: 'rhdoc', uid: 'rh', name: 'Head of region', department: 'Events' });
+    await assertFails(updateDoc(doc(approved('dep'), 'departments/fa'), { units: { one: 'x', many: 'xs' } }));
+    await assertFails(updateDoc(doc(approved('dep'), 'regions/r1'), { name: 'Hijacked' }));
+    await assertFails(getDoc(doc(approved('dep'), 'regions/r1/reports/2026-12-07')));
+    await assertFails(getDoc(doc(approved('mgr'), 'regions/r1/notes/n1')));
+    await assertFails(getDoc(doc(approved('mgr'), 'regions/r1/reports/2026-12-07')));
+    await assertFails(updateDoc(doc(approved('mgr'), 'regions/r1/reports/2026-12-07'), review('mgr')));
+    await assertFails(getDoc(doc(approved('rh'), 'regions/r1/reports/2026-12-07')));
+    await assertFails(setDoc(doc(approved('rh'), `regions/r1/reports/${W}`), draft('rh')));
+    // Back in the department, it all works again.
+    await seed('members/mgrdoc', { id: 'mgrdoc', uid: 'mgr', name: 'Manager', department: 'Foreign Affairs' });
+    await assertSucceeds(getDoc(doc(approved('mgr'), 'regions/r1/notes/n1')));
+  });
+
+  it("the department's head counts when headId is their member doc id, not their uid (audit 2026-12-18)", async () => {
+    await seed('members/headdoc', { id: 'headdoc', uid: 'head2', name: 'Head by doc id', department: 'Foreign Affairs' });
+    await seed('departments/fa', { id: 'fa', name: 'Foreign Affairs', headId: 'headdoc', deputyIds: [], features: ['regions'] });
+    await assertSucceeds(updateDoc(doc(approved('head2'), 'departments/fa'), { deputyIds: ['dep'] }));
+    await assertSucceeds(updateDoc(doc(approved('head2'), 'regions/r1'), { name: 'Andijan city' }));
+    await assertFails(updateDoc(doc(approved('fam'), 'departments/fa'), { deputyIds: ['fam'] }));
+  });
+
   it('leads lay out the map; nobody else, and only a bounded shape (since 2026-12-17)', async () => {
     const m = { cols: 9, rows: 4, at: { r1: [9, 2], r2: [3, 2] } };
     await assertSucceeds(updateDoc(doc(approved('head'), 'departments/fa'), { regionMap: m }));

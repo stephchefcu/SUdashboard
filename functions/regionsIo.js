@@ -372,12 +372,25 @@ exports.setMemberDepartment = onCall(async (request) => {
   if (denial) throw new HttpsError("permission-denied", denial);
   if ((target.department || "") === to) return { changed: false };
   await ts.ref.update({ department: to });
+  // Leaving a department takes their place in it too: deputy, regional manager, head of region.
+  // (The rules already refuse them by department; this keeps the lists true.)
+  const left = departments.find((x) => x.name && x.name === (target.department || ""));
+  let cleared = [];
+  if (left) {
+    const regs = R.hasRegions(left) ? (await db.collection("regions").where("deptId", "==", left.id).get()).docs.map((x) => ({ ...x.data(), id: x.id })) : [];
+    const undo = R.leavingDept(left, regs, target);
+    const batch = db.batch();
+    if (undo.deputyIds) batch.update(db.collection("departments").doc(left.id), { deputyIds: undo.deputyIds });
+    undo.regions.forEach((x) => batch.update(db.collection("regions").doc(x.id), x.patch));
+    if (undo.deputyIds || undo.regions.length) await batch.commit();
+    cleared = undo.regions.map((x) => x.name);
+  }
   const dirRef = db.collection("directory").doc(memberId);
   const [m2, dir] = await Promise.all([ts.ref.get(), dirRef.get()]);
   const change = directory.directoryChange(memberId, m2.data(), dir.exists ? dir.data() : undefined);
   if (change && change.set) await dirRef.set(change.set);
-  await writeAudit(db, request, "setMemberDepartment", { uid: target.uid || memberId, name: target.name || null, details: { from: target.department || "", to } });
-  return { changed: true };
+  await writeAudit(db, request, "setMemberDepartment", { uid: target.uid || memberId, name: target.name || null, details: { from: target.department || "", to, cleared } });
+  return { changed: true, cleared };
 });
 
 module.exports = { ...exports, onMembership, onGroupMessage, onChatMember, countRegions, linkGroup, callerOf, regionAndDept, tgResult };

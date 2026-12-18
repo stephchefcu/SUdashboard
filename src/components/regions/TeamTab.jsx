@@ -38,8 +38,9 @@ export default function TeamTab({ ctx }) {
   const move = async (m, to) => {
     setBusy(true);
     try {
-      await setMemberDepartment(m.id, to);
-      notify(to ? `${m.name} is now in ${dept.name}.` : `${m.name} is no longer in ${dept.name}.`, 'success');
+      const res = await setMemberDepartment(m.id, to);
+      const cleared = Array.isArray(res?.cleared) && res.cleared.length ? ` They no longer run ${res.cleared.join(', ')}.` : '';
+      notify(to ? `${m.name} is now in ${dept.name}.` : `${m.name} is no longer in ${dept.name}.${cleared}`, 'success');
       return true;
     } catch (err) {
       notify(err?.message || 'Could not change their department.', 'error');

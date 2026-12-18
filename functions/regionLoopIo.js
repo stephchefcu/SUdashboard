@@ -120,7 +120,7 @@ async function runRegionLoop(db, now = Date.now()) {
       summary: L.summaryDue(rules, now),
       best: L.bestDue(now),
     };
-    if (!due.daily && !due.reminder && !due.best) continue;
+    if (!due.daily && !due.reminder && !due.summary && !due.best) continue;
     // eslint-disable-next-line no-await-in-loop
     let regions = await regionsOfDept(db, dept.id);
     if (!regions.length) continue;
@@ -243,8 +243,10 @@ exports.regionReportChanged = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (r
   const { region, dept } = await regionAndDept(db, d.regionId);
   const week = checkWeek(d.week);
   const ids = R.idsOf(who.member);
-  const isWriter = !!region.headId && ids.includes(String(region.headId));
-  const steers = !isWriter && (who.isAdmin || R.isLead(dept, who.member) || (!!region.managerId && ids.includes(String(region.managerId))));
+  // Like the rules: a head of region or manager only while still in the department.
+  const isWriter = !!region.headId && ids.includes(String(region.headId)) && R.inDept(dept, who.member);
+  const steers = !isWriter && (who.isAdmin || R.isLead(dept, who.member)
+    || (!!region.managerId && ids.includes(String(region.managerId)) && R.inDept(dept, who.member)));
   if (!isWriter && !steers) throw new HttpsError("permission-denied", "Only the head of this region, its manager or the department's leads.");
   const h = await H();
   const now = Date.now();
@@ -256,8 +258,10 @@ exports.regionReportChanged = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (r
   const members = docs(await db.collection("members").get());
   let told = 0;
   if (rep.status === "sent") {
-    const stamp = h.toMs(rep.sentAt);
-    if (Number.isFinite(stamp) && await claimOnce(db, `rrep-${region.id}-${week}-sent-${stamp}`)) {
+    // Once per round: the first send, then once after each "changes" — not on every
+    // edit of a sent report (each save stamps a new sentAt).
+    const round = h.toMs(rep.reviewedAt);
+    if (await claimOnce(db, `rrep-${region.id}-${week}-sent-${Number.isFinite(round) ? round : 0}`)) {
       const writer = memberBy(members, rep.by);
       for (const m of reviewersOf(region, dept, members).filter((x) => !writer || x.id !== writer.id)) {
         // eslint-disable-next-line no-await-in-loop

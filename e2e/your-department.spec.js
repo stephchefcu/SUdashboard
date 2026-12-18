@@ -401,6 +401,17 @@ test('disconnecting: the bot leaves, counting stops, the region can then be remo
   await expect(page.getByRole('button', { name: 'Connect group' })).toBeVisible();
 });
 
+test('taking someone out of the department ends their places in it: deputy, regional manager', async () => {
+  const hRegions = (await regionsOf()).filter((r) => r.managerId === 'h');
+  expect(hRegions.length).toBeGreaterThan(0);
+  await db.doc('departments/fa').update({ deputyIds: ['h'] });
+  const r = await callFn('setMemberDepartment', 'b@x.com', { memberId: 'h', department: '' });
+  expect(r.result).toMatchObject({ changed: true });
+  expect(r.result.cleared).toEqual(expect.arrayContaining(hRegions.map((x) => x.name)));
+  expect((await read('departments/fa')).deputyIds).toEqual([]);
+  expect((await regionsOf()).filter((x) => x.managerId === 'h')).toEqual([]);
+});
+
 for (const theme of ['light', 'dark']) {
   test(`the map and a region page pass axe in ${theme} mode, and nothing scrolls sideways on a phone`, async ({ page }) => {
     await page.addInitScript((t) => { try { localStorage.setItem('su-theme', t); } catch { /* */ } }, theme);

@@ -26,12 +26,35 @@ const hasRegions = (dept) => featuresOf(dept).includes("regions");
 /** The ids one member answers to (doc id and Auth uid). */
 const idsOf = (m) => [m && m.id, m && m.uid].filter(Boolean).map(String);
 
-/** Head (departments.headId) or a deputy (departments.deputyIds) of this department. */
+/**
+ * Head (departments.headId) or a deputy (departments.deputyIds) of this
+ * department. A deputy only while still in it, like the rules' isDeptLead.
+ */
 function isLead(dept, member) {
   if (!dept || !member) return false;
   const ids = idsOf(member);
   if (dept.headId && ids.includes(String(dept.headId))) return true;
-  return list(dept.deputyIds).some((d) => ids.includes(String(d)));
+  return inDept(dept, member) && list(dept.deputyIds).some((d) => ids.includes(String(d)));
+}
+const inDept = (dept, member) => !!dept && !!member && !!dept.name && member.department === dept.name;
+
+/**
+ * What to undo when `member` leaves department `dept`: their place among the
+ * deputies, and the regions where they're the manager or the head of region.
+ * Returns { deputyIds (or null when unchanged), regions: [{ id, patch }] }.
+ */
+function leavingDept(dept, regions, member) {
+  const ids = idsOf(member);
+  const deps = list(dept && dept.deputyIds);
+  const keep = deps.filter((d) => !ids.includes(String(d)));
+  const out = [];
+  for (const r of list(regions)) {
+    const patch = {};
+    if (r.managerId && ids.includes(String(r.managerId))) patch.managerId = null;
+    if (r.headId && ids.includes(String(r.headId))) patch.headId = null;
+    if (Object.keys(patch).length) out.push({ id: r.id, name: r.name, patch });
+  }
+  return { deputyIds: keep.length === deps.length ? null : keep, regions: out };
 }
 
 /**
@@ -201,7 +224,7 @@ function pushMonthly(monthly, day, members) {
 
 module.exports = {
   DAY_KEEP, LINK_TTL_MS, WEEKS_KEPT, MONTHS_KEPT, pushMonthly,
-  addDays, tashkentDay, trackPresence, featuresOf, hasRegions, idsOf, isLead, moveDenial,
+  addDays, tashkentDay, trackPresence, featuresOf, hasRegions, idsOf, isLead, inDept, leavingDept, moveDenial,
   newLinkCode, isLinkCode, startGroupUrl, linkDenial, posterHash,
   countMessage, memberChange, lastWeek, mondayOf, pushWeekly,
 };

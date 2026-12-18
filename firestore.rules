@@ -58,15 +58,20 @@ service cloud.firestore {
         && m.data.get('department', '') is string && m.data.get('department', '') != ''
         && m.data.get('department', '') == d.data.get('name', '');
     }
+    // departments.headId is the member doc id Settings picked (or a uid), so it's
+    // matched to the caller's account like a region's manager (isMemberAccount).
     function isDeptHead(deptId) {
       let d = deptDoc(deptId);
-      return isApproved() && d != null && d.data.get('headId', '') == request.auth.uid;
+      return isApproved() && d != null
+        && (d.data.get('headId', '') == request.auth.uid || isMemberAccount(d.data.get('headId', '')));
     }
-    // The head, a deputy (departments.deputyIds, set by the head) or an admin.
+    // The head, a deputy (departments.deputyIds, set by the head) or an admin. A deputy
+    // counts only while still in the department: taken out (or moved by an admin's
+    // profile edit) they lose it at once, even if deputyIds still names them.
     function isDeptLead(deptId) {
       let d = deptDoc(deptId);
       return isAdmin() || (isApproved() && d != null
-        && (d.data.get('headId', '') == request.auth.uid || request.auth.uid in d.data.get('deputyIds', [])));
+        && (isDeptHead(deptId) || (request.auth.uid in d.data.get('deputyIds', []) && isDeptMember(deptId))));
     }
     function isShortIdOrNull(v) {
       return v == null || (v is string && v.size() <= 128);
@@ -83,7 +88,15 @@ service cloud.firestore {
     // head, deputies, admins — never the head of that region (src/utils/regionHealth.js canSteer).
     function canSteerRegion(r) {
       return isApproved() && !isMemberAccount(r.get('headId', null))
-        && (isDeptLead(r.deptId) || isMemberAccount(r.get('managerId', null)));
+        && (isDeptLead(r.deptId) || isRegionPerson(r.get('managerId', null), r.deptId));
+    }
+    // A region's manager / head of region who is still in the region's department
+    // (their member doc, the one the region names, says so). Someone taken out of the
+    // department keeps nothing, even if a region still names them.
+    function isRegionPerson(memberId, deptId) {
+      return isMemberAccount(memberId)
+        && exists(/databases/$(database)/documents/members/$(memberId))
+        && get(/databases/$(database)/documents/members/$(memberId)).data.get('department', '') == deptDoc(deptId).data.get('name', '');
     }
     function isValidOverride(o) {
       return o == null || (o is map && o.keys().hasOnly(['colour', 'until', 'at', 'by'])
@@ -772,7 +785,7 @@ service cloud.firestore {
       // summarises it on the region doc (reportWeeks) and tells the other side.
       match /reports/{week} {
         function region() { return get(/databases/$(database)/documents/regions/$(regionId)).data; }
-        function isWriter() { return isApproved() && isMemberAccount(region().get('headId', null)); }
+        function isWriter() { return isApproved() && isRegionPerson(region().get('headId', null), region().deptId); }
         function isReportShape(d) {
           return d.keys().hasOnly(['regionId', 'deptId', 'week', 'answers', 'eventIds', 'status', 'by', 'updatedAt',
                                    'sentAt', 'firstSentAt', 'reviewedBy', 'reviewedAt', 'reviewNote'])

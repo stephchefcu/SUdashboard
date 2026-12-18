@@ -398,10 +398,16 @@ goals and the month's best head of region. All below. Not built: photos in repor
 - **Who's who:** head = `departments.headId` (admins pick it); deputies = `departments.deputyIds`
   (the head writes them, stored as **uids** because the rules compare them with `request.auth.uid`);
   each region's `managerId` / `headId` (member doc ids) are written by the head, deputies and admins.
-  The rules (`isDeptMember`, `isDeptHead`, `isDeptLead`) read the department doc; the department's
+  The rules (`isDeptMember`, `isDeptHead`, `isDeptLead`) read the department doc (`headId` matched like a manager, by uid or member doc id); the department's
   members read its regions (query `deptId ==` only — the rules prove it), leads write
   `name / order / managerId / headId` (plus `december` at create). A head of region sees the whole map
   but opens only their own region (UI). Unit words (`units.one/many`): head or deputies.
+- **Only while still in the department** (since 2026-12-18, after an audit): a deputy, a regional manager
+  or a head of region who's been taken out of the department (or moved by an admin's profile edit) loses
+  everything at once — the rules require their member doc's `department` (`isDeptLead`'s deputy path,
+  `isRegionPerson`), as do the callables (`R.isLead`, `R.inDept`). `setMemberDepartment` also clears them
+  from `deputyIds` and the regions' `managerId` / `headId` (`leavingDept`) and says which regions. A deputy
+  whose member doc id isn't their uid can't be matched (`isDeptMember` reads `members/{uid}`).
 - **The bot in community groups — counts, never posts, never reads for keeps.** Region groups live in
   `tgRegionGroups/{chatId}` (server-only), **apart from `tgGroups`**, so nothing that posts to
   department groups can reach them; the webhook offers every `my_chat_member` / group message to
@@ -468,7 +474,7 @@ goals and the month's best head of region. All below. Not built: photos in repor
   Only the writer and reviewers read reports, so the server keeps a summary on the region doc,
   **`reportWeeks`** (`summariseReports`: last 8 weeks, `{ week, sent, onTime, status }`), which the colours and
   scores use. After a send / review the app calls `regionReportChanged` (`functions/regionLoopIo.js`): it
-  refreshes `reportWeeks` and tells the other side once per state (`botState/rrep-…` markers) — reviewers
+  refreshes `reportWeeks` and tells the other side once per state (`botState/rrep-…` markers; "the report is in" once per review round — editing a sent report doesn't ping again) — reviewers
   (the manager, else the leads) "the report is in"; the head of region "approved" / "changes asked". UI:
   Reports tab (leads: every region's week + Waiting for your review + "Remind everyone missing" →
   `regionReportRemind`, ≤ once per 3 h, `botState/rremnow-<dept>`; managers: their regions; a head of region:
