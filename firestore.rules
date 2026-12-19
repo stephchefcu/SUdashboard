@@ -820,6 +820,30 @@ service cloud.firestore {
                       && request.resource.data.reviewedBy == request.auth.uid && request.resource.data.reviewedAt == request.time
                       && request.resource.data.get('reviewNote', '') is string && request.resource.data.get('reviewNote', '').size() <= 500;
         allow delete: if isAdmin();
+
+        // Photos in a report (since 2026-12-19): up to 6 (ids p1–p6), each a file in Cloud
+        // Storage (path, pinned to the writer's own folder under this report) or, without
+        // Storage, an inline JPEG data URL. Same readers as the report. The head of region
+        // adds and removes them while the report can still be edited (it must exist and not
+        // be approved). Never edited; an admin can always remove one.
+        match /photos/{photoId} {
+          function report() { return get(/databases/$(database)/documents/regions/$(regionId)/reports/$(week)).data; }
+          function editable() { return exists(/databases/$(database)/documents/regions/$(regionId)/reports/$(week)) && report().status in ['draft', 'sent', 'changes']; }
+          function isPhotoSource(d) {
+            return ('path' in d) != ('photo' in d)
+              && (('path' in d)
+                  ? d.path is string && d.path.matches('^regionReports/' + regionId + '/' + week + '/' + request.auth.uid + '/[A-Za-z0-9]{12,40}[.]jpg$')
+                  : d.photo is string && d.photo.size() <= 150000 && d.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'));
+          }
+          allow read: if isWriter() || canSteerRegion(region());
+          allow create: if isWriter() && editable() && photoId.matches('^p[1-6]$')
+                        && request.resource.data.keys().hasOnly(['path', 'photo', 'caption', 'by', 'at'])
+                        && isPhotoSource(request.resource.data)
+                        && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
+                        && request.resource.data.get('caption', '') is string && request.resource.data.get('caption', '').size() <= 200;
+          allow update: if false;
+          allow delete: if isAdmin() || (isWriter() && editable());
+        }
       }
     }
     match /eventTypes/{docId} {

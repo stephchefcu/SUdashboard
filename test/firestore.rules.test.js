@@ -1222,6 +1222,49 @@ describe('Your department — weekly reports and goals (phases 3 and 4, since 20
     await assertFails(deleteDoc(doc(approved('dep'), 'regions/r1/reports/2026-12-07')));
   });
 
+  it('photos: the head of region adds up to 6 while the report can be edited; readers as the report (since 2026-12-19)', async () => {
+    const JPG = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    const PATH = (uid, week = '2026-12-07') => `regionReports/r1/${week}/${uid}/abcdefghij0123456789.jpg`;
+    const photo = (uid, extra = {}) => ({ by: uid, at: serverTimestamp(), ...extra });
+    const P = (n, week = '2026-12-07') => `regions/r1/reports/${week}/photos/p${n}`;
+    await assertSucceeds(setDoc(doc(approved('rh'), P(1)), photo('rh', { photo: JPG })));
+    await assertSucceeds(setDoc(doc(approved('rh'), P(2)), photo('rh', { path: PATH('rh'), caption: 'The mock exam' })));
+    await assertSucceeds(setDoc(doc(approved('rh'), P(6)), photo('rh', { photo: JPG })));
+    // Only p1–p6, one source each, the right folder, a real JPEG data URL, own name, server time.
+    await assertFails(setDoc(doc(approved('rh'), P(7)), photo('rh', { photo: JPG })));
+    await assertFails(setDoc(doc(approved('rh'), 'regions/r1/reports/2026-12-07/photos/x'), photo('rh', { photo: JPG })));
+    await assertFails(setDoc(doc(approved('rh'), P(3)), photo('rh')));
+    await assertFails(setDoc(doc(approved('rh'), P(3)), photo('rh', { photo: JPG, path: PATH('rh') })));
+    await assertFails(setDoc(doc(approved('rh'), P(3)), photo('rh', { path: PATH('mgr') })));
+    await assertFails(setDoc(doc(approved('rh'), P(3)), photo('rh', { path: PATH('rh', '2026-11-30') })));
+    await assertFails(setDoc(doc(approved('rh'), P(3)), photo('rh', { photo: 'data:image/svg+xml;base64,PHN2Zz4=' })));
+    await assertFails(setDoc(doc(approved('rh'), P(3)), photo('rh', { photo: `data:image/jpeg;base64,${'A'.repeat(150001)}` })));
+    await assertFails(setDoc(doc(approved('rh'), P(3)), photo('mgr', { photo: JPG })));
+    await assertFails(setDoc(doc(approved('rh'), P(3)), { by: 'rh', at: Timestamp.fromMillis(1), photo: JPG }));
+    await assertFails(setDoc(doc(approved('rh'), P(3)), photo('rh', { photo: JPG, caption: 'x'.repeat(201) })));
+    // Taken slots aren't overwritten, and photos are never edited.
+    await assertFails(setDoc(doc(approved('rh'), P(1)), photo('rh', { photo: JPG })));
+    await assertFails(updateDoc(doc(approved('rh'), P(2)), { caption: 'changed' }));
+    // Nobody else adds one; no report yet, or an approved one, takes none.
+    await assertFails(setDoc(doc(approved('mgr'), P(3)), photo('mgr', { photo: JPG })));
+    await assertFails(setDoc(doc(approved('rh2'), P(3)), photo('rh2', { photo: JPG })));
+    await assertFails(setDoc(doc(approved('rh'), P(1, W)), photo('rh', { photo: JPG, })));
+    await assertFails(setDoc(doc(approved('rh'), P(1, '2026-11-30')), photo('rh', { photo: JPG })));
+    // Read like the report.
+    await assertSucceeds(getDocs(collection(approved('rh'), 'regions/r1/reports/2026-12-07/photos')));
+    await assertSucceeds(getDocs(collection(approved('mgr'), 'regions/r1/reports/2026-12-07/photos')));
+    await assertSucceeds(getDocs(collection(approved('dep'), 'regions/r1/reports/2026-12-07/photos')));
+    await assertFails(getDocs(collection(approved('rh2'), 'regions/r1/reports/2026-12-07/photos')));
+    await assertFails(getDocs(collection(approved('fam'), 'regions/r1/reports/2026-12-07/photos')));
+    // The head of region removes one while editable; a reviewer can't; once approved only an admin.
+    await assertFails(deleteDoc(doc(approved('mgr'), P(6))));
+    await assertSucceeds(deleteDoc(doc(approved('rh'), P(6))));
+    await assertSucceeds(updateDoc(doc(approved('mgr'), 'regions/r1/reports/2026-12-07'), review('mgr')));
+    await assertFails(deleteDoc(doc(approved('rh'), P(1))));
+    await assertFails(setDoc(doc(approved('rh'), P(3)), photo('rh', { photo: JPG })));
+    await assertSucceeds(deleteDoc(doc(admin(), P(1))));
+  });
+
   it('leads set the report settings and the goals; managers and members can\'t', async () => {
     const reports = { startedAt: '2026-12-17T10:00:00Z', dueDay: 5, remindDay: 4, remindHour: 12, questions: [{ id: 'what', text: 'What happened', required: true }] };
     await assertSucceeds(updateDoc(doc(approved('dep'), 'departments/fa'), { reports }));

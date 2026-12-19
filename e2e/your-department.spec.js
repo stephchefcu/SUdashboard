@@ -282,6 +282,9 @@ test('the head lays out the map: tap and tap, arrow keys, saved for everyone; ba
 const as = async (browser, uid) => { const p = await (await browser.newContext()).newPage(); await signIn(p, uid); return p; };
 const mondayOf = (day) => { const d = new Date(`${day}T00:00:00Z`); return new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10); };
 const reportOf = async (regionId, week) => read(`regions/${regionId}/reports/${week}`);
+// A 2×2 PNG, as if picked from the phone's gallery.
+const PNG = { name: 'event.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGM4IacBRAwQCgAgFgQ5YebC6gAAAABJRU5ErkJggg==', 'base64') };
+const photosOf = async (regionId, week) => (await db.collection(`regions/${regionId}/reports/${week}/photos`).get()).docs.map((d) => ({ ...d.data(), id: d.id }));
 const told = async (chatId, re) => (await outbox(chatId)).filter((m) => re.test(m.text || m.payload?.text || JSON.stringify(m))).length;
 
 test('weekly reports: the head starts them; the head of region sends one; it is sent back, fixed and approved', async ({ browser }) => {
@@ -306,6 +309,15 @@ test('weekly reports: the head starts them; the head of region sends one; it is 
   await expect(form.getByText('Needed before you send it.').first()).toBeVisible();
   await form.getByLabel('What happened').fill('Ran an IELTS mock with 28 students.');
   await form.getByLabel('Plan for next week').fill('Team meeting to give roles.');
+  // A photo before anything is saved: it saves a draft with what's typed, then goes to Cloud Storage.
+  await form.getByTestId('report-photo-input').setInputFiles([PNG, { ...PNG, name: 'group.png' }]);
+  await expect(page.getByText('2 photos added.')).toBeVisible();
+  await expect.poll(async () => (await reportOf(id, week))?.status).toBe('draft');
+  await expect.poll(async () => (await photosOf(id, week)).map((p) => p.id).join()).toBe('p1,p2');
+  expect((await photosOf(id, week))[0].path).toMatch(new RegExp(`^regionReports/${id}/${week}/c/[a-z0-9]+\\.jpg$`));
+  await expect(form.getByRole('img', { name: 'Report photo 2' })).toBeVisible();
+  await form.getByRole('button', { name: 'Remove photo 2' }).click();
+  await expect.poll(async () => (await photosOf(id, week)).length).toBe(1);
   await form.getByRole('button', { name: 'Send report' }).click();
   await expect(form).toBeHidden();
   await expect.poll(async () => (await reportOf(id, week))?.status).toBe('sent');
@@ -323,6 +335,11 @@ test('weekly reports: the head starts them; the head of region sends one; it is 
   await page.getByRole('button', { name: 'Review' }).click();
   const view = page.getByRole('dialog');
   await expect(view.getByText('Ran an IELTS mock with 28 students.')).toBeVisible();
+  // The reviewer sees the photo and opens it full size.
+  await view.getByRole('button', { name: 'Open photo 1' }).click();
+  await expect(page.getByRole('img', { name: 'Report photo, full size' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close photo' }).click();
+  await expect(view.getByRole('button', { name: 'Remove photo 1' })).toHaveCount(0);
   await view.getByRole('button', { name: 'Ask for changes' }).click();
   await expect(view.getByText('Say what to change')).toBeVisible();
   await view.getByLabel(/Note to the head of region/).fill('Add how many joined the group.');
@@ -349,6 +366,11 @@ test('weekly reports: the head starts them; the head of region sends one; it is 
   await expect.poll(async () => (await reportOf(id, week))?.status).toBe('approved');
   await expect.poll(() => told(3, /Your Andijan report was approved/)).toBe(1);
   await expect(page.getByText('Nothing waiting.')).toBeVisible();
+  // Approved: the photo stays, and can no longer be removed.
+  page = cia;
+  await go(page, `/app/your-department/${id}?report=${week}`);
+  await expect(page.getByRole('dialog').getByRole('img', { name: 'Report photo 1' })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('button', { name: /Remove photo/ })).toHaveCount(0);
   // Calling it again tells nobody twice.
   await callFn('regionReportChanged', 'b@x.com', { regionId: id, week });
   expect(await told(3, /Your Andijan report was approved/)).toBe(1);

@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { LuSend, LuCheck, LuPencil } from 'react-icons/lu';
 import Modal from '../Modal';
 import { Badge, Field, FormSection, StatTile } from '../ui';
 import { useNotify } from '../../context/NotificationContext';
-import { saveReport, reviewReport } from '../../firebase/regions';
+import { saveReport, reviewReport, useReportPhotos } from '../../firebase/regions';
+import ReportPhotos from './ReportPhotos';
 import { REPORT_LABEL, WEEKDAYS, addDays, eventsOfWeek, reportStatus, tashkentDay, weekDue } from '../../utils/regionHealth';
 import { formatDate } from '../../utils/helpers';
 import { weekLabel, isRegionHead as isWriterOf } from '../../utils/regions';
@@ -33,6 +34,24 @@ export function ReportForm({ isOpen, onClose, region, week, report, ctx }) {
   const weekEvents = useMemo(() => eventsOfWeek(events, region.id, week, tashkentDay()), [events, region.id, week]);
   const w = region.last7;
   const dueDay = addDays(week, rules.dueDay - 1);
+  const photos = useReportPhotos(region.id, week, isOpen);
+  const created = useRef(false);
+  const uid = me?.uid || me?.id;
+  const cleanAnswers = () => Object.fromEntries(rules.questions.map((q) => [q.id, String(answers[q.id] || '').trim().slice(0, MAX_ANSWER)]).filter(([, v]) => v));
+  const pickedIds = () => weekEvents.filter((e) => picked.has(e.id)).map((e) => e.id);
+
+  // Photos hang off the report: the first one saves what's typed so far as a draft.
+  const ensureReport = async () => {
+    if (report || created.current) return true;
+    try {
+      await saveReport({ regionId: region.id, deptId: dept.id, week, uid, answers: cleanAnswers(), eventIds: pickedIds(), send: false, existing: null });
+      created.current = true;
+      return true;
+    } catch (err) {
+      notify(err?.message || 'Could not save the draft. Try again.', 'error');
+      return false;
+    }
+  };
 
   const submit = async (send) => {
     if (send) {
@@ -44,10 +63,9 @@ export function ReportForm({ isOpen, onClose, region, week, report, ctx }) {
     }
     setBusy(true);
     try {
-      const clean = Object.fromEntries(rules.questions.map((q) => [q.id, String(answers[q.id] || '').trim().slice(0, MAX_ANSWER)]).filter(([, v]) => v));
       await saveReport({
-        regionId: region.id, deptId: dept.id, week, uid: me?.uid || me?.id, answers: clean,
-        eventIds: weekEvents.filter((e) => picked.has(e.id)).map((e) => e.id), send, existing: report || null,
+        regionId: region.id, deptId: dept.id, week, uid, answers: cleanAnswers(),
+        eventIds: pickedIds(), send, existing: report || (created.current ? { status: 'draft' } : null),
       });
       notify(send ? 'Sent. Your manager will review it.' : 'Draft saved.', 'success');
       onClose();
@@ -89,6 +107,9 @@ export function ReportForm({ isOpen, onClose, region, week, report, ctx }) {
               ))}
           </fieldset>
         </FormSection>
+        <FormSection title="Photos" description={`Up to 6 — from an event, the group, the week. Each is saved as soon as you add it${report ? '' : ' (with a draft of the report)'}.`}>
+          <ReportPhotos region={region} week={week} photos={photos} uid={uid} onEnsureReport={ensureReport} />
+        </FormSection>
         <div className="ui-form-actions">
           <button type="button" className="btn-secondary" onClick={() => submit(false)} disabled={busy}>Save draft</button>
           <button type="submit" className="btn-primary" disabled={busy}><LuSend aria-hidden="true" /> {report && ['sent', 'changes'].includes(report.status) ? 'Send again' : 'Send report'}</button>
@@ -115,6 +136,7 @@ export function ReportView({ isOpen, onClose, region, week, report, ctx, onEdit,
   const extra = Object.keys(report?.answers || {}).filter((k) => !qs.some((q) => q.id === k));
   const evs = (report?.eventIds || []).map((id) => events.find((e) => e.id === id)).filter(Boolean);
   const sent = report?.firstSentAt?.toMillis ? report.firstSentAt.toMillis() : null;
+  const photos = useReportPhotos(region.id, week, isOpen && !!report);
 
   const decide = async (status) => {
     if (status === 'changes' && note.trim().length < 3) { setError('Say what to change — the head of region gets it on Telegram.'); return; }
@@ -146,6 +168,12 @@ export function ReportView({ isOpen, onClose, region, week, report, ctx, onEdit,
             <span className="ui-field-label">Events held</span>
             <p>{evs.length ? evs.map((e) => `${e.title || 'Untitled'} (${formatDate(e.date, { day: 'numeric', month: 'short' })})`).join(', ') : <span className="ui-muted">None listed</span>}</p>
           </div>
+          {photos.length > 0 && (
+            <div className="region-answer">
+              <span className="ui-field-label">Photos</span>
+              <ReportPhotos region={region} week={week} photos={photos} />
+            </div>
+          )}
         </>
       )}
       {canReview && report?.status === 'sent' && (

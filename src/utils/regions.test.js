@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   hasRegions, toolDepartments, toolsFor, canHaveRegions, canLead, roleIn, unitWords, regionColour, regionMembers, countGap, growth,
-  attention, mapLayout, mapToSave, moveTile, resizeMap, matchPerson, planDecemberImport, DECEMBER_2026, deptOf,
+  attention, mapLayout, mapToSave, moveTile, resizeMap, matchPerson, planDecemberImport, DECEMBER_2026, deptOf, freePhotoSlot,
 } from './regions';
 
 const fa = { id: 'fa', name: 'Foreign Affairs', headId: 'h', deputyIds: ['d'], features: ['regions'] };
@@ -157,5 +157,15 @@ describe("December's import", () => {
     expect(plan.unmatched).toContainEqual({ region: 'Andijan', role: 'Head of region', name: 'Muhammadaziz' });
     expect(plan.unmatched.some((u) => u.region === 'Syrdarya' && u.role === 'Head of region')).toBe(false);
     expect(Object.keys(plan.regions[0]).sort()).toEqual(['december', 'deptId', 'headId', 'managerId', 'name', 'order']);
+  });
+});
+
+describe('photos in a weekly report', () => {
+  it('takes the first free id, p1 to p6, and none when full', () => {
+    expect(freePhotoSlot([])).toBe('p1');
+    expect(freePhotoSlot(undefined)).toBe('p1');
+    expect(freePhotoSlot([{ id: 'p1' }, { id: 'p3' }])).toBe('p2');
+    expect(freePhotoSlot(['p1', 'p2', 'p3', 'p4', 'p5'])).toBe('p6');
+    expect(freePhotoSlot(['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map((id) => ({ id })))).toBe(null);
   });
 });

@@ -37,10 +37,9 @@ export function dataUrlToBlob(dataUrl) {
 
 const UPLOAD_TIMEOUT_MS = 20000;
 
-/** Upload a photo for a chat; resolves with its path. Throws if it can't. */
-export async function uploadChatPhoto(kind, itemId, uid, dataUrl) {
+/** Upload a JPEG data URL to `path` in Cloud Storage; resolves with the path. Throws if it can't. */
+export async function uploadPhotoAt(path, dataUrl) {
   if (!storage) throw new Error('Storage is not configured');
-  const path = chatPhotoPath(kind, itemId, uid);
   let timer;
   try {
     await Promise.race([
@@ -53,10 +52,20 @@ export async function uploadChatPhoto(kind, itemId, uid, dataUrl) {
   return path;
 }
 
+/** Upload a photo for a chat; resolves with its path. Throws if it can't. */
+export const uploadChatPhoto = (kind, itemId, uid, dataUrl) => uploadPhotoAt(chatPhotoPath(kind, itemId, uid), dataUrl);
+
+/**
+ * Where a weekly report's photo goes (since 2026-12-19):
+ * `regionReports/{regionId}/{week}/{uid}/{random}.jpg`. Pure; mirrors
+ * storage.rules and the photo docs' rule in firestore.rules.
+ */
+export const reportPhotoPath = (regionId, week, uid, id = randomId()) => `regionReports/${regionId}/${week}/${uid}/${id}.jpg`;
+
 // One download-URL lookup per photo per session.
 const urls = new Map();
 /** The URL to show a stored photo with (cached). */
-export function chatPhotoUrl(path) {
+export function storedPhotoUrl(path) {
   if (!storage || !path) return Promise.reject(new Error('No photo'));
   if (!urls.has(path)) {
     const p = getDownloadURL(ref(storage, path));
@@ -67,10 +76,13 @@ export function chatPhotoUrl(path) {
 }
 
 /** Remove a stored photo; quiet if it's already gone or can't be removed. */
-export async function deleteChatPhoto(path) {
+export async function deleteStoredPhoto(path) {
   if (!storage || !path) return;
   urls.delete(path);
   try { await deleteObject(ref(storage, path)); } catch (err) {
-    if (err?.code !== 'storage/object-not-found') console.warn('chat photo not removed:', err?.code || err);
+    if (err?.code !== 'storage/object-not-found') console.warn('photo not removed:', err?.code || err);
   }
 }
+
+export const chatPhotoUrl = storedPhotoUrl;
+export const deleteChatPhoto = deleteStoredPhoto;

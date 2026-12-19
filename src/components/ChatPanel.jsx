@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, use
 import { createPortal } from 'react-dom';
 import { LuSend, LuImage, LuTrash2, LuX, LuMessageCircle, LuChartBar, LuPlus, LuArrowDown, LuCopy, LuListPlus, LuSquareCheck, LuSmilePlus, LuReply, LuPin, LuPinOff, LuSearch } from 'react-icons/lu';
 import PollCard from './PollCard';
+import Lightbox from './Lightbox';
 import { Avatar } from './ui';
 import { useSession, usePeople, useActions, useChatState } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
@@ -69,26 +70,6 @@ function MessageText({ text, mentions }) {
     if (p.type === 'mention') return <strong key={i} className={p.me ? 'chat-mention is-me' : 'chat-mention'}>{p.value}</strong>;
     return p.value;
   });
-}
-
-/** A shared photo, full size. Esc, the ✕ or a click outside the photo closes it. */
-function Lightbox({ src, onClose }) {
-  const closeRef = useRef(null);
-  useEffect(() => {
-    const back = document.activeElement;
-    closeRef.current?.focus();
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
-    document.addEventListener('keydown', onKey, true);
-    return () => { document.removeEventListener('keydown', onKey, true); back?.focus?.(); };
-  }, [onClose]);
-  // In <body>, like Modal: inside the page it can't cover the side menu.
-  return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Photo" className="chat-lightbox" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <button ref={closeRef} type="button" className="chat-lightbox-close" onClick={onClose} aria-label="Close photo"><LuX size={22} /></button>
-      <img src={src} alt="Shared photo, full size" />
-    </div>,
-    document.body,
-  );
 }
 
 /** Phones: what a long press on a message offers. */

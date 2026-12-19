@@ -319,3 +319,15 @@ export const isRegionHead = (region, m) => !!region?.headId && idsOf(m).includes
 
 /** Projects / events of a region: the ones that name it (regionId). */
 export const itemsOfRegion = (items, regionId) => list(items).filter((x) => x && x.regionId === regionId);
+
+/* ---------- Photos in a weekly report (since 2026-12-19) ---------- */
+
+/** Most photos one report holds — the rules allow ids p1…p6 only. */
+export const REPORT_PHOTOS_MAX = 6;
+
+/** The first free photo id (p1…p6) given the photos already there, or null when full. */
+export function freePhotoSlot(taken) {
+  const used = new Set(list(taken).map((p) => String(p?.id ?? p)));
+  for (let i = 1; i <= REPORT_PHOTOS_MAX; i += 1) if (!used.has(`p${i}`)) return `p${i}`;
+  return null;
+}

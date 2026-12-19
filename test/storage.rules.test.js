@@ -1,5 +1,5 @@
 /**
- * Cloud Storage rules (storage.rules): chat photos only. Run with
+ * Cloud Storage rules (storage.rules): chat photos and weekly report photos. Run with
  * `npm run test:rules`, which boots the Firestore and Storage emulators.
  */
 import { readFileSync } from 'node:fs';
@@ -63,6 +63,31 @@ describe('chat photos', () => {
     await seed(path);
     await assertFails(deleteObject(ref(approved('b'), path)));
     await assertSucceeds(deleteObject(ref(approved('a'), path)));
+    await seed(path);
+    await assertSucceeds(deleteObject(ref(admin(), path)));
+  });
+});
+
+describe('weekly report photos (since 2026-12-19)', () => {
+  const R = 'regionReports/r1/2026-12-14';
+  it('the uploader writes into their own folder under a report, a JPEG under 3 MB, once', async () => {
+    await assertSucceeds(put(approved('rh'), `${R}/rh/${FILE}`));
+    await assertFails(put(approved('rh'), `${R}/rh/${FILE}`));                     // never overwritten
+    await assertFails(put(approved('rh'), `${R}/other/${FILE}`));                  // someone else's folder
+    await assertFails(put(approved('rh'), `regionReports/r1/not-a-week/rh/${FILE}`));
+    await assertFails(put(approved('rh'), `${R}/rh/${FILE}`.replace('abc', 'xyz'), 1000, 'image/png'));
+    await assertFails(put(approved('rh'), `${R}/rh/zz${FILE}`, 3 * 1024 * 1024));
+    await assertFails(put(unapproved('rh'), `${R}/rh/yy${FILE}`));
+    await assertFails(put(anon(), `${R}/rh/ww${FILE}`));
+  });
+
+  it('approved members read (the random path is the gate); the uploader or an admin deletes', async () => {
+    const path = `${R}/rh/${FILE}`;
+    await seed(path);
+    await assertSucceeds(getMetadata(ref(approved('mgr'), path)));
+    await assertFails(getMetadata(ref(unapproved('x'), path)));
+    await assertFails(deleteObject(ref(approved('mgr'), path)));
+    await assertSucceeds(deleteObject(ref(approved('rh'), path)));
     await seed(path);
     await assertSucceeds(deleteObject(ref(admin(), path)));
   });

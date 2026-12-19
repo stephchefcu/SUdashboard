@@ -4065,6 +4065,19 @@ a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 .region-answer { padding: 10px 0; border-bottom: 1px solid var(--border-color); }
 .region-answer:last-of-type { border-bottom: none; }
 .region-answer p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-photos { display: grid; gap: 10px; justify-items: start; }
+.region-answer .report-photos { margin-top: 6px; }
+.report-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; width: 100%; }
+.report-photo { position: relative; aspect-ratio: 1; border-radius: var(--radius-md); overflow: hidden; background: var(--bg-tertiary); }
+.report-photo-open { display: block; width: 100%; height: 100%; padding: 0; border: none; background: none; cursor: zoom-in; }
+.report-photo-open img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.report-photo-wait { display: block; width: 100%; height: 100%; }
+.report-photo-missing { display: grid; place-items: center; height: 100%; padding: 6px; text-align: center; font-size: 0.8em; font-style: italic; color: var(--text-muted); }
+.report-photo-remove {
+  position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 28px; height: 28px;
+  border: none; border-radius: var(--radius-full); background: rgba(0, 0, 0, 0.6); color: #fff; cursor: pointer;
+}
+.report-photo-remove:hover, .report-photo-remove:focus-visible { background: var(--danger-solid); }
 .region-progress { display: inline-block; width: 64px; height: 6px; border-radius: var(--radius-full); background: var(--neutral-bg); overflow: hidden; vertical-align: middle; margin-right: 8px; }
 .region-progress > span { display: block; height: 100%; background: var(--success-solid); }
 .region-place { width: 28px; flex: none; text-align: center; font-size: 1.1rem; }

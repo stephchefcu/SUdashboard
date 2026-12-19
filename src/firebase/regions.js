@@ -8,6 +8,9 @@ import { collection, doc, onSnapshot, query, where, writeBatch, updateDoc, delet
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from './config';
 import { DEFAULT_QUESTIONS } from '../utils/regionHealth';
+import { compressImage } from '../utils/helpers';
+import { freePhotoSlot } from '../utils/regions';
+import { storageReady, uploadPhotoAt, reportPhotoPath, deleteStoredPhoto } from './chatPhotos';
 
 const call = (name, data) => httpsCallable(functions, name)(data).then((r) => r.data);
 
@@ -155,6 +158,61 @@ export async function saveReport({ regionId, deptId, week, uid, answers, eventId
   if (existing) await updateDoc(ref, patch);
   else await setDoc(ref, { regionId, deptId, week, ...patch });
   if (send) reportChanged(regionId, week);
+}
+
+/* ---------- Photos in a weekly report (since 2026-12-19) ---------- */
+
+// A stored photo goes up at this size; an inline one (no Storage, or the upload
+// failed) must fit the rules' 150K cap with room to spare.
+const STORED_PHOTO = [1600, 0.82, { maxChars: 2400000 }];
+const INLINE_PHOTO = [1000, 0.72, { maxChars: 140000 }];
+
+/** A report's photos, live — only while `enabled` (an open dialog). [] until loaded. */
+export function useReportPhotos(regionId, week, enabled = true) {
+  const key = enabled && regionId && week ? `${regionId}/${week}` : '';
+  const [state, setState] = useState({ key: null, photos: [] });
+  useEffect(() => {
+    if (!key || !db) return undefined;
+    return onSnapshot(collection(db, 'regions', regionId, 'reports', week, 'photos'), (snap) => {
+      const photos = snap.docs.map((d) => ({ ...d.data(), id: d.id })).sort((a, b) => a.id.localeCompare(b.id));
+      setState({ key, photos });
+    }, (error) => {
+      console.error('Firestore subscription error (report photos):', error);
+      setState({ key, photos: [] });
+    });
+  }, [key, regionId, week]);
+  return state.key === key ? state.photos : [];
+}
+
+/**
+ * Add a photo (a File) to a report that already exists. Cloud Storage when the
+ * build has a bucket and the upload works; otherwise inline in the photo doc.
+ * `taken` = the photos already there (their ids pick the free slot). Resolves with the id used.
+ */
+export async function addReportPhoto({ regionId, week, uid, file, taken }) {
+  const slot = freePhotoSlot(taken);
+  if (!slot) throw new Error('A report holds up to 6 photos.');
+  const ref = doc(db, 'regions', regionId, 'reports', week, 'photos', slot);
+  const base = { by: uid, at: serverTimestamp() };
+  if (storageReady()) {
+    let path = '';
+    try {
+      path = await uploadPhotoAt(reportPhotoPath(regionId, week, uid), await compressImage(file, ...STORED_PHOTO));
+    } catch (err) {
+      console.warn('report photo upload failed, keeping it inline:', err?.code || err?.message || err);
+    }
+    if (path) {
+      try { await setDoc(ref, { ...base, path }); return slot; } catch (err) { deleteStoredPhoto(path); throw err; }
+    }
+  }
+  await setDoc(ref, { ...base, photo: await compressImage(file, ...INLINE_PHOTO) });
+  return slot;
+}
+
+/** Remove a report photo (and its stored file, when it has one). */
+export async function removeReportPhoto({ regionId, week, photo }) {
+  await deleteDoc(doc(db, 'regions', regionId, 'reports', week, 'photos', photo.id));
+  if (photo.path) deleteStoredPhoto(photo.path);
 }
 
 /** Approve a sent report, or send it back with a note (status 'changes'). The head of region is told. */

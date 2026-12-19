@@ -389,7 +389,7 @@ stays admin-write in the rules. Phase 1
 of the Foreign Affairs plan (the "Regions proposal" artifact): the map, the bot counting, the team,
 December's import. Phase 2 (since 2026-12-17): automatic colours, colours set by hand, notes. Phase 3
 (since 2026-12-17): weekly reports, the bot's reminders, summaries and red alerts. Phase 4: monthly members
-goals and the month's best head of region. All below. Not built: photos in reports, a "weekly call" column.
+goals and the month's best head of region. Photos in reports since 2026-12-19. All below. Not built: a "weekly call" column.
 - **Belonging comes from the department, so `members.department` is locked on self-edits** (rules;
   the profile form shows it read-only for non-admins). It changes through `setMemberDepartment`
   (`regionsIo.js`): an admin anywhere, or a department's **head** into or out of their own
@@ -479,6 +479,15 @@ goals and the month's best head of region. All below. Not built: photos in repor
   Reports tab (leads: every region's week + Waiting for your review + "Remind everyone missing" →
   `regionReportRemind`, ≤ once per 3 h, `botState/rremnow-<dept>`; managers: their regions; a head of region:
   their own card), the region page's Weekly reports card, `?report=<week>` opens one (the bot's links).
+- **Photos in a report** (since 2026-12-19, `ReportPhotos.jsx`): up to 6, each its own doc
+  `regions/{id}/reports/{week}/photos/p1…p6` (the id *is* the cap — rules allow only `p[1-6]`; `freePhotoSlot`),
+  **not** a field on the report (six inline photos would pass the 1 MiB doc limit, and `isReportShape` stays as
+  it is). Same readers as the report; the head of region adds / removes while the report exists and isn't
+  approved (the first photo saves a draft); never edited; an admin can remove any. A photo is a Cloud Storage file
+  (`path` = `regionReports/{region}/{week}/{uid}/{random}.jpg`, pinned to the writer's own folder — `storage.rules`
+  has the twin) or, with no bucket or a failed upload, an inline `photo` data URL ≤ 150K, like chat. Added and
+  removed at once, not with the form's Save; the bot's messages don't mention them. Deleting a report (admins)
+  leaves its photo docs behind.
 - **The bot's weekly loop** — `runRegionLoop`, from the hourly `sendReminders`, decisions pure in
   `functions/regionLoop.js` (unit-tested), all private DMs in the reader's language (`rg.*` in en / uz / ru),
   daytime only (9–21), each once via a `botState` marker: daily `reportWeeks` refresh + **red alerts**
@@ -558,7 +567,7 @@ on yet — Firebase console → Storage → Get started — or a network error; 
 to 10 s) the photo goes inline as before: a data URL in `photo`, shrunk by `compressImage` to
 `PHOTO_MAX_CHARS` (120K, `src/utils/chat.js`), capped at 150K by the rules — old messages keep theirs.
 Storage rules have no member-doc (archive) check: claims only, and a path reaches only people who
-can read the chat. `e2e/chat.spec.js` covers both ways; the e2e and rules runs start the Storage
+can read the chat. Weekly report photos use the same bucket and the same model (see *Your department*). `e2e/chat.spec.js` covers both ways; the e2e and rules runs start the Storage
 emulator (port 9199).
 **How it looks and scrolls** (`ChatPanel`, styles under "CHAT" in `index.css`,
 `e2e/chat.spec.js`): the project's Chat tab fills the screen height (`fill`); the event
