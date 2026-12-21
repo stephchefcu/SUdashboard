@@ -2,8 +2,9 @@
 //
 // One public page, /santa: anyone with the link joins with a name and a
 // wishlist and gets a private personal link (a random key; only its SHA-256 is
-// stored). No sign-in, nothing tied to member accounts. Admins (by claim,
-// requireAdmin) manage it on the same page: settings, the list (edit / delete),
+// stored). No sign-in, nothing tied to member accounts. The organiser — an admin
+// (by claim, requireAdmin) whose sign-in email is the organiser's (isOrganiser,
+// santaDraw.js; since 2026-12-21 no other admin) — manages it on the same page: settings, the list (edit / delete),
 // Start (the draw), Shuffle again, Remove the pairs (undo the draw), a new link
 // for someone who lost theirs, End.
 //
@@ -177,6 +178,11 @@ async function adminView(db) {
 /** The admin side. Every op re-checks the admin (requireAdmin: fresh claims, not archived). */
 exports.santaAdmin = onCall(async (request) => {
   await requireAdmin(request, "Only admins can manage Secret Santa.");
+  // …and only the organiser among them, by the account's current email (read fresh).
+  const account = await admin.auth().getUser(request.auth.uid);
+  if (!sd.isOrganiser(account.email, process.env.SANTA_ORGANISERS)) {
+    throw new HttpsError("permission-denied", "Only the Secret Santa organiser can manage it.");
+  }
   const d = request.data || {};
   const db = admin.firestore();
   const r = refs(db);

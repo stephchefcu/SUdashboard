@@ -149,4 +149,19 @@ function sameNames(people) {
   return out;
 }
 
-module.exports = { draw, addToDraw, removeFromDraw, isValidDraw, cleanEntry, cleanSettings, publicEntry, nameKey, sameNames, LIMITS };
+/**
+ * Who runs Secret Santa: one organiser by sign-in email (the owner's choice,
+ * 2026-12-21), not every admin. `list` is SANTA_ORGANISERS (comma-separated,
+ * the e2e emulator sets it) or the default. An Auth email belongs to one
+ * account only, so the email names the account.
+ */
+const DEFAULT_ORGANISERS = "behruzbotirov04@icloud.com";
+function organisers(list) {
+  return String(list || DEFAULT_ORGANISERS).split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+}
+function isOrganiser(email, list) {
+  const e = String(email || "").trim().toLowerCase();
+  return !!e && organisers(list).includes(e);
+}
+
+module.exports = { isOrganiser, organisers, draw, addToDraw, removeFromDraw, isValidDraw, cleanEntry, cleanSettings, publicEntry, nameKey, sameNames, LIMITS };

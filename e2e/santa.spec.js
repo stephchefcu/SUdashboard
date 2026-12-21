@@ -6,7 +6,7 @@
 // Admin SDK, never shown to the admin. Through the real page and callables.
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { resetEmulators, seedStandard, db, read, callFn, signIn, go, settle, day, FUNCTIONS, PHONE, failOnPageErrors } from './helpers.js';
+import { resetEmulators, seedStandard, account, db, read, callFn, signIn, go, settle, day, FUNCTIONS, PHONE, failOnPageErrors } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async () => { await resetEmulators(); await seedStandard(); });
@@ -58,6 +58,20 @@ test('before it is opened the page says so, and only admins can manage it', asyn
   expect(out.error).toBeTruthy();
   expect((await callFn('santaAdmin', 'b@x.com', { op: 'list' })).error).toBeTruthy();
   check();
+});
+
+test('only the organiser manages it — another admin is refused and sees no tools', async ({ page }) => {
+  await account('adm2', { approved: true, admin: true });
+  await db.doc('members/adm2').set({ id: 'adm2', name: 'Other Admin', status: 'active', isAdmin: true });
+  const r = await callFn('santaAdmin', 'adm2@x.com', { op: 'list' });
+  expect(r.error?.status).toBe('PERMISSION_DENIED');
+  expect(r.error?.message).toBe('Only the Secret Santa organiser can manage it.');
+  await signIn(page, 'adm2');
+  await page.goto('/santa');
+  await expect(page.getByRole('heading', { name: 'Not running right now' })).toBeVisible();
+  await settle(page);
+  await expect(page.getByText('Organiser tools')).toHaveCount(0);
+  await expect(page.getByText('Couldn’t load the admin view.')).toHaveCount(0);
 });
 
 test('an admin opens it with a budget, a date and a place', async ({ page }) => {

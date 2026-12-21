@@ -154,3 +154,15 @@ describe("duplicate names", () => {
     expect(out).toEqual({ a: ["b", "d"], b: ["a", "d"], d: ["a", "b"] });
   });
 });
+
+describe('the organiser', () => {
+  it('is the one email (any case), and nobody else; a list can name several', () => {
+    expect(sd.isOrganiser('behruzbotirov04@icloud.com')).toBe(true);
+    expect(sd.isOrganiser(' BehruzBotirov04@iCloud.com ')).toBe(true);
+    expect(sd.isOrganiser('boss@x.com')).toBe(false);
+    expect(sd.isOrganiser('')).toBe(false);
+    expect(sd.isOrganiser(undefined)).toBe(false);
+    expect(sd.isOrganiser('boss@x.com', 'boss@x.com, a@x.com')).toBe(true);
+    expect(sd.isOrganiser('behruzbotirov04@icloud.com', 'boss@x.com')).toBe(false);
+  });
+});

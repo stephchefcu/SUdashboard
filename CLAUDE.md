@@ -678,8 +678,11 @@ owner asked for no sidebar link, card or Needs you row). No sign-in and nothing 
 accounts: anyone with the link joins with a name + wishlist (`santa` callable, `op: join`) and gets
 a personal link `/santa#k=<key>` — a random key, only its SHA-256 stored (`tokenHash`); the page
 moves it from the URL into `localStorage['santa-key']` (deliberately not `su-`, so a dashboard
-sign-out doesn't drop it; it isn't personal data). Admins (claim, `requireAdmin`) get the organiser
-tools on the same page (`santaAdmin`): settings (open, budget, date, time, place), edit / remove,
+sign-out doesn't drop it; it isn't personal data). **Only the organiser** gets the organiser tools
+(since 2026-12-21, the owner's choice — another admin had reshuffled after everyone was told their
+person): an admin (`requireAdmin`) whose Auth email, read fresh, is in `SANTA_ORGANISERS` or the
+default in `santaDraw.js` (`isOrganiser`, unit-tested; the e2e emulator sets `boss@x.com`). Any
+other admin is refused and the panel hides itself. The organiser gets the tools on the same page (`santaAdmin`): settings (open, budget, date, time, place), edit / remove,
 Start (the draw), Shuffle again, Remove the pairs (`undraw`: deletes `santa/draw`, `startedAt` back
 to null, every `giftReady` cleared — the draw isn't kept anywhere), New link (the admin could see that
 person's match by opening it — the dialog says not to), End (deletes every santa doc).

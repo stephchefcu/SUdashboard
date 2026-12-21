@@ -30,11 +30,17 @@ export default function SantaAdmin({ onChanged }) {
     if (!edited.current) setSettings(v.config || NO_SETTINGS);
   }, []);
 
+  // Only the organiser gets the tools (the server decides); any other admin sees nothing.
+  const [denied, setDenied] = useState(false);
   useEffect(() => {
     let live = true;
     santaAdmin({ op: 'list' })
       .then((v) => { if (live) take(v); })
-      .catch((err) => { if (live) notify(err?.message || 'Couldn’t load the admin view.', 'error'); });
+      .catch((err) => {
+        if (!live) return;
+        if (err?.code === 'functions/permission-denied') setDenied(true);
+        else notify(err?.message || 'Couldn’t load the admin view.', 'error');
+      });
     return () => { live = false; };
   }, [take, notify]);
 
@@ -55,6 +61,7 @@ export default function SantaAdmin({ onChanged }) {
     }
   };
 
+  if (denied) return null;
   if (!view) return <section className="ui-card ui-card-lg santa-admin santa-muted" aria-busy="true">Loading the admin view…</section>;
 
   const set = (k) => (e) => {
@@ -143,7 +150,7 @@ export default function SantaAdmin({ onChanged }) {
     <section className="santa-admin" aria-label="Organiser tools">
       <div>
         <h2 className="ui-section-title is-lg santa-admin-title">Organiser tools</h2>
-        <p className="santa-muted">Only admins see this part of the page.</p>
+        <p className="santa-muted">Only the organiser sees this part of the page.</p>
       </div>
 
       <form className="ui-card ui-card-lg ui-form" onSubmit={saveSettings} noValidate>
