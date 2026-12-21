@@ -425,6 +425,45 @@ service cloud.firestore {
     // `directory` collection below, which holds only non-sensitive fields.
     // Member docs are created by the approveMember Cloud Function (Admin SDK);
     // clients may only self-edit (owners) or be managed by admins.
+    // Size bounds on profile fields (since 2026-12-21). Every member's browser loads
+    // every member doc, so a member must not be able to park megabytes in their own
+    // profile; registration (applications) uses the same fields. `keys` = the fields
+    // to check: what a self-edit changes, or everything an application holds. Values
+    // stored before stay as they are — only a field being written is checked.
+    function strField(d, keys, k, n) {
+      return !keys.hasAny([k]) || !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= n);
+    }
+    function listField(d, keys, k) {
+      return !keys.hasAny([k]) || !(k in d) || d[k] == null
+        || (d[k] is list && d[k].size() <= 30 && d[k].join('|').size() <= 2000);
+    }
+    function profileFieldsOk(d, keys) {
+      return strField(d, keys, 'name', 120) && strField(d, keys, 'username', 60)
+        && strField(d, keys, 'telegram', 80) && strField(d, keys, 'phone', 40)
+        && strField(d, keys, 'birthDate', 20) && strField(d, keys, 'city', 100)
+        && strField(d, keys, 'branch', 100) && strField(d, keys, 'currentSchool', 200)
+        && strField(d, keys, 'dreamUniversity', 200) && strField(d, keys, 'major', 200)
+        && strField(d, keys, 'faculty', 200) && strField(d, keys, 'lang', 5)
+        && strField(d, keys, 'avatar', 300000)
+        && listField(d, keys, 'skills') && listField(d, keys, 'interests')
+        && (!keys.hasAny(['socialLinks']) || !('socialLinks' in d) || d.socialLinks == null
+            || (d.socialLinks is map && d.socialLinks.keys().hasOnly(['linkedin', 'instagram'])
+                && strField(d.socialLinks, d.socialLinks.keys(), 'linkedin', 300)
+                && strField(d.socialLinks, d.socialLinks.keys(), 'instagram', 300)))
+        && (!keys.hasAny(['notify']) || !('notify' in d) || d.notify == null
+            || (d.notify is map && d.notify.keys().hasOnly(['events', 'announcements', 'chats', 'reminders', 'digest', 'social'])))
+        && (!keys.hasAny(['morningBrief']) || !('morningBrief' in d) || d.morningBrief is bool);
+    }
+    // What a member may change on their own record: the profile form and the
+    // Telegram notification settings — nothing else, so no new fields of any size.
+    function isOwnProfileEdit() {
+      let keys = request.resource.data.diff(resource.data).affectedKeys();
+      return keys.hasOnly(['name', 'username', 'telegram', 'phone', 'birthDate', 'city', 'branch',
+               'currentSchool', 'dreamUniversity', 'major', 'faculty', 'skills', 'interests',
+               'avatar', 'socialLinks', 'notify', 'morningBrief', 'lang'])
+        && profileFieldsOk(request.resource.data, keys);
+    }
+
     match /members/{uid} {
       allow read: if isApproved();
       allow create: if isAdmin();
@@ -452,11 +491,12 @@ service cloud.firestore {
       //    so one huge photo would slow the app for everyone (the profile form
       //    stores ~50 KB; 300K chars leaves room). Checked only when the avatar
       //    changes, so an older large photo never blocks other profile edits.
+      //  - since 2026-12-21: anything outside the profile form / notification
+      //    settings, or a field over its size (isOwnProfileEdit). The list above
+      //    stays as the readable "never" list; the allowlist is what enforces it.
       allow update: if isAdmin() || (isApproved() && isOwner(uid)
                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'role', 'status', 'archivedAt', 'reportsTo', 'telegramChatId', 'telegramLinkedAt', 'uid', 'id', 'email', 'department'])
-                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatar'])
-                        || !(request.resource.data.get('avatar', '') is string)
-                        || request.resource.data.get('avatar', '').size() <= 300000));
+                    && isOwnProfileEdit());
       // Deletion goes through the admin-only deleteMember Cloud Function, which
       // revokes the member's claims + Auth account BEFORE removing the doc. A
       // direct client delete would strand a live `approved` claim with no member
@@ -484,13 +524,24 @@ service cloud.firestore {
       allow create: if isAuthenticated() && request.auth.uid == docId
                     && request.resource.data.status == 'pending'
                     && request.resource.data.get('isAdmin', false) == false
-                    && request.resource.data.size() <= 40;
+                    && request.resource.data.size() <= 40
+                    && profileFieldsOk(request.resource.data, request.resource.data.keys())
+                    && strField(request.resource.data, request.resource.data.keys(), 'email', 200)
+                    && strField(request.resource.data, request.resource.data.keys(), 'role', 100)
+                    && strField(request.resource.data, request.resource.data.keys(), 'department', 100);
       allow read, update, delete: if isAdmin();
     }
     match /suggestions/{docId} {
       // Must be filed under the caller's own uid — otherwise a member could
       // impersonate a colleague in the admin feedback queue.
-      allow create: if isApproved() && request.resource.data.get('author', '') == request.auth.uid;
+      // Sizes bounded and the keys the form writes only (since 2026-12-21).
+      allow create: if isApproved() && request.resource.data.get('author', '') == request.auth.uid
+                    && request.resource.data.keys().hasOnly(['id', 'name', 'email', 'author', 'title', 'message', 'photo', 'date', 'status'])
+                    && strField(request.resource.data, request.resource.data.keys(), 'title', 200)
+                    && strField(request.resource.data, request.resource.data.keys(), 'message', 5000)
+                    && strField(request.resource.data, request.resource.data.keys(), 'photo', 300000)
+                    && strField(request.resource.data, request.resource.data.keys(), 'name', 120)
+                    && strField(request.resource.data, request.resource.data.keys(), 'email', 200);
       // Admins read every suggestion; a member may read only their own (the
       // client query is constrained to author == uid to satisfy this rule).
       allow read: if isAdmin() || (isApproved() && resource.data.author == request.auth.uid);

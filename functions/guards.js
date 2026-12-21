@@ -161,4 +161,17 @@ function chatLinkConflict(holders, targetId) {
     && String(h.status || "") !== "archived" && String(h.name || "").trim() !== "");
 }
 
-module.exports = { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, parseOwnerIds, adminChangeDenial, adminTargetDenial, memberOwnsAccount, chatLinkConflict };
+/**
+ * notifyTelegram's limit for non-admins: at most `max` calls in `windowMs`.
+ * `times` are the caller's earlier call times (ms); returns whether this one may go
+ * and the list to store (only the window's, so it never grows).
+ */
+const NOTICE_MAX = 30;
+const NOTICE_WINDOW_MS = 10 * 60e3;
+function noticeThrottle(times, nowMs, max = NOTICE_MAX, windowMs = NOTICE_WINDOW_MS) {
+  const recent = (Array.isArray(times) ? times : []).filter((t) => typeof t === "number" && t <= nowMs && nowMs - t < windowMs);
+  const ok = recent.length < max;
+  return { ok, times: ok ? [...recent, nowMs] : recent };
+}
+
+module.exports = { noticeThrottle, adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, parseOwnerIds, adminChangeDenial, adminTargetDenial, memberOwnsAccount, chatLinkConflict };

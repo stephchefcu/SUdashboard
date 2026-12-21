@@ -141,7 +141,7 @@ export default function Suggestions() {
     if (!file) return;
     setPhotoError('');
     try {
-      const compressed = await compressImage(file, 800, 0.7);
+      const compressed = await compressImage(file, 800, 0.7, { maxChars: 280000 }); // the rules cap it at 300K
       setSugForm((prev) => ({ ...prev, photo: compressed }));
     } catch (err) {
       console.error('Suggestion photo error:', err);
@@ -262,10 +262,10 @@ export default function Suggestions() {
       >
         <div className="ui-form">
           <Field label="Title" required>
-            <input className="form-input" value={sugForm.title} onChange={(e) => setSugForm({ ...sugForm, title: e.target.value })} placeholder="A short headline" autoFocus />
+            <input className="form-input" value={sugForm.title} onChange={(e) => setSugForm({ ...sugForm, title: e.target.value })} placeholder="A short headline" maxLength={200} autoFocus />
           </Field>
           <Field label="Details" required>
-            <textarea className="form-textarea" rows={5} value={sugForm.message} onChange={(e) => setSugForm({ ...sugForm, message: e.target.value })} placeholder="Describe your idea or feedback" />
+            <textarea className="form-textarea" rows={5} value={sugForm.message} onChange={(e) => setSugForm({ ...sugForm, message: e.target.value })} placeholder="Describe your idea or feedback" maxLength={5000} />
           </Field>
           <Field label="Photo" optional error={photoError || undefined}>
             <div className="ui-photo-row" style={{ flexWrap: 'wrap' }}>

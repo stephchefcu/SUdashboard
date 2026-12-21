@@ -614,7 +614,7 @@ export function DataProvider({ children }) {
     const ok = await setSelfIn('projects', p, 'assignedMembers', true, setProjects);
     if (ok) {
       const notice = buildJoinNotice(p, userRef.current?.name || 'A member');
-      notifyTelegram({ ...notice, context: { col: 'projects', id: String(p.id) } });
+      notifyTelegram({ ...notice, context: { col: 'projects', id: String(p.id), action: 'joined' } });
     }
     return ok;
   }, [setSelfIn]);

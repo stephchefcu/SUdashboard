@@ -85,6 +85,33 @@ describe('members', () => {
     await assertSucceeds(updateDoc(doc(approved('u1'), 'members/u1'), { phone: '+998 90 111 11 11' }));
   });
 
+  // Since 2026-12-21: a member writes only the profile form's fields and the
+  // notification settings, each bounded — no new fields, no megabyte fields.
+  it('the owner may write the profile form and notification settings', async () => {
+    await assertSucceeds(updateDoc(doc(approved('u1'), 'members/u1'), {
+      username: 'u1', telegram: '@u1', phone: '+998', birthDate: '2004-05-06', city: 'Tashkent', branch: 'Main',
+      currentSchool: 'WIUT', dreamUniversity: 'MIT', major: 'Economics', faculty: 'Economics',
+      skills: ['Design', 'Video'], interests: [], socialLinks: { linkedin: 'https://linkedin.com/in/u1', instagram: '' },
+      notify: { events: false, chats: true }, morningBrief: false, lang: 'uz',
+    }));
+  });
+  it('the owner cannot add fields of their own, or oversized ones', async () => {
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { stash: 'x' }));
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { name: 'x'.repeat(121) }));
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { currentSchool: 'x'.repeat(5000) }));
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { skills: ['x'.repeat(3000)] }));
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { skills: Array.from({ length: 31 }, (_, i) => `s${i}`) }));
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { socialLinks: { linkedin: 'x', blob: 'y' } }));
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { notify: { events: true, junk: 'x'.repeat(1000) } }));
+    await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { morningBrief: 'x'.repeat(1000) }));
+    // Admins edit anything, as before.
+    await assertSucceeds(updateDoc(doc(admin(), 'members/u1'), { note: 'admin field' }));
+  });
+  it('an older long value never blocks editing another field', async () => {
+    await seed('members/u1', { id: 'u1', name: 'U1', currentSchool: 'x'.repeat(5000), legacyField: 'kept' });
+    await assertSucceeds(updateDoc(doc(approved('u1'), 'members/u1'), { phone: '+998 90 222 22 22' }));
+  });
+
   it('the owner cannot change their own reportsTo (approval routing)', async () => {
     await assertFails(updateDoc(doc(approved('u1'), 'members/u1'), { reportsTo: 'crony' }));
   });
@@ -411,6 +438,13 @@ describe('events — self-service RSVP', () => {
 });
 
 describe('suggestions — author must be the caller', () => {
+  it('a suggestion holds the form\'s fields only, bounded (since 2026-12-21)', async () => {
+    const ok = { id: 's7', name: 'Mia', email: 'mia@x.com', author: 'mia', title: 'Idea', message: 'Details', photo: '', date: '2026-12-21', status: 'new' };
+    await assertSucceeds(setDoc(doc(approved('mia'), 'suggestions/s7'), ok));
+    await assertFails(setDoc(doc(approved('mia'), 'suggestions/s8'), { ...ok, id: 's8', message: 'x'.repeat(5001) }));
+    await assertFails(setDoc(doc(approved('mia'), 'suggestions/s8'), { ...ok, id: 's8', photo: 'x'.repeat(300001) }));
+    await assertFails(setDoc(doc(approved('mia'), 'suggestions/s8'), { ...ok, id: 's8', extra: 'x' }));
+  });
   it('a member can file a suggestion under their own uid', async () => {
     await assertSucceeds(setDoc(doc(approved('mia'), 'suggestions/s1'), { id: 's1', title: 'Idea', author: 'mia', status: 'pending' }));
   });
@@ -439,6 +473,13 @@ describe('applications — self-keyed, pending, no privilege pre-claims', () => 
   });
   it('cannot create it pre-approved', async () => {
     await assertFails(setDoc(doc(unapproved('newbie'), 'applications/newbie'), { id: 'newbie', name: 'N', status: 'approved' }));
+  });
+  it('an application\'s profile fields are bounded like a member\'s (since 2026-12-21)', async () => {
+    const base = { id: 'newbie', name: 'N', status: 'pending', isAdmin: false, skills: ['a'], socialLinks: { linkedin: '', instagram: '' } };
+    await assertFails(setDoc(doc(unapproved('newbie'), 'applications/newbie'), { ...base, avatar: 'x'.repeat(300001) }));
+    await assertFails(setDoc(doc(unapproved('newbie'), 'applications/newbie'), { ...base, major: 'x'.repeat(201) }));
+    await assertFails(setDoc(doc(unapproved('newbie'), 'applications/newbie'), { ...base, interests: ['x'.repeat(2500)] }));
+    await assertSucceeds(setDoc(doc(unapproved('newbie'), 'applications/newbie'), base));
   });
 });
 

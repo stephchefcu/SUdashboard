@@ -110,6 +110,23 @@ enforced in `firestore.rules` + `functions/index.js` and covered by
     message's `authorName` / a kudos' `fromName`.
     `notifyTelegram` checks the caller's member doc (archived → refused) and only grants
     admin powers (DM anyone, `audience: 'all'`) after a fresh `requireAdmin` (invariant 8).
+    **Since 2026-12-21 a member's notice is never their own text:** the server builds it from
+    the stored item (`buildNotice`), "X joined project Y" only while the caller is on it
+    (`action: 'joined'`, name from their member doc, `notices.joinNoticeText`) and a new
+    suggestion only from the caller's own doc, once (`botState/sugnote-<id>`). Anything else a
+    non-admin asks for sends nothing; the client's `text` goes out only for admins (nudges).
+    "Deleted" is refused while the item still exists. Members get 30 calls per 10 minutes
+    (`noticeThrottle`, `guards.js`; `tgThrottle/{uid}`, server-only). `e2e/security.spec.js`.
+
+12. **A member writes only their profile form and notification settings** (since 2026-12-21).
+    `isOwnProfileEdit` in `firestore.rules`: the changed keys must be on its allowlist and each
+    is size-bounded (`profileFieldsOk`: names ≤ 120, lists ≤ 30 items / 2000 chars, avatar
+    300K, `notify` only the known kinds). Every member's browser loads every member doc, so
+    one member's 1 MB field slowed the app for all. Only a field being written is checked, so
+    an old long value never blocks an edit. Applications use the same bounds; suggestions are
+    bounded and keyed too. **A new self-editable member field must be added to the allowlist**
+    (and to `profileFieldsOk` with a bound) or the save fails. The inputs carry the limits
+    (`src/utils/profileLimits.js`).
 
 ### Offboarding model
 
@@ -1120,6 +1137,9 @@ in v3/v5/v6 when `buf` is passed). It arrives transitively via
 `uuid@9.0.1`. **Not reachable** — nothing here imports uuid, and Google's libs use `v4`.
 `functions/` is on `firebase-admin@13.10`, and even `@14` (the root devDependency) still
 pulls `uuid@9`. Leave it; re-check when Google bumps uuid.
+
+2026-12-21: in-range `npx npm@11 update protobufjs semver` in `functions/` (7.6.5 → 7.6.6 via
+`firebase-admin` / `google-gax`; 7.8.5 → 7.8.6 via `jsonwebtoken`); gaxios stayed at 6.7.1.
 
 2026-12-07: in-range `npx npm@11 update` of `websocket-driver` 0.7.5 → 0.8.3 in `functions/`
 (via `firebase-admin` → `@firebase/database` → `faye-websocket`; the Realtime Database client,

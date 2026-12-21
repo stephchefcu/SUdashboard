@@ -180,3 +180,20 @@ describe('adminTargetDenial — changing, archiving or deleting an account (sinc
     expect(deny('adm', 'member1', false, new Set())).toBeNull();
   });
 });
+
+describe("noticeThrottle", () => {
+  const { noticeThrottle } = require("./guards");
+  const now = 1_000_000_000;
+  it("lets up to 30 through in 10 minutes, then refuses", () => {
+    const times = Array.from({ length: 29 }, (_, i) => now - i * 1000);
+    const r = noticeThrottle(times, now);
+    expect(r.ok).toBe(true);
+    expect(r.times).toHaveLength(30);
+    expect(noticeThrottle(r.times, now + 1).ok).toBe(false);
+  });
+  it("forgets calls older than the window and junk", () => {
+    const old = Array.from({ length: 40 }, () => now - 11 * 60e3);
+    const r = noticeThrottle([...old, "x", null, now + 5000], now);
+    expect(r).toEqual({ ok: true, times: [now] });
+  });
+});

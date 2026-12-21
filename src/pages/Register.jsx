@@ -1,3 +1,4 @@
+import { FIELD_MAX } from '../utils/profileLimits';
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { usePeople, useActions } from '../context/DataContext';
@@ -149,7 +150,7 @@ export default function Register() {
     if (!file) return;
     setErrors(prev => ({ ...prev, avatar: '' }));
     try {
-      const compressed = await compressImage(file, 400, 0.7);
+      const compressed = await compressImage(file, 400, 0.7, { maxChars: 280000 });
       handleChange('avatar', compressed);
     } catch (err) {
       console.error('Image compression error:', err);
@@ -258,7 +259,7 @@ export default function Register() {
             <FormSection title="Your account">
               <FieldRow min={200}>
                 <Field label="Full name" required error={err('name')}>
-                  <input type="text" placeholder="Alex Rivera" autoComplete="name" value={form.name} onChange={(e) => handleChange('name', e.target.value)} className="form-input" {...invalid('name')} />
+                  <input type="text" placeholder="Alex Rivera" autoComplete="name" value={form.name} onChange={(e) => handleChange('name', e.target.value)} maxLength={FIELD_MAX.name} className="form-input" {...invalid('name')} />
                 </Field>
                 <Field label="Email" required error={err('email')}>
                   <input type="email" placeholder="alex@university.edu" autoComplete="email" value={form.email} onChange={(e) => handleChange('email', e.target.value)} className="form-input" {...invalid('email')} />
@@ -279,7 +280,7 @@ export default function Register() {
                   </select>
                 </Field>
                 <Field label="Telegram username" required error={err('telegram')} hint="Reminders and invites come through the SU bot.">
-                  <input type="text" placeholder="@username" autoCapitalize="none" value={form.telegram} onChange={(e) => handleChange('telegram', e.target.value)} className="form-input" {...invalid('telegram')} />
+                  <input type="text" placeholder="@username" autoCapitalize="none" value={form.telegram} onChange={(e) => handleChange('telegram', e.target.value)} maxLength={FIELD_MAX.telegram} className="form-input" {...invalid('telegram')} />
                 </Field>
               </FieldRow>
               <Field label="Who's your lead?" optional hint="An admin can set this later.">
@@ -345,7 +346,7 @@ export default function Register() {
                   </div>
                   <FieldRow min={200}>
                     <Field label="Username" optional error={err('username')} hint="Leave blank and we'll make one from your email.">
-                      <input type="text" placeholder="alexrivera" autoCapitalize="none" value={form.username} onChange={(e) => handleChange('username', e.target.value)} className="form-input" {...invalid('username')} />
+                      <input type="text" placeholder="alexrivera" autoCapitalize="none" value={form.username} onChange={(e) => handleChange('username', e.target.value)} maxLength={FIELD_MAX.username} className="form-input" {...invalid('username')} />
                     </Field>
                     <Field label="Title / role" optional>
                       <input type="text" placeholder="e.g. Events officer" value={form.role} onChange={(e) => handleChange('role', e.target.value)} className="form-input" />
@@ -353,7 +354,7 @@ export default function Register() {
                   </FieldRow>
                   <FieldRow min={200}>
                     <Field label="Phone" optional>
-                      <input type="tel" placeholder="+998 90 000 0000" autoComplete="tel" value={form.phone} onChange={(e) => handleChange('phone', e.target.value)} className="form-input" />
+                      <input type="tel" placeholder="+998 90 000 0000" autoComplete="tel" value={form.phone} onChange={(e) => handleChange('phone', e.target.value)} maxLength={FIELD_MAX.phone} className="form-input" />
                     </Field>
                     <Field label="Birthday" optional hint="Only the day and month are ever shown.">
                       <input type="date" value={form.birthDate} onChange={(e) => handleChange('birthDate', e.target.value)} className="form-input" />
@@ -377,14 +378,14 @@ export default function Register() {
                 <FormSection title="Studies and interests">
                   <FieldRow min={200}>
                     <Field label="School / college" optional>
-                      <input type="text" placeholder="e.g. WIUT" value={form.currentSchool} onChange={(e) => handleChange('currentSchool', e.target.value)} className="form-input" />
+                      <input type="text" placeholder="e.g. WIUT" value={form.currentSchool} onChange={(e) => handleChange('currentSchool', e.target.value)} maxLength={FIELD_MAX.currentSchool} className="form-input" />
                     </Field>
                     <Field label="Major / faculty" optional>
-                      <input type="text" placeholder="e.g. Economics" value={form.major} onChange={(e) => handleChange('major', e.target.value)} className="form-input" />
+                      <input type="text" placeholder="e.g. Economics" value={form.major} onChange={(e) => handleChange('major', e.target.value)} maxLength={FIELD_MAX.major} className="form-input" />
                     </Field>
                   </FieldRow>
                   <Field label="Dream university / ambition" optional>
-                    <input type="text" value={form.dreamUniversity} onChange={(e) => handleChange('dreamUniversity', e.target.value)} className="form-input" />
+                    <input type="text" value={form.dreamUniversity} onChange={(e) => handleChange('dreamUniversity', e.target.value)} maxLength={FIELD_MAX.dreamUniversity} className="form-input" />
                   </Field>
                   <FieldRow min={200}>
                     <Field label="Interests" optional>
@@ -398,10 +399,10 @@ export default function Register() {
                 <FormSection title="Links">
                   <FieldRow min={200}>
                     <Field label="LinkedIn" optional>
-                      <input type="text" inputMode="url" autoCapitalize="none" placeholder="linkedin.com/in/yourname" value={form.socialLinkedin} onChange={(e) => handleChange('socialLinkedin', e.target.value)} className="form-input" />
+                      <input type="text" inputMode="url" autoCapitalize="none" placeholder="linkedin.com/in/yourname" value={form.socialLinkedin} onChange={(e) => handleChange('socialLinkedin', e.target.value)} maxLength={FIELD_MAX.socialLinkedin} className="form-input" />
                     </Field>
                     <Field label="Instagram" optional>
-                      <input type="text" inputMode="url" autoCapitalize="none" placeholder="@yourhandle" value={form.socialInstagram} onChange={(e) => handleChange('socialInstagram', e.target.value)} className="form-input" />
+                      <input type="text" inputMode="url" autoCapitalize="none" placeholder="@yourhandle" value={form.socialInstagram} onChange={(e) => handleChange('socialInstagram', e.target.value)} maxLength={FIELD_MAX.socialInstagram} className="form-input" />
                     </Field>
                   </FieldRow>
                 </FormSection>

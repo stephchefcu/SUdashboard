@@ -1,3 +1,4 @@
+import { FIELD_MAX } from '../../utils/profileLimits';
 import { useState, useMemo } from 'react';
 import { LuCheck, LuCamera } from 'react-icons/lu';
 import { useSession, usePeople, useActions } from '../../context/DataContext';
@@ -65,7 +66,7 @@ export default function ProfileEditModal({ member, onClose, onSaved }) {
   const [base] = useState(() => members.find((m) => m && m.id === member.id) || member);
   const [form, setForm] = useState(() => formFrom(base));
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
-  const input = (key) => ({ value: form[key], onChange: (e) => set(key, e.target.value) });
+  const input = (key) => ({ value: form[key], onChange: (e) => set(key, e.target.value), maxLength: FIELD_MAX[key] });
 
   const [avatarError, setAvatarError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -85,7 +86,7 @@ export default function ProfileEditModal({ member, onClose, onSaved }) {
     if (!file) return;
     setAvatarError('');
     try {
-      set('avatar', await compressImage(file, 400, 0.7));
+      set('avatar', await compressImage(file, 400, 0.7, { maxChars: 280000 }));
     } catch (err) {
       console.error('Image compression error:', err);
       setAvatarError(err?.message || 'Could not use this photo. Please try a different one.');

@@ -128,3 +128,13 @@ describe('i18n', () => {
     expect(i18n.fmtWhen('en', '2026-11-16', '18:00', '', NOW)).toBe('Mon 16 Nov, 18:00');
   });
 });
+
+describe("server-built member notices", () => {
+  const { joinNoticeText, suggestionNoticeText } = require("./notices");
+  it("escape what members typed", () => {
+    expect(joinNoticeText("<i>Ali</i>", "Fair & co")).toBe("🙋 <b>&lt;i&gt;Ali&lt;/i&gt;</b> joined project <b>Fair &amp; co</b>");
+    expect(joinNoticeText("", "")).toContain("A member");
+    expect(suggestionNoticeText("Idea", "x".repeat(500)).length).toBeLessThan(260);
+    expect(suggestionNoticeText("<b>t</b>", "")).toBe("💡 <b>New suggestion:</b> &lt;b&gt;t&lt;/b&gt;");
+  });
+});

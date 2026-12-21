@@ -9,7 +9,7 @@ const admin = require("firebase-admin");
 // Modular import: identical in production, and (unlike admin.firestore.FieldValue)
 // also defined inside the Functions emulator, so new code stays emulator-testable.
 const { FieldValue } = require("firebase-admin/firestore");
-const { permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, memberOwnsAccount, chatLinkConflict } = require("./guards");
+const { noticeThrottle, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, memberOwnsAccount, chatLinkConflict } = require("./guards");
 const tgActions = require("./telegramActions");
 const bot = require("./telegramBot");
 const tgAuth = require("./telegramAuth");
@@ -1357,6 +1357,18 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
   if (me.exists && isArchivedMember(me.data())) throw new HttpsError("permission-denied", "Approved account required.");
   const isAdmin = request.auth.token.admin === true && await requireAdmin(request, "admin").then(() => true, () => false);
 
+  // A member's notices are rate-limited (30 per 10 minutes — far more than saving
+  // things in the app sends; quick edits to one item bundle into one message anyway).
+  if (!isAdmin) {
+    const ref = db.collection("tgThrottle").doc(request.auth.uid); // server-only (catch-all rule)
+    const allowed = await db.runTransaction(async (tx) => {
+      const r = noticeThrottle(((await tx.get(ref)).data() || {}).times, Date.now());
+      tx.set(ref, { times: r.times });
+      return r.ok;
+    });
+    if (!allowed) return { sent: 0, throttled: true };
+  }
+
   // A newly created (live) or just-approved event goes to everyone, once, as a
   // server-built announcement with an "I'm going" button — it replaces the
   // usual CRUD notice (whose recipients are all included anyway).
@@ -1393,6 +1405,9 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
       await deptGroups.postItemOnce(db, "announcements", item).catch((e) => console.warn("dept groups:", e));
     }
   }
+  // "Deleted" only once it's really gone: an item that still exists can't be announced as deleted.
+  if (context && context.action === "deleted" && item) return { sent: 0 };
+
   // Other notices about an event that's still open carry "I'm going".
   const rsvpOpen = context && context.col === "events" && tgActions.isRsvpOpen(item, tashkentToday());
 
@@ -1412,6 +1427,27 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
     snaps.forEach((sn) => { if (sn.exists) names[sn.id] = sn.data().name || ""; });
   }
   const route = col && notices.NOTICE_COLS.has(col) ? (item ? itemRoute(col, item.id) : `/app/${col}`) : null;
+
+  // The two other notices a member's action sends are built here too, from what's stored:
+  // "X joined project Y" (the caller must be on it now) and a new suggestion (their own,
+  // once). Anything else a non-admin asks for isn't sent: the client's free `text` only
+  // goes out for admins (nudges, custom notices).
+  let builtText = null;
+  if (!canBuild && context && context.action === "joined" && col === "projects" && item) {
+    const on = (item.assignedMembers || []).map(String);
+    const myEmail = request.auth.token.email || null;
+    if (on.includes(request.auth.uid) || (myEmail && on.includes(myEmail))) {
+      const myName = me.exists ? me.data().name : "";
+      builtText = notices.joinNoticeText(myName, item.title) + tgDashboardFooter(itemRoute("projects", item.id));
+    }
+  } else if (!canBuild && context && col === "suggestions" && context.action === "created" && tgActions.ID_RE.test(String(context.id || ""))) {
+    const ss = await db.collection("suggestions").doc(String(context.id)).get();
+    const sug = ss.exists ? ss.data() : null;
+    const fresh = sug && String(sug.author) === request.auth.uid
+      && await db.collection("botState").doc(`sugnote-${ss.id}`).create({ at: Date.now() }).then(() => true, () => false);
+    if (fresh) builtText = notices.suggestionNoticeText(sug.title, sug.message || sug.description) + tgDashboardFooter("/app/suggestions");
+  }
+  if (!canBuild && !builtText && !isAdmin) return { sent: 0 };
 
   // A non-admin may only DM people actually involved in the item they touched —
   // not arbitrary members — and only if they are involved in it themselves.
@@ -1461,7 +1497,7 @@ exports.notifyTelegram = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (reques
     if (!m.telegramChatId) return;
     const lang = i18n.langOf(m);
     const withApproval = proposal && bot.showApprovalButtons(context.col, proposal, uid, m);
-    let msg = text;
+    let msg = builtText || text;
     if (canBuild) {
       msg = notices.buildNotice({ lang, col, item, action: context.action, changes, names, title: context.title, nowMs: now }).text
         + notices.whyLine(lang, notices.whyKey(col, item, [uid, m.uid, m.email], { isAdmin: m.isAdmin === true, broadcast: isBroadcast }))

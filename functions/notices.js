@@ -217,4 +217,17 @@ function mergeNotices(prevText, newText) {
   return [...b.lines.slice(0, head), ...mergedLines, ...b.lines.slice(b.end)].join("\n");
 }
 
-module.exports = { NOTICE_COLS, CHANGE_FIELDS, cleanChanges, noticeKind, buildNotice, changeLines, whyKey, whyLine, addWhy, mergeNotices };
+/**
+ * Notices a member's action sends that aren't about an item's fields — built here from
+ * the stored data, never from the client's text (a member could otherwise send their
+ * own words, links included, to every admin through the bot).
+ */
+function joinNoticeText(name, title) {
+  return `🙋 <b>${esc(clip(name, 80)) || "A member"}</b> joined project <b>${esc(clip(title, 120)) || "a project"}</b>`;
+}
+function suggestionNoticeText(title, message) {
+  const body = clip(message, 200);
+  return `💡 <b>New suggestion:</b> ${esc(clip(title, 120)) || "—"}` + (body ? `\n“${esc(body)}”` : "");
+}
+
+module.exports = { joinNoticeText, suggestionNoticeText, NOTICE_COLS, CHANGE_FIELDS, cleanChanges, noticeKind, buildNotice, changeLines, whyKey, whyLine, addWhy, mergeNotices };

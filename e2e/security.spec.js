@@ -107,3 +107,37 @@ test("a removed admin's still-valid token can't broadcast to every member (fresh
   const sent = (await db.collection('tgOutbox').where('chatId', '==', '111').get()).docs.map((d) => d.data().text || '');
   expect(sent.some((t) => t.includes('totally real link'))).toBe(false);
 });
+
+test("a member's notices are built by the server: no free text, no fake deletions, a limit", async () => {
+  await account('nadm', { approved: true, admin: true });
+  await db.doc('members/nadm').set({ id: 'nadm', name: 'Notice Admin', status: 'active', isAdmin: true, telegramChatId: '701' });
+  await account('pm');
+  await db.doc('members/pm').set({ id: 'pm', name: 'Project <Member>', status: 'active' });
+  await db.doc('projects/np1').set({ id: 'np1', title: 'Clean-up day', status: 'todo', createdBy: 'nadm', assignedMembers: ['nadm', 'pm'] });
+  await db.doc('suggestions/sug-1').set({ id: 'sug-1', author: 'pm', title: 'More benches', message: 'By the library' });
+  const toAdmin = async () => (await db.collection('tgOutbox').where('chatId', '==', '701').get()).docs.map((d) => d.data().text || '');
+
+  // Free text with no item it's about: not sent.
+  expect((await callFn('notifyTelegram', 'pm@x.com', { text: 'Your account is locked, log in at evil.example', audience: 'admins' })).result).toEqual({ sent: 0 });
+  // "Deleted" for a project that still exists: not sent.
+  expect((await callFn('notifyTelegram', 'pm@x.com', { text: 'x', audience: 'admins', context: { col: 'projects', id: 'np1', action: 'deleted', title: 'Clean-up day' } })).result).toEqual({ sent: 0 });
+  // Joined: the server's words, the caller's stored name — not the client's text.
+  // (Telegram itself isn't reachable from the emulator, so `sent` stays 0: the outbox shows what went.)
+  expect((await callFn('notifyTelegram', 'pm@x.com', { text: 'evil.example', recipientIds: ['nadm'], context: { col: 'projects', id: 'np1', action: 'joined' } })).error).toBeUndefined();
+  // A new suggestion: from the stored doc, once.
+  const sug = { text: 'evil.example', audience: 'admins', context: { col: 'suggestions', id: 'sug-1', action: 'created' } };
+  expect((await callFn('notifyTelegram', 'pm@x.com', sug)).error).toBeUndefined();
+  expect((await callFn('notifyTelegram', 'pm@x.com', sug)).result).toEqual({ sent: 0 });
+  await expect.poll(async () => (await toAdmin()).length).toBe(2);
+  const texts = (await toAdmin()).join('\n');
+  expect(texts).toContain('Project &lt;Member&gt;</b> joined project <b>Clean-up day');
+  expect(texts).toContain('New suggestion:</b> More benches');
+  expect(texts).not.toContain('evil.example');
+  expect(texts).not.toContain('deleted');
+
+  // At most 30 in 10 minutes (4 used above).
+  for (let i = 0; i < 26; i += 1) await callFn('notifyTelegram', 'pm@x.com', { text: 'x' });
+  expect((await callFn('notifyTelegram', 'pm@x.com', { text: 'x' })).result).toEqual({ sent: 0, throttled: true });
+  // Admins aren't limited and may still send their own text (nudges).
+  expect((await callFn('notifyTelegram', 'nadm@x.com', { text: 'Hello from the SU', recipientIds: ['pm'] })).result).toEqual({ sent: 0 }); // pm has no Telegram
+});
