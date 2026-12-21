@@ -90,6 +90,13 @@ enforced in `firestore.rules` + `functions/index.js` and covered by
     keep their rights). An owner can't remove themselves or another owner — owners
     change only in config. Settings → Admins lists the real admins from Auth claims
     (`adminRoster`); `isOwner` in `DataContext` only hides buttons.
+    **Since 2026-12-21** the same goes for `changeMemberEmail`, `archiveMember` and
+    `deleteMember`, which can each take someone's admin rights or hand over their account (a new
+    sign-in email, then a password reset — any admin could take over the owner that way):
+    `requireTargetAllowed` (`members.js`) refuses an owner's account, except the owner changing
+    their own email, and another admin's unless the caller is an owner. Admin = the target's Auth
+    claim, read fresh. The decision is `adminTargetDenial` in `functions/guards.js` (unit-tested);
+    `e2e/admin-targets.spec.js`.
 
 11. **A member doc's `uid` / `email` fields are data, never proof of who someone is**
     (since 2026-12-07). Until then a member could edit their own `uid`, and `linkedMember`
@@ -758,6 +765,9 @@ an older local Node still works). Keep it free of Node/browser-only APIs.
 - **Poll votes** live in `.../messages/{id}/votes/{uid}`: own doc only, option index checked against
   the poll in the rules.
 - **Archiving keeps `completedAt`** (`saveProject`): only re-opening a project clears it.
+- **Only an admin, the creator or the proposer deletes a project** (since 2026-12-21; rules +
+  `canDeleteProject` in `src/utils/permissions.js`). Not every assigned member: anyone may Join a
+  running project (`isSelfJoin`), so "assigned may delete" let any member join and delete it.
 
 ## Data health — what admins should tidy (Team page)
 

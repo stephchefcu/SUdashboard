@@ -305,6 +305,33 @@ describe('projects — self-service Join', () => {
   });
 });
 
+describe('projects — who may delete (since 2026-12-21)', () => {
+  const live = { id: 'pj', title: 'Charity Run', status: 'todo', assignedMembers: ['lead'], createdBy: 'lead' };
+  beforeEach(() => seed('projects/pj', live));
+
+  it('a member who joined CANNOT then delete the project', async () => {
+    await assertSucceeds(updateDoc(doc(approved('mia'), 'projects/pj'), { assignedMembers: arrayUnion('mia') }));
+    await assertFails(deleteDoc(doc(approved('mia'), 'projects/pj')));
+  });
+  it('nor can any other member on it who did not create or propose it', async () => {
+    await seed('projects/pj', { ...live, createdBy: 'boss', assignedMembers: ['lead', 'mia'] });
+    await assertFails(deleteDoc(doc(approved('lead'), 'projects/pj')));
+  });
+  it('the creator (by uid or email), the proposer and admins can', async () => {
+    await assertSucceeds(deleteDoc(doc(approved('lead'), 'projects/pj')));
+    await seed('projects/pj', { ...live, createdBy: 'lead@x.com' });
+    await assertSucceeds(deleteDoc(doc(approved('lead'), 'projects/pj')));
+    await seed('projects/pj', { ...live, createdBy: 'boss', proposedBy: 'pro', status: 'proposed' });
+    await assertSucceeds(deleteDoc(doc(approved('pro'), 'projects/pj')));
+    await seed('projects/pj', live);
+    await assertSucceeds(deleteDoc(doc(admin(), 'projects/pj')));
+  });
+  it('an archived creator CANNOT', async () => {
+    await seed('members/lead', { id: 'lead', status: 'archived' });
+    await assertFails(deleteDoc(doc(approved('lead'), 'projects/pj')));
+  });
+});
+
 describe('projects/tasks — tightened write', () => {
   beforeEach(async () => {
     await seed('projects/p1', { id: 'p1', createdBy: 'owner', assignedMembers: ['member'] });

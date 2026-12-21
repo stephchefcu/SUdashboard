@@ -60,6 +60,18 @@ export function canAccess(item, user) {
 }
 
 /**
+ * Can `user` delete a project — an admin, its creator or its proposer (since
+ * 2026-12-21). Not every member on it: anyone can Join a running project, and
+ * joining then deleting let any member wipe out anyone's project. Mirrors the
+ * projects delete rule in firestore.rules.
+ */
+export function canDeleteProject(project, user) {
+  if (!project || !user) return false;
+  if (user.isAdmin === true) return true;
+  return isCreator(project, user) || (project.proposedBy != null && (project.proposedBy === user.id || project.proposedBy === user.uid));
+}
+
+/**
  * Is the item personally the user's — a party to it, WITHOUT the admin shortcut?
  * Powers the "Mine" scope so an admin's "mine" shows only their own items.
  */

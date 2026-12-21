@@ -618,12 +618,15 @@ service cloud.firestore {
       // it (move it out of 'proposed') — a proposer can't self-approve.
       allow create: if isAdmin() || isOwnProposalCreate() || isOwnLiveCreate('projects', ['todo', 'in-progress']);
       allow update: if isAdmin() || isAllowedPartyUpdate() || isSelfJoin();
-      // Deletion is limited to an admin, the creator, or an assigned member
-      // (matching the UI) — so a member can't delete a project they have no
-      // involvement in. Uses .get() so missing fields don't error the rule.
+      // Deletion is limited to an admin, the creator or the proposer (matching
+      // the UI, canDeleteProject). Not every assigned member (until 2026-12-21):
+      // anyone may Join a running project (isSelfJoin), so "assigned may delete"
+      // let any member join and then delete anyone's project. Uses .get() so
+      // missing fields don't error the rule.
       allow delete: if isAdmin() || (isApproved() && (
         resource.data.get('createdBy', '') == request.auth.uid ||
-        request.auth.uid in resource.data.get('assignedMembers', [])
+        resource.data.get('createdBy', '') == request.auth.token.email ||
+        resource.data.get('proposedBy', '') == request.auth.uid
       ));
 
       // Tasks are editable by the project's team (same "party" set as the

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, parseOwnerIds, adminChangeDenial } = require('./guards.js');
+const { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, parseOwnerIds, adminChangeDenial, adminTargetDenial } = require('./guards.js');
 
 describe('adminDenialReason', () => {
   const token = { admin: true };
@@ -156,5 +156,27 @@ describe('chatLinkConflict (one Telegram, one member)', () => {
     expect(chatLinkConflict([{ id: 'old', name: 'Old', status: 'archived' }], 'imona')).toBe(false);
     expect(chatLinkConflict([{ id: 'stub' }], 'imona')).toBe(false); // a nameless stub isn't a member
     expect(chatLinkConflict(undefined, 'imona')).toBe(false);
+  });
+});
+
+describe('adminTargetDenial — changing, archiving or deleting an account (since 2026-12-21)', () => {
+  const owners = new Set(['ownerA']);
+  const deny = (callerUid, targetUid, targetIsAdmin = false, o = owners) => adminTargetDenial({ callerUid, owners: o, targetUid, targetIsAdmin });
+  it("an admin can't touch the owner's account", () => {
+    expect(deny('adm', 'ownerA', true)).toMatch(/owner's account/);
+    expect(deny('adm', 'ownerA', false)).toMatch(/owner's account/);
+  });
+  it("only the owner touches another admin's account", () => {
+    expect(deny('adm', 'adm2', true)).toMatch(/Only the owner/);
+    expect(deny('ownerA', 'adm2', true)).toBeNull();
+  });
+  it('members are fine for any admin; the owner may change their own email', () => {
+    expect(deny('adm', 'member1', false)).toBeNull();
+    expect(deny('ownerA', 'ownerA', true)).toBeNull();
+    expect(deny('adm', 'adm', true)).toBeNull();
+  });
+  it('no owner configured: admins still can\'t touch each other', () => {
+    expect(deny('adm', 'adm2', true, new Set())).toMatch(/Only the owner/);
+    expect(deny('adm', 'member1', false, new Set())).toBeNull();
   });
 });

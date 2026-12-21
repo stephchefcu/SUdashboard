@@ -7,6 +7,7 @@ import {
   canAccess,
   isMine,
   canApproveProposal,
+  canDeleteProject,
   findOwnMember,
   findMemberByRef,
 } from './permissions';
@@ -170,5 +171,18 @@ describe('needsApproval', () => {
     expect(needsApproval({ approvals: { projects: false } }, 'projects')).toBe(false);
     expect(needsApproval({ approvals: { projects: false } }, 'events')).toBe(true);
     expect(needsApproval({ approvals: { events: true } }, 'events')).toBe(true);
+  });
+});
+
+describe('canDeleteProject (since 2026-12-21)', () => {
+  const me = { id: 'u1', uid: 'u1', email: 'u1@x.com' };
+  it('the creator, the proposer and admins; not a member who only joined', () => {
+    expect(canDeleteProject({ createdBy: 'u1', assignedMembers: [] }, me)).toBe(true);
+    expect(canDeleteProject({ createdBy: 'u1@x.com' }, me)).toBe(true);
+    expect(canDeleteProject({ proposedBy: 'u1' }, me)).toBe(true);
+    expect(canDeleteProject({ createdBy: 'boss', assignedMembers: ['u1'] }, me)).toBe(false);
+    expect(canDeleteProject({ createdBy: 'boss', assignedMembers: ['u1'] }, { ...me, isAdmin: true })).toBe(true);
+    expect(canDeleteProject(null, me)).toBe(false);
+    expect(canDeleteProject({ createdBy: 'u1' }, null)).toBe(false);
   });
 });

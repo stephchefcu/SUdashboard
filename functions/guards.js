@@ -116,6 +116,25 @@ function adminChangeDenial({ callerUid, owners, action, targetUid }) {
 }
 
 /**
+ * May an admin change, archive or delete account `targetUid`? (since 2026-12-21)
+ * Each of those can strip someone's admin rights (archive / delete revoke the
+ * claims) or hand their account to someone else (a new sign-in email, then a
+ * password reset). So, like promoting and removing admins (adminChangeDenial):
+ * an owner's account is never a target, except the owner changing their own
+ * email; another admin's only for an owner. `targetIsAdmin` comes from the
+ * target's Auth claims, read fresh. Without this any admin could take over the
+ * owner's account and with it the power to add and remove admins.
+ */
+function adminTargetDenial({ callerUid, owners, targetUid, targetIsAdmin }) {
+  const caller = String(callerUid);
+  const target = String(targetUid);
+  const ownerSet = owners || new Set();
+  if (ownerSet.has(target) && target !== caller) return "The owner's account can't be changed by an admin.";
+  if (targetIsAdmin && target !== caller && !ownerSet.has(caller)) return "Only the owner can change another admin's account.";
+  return null;
+}
+
+/**
  * May member doc `memberId` act as Auth account `accountUid`? A member doc's
  * `uid` field is only data (admins can edit any field, and until 2026-12-07 a
  * member could edit their own), never proof: trusting it let a member set
@@ -142,4 +161,4 @@ function chatLinkConflict(holders, targetId) {
     && String(h.status || "") !== "archived" && String(h.name || "").trim() !== "");
 }
 
-module.exports = { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, parseOwnerIds, adminChangeDenial, memberOwnsAccount, chatLinkConflict };
+module.exports = { adminDenialReason, permittedRecipients, shouldAnnounceRegistration, telegramLinkDenial, parseOwnerIds, adminChangeDenial, adminTargetDenial, memberOwnsAccount, chatLinkConflict };

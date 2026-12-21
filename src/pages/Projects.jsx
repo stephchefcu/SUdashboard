@@ -11,7 +11,7 @@ import { SmartFields } from '../components/SmartGoal';
 import Modal from '../components/Modal';
 import { useSession, usePeople, useWork, useChatState, useActions, useHistory } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
-import { canAccess, isMine as isPartyMine, canApproveProposal as canApproveProposalOf, needsApproval } from '../utils/permissions';
+import { canAccess, isMine as isPartyMine, canApproveProposal as canApproveProposalOf, canDeleteProject, needsApproval } from '../utils/permissions';
 import MoreDetails from '../components/MoreDetails';
 import { FormSection, Field, FieldRow, MemberPicker, Toolbar, Segmented, FilterSelect, SearchBox, PastLink, BackToList, LoadingPast } from '../components/ui';
 import PageHeader from '../components/PageHeader';
@@ -240,7 +240,7 @@ export default function Projects() {
               <ProjectCard
                 project={project}
                 members={members}
-                onDelete={currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id) ? setDeleteConfirm : undefined}
+                onDelete={canDeleteProject(project, currentUser) ? setDeleteConfirm : undefined}
                 onStatusChange={(currentUser?.isAdmin || project.assignedMembers?.includes(currentUser?.id)) ? (p, newStatus) => {
                   saveProjectCtx(withStatus(p, newStatus));
                 } : undefined}
@@ -282,7 +282,7 @@ export default function Projects() {
               project={project}
               members={members}
               onEdit={canManage ? openEdit : undefined}
-              onDelete={canManage ? setDeleteConfirm : undefined}
+              onDelete={canDeleteProject(project, currentUser) ? setDeleteConfirm : undefined}
               onArchive={!proposed && canManage ? (p) => saveProjectCtx({ ...p, status: 'archived' }) : undefined}
               onStatusChange={!proposed && canManage ? (p, newStatus) => {
                 saveProjectCtx(withStatus(p, newStatus));

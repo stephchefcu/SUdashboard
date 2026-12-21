@@ -6,7 +6,7 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const admin = require("firebase-admin");
-const { parseOwnerIds } = require("./guards");
+const { parseOwnerIds, adminTargetDenial } = require("./guards");
 const directory = require("./directory");
 const { SITE_URL, SMTP_PASSWORD, TELEGRAM_BOT_TOKEN, TELEGRAM_LINK_TTL_DELIVERED_MS, createTelegramLink, emailShell, escapeHtml, isArchivedMember, requireAdmin, requireOwner, sendEmail, settleMsgs, tgDashboardFooter, tgSend, writeAudit } = require("./shared");
 
@@ -392,6 +392,23 @@ exports.adminRoster = onCall(async (request) => {
 });
 
 /**
+ * Refuse when an admin may not change, archive or delete account `uid`: an
+ * owner's, or another admin's unless the caller is an owner (guards.adminTargetDenial).
+ * Whether the target is an admin comes from their Auth claims, read now; a
+ * member with no Auth account isn't one.
+ */
+async function requireTargetAllowed(request, uid) {
+  const user = await admin.auth().getUser(String(uid)).catch(() => null);
+  const reason = adminTargetDenial({
+    callerUid: request.auth.uid,
+    owners: parseOwnerIds(process.env.OWNER_UIDS),
+    targetUid: String(uid),
+    targetIsAdmin: ((user && user.customClaims) || {}).admin === true,
+  });
+  if (reason) throw new HttpsError("permission-denied", reason);
+}
+
+/**
  * Change a member's email (admin only). Email is the Firebase Auth sign-in
  * identity, so this updates Auth AND the member document together to keep them
  * in sync — something the client can't do (it can only write the doc). Tolerates
@@ -407,6 +424,8 @@ exports.changeMemberEmail = onCall(async (request) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
     throw new HttpsError("invalid-argument", "Please provide a valid email address.");
   }
+  // A new sign-in email plus a password reset hands over the account (invariant 10).
+  await requireTargetAllowed(request, uid);
 
   const db = admin.firestore();
   let authUpdated = false;
@@ -448,6 +467,8 @@ exports.archiveMember = onCall(async (request) => {
   if (String(uid) === request.auth.uid) {
     throw new HttpsError("failed-precondition", "You cannot archive your own account.");
   }
+  // It revokes their claims: the owner's never, another admin's only by an owner (invariant 10).
+  await requireTargetAllowed(request, uid);
 
   const db = admin.firestore();
   const ref = db.collection("members").doc(String(uid));
@@ -498,6 +519,8 @@ exports.deleteMember = onCall(async (request) => {
   if (String(uid) === request.auth.uid) {
     throw new HttpsError("failed-precondition", "You cannot delete your own account.");
   }
+  // It revokes their claims: the owner's never, another admin's only by an owner (invariant 10).
+  await requireTargetAllowed(request, uid);
 
   const db = admin.firestore();
   const ref = db.collection("members").doc(String(uid));
