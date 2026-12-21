@@ -225,3 +225,66 @@ test.describe('phone', () => {
     await page.screenshot({ path: `${OUT}/15-phone.png` });
   });
 });
+
+// Weekly reports with photos (Your department → regions, Foreign Affairs). Last in the
+// file: it moves Cia into Foreign Affairs, which the earlier shots don't show.
+test('weekly report photos', async ({ browser }) => {
+  const day = new Date(Date.now() + 5 * 3600e3);
+  const week = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() - ((day.getUTCDay() + 6) % 7))).toISOString().slice(0, 10);
+  await db.doc('departments/fa').set({ id: 'fa', name: 'Foreign Affairs', features: ['regions'], headId: 'boss',
+    reports: { startedAt: '2026-11-02T05:00:00Z', dueDay: 5, remindDay: 4, remindHour: 12, questions: [
+      { id: 'what', text: 'What happened', required: true },
+      { id: 'problems', text: 'Problems and requests', required: false },
+      { id: 'plan', text: 'Plan for next week', required: true },
+    ] } });
+  await db.doc('members/c').update({ department: 'Foreign Affairs' });
+  await db.doc('regions/guide-andijan').set({ deptId: 'fa', name: 'Andijan', order: 1, headId: 'c', memberCount: 176, last7: { joins: 9, leaves: 1, posters: 23, messages: 140 } });
+  const report = { regionId: 'guide-andijan', deptId: 'fa', week, status: 'draft', by: 'c', updatedAt: Timestamp.now(), eventIds: [],
+    answers: { what: 'Ran an IELTS mock exam with 28 students at School 12; 9 joined the group.', plan: 'Team meeting to share out the roles for January.' } };
+  await db.doc(`regions/guide-andijan/reports/${week}`).set(report);
+
+  const cia = await (await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 2 })).newPage();
+  await signIn(cia, 'c');
+  // Made-up "photos", drawn here: a classroom, a stall, a group — no real person in the book.
+  const photos = await cia.evaluate(() => {
+    const scene = ([sky, floor, accent, people]) => {
+      const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 0, 480); grad.addColorStop(0, sky); grad.addColorStop(1, floor);
+      g.fillStyle = grad; g.fillRect(0, 0, 640, 480);
+      g.fillStyle = accent; g.fillRect(60, 60, 520, 120);
+      for (let i = 0; i < people; i += 1) {
+        const x = 50 + (i % 7) * 85 + (Math.floor(i / 7) % 2) * 40, y = 260 + Math.floor(i / 7) * 90;
+        g.fillStyle = ['#f2c9a0', '#d9a37a', '#b9805a', '#f0d2b4'][i % 4];
+        g.beginPath(); g.arc(x + 20, y, 18, 0, Math.PI * 2); g.fill();
+        g.fillStyle = ['#2b4c7e', '#8c2f39', '#3f6f4f', '#5a4a7a', '#c07a2c'][i % 5];
+        g.fillRect(x, y + 20, 40, 60);
+      }
+      return c.toDataURL('image/jpeg', 0.8);
+    };
+    return [['#cfe3f5', '#e9dcc7', '#ffffff', 14], ['#f7d9a8', '#b98d5f', '#9c1b2f', 6], ['#9cc7e8', '#7fae6b', '#f4f1e8', 10]].map(scene);
+  });
+  for (const [i, photo] of photos.entries()) {
+    await db.doc(`regions/guide-andijan/reports/${week}/photos/p${i + 1}`).set({ photo, by: 'c', at: Timestamp.now() });
+  }
+
+  // The head of region: the report form's Photos section.
+  await go(cia, `/app/your-department/guide-andijan?report=${week}`);
+  const form = cia.getByRole('dialog');
+  await expect(form.getByRole('img', { name: 'Report photo 3' })).toBeVisible();
+  await mark(cia, '.modal-body button:has-text("Add photos")');
+  const section = form.locator('.ui-form-section', { has: cia.locator('h4', { hasText: /^Photos$/ }) });
+  const a = await section.boundingBox();
+  const b = await form.locator('.ui-form-actions').boundingBox();
+  await cia.screenshot({ path: `${OUT}/22-report-photos.png`, clip: { x: a.x - 12, y: a.y + 4, width: a.width + 24, height: b.y + b.height - a.y + 6 } });
+
+  // The reviewer: the sent report, photos and all, with Approve.
+  await db.doc(`regions/guide-andijan/reports/${week}`).update({ status: 'sent', sentAt: Timestamp.now(), firstSentAt: Timestamp.now() });
+  const boss = await (await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 2 })).newPage();
+  await signIn(boss, 'boss');
+  await go(boss, `/app/your-department/guide-andijan?report=${week}`);
+  const view = boss.getByRole('dialog');
+  await expect(view.getByRole('img', { name: 'Report photo 3' })).toBeVisible();
+  await mark(boss, '.modal-body button:has-text("Approve")');
+  await view.screenshot({ path: `${OUT}/23-report-review.png` });
+});
