@@ -133,25 +133,39 @@ export function growth(region) {
   return { from: Number(base.members), to: now, since: base.week, pct };
 }
 
-/** What needs a lead's attention, most urgent first. */
-export function attention(regions, colourOf = regionColour) {
+/**
+ * What needs a lead's attention, most urgent first: { region, why, red, fixes }.
+ * `fixes` are the buttons that answer the `why`: head | connect | manager | remind.
+ * `owes(region)` = the weeks its report is overdue or sent back (reportTodos).
+ */
+export function attention(regions, colourOf = regionColour, owes = () => []) {
   const out = [];
   for (const r of list(regions)) {
     const c = colourOf(r);
     const why = [];
+    const fixes = [];
     // Phase 2: what made it red or yellow (bad signals, a silent group).
     if (c?.source === 'auto' && c.silent != null && c.auto?.key === 'R' && /silent/.test(c.auto.why)) why.push(c.auto.why);
-    list(c?.signals).filter((s) => s.rating === 'bad').forEach((s) => why.push(`${s.label.split(',')[0]}: ${s.value}`));
+    list(c?.signals).filter((s) => s.rating === 'bad' && !(s.key === 'head' && !r.headId)).forEach((s) => why.push(`${s.label.split(',')[0]}: ${s.value}`));
     if (r.group?.lost) why.push('The bot was removed from the group');
     else if (!r.group) why.push('No community group connected');
     else if (r.group.botAdmin === false) why.push('The bot isn’t an admin in the group');
     if (!r.headId) why.push('No head of region');
     if (!r.managerId) why.push('No regional manager');
+    const late = r.headId ? list(owes(r)).filter((t) => t.key === 'missing' || t.key === 'changes') : [];
+    late.forEach((t) => why.push(`${t.key === 'missing' ? 'No report' : 'Report not fixed yet'}, ${weekLabel(t.week).replace('Week', 'week')}`));
+    if (!r.headId) fixes.push('head');
+    if (!r.group || r.group.lost) fixes.push('connect');
+    if (!r.managerId) fixes.push('manager');
+    if (late.length) fixes.push('remind');
     if (c?.key === 'R') why.unshift(c.source === 'override' ? 'Red (set by hand)' : 'Red');
-    if (why.length) out.push({ region: r, why, red: c?.key === 'R' });
+    if (why.length) out.push({ region: r, why, red: c?.key === 'R', fixes });
   }
   return out.sort((a, b) => (b.red - a.red) || (b.why.length - a.why.length) || String(a.region.name).localeCompare(String(b.region.name)));
 }
+
+/** An attention() item's reasons, without the colour the badge already shows. */
+export const whyText = (item) => (item ? item.why.filter((w) => !/^Red/.test(w)) : []);
 
 /* ---------- The map ---------- */
 

@@ -799,6 +799,15 @@ service cloud.firestore {
     // names and people. Counts come only from the server (regionsIo.js). The
     // community groups themselves (tgRegionGroups), pending links and the
     // per-day counts are server-only (the catch-all rule).
+    // Since when the head of region has been in place: written with a new head only (the
+    // server's nightly count keeps it after that), so nobody owes reports from before.
+    function isHeadSinceChange(d, was) {
+      return d.get('headSince', null) == was.get('headSince', null)
+        || (d.get('headId', null) != was.get('headId', null)
+            && (d.headSince == null
+                || (d.headSince is map && d.headSince.keys().hasOnly(['headId', 'day']) && d.headSince.headId == d.headId
+                    && d.headSince.day is string && d.headSince.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))));
+    }
     match /regions/{regionId} {
       allow read: if isAdmin() || isDeptMember(resource.data.deptId) || isDeptLead(resource.data.deptId);
       allow create: if isDeptLead(request.resource.data.deptId)
@@ -807,8 +816,9 @@ service cloud.firestore {
                     && (!('december' in request.resource.data) || request.resource.data.december is map);
       allow update: if isDeptLead(resource.data.deptId)
                     && request.resource.data.deptId == resource.data.deptId
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'order', 'managerId', 'headId', 'goals', 'updatedAt'])
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'order', 'managerId', 'headId', 'headSince', 'goals', 'updatedAt'])
                     && isValidRegion(request.resource.data)
+                    && isHeadSinceChange(request.resource.data, resource.data)
                     && isValidGoals(request.resource.data.get('goals', null));
       // A colour set by hand (phase 2), until the end of the month — not by the head of that region.
       allow update: if canSteerRegion(resource.data)

@@ -392,6 +392,75 @@ test('"Remind everyone missing" reaches heads of region who haven\'t sent theirs
   expect(r.error?.message).toMatch(/Only the department's head/);
 });
 
+test('what to do first: my report and reviews on the dashboard, my regions on top, fixes on the spot', async ({ browser }) => {
+  const day = (n) => new Date(Date.parse(`${mondayOf(today())}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const last = day(-7);
+  const andijan = await regionNamed('Andijan');
+  const navoi = await regionNamed('Navoi');
+  // c heads Andijan (last week's report never sent) and manages Navoi, which h (Telegram 77) heads.
+  await db.doc('departments/fa').update({ deputyIds: [], 'reports.startedAt': new Date(`${day(-7)}T06:00:00Z`) });
+  await db.doc(`regions/${andijan.id}`).update({ headSince: { headId: 'c', day: day(-14) } });
+  await db.doc(`regions/${navoi.id}`).update({ headId: 'h', managerId: 'c', headSince: { headId: 'h', day: day(-14) } });
+
+  const cia = await as(browser, 'c');
+  const needs = cia.getByRole('region', { name: 'Needs you' });
+  await expect(needs.getByText('Send your Andijan report').first()).toBeVisible();
+  await needs.locator('.ui-row', { hasText: 'Overdue · Week of' }).getByRole('button', { name: 'Open' }).click();
+  await expect(cia.getByRole('dialog').getByText('Weekly report · Andijan')).toBeVisible();
+
+  await go(cia, '/app/your-department?tab=regions');
+  const own = cia.getByRole('region', { name: 'Your region', exact: true });
+  await expect(own.getByText(/overdue, you can still send it/)).toBeVisible();
+  await expect(own.getByRole('button', { name: 'Send it now' })).toBeVisible();
+  // Her managed region: she can remind its head, but not pick people or connect groups.
+  const mine = cia.getByRole('region', { name: 'Your regions', exact: true });
+  const row = mine.getByRole('group', { name: 'Navoi' });
+  await expect(row.getByText(/No report, week of/)).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Connect group' })).toHaveCount(0);
+  await expect(cia.getByRole('heading', { name: /Needs attention/ })).toHaveCount(0);
+  await row.getByRole('button', { name: 'Remind' }).click();
+  await expect(cia.getByText('Reminded Hamidullo Karimov on Telegram.')).toBeVisible();
+  await expect.poll(() => told(77, /Navoi: the report for the week of/)).toBe(1);
+  await row.getByRole('button', { name: 'Remind' }).click();
+  await expect(cia.getByText('was reminded less than 3 hours ago')).toBeVisible();
+  // Not her region: refused by the server. Nor may she remind herself.
+  for (const id of [(await regionNamed('Nukus')).id, andijan.id]) {
+    expect((await callFn('regionReportRemindOne', 'c@x.com', { regionId: id })).error?.message).toMatch(/Only this region's manager/);
+  }
+  // Its report comes in: a review on the dashboard and on her card.
+  await db.doc(`regions/${navoi.id}/reports/${last}`).set({ regionId: navoi.id, deptId: 'fa', week: last, answers: { what: 'Held a quiz.' }, eventIds: [], status: 'sent', by: 'h', sentAt: new Date(), firstSentAt: new Date(), updatedAt: new Date() });
+  await db.doc(`regions/${navoi.id}`).update({ reportWeeks: [{ week: last, sent: true, onTime: false, status: 'sent' }] });
+  await expect(row.getByRole('button', { name: 'Review report' })).toBeVisible();
+  await go(cia, '/app');
+  await needs.locator('.ui-row', { hasText: 'Review the Navoi report' }).getByRole('button', { name: 'Open' }).click();
+  await expect(cia.getByRole('dialog').getByText('Held a quiz.')).toBeVisible();
+
+  // The head of department fixes what's missing from the list itself.
+  const bek = await as(browser, 'b');
+  await go(bek, '/app/your-department?tab=regions');
+  const khorezm = bek.getByRole('group', { name: 'Khorezm' });
+  const more = bek.getByRole('button', { name: /^Show \d+ more$/ });
+  await more.click();
+  await khorezm.getByRole('button', { name: 'Pick a head' }).click();
+  await bek.getByRole('dialog').getByLabel('Head of region').selectOption('j');
+  await bek.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect.poll(async () => (await regionNamed('Khorezm')).headId).toBe('j');
+  await expect(khorezm.getByRole('button', { name: 'Pick a head' })).toHaveCount(0);
+  await expect(khorezm.getByText(/No report/)).toHaveCount(0); // picked today: last week's isn't theirs to send
+  await khorezm.getByRole('button', { name: 'Connect group' }).click();
+  await expect(bek.getByRole('dialog').getByText(/The link works once, for 30 minutes/)).toBeVisible();
+  if (process.env.SHOTS) {
+    await bek.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+    await go(cia, '/app/your-department?tab=regions');
+    for (const [n, pg] of [['lead', bek], ['head', cia]]) {
+      await pg.waitForTimeout(500); await pg.screenshot({ path: `${process.env.SHOTS}/${n}.png`, fullPage: true });
+      await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(500);
+      await pg.screenshot({ path: `${process.env.SHOTS}/${n}-phone.png`, fullPage: true });
+      expect(await pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
 test('goals and the best head of region: a lead sets the goal, everyone in the department sees how it goes', async ({ page, browser }) => {
   const month = today().slice(0, 7);
   const id = (await regionNamed('Andijan')).id;

@@ -229,6 +229,26 @@ function checkWeek(week) {
   return week;
 }
 
+/** Like the rules' canSteerRegion: its manager (while in the department), the leads, admins — never its own head of region. */
+function steersRegion(region, dept, who) {
+  const ids = R.idsOf(who.member);
+  if (region.headId && ids.includes(String(region.headId)) && R.inDept(dept, who.member)) return false;
+  return who.isAdmin || R.isLead(dept, who.member)
+    || (!!region.managerId && ids.includes(String(region.managerId)) && R.inDept(dept, who.member));
+}
+
+/** "Remind everyone missing" / one region's "Remind": at most once per `REMIND_GAP_MS` for each marker. */
+async function claimReminder(db, id, by, now) {
+  const ref = db.collection("botState").doc(id);
+  return db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const last = s.exists ? Date.parse(s.data().at || "") : NaN;
+    if (Number.isFinite(last) && now - last < REMIND_GAP_MS) return false;
+    tx.set(ref, { at: new Date(now).toISOString(), by });
+    return true;
+  });
+}
+
 /**
  * After a report is sent or reviewed (the app writes it; the rules decide who
  * may): the region's summary is refreshed at once, and the other side is told —
@@ -245,9 +265,7 @@ exports.regionReportChanged = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (r
   const ids = R.idsOf(who.member);
   // Like the rules: a head of region or manager only while still in the department.
   const isWriter = !!region.headId && ids.includes(String(region.headId)) && R.inDept(dept, who.member);
-  const steers = !isWriter && (who.isAdmin || R.isLead(dept, who.member)
-    || (!!region.managerId && ids.includes(String(region.managerId)) && R.inDept(dept, who.member)));
-  if (!isWriter && !steers) throw new HttpsError("permission-denied", "Only the head of this region, its manager or the department's leads.");
+  if (!isWriter && !steersRegion(region, dept, who)) throw new HttpsError("permission-denied", "Only the head of this region, its manager or the department's leads.");
   const h = await H();
   const now = Date.now();
   const rules = h.reportRules(dept);
@@ -296,17 +314,36 @@ exports.regionReportRemind = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (re
   const rules = h.reportRules(dept);
   if (!rules.on) throw new HttpsError("failed-precondition", "Weekly reports aren't on yet.");
   const now = Date.now();
-  const ref = db.collection("botState").doc(`rremnow-${dept.id}`);
-  const ok = await db.runTransaction(async (tx) => {
-    const s = await tx.get(ref);
-    const last = s.exists ? Date.parse(s.data().at || "") : NaN;
-    if (Number.isFinite(last) && now - last < REMIND_GAP_MS) return false;
-    tx.set(ref, { at: new Date(now).toISOString(), by: who.member.id });
-    return true;
-  });
-  if (!ok) throw new HttpsError("failed-precondition", "Everyone missing was reminded less than 3 hours ago.");
+  if (!await claimReminder(db, `rremnow-${dept.id}`, who.member.id, now)) throw new HttpsError("failed-precondition", "Everyone missing was reminded less than 3 hours ago.");
   const [regions, members] = await Promise.all([regionsOfDept(db, dept.id), db.collection("members").get().then(docs)]);
   return sendReportReminders(db, { regions, members, rules, h, now });
+});
+
+/**
+ * One region's "Remind" (its manager, the leads, admins): the bot asks its head
+ * of region for the oldest report still owed, at most every 3 hours per region.
+ */
+exports.regionReportRemindOne = onCall({ secrets: [TELEGRAM_BOT_TOKEN] }, async (request) => {
+  const db = admin.firestore();
+  const who = await callerOf(request, db);
+  const { region, dept } = await regionAndDept(db, (request.data || {}).regionId);
+  if (!dept || !R.hasRegions(dept)) throw new HttpsError("not-found", "That department has no regions.");
+  if (!steersRegion(region, dept, who)) throw new HttpsError("permission-denied", "Only this region's manager or the department's leads can do this.");
+  const h = await H();
+  const now = Date.now();
+  const rules = h.reportRules(dept);
+  if (!rules.on) throw new HttpsError("failed-precondition", "Weekly reports aren't on yet.");
+  const [reports, members] = await Promise.all([recentReports(db, region.id), db.collection("members").get().then(docs)]);
+  const todo = h.reportTodos(region, { rules, reports, now })[0];
+  if (!todo) throw new HttpsError("failed-precondition", `${region.name} has no report to send right now.`);
+  const head = memberBy(members, region.headId);
+  if (!reachable(head)) throw new HttpsError("failed-precondition", `${(head && head.name) || "The head of region"} isn't on Telegram with the bot. Message them yourself.`);
+  if (!await claimReminder(db, `rremone-${region.id}`, who.member.id, now)) throw new HttpsError("failed-precondition", `${head.name} was reminded less than 3 hours ago.`);
+  await send(head, L.reminderText({
+    lang: i18n.langOf(head), region: region.name, regionId: region.id, week: todo.week, dueDay: rules.dueDay,
+    changes: todo.key === "changes", late: now > h.weekDue(todo.week, rules.dueDay), siteUrl: SITE_URL, nowMs: now,
+  }));
+  return { name: head.name };
 });
 
 module.exports = { ...exports, runRegionLoop, sendReportReminders, refreshReportWeeks };
