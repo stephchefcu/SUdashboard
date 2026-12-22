@@ -4,18 +4,27 @@ import { LuMap, LuUsers, LuTriangleAlert, LuBot, LuDownload, LuMove } from 'reac
 import { Card, SectionTitle, StatTile, Badge, Segmented, Avatar } from '../ui';
 import RegionMap from './RegionMap';
 import RegionMapEditor from './RegionMapEditor';
-import { COLOURS, attention, regionMembers } from '../../utils/regions';
+import { ManagedRegions, OwnRegions } from './MyRegions';
+import { RegionFixDialog, RegionFixRow } from './RegionFixes';
+import { COLOURS, attention, regionMembers, whyText } from '../../utils/regions';
+import { canSteer, reportTodos } from '../../utils/regionHealth';
 import { formatDate } from '../../utils/helpers';
 
+const SHOWN = 6;
+
 /**
- * Your department → Regions: totals, the map, what needs attention (leads and
- * managers) and each manager's regions.
+ * Your department → Regions. First what this person has to do — a head of
+ * region's own region, a regional manager's regions worst first — then totals,
+ * the map, what needs attention (leads, with buttons that fix it) and each
+ * manager's regions.
  */
 export default function RegionsTab({ ctx, onImport }) {
-  const { dept, regions, words, base, lead, role, canOpen, byId, colourOf, health, seen } = ctx;
+  const { dept, regions, words, base, lead, me, canOpen, byId, colourOf, health, seen, reportRules: rules, reports } = ctx;
   const navigate = useNavigate();
   const [view, setView] = useState('status');
   const [editing, setEditing] = useState(false);
+  const [fix, setFix] = useState(null); // the dialog behind a fix button
+  const [showAll, setShowAll] = useState(false);
 
   const totals = useMemo(() => {
     const t = { members: 0, groups: 0, colours: { G: 0, Y: 0, R: 0, N: 0 }, fromBot: 0 };
@@ -42,8 +51,10 @@ export default function RegionsTab({ ctx, onImport }) {
   }, [regions, byId]);
   const managerNames = useMemo(() => new Map(managers.map((m) => [m.id, m.member?.name || 'Former member'])), [managers]);
 
-  const todo = useMemo(() => attention(regions, colourOf), [regions, colourOf]);
-  const showTodo = lead || role === 'manager';
+  const owes = useMemo(() => (r) => reportTodos(r, { rules, reports: reports?.[r.id] || null }), [rules, reports]);
+  const todo = useMemo(() => (lead ? attention(regions, colourOf, owes) : []), [lead, regions, colourOf, owes]);
+  // Leads have every region under "Needs attention"; a manager gets their own.
+  const managed = useMemo(() => (lead ? [] : regions.filter((r) => canSteer(r, me, false))), [lead, regions, me]);
 
   if (regions.length === 0) {
     return (
@@ -64,8 +75,10 @@ export default function RegionsTab({ ctx, onImport }) {
 
   const legend = Object.entries(COLOURS).filter(([k]) => totals.colours[k] > 0);
   return (
-    <>
-      <div className="region-stats">
+    <div className="region-stack">
+      <OwnRegions ctx={ctx} />
+      {managed.length > 0 && <ManagedRegions regions={managed} ctx={ctx} owes={owes} onFix={setFix} />}
+      <div className="region-stats" style={{ marginBottom: 0 }}>
         <StatTile icon={LuUsers} label="Community members" value={totals.members}
           hint={totals.fromBot === regions.length ? 'counted by the bot' : totals.fromBot ? `${totals.fromBot} of ${regions.length} counted by the bot, the rest December's` : "December's numbers"} />
         <StatTile icon={LuBot} label={`${words.Many} with a group`} value={`${totals.groups}/${regions.length}`}
@@ -74,7 +87,7 @@ export default function RegionsTab({ ctx, onImport }) {
           hint={`${totals.colours.G} green · ${totals.colours.Y} yellow · ${totals.colours.N} not started`} />
       </div>
 
-      <div className="region-grid">
+      <div className={lead ? 'region-grid' : undefined}>
         <Card>
           <SectionTitle icon={LuMap} action={editing ? null : (
             <span className="region-map-actions">
@@ -97,28 +110,22 @@ export default function RegionsTab({ ctx, onImport }) {
           )}
         </Card>
 
-        {showTodo && (
+        {lead && (
           <Card>
             <SectionTitle icon={LuTriangleAlert} count={todo.length}>Needs attention</SectionTitle>
-            {todo.length === 0 ? <div className="ui-empty">Nothing right now.</div> : todo.slice(0, 8).map(({ region: r, why }) => {
-              const c = colourOf(r);
-              return (
-                <div key={r.id} className="ui-row">
-                  <span className="ui-row-icon" data-tone={c?.key === 'R' ? 'danger' : 'info'} aria-hidden="true"><LuMap /></span>
-                  <button type="button" className="ui-row-main" onClick={() => navigate(`${base}/${encodeURIComponent(r.id)}`)}>
-                    <span className="ui-row-title">{r.name}{managerNames.get(r.managerId) ? ` · ${managerNames.get(r.managerId)}` : ''}</span>
-                    <span className="ui-row-sub">{why.filter((w) => !/^Red/.test(w)).join(' · ') || (c?.source === 'december' ? 'Red in December' : 'Red')}</span>
-                  </button>
-                  {c && <Badge tone={COLOURS[c.key].tone}>{COLOURS[c.key].label}</Badge>}
-                </div>
-              );
-            })}
+            {todo.length === 0 ? <div className="ui-empty">Nothing right now.</div> : (showAll ? todo : todo.slice(0, SHOWN)).map((item) => (
+              <RegionFixRow key={item.region.id} region={item.region} ctx={ctx} onFix={setFix} fixes={item.fixes} sub={managerNames.get(item.region.managerId)}
+                why={whyText(item).join(' · ') || (colourOf(item.region)?.source === 'december' ? 'Red in December' : 'Red')} />
+            ))}
+            {todo.length > SHOWN && (
+              <button type="button" className="ui-link" style={{ marginTop: 8 }} onClick={() => setShowAll((v) => !v)}>{showAll ? 'Show less' : `Show ${todo.length - SHOWN} more`}</button>
+            )}
           </Card>
         )}
       </div>
 
       {managers.length > 0 && (
-        <div className="region-cols" style={{ marginTop: 'var(--space-lg)' }}>
+        <div className="region-cols">
           {managers.map((m) => (
             <Card key={m.id} variant="quiet">
               <div className="ui-row" style={{ padding: 0, border: 0 }}>
@@ -138,7 +145,8 @@ export default function RegionsTab({ ctx, onImport }) {
           ))}
         </div>
       )}
-    </>
+      <RegionFixDialog fix={fix} ctx={ctx} onClose={() => setFix(null)} />
+    </div>
   );
 }
 

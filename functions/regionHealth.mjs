@@ -345,6 +345,34 @@ export function reportsDue(region, rules, now = Date.now()) {
   return { due: weeks.length, sent: weeks.filter((w) => w.sent).length, onTime: weeks.filter((w) => w.onTime).length };
 }
 
+/**
+ * What a head of region still has to do, oldest first: { week, due, key } with
+ * key 'changes' (sent back, any kept week) | 'missing' (overdue) | 'draft' |
+ * 'open'. Only last week's and this week's unsent reports — older ones are
+ * history. `reports` = the region's reports when the caller may read them;
+ * without them the server's summary (region.reportWeeks: no drafts). A head
+ * isn't asked for a week that was due before they took over (headSince).
+ */
+export function reportTodos(region, { rules, reports = null, now = Date.now() } = {}) {
+  if (!rules?.on || !region?.headId) return [];
+  const today = tashkentDay(now);
+  const byWeek = new Map(list(reports || region.reportWeeks).filter((x) => x && x.week).map((x) => [x.week, x]));
+  const since = !region.headSince ? null : String(region.headSince.headId) === String(region.headId) ? region.headSince.day : today;
+  const out = [];
+  for (let i = REPORT_WEEKS_KEPT - 1; i >= 0; i -= 1) {
+    const week = addDays(mondayOf(today), -7 * i);
+    if (week < rules.startWeek) continue;
+    const due = addDays(week, rules.dueDay - 1);
+    const { key } = reportStatus(byWeek.get(week), { week, rules, now });
+    if (key === 'changes') out.push({ week, due, key });
+    else if (i <= 1 && ['missing', 'draft', 'open'].includes(key) && !(since && due < since)) out.push({ week, due, key });
+  }
+  return out;
+}
+/** Weeks whose report waits for a reviewer, oldest first. */
+export const weeksToReview = (region, reports = null) => list(reports || region?.reportWeeks)
+  .filter((x) => x && x.week && x.status === 'sent').map((x) => x.week).sort();
+
 /** Events tagged with the region and held in the week starting `week` (up to today). */
 export function eventsOfWeek(events, regionId, week, today = tashkentDay()) {
   const end = addDays(week, 6);

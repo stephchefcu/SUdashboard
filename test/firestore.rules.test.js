@@ -1122,6 +1122,18 @@ describe('Your department — department lock, deputies, regions (since 2026-12-
     await assertFails(updateDoc(doc(approved('fam'), 'regions/r1'), { headId: 'fam' }));
   });
 
+  it('a new head of region is dated (headSince) — only together with the change, and only for them', async () => {
+    const r1 = (who) => doc(who, 'regions/r1');
+    await assertFails(updateDoc(r1(approved('head')), { headSince: { headId: 'fam', day: '2026-12-22' } })); // no new head
+    await assertFails(updateDoc(r1(approved('head')), { headId: 'fam', headSince: { headId: 'dep', day: '2026-12-22' } }));
+    await assertFails(updateDoc(r1(approved('head')), { headId: 'fam', headSince: { headId: 'fam', day: 'long ago' } }));
+    await assertFails(updateDoc(r1(approved('head')), { headId: 'fam', headSince: { headId: 'fam', day: '2026-12-22', x: 1 } }));
+    await assertFails(updateDoc(r1(approved('fam')), { headId: 'fam', headSince: { headId: 'fam', day: '2026-12-22' } }));
+    await assertSucceeds(updateDoc(r1(approved('dep')), { headId: 'fam', headSince: { headId: 'fam', day: '2026-12-22' } }));
+    await assertFails(updateDoc(r1(approved('dep')), { headSince: { headId: 'fam', day: '2026-01-01' } })); // not moved afterwards
+    await assertSucceeds(updateDoc(r1(approved('dep')), { headId: null, headSince: null }));
+  });
+
   it("counts and groups are the server's: leads can't write them, nor move a region to another department", async () => {
     await assertFails(updateDoc(doc(approved('head'), 'regions/r1'), { memberCount: 9999 }));
     await assertFails(updateDoc(doc(approved('head'), 'regions/r1'), { group: { title: 'x' } }));

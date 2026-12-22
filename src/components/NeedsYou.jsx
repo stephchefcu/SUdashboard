@@ -3,14 +3,17 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSession, usePeople, useWork, useChatState, useActions } from '../context/DataContext';
 import { useNotify } from '../context/NotificationContext';
 import { needsYou } from '../utils/needsYou';
+import { regionNeeds } from '../utils/regionNeeds';
+import { deptOf, hasRegions } from '../utils/regions';
+import { useRegions } from '../firebase/regions';
 import { dataHealth } from '../utils/dataHealth';
 import { LIVE_STATUS } from '../utils/permissions';
-import { LuListChecks, LuNotebookPen, LuKanban, LuCalendarDays, LuClock, LuMessageCircle, LuTicket, LuUserPlus, LuCheck, LuBellRing, LuStethoscope, LuInbox, LuLightbulb, LuSend, LuTarget } from 'react-icons/lu';
+import { LuListChecks, LuNotebookPen, LuKanban, LuCalendarDays, LuClock, LuMessageCircle, LuTicket, LuUserPlus, LuCheck, LuBellRing, LuStethoscope, LuInbox, LuLightbulb, LuSend, LuTarget, LuClipboardList } from 'react-icons/lu';
 import { Card, SectionTitle } from './ui';
 import { RequestAnswerModal } from './Requests';
 import { recordResult } from '../utils/recordResult';
 
-const ICON = { task: LuListChecks, actionItem: LuNotebookPen, chat: LuMessageCircle, event: LuTicket, applications: LuUserPlus, dataHealth: LuStethoscope, request: LuInbox, idea: LuLightbulb, telegram: LuSend, result: LuTarget };
+const ICON = { task: LuListChecks, actionItem: LuNotebookPen, chat: LuMessageCircle, event: LuTicket, applications: LuUserPlus, dataHealth: LuStethoscope, request: LuInbox, idea: LuLightbulb, telegram: LuSend, result: LuTarget, region: LuClipboardList };
 const APPROVAL_ICON = { projects: LuKanban, events: LuCalendarDays, meetings: LuClock };
 
 const MAX = 6;
@@ -54,9 +57,15 @@ export default function NeedsYou({ tasks = [], actions = [] }) {
     () => (currentUser?.isAdmin ? dataHealth({ members, departments, projects, events, meetings }).toFix : 0),
     [currentUser?.isAdmin, members, departments, projects, events, meetings],
   );
+  // Your department's regions (only its own members load them): my weekly report, reports I review.
+  const myDept = useMemo(() => { const d = deptOf(currentUser, departments); return d && hasRegions(d) ? d : null; }, [currentUser, departments]);
+  const { regions } = useRegions(myDept?.id || null);
+  const regionRows = useMemo(() => (myDept && regions?.length ? regionNeeds({
+    user: currentUser, dept: myDept, regions, memberOf: (id) => members.find((m) => m && (String(m.id) === String(id) || String(m.uid) === String(id))) || null,
+  }) : []), [myDept, regions, currentUser, members]);
   const items = useMemo(() => needsYou({
-    user: currentUser, tasks, actions, projects, events, meetings, applications, unreadChats, dataToFix, requests, suggestions, ideasSeen, nameOf,
-  }).filter((it) => !deferred.has(it.key)), [currentUser, tasks, actions, projects, events, meetings, applications, unreadChats, dataToFix, requests, suggestions, ideasSeen, nameOf, deferred]);
+    user: currentUser, tasks, actions, projects, events, meetings, applications, unreadChats, dataToFix, requests, suggestions, ideasSeen, nameOf, regionRows,
+  }).filter((it) => !deferred.has(it.key)), [currentUser, tasks, actions, projects, events, meetings, applications, unreadChats, dataToFix, requests, suggestions, ideasSeen, nameOf, regionRows, deferred]);
 
   const SAVE = { projects: saveProject, events: saveEvent, meetings: saveMeeting };
   const act = async (it) => {

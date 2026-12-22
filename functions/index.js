@@ -83,6 +83,7 @@ exports.setMemberDepartment = regionsIo.setMemberDepartment;
 // regionLoopIo.js — weekly reports: the other side is told; "Remind everyone missing"
 exports.regionReportChanged = regionLoopIo.regionReportChanged;
 exports.regionReportRemind = regionLoopIo.regionReportRemind;
+exports.regionReportRemindOne = regionLoopIo.regionReportRemindOne;
 
 // santa.js — temporary (Secret Santa, /santa)
 exports.santa = santa.santa;

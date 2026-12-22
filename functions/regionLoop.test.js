@@ -45,6 +45,12 @@ describe('what it says', () => {
     expect(text).toMatch(/su\.example\/app\/your-department\/r1\?report=2026-12-14$/);
     expect(L.reminderText({ lang: 'ru', region: 'A', regionId: 'r1', week: '2026-12-14', dueDay: 5, changes: true, siteUrl: site, nowMs: now })).toContain('ждёт ваших исправлений');
   });
+  it('one region\'s reminder can be about a week already past its due day', () => {
+    const base = { region: 'Andijan', regionId: 'r1', week: '2026-12-07', dueDay: 5, late: true, siteUrl: site, nowMs: now };
+    expect(L.reminderText(base)).toMatch(/report for the week of .*7 Dec is missing[\s\S]*was due .*11 Dec/);
+    expect(L.reminderText({ ...base, changes: true })).toContain('waiting for your changes');
+    for (const lang of ['uz', 'ru']) expect(L.reminderText({ ...base, lang })).not.toMatch(/rg\.|\{/);
+  });
   it('report in / reviewed; names are escaped', () => {
     expect(L.sentText({ region: 'A&B', regionId: 'r1', week: '2026-12-14', name: '<i>x</i>', siteUrl: site, nowMs: now })).toContain('A&amp;B');
     expect(L.reviewedText({ status: 'approved', region: 'A', regionId: 'r1', week: '2026-12-14', name: 'Jo', siteUrl: site, nowMs: now })).toContain('approved</b> by Jo');

@@ -503,6 +503,18 @@ goals and the month's best head of region. Photos in reports since 2026-12-19. A
   Reports tab (leads: every region's week + Waiting for your review + "Remind everyone missing" →
   `regionReportRemind`, ≤ once per 3 h, `botState/rremnow-<dept>`; managers: their regions; a head of region:
   their own card), the region page's Weekly reports card, `?report=<week>` opens one (the bot's links).
+- **What to do first (since 2026-12-22).** One module decides what a head of region owes: `reportTodos`
+  (`regionHealth.mjs`: last week's and this week's unsent reports, any kept week sent back; nothing due before
+  `region.headSince`). The dashboard's Needs you gets rows from `src/utils/regionNeeds.js` — "Send your … report"
+  (from 3 days before it's due), "Fix your … report", "Review …" for the same people the bot tells (the manager,
+  else the head and deputies; not admins) — from `region.reportWeeks` only, so it reads no reports; only the
+  department's own members load its regions there. The Regions tab opens with `MyRegions.jsx`: a head of region's
+  own region (report, goal, what to improve while they may see automatic colours), a manager's regions worst first; leads get
+  "Needs attention", where `attention()` returns `fixes` (head | connect | manager | remind) and `RegionFixes.jsx`
+  draws the buttons. **Remind** = `regionReportRemindOne` (whoever steers that region, `steersRegion`; never
+  its own head; once per 3 h, `botState/rremone-<region>`), for the oldest report owed. `updateRegion` stamps
+  `headSince { headId, day }` with a new head (rules: `isHeadSinceChange`, only together with the new head); the
+  nightly count keeps it.
 - **Photos in a report** (since 2026-12-19, `ReportPhotos.jsx`): up to 6, each its own doc
   `regions/{id}/reports/{week}/photos/p1…p6` (the id *is* the cap — rules allow only `p[1-6]`; `freePhotoSlot`),
   **not** a field on the report (six inline photos would pass the 1 MiB doc limit, and `isReportShape` stays as

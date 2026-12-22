@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { collection, doc, onSnapshot, query, where, writeBatch, updateDoc, deleteDoc, setDoc, orderBy, limit, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from './config';
-import { DEFAULT_QUESTIONS } from '../utils/regionHealth';
+import { DEFAULT_QUESTIONS, tashkentDay } from '../utils/regionHealth';
 import { compressImage } from '../utils/helpers';
 import { freePhotoSlot } from '../utils/regions';
 import { storageReady, uploadPhotoAt, reportPhotoPath, deleteStoredPhoto } from './chatPhotos';
@@ -49,9 +49,13 @@ export function addRegion({ deptId, name, order }, byId) {
   });
 }
 
-/** name / order / managerId / headId only — the rules refuse anything else. */
+/**
+ * name / order / managerId / headId only — the rules refuse anything else. A new
+ * head of region also gets `headSince`, so they don't owe reports from before.
+ */
 export function updateRegion(id, patch) {
-  return updateDoc(doc(db, 'regions', id), { ...patch, updatedAt: now() });
+  const since = 'headId' in patch ? { headSince: patch.headId ? { headId: patch.headId, day: tashkentDay() } : null } : {};
+  return updateDoc(doc(db, 'regions', id), { ...patch, ...since, updatedAt: now() });
 }
 
 export const deleteRegion = (id) => deleteDoc(doc(db, 'regions', id));
@@ -235,6 +239,8 @@ export const startReports = (dept) => updateDeptTools(dept.id, {
 
 /** "Remind everyone missing" (leads): { sent, notLinked }. */
 export const regionReportRemind = (deptId) => call('regionReportRemind', { deptId });
+/** One region: its head of region gets the reminder. Resolves { name }. */
+export const regionReportRemindOne = (regionId) => call('regionReportRemindOne', { regionId });
 
 /* ---------- Phase 4: goals ---------- */
 

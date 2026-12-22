@@ -42,9 +42,11 @@ const GROWTH_PATH = "/app/your-department?tab=growth";
 /** The day a week's report is due, as a date (week = Monday, dueDay 1–7). */
 const dueDate = (week, dueDay) => new Date(Date.parse(`${week}T00:00:00Z`) + (dueDay - 1) * 864e5).toISOString().slice(0, 10);
 
-function reminderText({ lang = "en", region, regionId, week, dueDay, changes = false, siteUrl, nowMs = Date.now() }) {
+/** `late` = the week's due day has passed (one region's Remind button can ask for last week's). */
+function reminderText({ lang = "en", region, regionId, week, dueDay, changes = false, late = false, siteUrl, nowMs = Date.now() }) {
   const due = fmtDate(lang, dueDate(week, dueDay), nowMs);
-  return t(lang, changes ? "rg.remindChanges" : "rg.remind", { region: esc(region), due }) + footer(siteUrl, regionPath(regionId, week));
+  const key = changes ? (late ? "rg.remindChangesLate" : "rg.remindChanges") : late ? "rg.remindLate" : "rg.remind";
+  return t(lang, key, { region: esc(region), due, week: fmtDate(lang, week, nowMs) }) + footer(siteUrl, regionPath(regionId, week));
 }
 
 function sentText({ lang = "en", region, regionId, week, name, siteUrl, nowMs = Date.now() }) {

@@ -44,17 +44,18 @@ const dayLabel = (date, today) => {
  * - my suggestions with an answer I haven't read yet;
  * - results: my projects finished in the last 30 days with a target and no result yet (SMART);
  * - Telegram lost (the bot was blocked / the chat deleted): reconnect;
+ * - region work (`regionRows`, ready-made by utils/regionNeeds.js): my weekly report, reports to review;
  * - data health (admins): one row with the count of records to fix (last).
  */
 export function needsYou({
   user, tasks = [], actions = [], projects = [], events = [], meetings = [],
-  applications = [], unreadChats = {}, dataToFix = 0, requests = [], suggestions = [], ideasSeen = {}, nameOf = () => '', now = Date.now(), dueDays = 3,
+  applications = [], unreadChats = {}, dataToFix = 0, requests = [], suggestions = [], ideasSeen = {}, regionRows = [], nameOf = () => '', now = Date.now(), dueDays = 3,
 } = {}) {
   if (!user?.id) return [];
   const today = tkDay(now);
   const horizon = tkDay(now + dueDays * DAY);
   const week = tkDay(now + 7 * DAY);
-  const out = [];
+  const out = [...regionRows];
   const closed = new Set(projects.filter((p) => ['done', 'archived'].includes(lc(p.status))).map((p) => String(p.id)));
   const byId = (list, id) => list.find((x) => x && String(x.id) === String(id));
   const rankDue = (d) => (d < today ? 0 : d === today ? 1 : 3);

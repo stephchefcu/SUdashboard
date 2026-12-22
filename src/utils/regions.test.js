@@ -72,6 +72,16 @@ describe('a region today', () => {
     ]);
     expect(list.map((x) => x.region.name)).toEqual(['C', 'A']);
     expect(list[0].why).toEqual(['Red', 'The bot isn’t an admin in the group', 'No head of region']);
+    expect(list.map((x) => x.fixes)).toEqual([['head'], ['connect']]);
+  });
+  it('attention: an overdue or sent-back report can be reminded about; one not due yet is not a problem', () => {
+    const ok = { group: { botAdmin: true }, headId: 'x', managerId: 'y', december: { colour: 'G' } };
+    const owes = { late: [{ week: '2026-12-14', key: 'missing' }], back: [{ week: '2026-12-14', key: 'changes' }], open: [{ week: '2026-12-21', key: 'open' }] };
+    const list = attention(['late', 'back', 'open'].map((id) => ({ ...ok, id, name: id })), undefined, (r) => owes[r.id]);
+    expect(list.map((x) => [x.region.id, x.why, x.fixes])).toEqual([
+      ['back', ['Report not fixed yet, week of 14 Dec'], ['remind']],
+      ['late', ['No report, week of 14 Dec'], ['remind']],
+    ]);
   });
 });
 

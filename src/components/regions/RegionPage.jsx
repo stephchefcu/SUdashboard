@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { LuUsers, LuMessageSquare, LuUserCheck, LuTrendingUp, LuBot, LuCalendarDays, LuKanban, LuHistory, LuLock, LuExternalLink } from 'react-icons/lu';
+import { LuUsers, LuMessageSquare, LuUserCheck, LuTrendingUp, LuBot, LuCalendarDays, LuKanban, LuHistory, LuLock } from 'react-icons/lu';
 import RegionHealthCard from './RegionHealthCard';
 import RegionNotes from './RegionNotes';
+import ConnectSteps from './ConnectSteps';
 import RegionReportsCard from './RegionReportsCard';
 import PageHeader from '../PageHeader';
 import { Card, SectionTitle, StatTile, Badge, Breadcrumb, Field, FieldRow } from '../ui';
@@ -147,25 +148,7 @@ export default function RegionPage({ ctx, region }) {
                 <p className="ui-muted" style={{ marginTop: 0 }}>Not connected yet. Until it is, the map shows December's numbers.</p>
                 {lead && !link && <button type="button" className="btn-primary" onClick={connect} disabled={busy}>Connect group</button>}
                 {lead && link && (
-                  <>
-                    <ol className="region-steps">
-                      <li>Open the link in Telegram — yours, or the head of region's.</li>
-                      <li>Choose <b>{region.name}</b>'s community group and add the bot as an admin.</li>
-                      <li>That's it — you'll get a message from the bot. The link works once, for 30 minutes, from any Telegram account (it tells you who added it).</li>
-                    </ol>
-                    {link.code && link.url && (
-                      <p className="ui-muted">
-                        Bot already in the group, or it greeted the group with “Set up”? Send this in the group, from any account:{' '}
-                        <code className="ui-tag">/start{link.botUsername ? `@${link.botUsername}` : ''} {link.code}</code>
-                      </p>
-                    )}
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-                      {link.url
-                        ? <a className="btn-primary" href={link.url} target="_blank" rel="noopener noreferrer"><LuExternalLink aria-hidden="true" /> Add the bot to the group</a>
-                        : <code className="ui-tag">/start {link.code}</code>}
-                      <button type="button" className="btn-secondary" onClick={() => setLink(null)}>Done</button>
-                    </div>
-                  </>
+                  <ConnectSteps region={region} link={link} onDone={() => setLink(null)} />
                 )}
                 {!lead && <p className="ui-muted">The department's head or a deputy connects it.</p>}
               </>
