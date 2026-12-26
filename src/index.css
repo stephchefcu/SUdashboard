@@ -4053,6 +4053,30 @@ a.sidebar-foot-btn { text-decoration: none; box-sizing: border-box; }
 .region-fix-head { display: flex; align-items: flex-start; gap: 10px; }
 .region-fix-head .ui-badge { flex: none; }
 .region-fix-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* Your department → People */
+.region-person { padding: 12px 0; border-top: 1px solid var(--border-subtle); }
+.ui-section-title + .region-person { border-top: none; padding-top: 2px; }
+.region-person-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; background: none; border: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.region-person-head:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; border-radius: var(--radius-sm); }
+.region-person-head .ui-badge, .region-person-chevron { flex: none; }
+.region-person-chevron { color: var(--text-secondary); transition: transform 0.2s; }
+.region-person-head[aria-expanded="true"] .region-person-chevron { transform: rotate(180deg); }
+.region-person-body { margin-top: 12px; padding-left: 16px; border-left: 2px solid var(--border-color); }
+.region-person-body > .region-fix:first-child { border-top: none; padding-top: 0; }
+.region-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px 16px; margin-top: 10px; }
+.region-facts + .region-fix { margin-top: 12px; }
+.region-person .ui-row-title, .region-fix[data-person] .ui-row-title { white-space: normal; overflow: visible; }
+@media (max-width: 768px) {
+  .region-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+  .region-person-body { padding-left: 10px; }
+}
+.region-fact { min-width: 0; }
+.region-fact-value { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; font-size: 0.86rem; }
+.region-weeks { display: inline-flex; gap: 3px; }
+.region-weeks > span { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: var(--radius-xs); font-size: 0.7rem; }
+.region-weeks > [data-tone="success"] { background: var(--success-bg); color: var(--success); }
+.region-weeks > [data-tone="warning"] { background: var(--warning-bg); color: var(--warning); }
+.region-weeks > [data-tone="danger"] { background: var(--danger-bg); color: var(--danger); }
 .region-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .region-bars { display: flex; align-items: flex-end; gap: 6px; height: 110px; margin-top: 10px; }
 .region-bars > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0.7rem; color: var(--text-secondary); }

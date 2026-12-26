@@ -461,6 +461,46 @@ test('what to do first: my report and reviews on the dashboard, my regions on to
   }
 });
 
+test('people: the head sees each regional manager and their heads of region; a manager sees theirs; a head of region, themselves', async ({ browser }) => {
+  // From the test above: c heads Andijan (report overdue) and manages Navoi, which h heads (report late, unreviewed).
+  const { dueDay } = (await read('departments/fa')).reports;
+  await db.doc('departments/fa').update({ 'reports.dueDay': 7 }); // this week's isn't due yet, whatever day the test runs
+  const bek = await as(browser, 'b');
+  await go(bek, '/app/your-department?tab=people');
+  const managers = bek.getByRole('region', { name: 'Regional managers' });
+  const cia = managers.getByRole('group', { name: 'Cia Rahimova', exact: true });
+  await expect(cia.getByText('Waiting for review')).toBeVisible();
+  await expect(cia.getByRole('group', { name: 'Hamidullo Karimov, Navoi' })).toHaveCount(0); // folded
+  await cia.getByRole('button', { name: /Cia Rahimova/ }).click();
+  const navoi = cia.getByRole('group', { name: 'Hamidullo Karimov, Navoi' });
+  await expect(navoi.getByText('0 of 1')).toBeVisible();
+  await expect(navoi.getByRole('img', { name: /: late$/ })).toBeVisible();
+  await expect(navoi.getByRole('button', { name: 'Remind' })).toHaveCount(0); // it's in: nothing to remind about
+  // Hamidullo manages Andijan, whose head hasn't sent last week's.
+  await managers.getByRole('group', { name: 'Hamidullo Karimov', exact: true }).getByRole('button', { name: /Hamidullo Karimov/ }).click();
+  const andijan = managers.getByRole('group', { name: 'Cia Rahimova, Andijan' });
+  await expect(andijan.getByText(/Report overdue/)).toBeVisible();
+  await expect(andijan.getByText('Needs attention')).toBeVisible();
+  await andijan.getByRole('button', { name: 'Remind' }).click();
+  await expect(bek.getByText('Reminded Cia Rahimova on Telegram.')).toBeVisible();
+
+  const me = await as(browser, 'c');
+  await go(me, '/app/your-department?tab=people');
+  await expect(me.getByRole('region', { name: 'Your heads of region' }).getByRole('group', { name: 'Hamidullo Karimov, Navoi' })).toBeVisible();
+  const own = me.getByRole('region', { name: 'How you’re doing' });
+  await expect(own.getByText('Andijan')).toBeVisible();
+  await expect(own.getByRole('button', { name: 'Remind' })).toHaveCount(0);
+  await expect(me.getByRole('region', { name: 'Regional managers' })).toHaveCount(0);
+  await db.doc('departments/fa').update({ 'reports.dueDay': dueDay ?? 5 });
+  if (process.env.SHOTS) {
+    for (const [n, pg] of [['people-lead', bek], ['people-manager', me]]) {
+      await pg.waitForTimeout(2500); await pg.screenshot({ path: `${process.env.SHOTS}/${n}.png`, fullPage: true });
+      await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(500);
+      await pg.screenshot({ path: `${process.env.SHOTS}/${n}-phone.png`, fullPage: true });
+    }
+  }
+});
+
 test('goals and the best head of region: a lead sets the goal, everyone in the department sees how it goes', async ({ page, browser }) => {
   const month = today().slice(0, 7);
   const id = (await regionNamed('Andijan')).id;
@@ -509,7 +549,7 @@ for (const theme of ['light', 'dark']) {
     await signIn(page, 'b');
     const id = (await regionNamed('Andijan')).id;
     const issues = [];
-    for (const route of ['/app/your-department?tab=regions', `/app/your-department/${id}`, '/app/your-department?tab=reports', '/app/your-department?tab=growth', '/app/your-department?tab=team', '/app/your-department?tab=settings']) {
+    for (const route of ['/app/your-department?tab=regions', `/app/your-department/${id}`, '/app/your-department?tab=reports', '/app/your-department?tab=people', '/app/your-department?tab=growth', '/app/your-department?tab=team', '/app/your-department?tab=settings']) {
       await go(page, route);
       await expect(page.locator('main')).not.toBeEmpty();
       await page.waitForTimeout(400);
@@ -519,7 +559,7 @@ for (const theme of ['light', 'dark']) {
     }
     expect(issues).toEqual([]);
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const route of ['/app/your-department?tab=regions', `/app/your-department/${id}`, '/app/your-department?tab=reports', '/app/your-department?tab=growth', '/app/your-department?tab=team']) {
+    for (const route of ['/app/your-department?tab=regions', `/app/your-department/${id}`, '/app/your-department?tab=reports', '/app/your-department?tab=people', '/app/your-department?tab=growth', '/app/your-department?tab=team']) {
       await go(page, route);
       await page.waitForTimeout(400);
       const wide = await page.evaluate(() => {
