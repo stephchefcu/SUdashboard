@@ -231,8 +231,9 @@ test.describe('phone', () => {
 test('weekly report photos', async ({ browser }) => {
   const day = new Date(Date.now() + 5 * 3600e3);
   const week = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() - ((day.getUTCDay() + 6) % 7))).toISOString().slice(0, 10);
+  // Due on Sundays, so this week's report is never late whatever day the guide is built.
   await db.doc('departments/fa').set({ id: 'fa', name: 'Foreign Affairs', features: ['regions'], headId: 'boss',
-    reports: { startedAt: '2026-11-02T05:00:00Z', dueDay: 5, remindDay: 4, remindHour: 12, questions: [
+    reports: { startedAt: '2026-11-02T05:00:00Z', dueDay: 7, remindDay: 4, remindHour: 12, questions: [
       { id: 'what', text: 'What happened', required: true },
       { id: 'problems', text: 'Problems and requests', required: false },
       { id: 'plan', text: 'Plan for next week', required: true },
@@ -287,4 +288,69 @@ test('weekly report photos', async ({ browser }) => {
   await expect(view.getByRole('img', { name: 'Report photo 3' })).toBeVisible();
   await mark(boss, '.modal-body button:has-text("Approve")');
   await view.screenshot({ path: `${OUT}/23-report-review.png` });
+});
+
+// The Regions page (Your department): a head of region's own card, and what the leads
+// see — the map, and Needs attention with its buttons. Builds on the test above.
+test('the regions page', async ({ browser }) => {
+  const day = (n) => new Date(Date.now() + 5 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
+  const dow = (new Date(`${day(0)}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const monday = (w) => day(-dow + w * 7);
+  const month = day(0).slice(0, 7);
+  await db.doc('departments/fa').update({
+    health: { startedAt: new Date(Date.now() - 60 * 864e5).toISOString() }, // past the trial: everyone sees the colours
+  });
+  for (const [id, name] of [['g-h', 'Hamidullo Karimov'], ['g-j', 'Jorabek Toshev'], ['g-m', 'Malika Yusupova']]) {
+    await db.doc(`members/${id}`).set({ id, uid: id, name, department: 'Foreign Affairs', role: 'Member', status: 'active' });
+  }
+  const sent = (w, status = 'approved') => ({ week: monday(w), sent: true, onTime: true, status });
+  const onTime = [-4, -3, -2, -1].map((w) => sent(w));
+  const base = ({ id, headId, members, was = members, group = true, posters = 12, activeDays = 6, ...rest }) => ({
+    deptId: 'fa', managerId: 'g-h', headId, memberCount: members, reportWeeks: headId ? onTime : [],
+    headSince: headId ? { headId, day: day(-60) } : null, headSeen: headId ? { headId, day: day(-1) } : null, headTracked: true, lastPostDay: day(-1),
+    weekly: [{ week: monday(-5), members: was }, { week: monday(-1), members }],
+    last7: { joins: 4, leaves: 1, posters, messages: posters * 6, activeDays },
+    ...(group ? { group: { title: `${id} community`, botAdmin: true, linkedAt: `${day(-60)}T08:00:00.000Z`, lost: false } } : {}), ...rest,
+  });
+  const rows = [
+    { id: 'guide-andijan', name: 'Andijan', headId: 'c', members: 176, was: 172, goals: { [month]: 200 }, monthly: [{ month, start: 150, end: 176 }] },
+    { id: 'guide-samarqand', name: 'Samarqand', headId: 'g-j', members: 383, was: 350 },
+    { id: 'guide-tashkent', name: 'Tashkent', headId: 'g-m', members: 210, was: 190 },
+    { id: 'guide-bukhara', name: 'Bukhara', headId: 'g-j', members: 92, was: 84 },
+    { id: 'guide-fergana', name: 'Fergana', headId: 'g-m', members: 60, was: 71, reportWeeks: [sent(-4), sent(-3), sent(-2), { week: monday(-1), sent: false, onTime: false, status: 'missing' }] },
+    { id: 'guide-navoi', name: 'Navoi', headId: null, members: 25, was: 24 },
+    { id: 'guide-khorezm', name: 'Khorezm', headId: 'g-j', members: 0, group: false },
+  ];
+  for (const [i, { id, name, ...r }] of rows.entries()) {
+    await db.doc(`regions/${id}`).set({ name, order: i + 1, ...base({ id: name, ...r }), ...(r.goals ? { goals: r.goals, monthly: r.monthly } : {}) });
+    if (r.headId) {
+      await db.doc(`events/guide-${id}`).set({ id: `guide-${id}`, title: `${name} meet-up`, date: day(-6), status: 'completed', deptId: 'fa', regionId: id, organizer: 'boss', createdBy: 'boss', assignedMembers: [] });
+    }
+    // Reports themselves: past weeks approved (Fergana's last one never sent); this week's not written yet.
+    for (const w of (rows[i].reportWeeks || (r.headId ? onTime : [])).filter((x) => x.sent)) {
+      await db.doc(`regions/${id}/reports/${w.week}`).set({ regionId: id, deptId: 'fa', week: w.week, answers: { what: 'Weekly meet-up.' }, eventIds: [], status: 'approved', by: r.headId,
+        sentAt: Timestamp.fromMillis(Date.parse(`${w.week}T09:00:00Z`)), firstSentAt: Timestamp.fromMillis(Date.parse(`${w.week}T09:00:00Z`)), updatedAt: Timestamp.now() });
+    }
+  }
+  await db.doc(`regions/guide-andijan/reports/${monday(0)}`).delete();
+
+  const open = async (uid) => {
+    const p = await (await browser.newContext({ viewport: { width: 1280, height: 1400 }, deviceScaleFactor: 2 })).newPage();
+    await signIn(p, uid);
+    await ready(p); // the welcome screen gone, or it shows through the shot
+    await go(p, '/app/your-department?tab=regions');
+    await ready(p);
+    return p;
+  };
+  const cia = await open('c');
+  const own = cia.getByRole('region', { name: 'Your region', exact: true });
+  await expect(own.getByRole('button', { name: 'Write report' })).toBeVisible();
+  await own.evaluate((c) => { c.style.maxWidth = '620px'; }); // narrow, so it reads in the book
+  await mark(cia, '[aria-label="Your region"] button:has-text("Write report")');
+  await own.screenshot({ path: `${OUT}/24-your-region.png` });
+
+  const boss = await open('boss');
+  await expect(boss.getByRole('group', { name: 'Navoi' }).getByRole('button', { name: 'Pick a head' })).toBeVisible();
+  for (const sel of ['Pick a head', 'Connect group', 'Remind']) await mark(boss, `.region-fix-actions button:has-text("${sel}")`);
+  await el(boss, '25-regions-attention', '.region-grid');
 });
