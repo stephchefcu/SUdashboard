@@ -8,6 +8,7 @@
   h1 { font-size: 30pt; margin: 0 0 6mm; line-height: 1.1; }
   h2 { font-size: 16pt; margin: 0 0 3mm; display: flex; align-items: center; gap: 3mm; }
   h2 .n { display: inline-flex; width: 9mm; height: 9mm; border-radius: 50%; background: var(--red); color: #fff; font-size: 11pt; align-items: center; justify-content: center; flex-shrink: 0; }
+  h3 { font-size: 11.5pt; margin: 4mm 0 2mm; }
   .part { color: var(--red); font-weight: 700; font-size: 10pt; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 2mm; }
   .page { page-break-after: always; }
   .page:last-child { page-break-after: auto; }
@@ -44,8 +45,8 @@
     <tr><td>Website</td><td><b>su-dashboard-e7250.web.app</b></td></tr>
     <tr><td>Telegram bot</td><td><b>@student_union_team_bot</b></td></tr>
     <tr><td>Steps 1 to 11</td><td>Every member</td></tr>
-    <tr><td>Steps 12 to 14</td><td>Managers, department heads and heads of region</td></tr>
-    <tr><td>Steps 15 to 17</td><td>Admins</td></tr>
+    <tr><td>Steps 12 to 15</td><td>Managers, department heads and heads of region</td></tr>
+    <tr><td>Steps 16 to 18</td><td>Admins</td></tr>
   </table>
   <p class="legend" style="margin-top:10mm"><span></span>Red box = the part to tap</p>
 </section>
@@ -282,7 +283,7 @@
     <div class="side">
       <img class="shot" src="shots/18-dept-group.png" style="width:54mm">
       <ol>
-        <li>An admin makes you the head (step 17).</li>
+        <li>An admin makes you the head (step 18).</li>
         <li>Connect your own Telegram (step 8).</li>
         <li>Add <b>@student_union_team_bot</b> to your department's group.</li>
         <li>Tap <b>⚙️ Set up</b> in the group. The bot sends you the settings in a private chat.</li>
@@ -301,11 +302,36 @@
 
 <section class="page">
   <div class="topic">
-    <h2><span class="n">14</span>Weekly reports and photos</h2>
+    <h2><span class="n">14</span>Your regions</h2>
+    <p class="why">For Foreign Affairs. <b>Your department → Regions</b> starts with what you need to do, then shows the map of every region.</p>
+    <h3>Head of region</h3>
+    <img class="shot" src="shots/24-your-region.png" style="width:115mm">
+    <ul>
+      <li>Your own region comes first: this week's report, the month's members goal and what to improve.</li>
+      <li>Tap the report's button to write it (step 15). It also appears in <b>Needs you</b> on your dashboard from 3 days before it's due.</li>
+    </ul>
+    <h3>Regional manager</h3>
+    <ul>
+      <li>Your regions come first: reports to review, then the regions that need the most help.</li>
+      <li><b>Review report</b> opens the report. <b>Remind</b> messages the head of region on Telegram.</li>
+    </ul>
+    <h3>Head of department and deputies</h3>
+    <img class="shot" src="shots/25-regions-attention.png">
+    <ul>
+      <li><b>Needs attention</b> lists what's wrong in each region, with a button that fixes it: <b>Pick a head</b>, <b>Pick a manager</b>, <b>Connect group</b> or <b>Remind</b>.</li>
+      <li>On the map, tap a region to open it. Green is going well, yellow needs care, red needs help now. A dashed box hasn't started yet.</li>
+      <li><b>Remind</b> works once every 3 hours for each region.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="page">
+  <div class="topic">
+    <h2><span class="n">15</span>Weekly reports and photos</h2>
     <p class="why">In Foreign Affairs, each region's head writes a short report every week, under <b>Your department</b>. Their regional manager or the department's leads approve it.</p>
     <img class="shot" src="shots/22-report-photos.png" style="width:130mm">
     <ul>
-      <li><b>Head of region:</b> open your region and tap <b>Write this week's report</b>. Answer the questions and tick the events you held.</li>
+      <li><b>Head of region:</b> tap <b>Write report</b> on your region's card (step 14), or open your region. Answer the questions and tick the events you held.</li>
       <li>Tap <b>Add photos</b> to add up to 6: the event, the group, the week. Each is saved straight away. Remove one with its bin until the report is approved.</li>
       <li>Tap <b>Send report</b>. Your reviewer is told on Telegram.</li>
     </ul>
@@ -320,7 +346,7 @@
 <section class="page">
   <div class="part">Admins</div>
   <div class="topic">
-    <h2><span class="n">15</span>New members</h2>
+    <h2><span class="n">16</span>New members</h2>
     <p class="why">New people register on the website. They can sign in only after an admin approves them.</p>
     <img class="shot" src="shots/10-applications.png">
     <ul>
@@ -329,7 +355,7 @@
     </ul>
   </div>
   <div class="topic">
-    <h2><span class="n">16</span>Data health</h2>
+    <h2><span class="n">17</span>Data health</h2>
     <p class="why">A checklist of records that need fixing, such as a member with no department, a manager who left, or someone listed by name on a project, event or meeting.</p>
     <img class="shot" src="shots/11-data-health.png" style="width:150mm">
     <ul>
@@ -342,7 +368,7 @@
 
 <section class="page">
   <div class="topic">
-    <h2><span class="n">17</span>Settings</h2>
+    <h2><span class="n">18</span>Settings</h2>
     <p class="why">Settings control the lists on forms, the department heads, the approval rules, notices, the admins and the Telegram groups.</p>
     <div class="side">
       <img class="shot" src="shots/14-settings-heads.png" style="width:56mm">
