@@ -298,6 +298,7 @@ test('the regions page', async ({ browser }) => {
   const monday = (w) => day(-dow + w * 7);
   const month = day(0).slice(0, 7);
   await db.doc('departments/fa').update({
+    'reports.startedAt': `${monday(-4)}T05:00:00Z`, // as many weeks as the made-up reports below
     health: { startedAt: new Date(Date.now() - 60 * 864e5).toISOString() }, // past the trial: everyone sees the colours
   });
   for (const [id, name] of [['g-h', 'Hamidullo Karimov'], ['g-j', 'Jorabek Toshev'], ['g-m', 'Malika Yusupova']]) {
@@ -353,4 +354,23 @@ test('the regions page', async ({ browser }) => {
   await expect(boss.getByRole('group', { name: 'Navoi' }).getByRole('button', { name: 'Pick a head' })).toBeVisible();
   for (const sel of ['Pick a head', 'Connect group', 'Remind']) await mark(boss, `.region-fix-actions button:has-text("${sel}")`);
   await el(boss, '25-regions-attention', '.region-grid');
+
+  // The People tab: the regional managers, one opened onto their heads of region; and a head of region's own numbers.
+  await db.doc('members/g-s').set({ id: 'g-s', uid: 'g-s', name: 'Shahlo Ergasheva', department: 'Foreign Affairs', role: 'Member', status: 'active' });
+  for (const id of ['samarqand', 'tashkent', 'bukhara', 'khorezm']) await db.doc(`regions/guide-${id}`).update({ managerId: 'g-s' });
+  await go(boss, '/app/your-department?tab=people');
+  const people = boss.getByRole('region', { name: 'Regional managers' });
+  const hamidullo = people.getByRole('group', { name: 'Hamidullo Karimov', exact: true });
+  await expect(people.getByRole('group', { name: 'Shahlo Ergasheva', exact: true })).toBeVisible();
+  await hamidullo.getByRole('button', { name: /Hamidullo Karimov/ }).click();
+  await expect(hamidullo.getByRole('group', { name: 'Malika Yusupova, Fergana' })).toBeVisible();
+  await people.evaluate((c) => { c.style.maxWidth = '860px'; });
+  await mark(boss, '[aria-label="Regional managers"] .region-person-head[aria-expanded="true"] .region-person-chevron');
+  await mark(boss, '[aria-label="Regional managers"] button:has-text("Remind")');
+  await people.screenshot({ path: `${OUT}/26-people.png` });
+  await go(cia, '/app/your-department?tab=people');
+  const mine = cia.getByRole('region', { name: 'How you’re doing' });
+  await expect(mine.getByText('Andijan')).toBeVisible();
+  await mine.evaluate((c) => { c.style.maxWidth = '720px'; });
+  await mine.screenshot({ path: `${OUT}/27-how-youre-doing.png` });
 });
