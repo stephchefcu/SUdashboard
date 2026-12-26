@@ -9,6 +9,7 @@ import { useNotify } from '../context/NotificationContext';
 import { useRememberedView } from '../hooks/useRememberedView';
 import RegionsTab from '../components/regions/RegionsTab';
 import RegionPage from '../components/regions/RegionPage';
+import PeopleTab from '../components/regions/PeopleTab';
 import TeamTab from '../components/regions/TeamTab';
 import SettingsTab from '../components/regions/SettingsTab';
 import ReportsTab from '../components/regions/ReportsTab';
@@ -26,9 +27,9 @@ const BASE = '/app/your-department';
  * switched on by admins). Members of such a department see their own; admins
  * see the departments a tool is made for (TOOL_DEPARTMENTS — regions: Foreign
  * Affairs only), with a switcher, and can do what a head does.
- * Foreign Affairs' regions are the first tool: Regions | Reports | Growth |
- * Team | Settings, and a page per region (/app/your-department/:regionId).
- * Reports shows for leads, regional managers and heads of region.
+ * Foreign Affairs' regions are the first tool: Regions | Reports | People |
+ * Growth | Team | Settings, and a page per region (/app/your-department/:regionId).
+ * Reports and People show for leads, regional managers and heads of region.
  */
 export default function YourDepartment() {
   const { regionId } = useParams();
@@ -58,9 +59,12 @@ export default function YourDepartment() {
   const reviews = !reports || !regions ? 0 : regions.filter((r) => canSteer(r, currentUser, lead))
     .reduce((n, r) => n + (reports[r.id] || []).filter((x) => x.status === 'sent').length, 0);
   const showReports = lead || readable.length > 0;
+  // People: how those under you are doing — leads, regional managers, and a head of region's own numbers.
+  const showPeople = lead || (regions || []).some((r) => canSteer(r, currentUser, false) || (r.headId && myIds.includes(String(r.headId))));
   const tabs = [
     { value: 'regions', label: unitWords(dept).Many },
     ...(showReports ? [{ value: 'reports', label: 'Reports', badge: reviews }] : []),
+    ...(showPeople ? [{ value: 'people', label: 'People' }] : []),
     { value: 'growth', label: 'Growth' },
     { value: 'team', label: 'Team' },
     ...(lead ? [{ value: 'settings', label: 'Settings' }] : []),
@@ -157,8 +161,9 @@ export default function YourDepartment() {
         {tab === 'team' ? <TeamTab ctx={ctx} />
           : tab === 'settings' && lead ? <SettingsTab ctx={ctx} onImport={openImport} />
             : tab === 'reports' && showReports ? <ReportsTab ctx={ctx} reports={reports} />
-              : tab === 'growth' ? <GrowthTab ctx={ctx} />
-                : <RegionsTab ctx={ctx} onImport={openImport} />}
+              : tab === 'people' && showPeople ? <PeopleTab ctx={ctx} />
+                : tab === 'growth' ? <GrowthTab ctx={ctx} />
+                  : <RegionsTab ctx={ctx} onImport={openImport} />}
       </div>
 
       <Modal isOpen={!!plan} onClose={() => !importing && setPlan(null)} title="Load December's Health Map" subtitle="The map the Foreign Affairs team made by hand. The bot's own counts take over region by region.">

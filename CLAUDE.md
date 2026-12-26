@@ -515,6 +515,12 @@ goals and the month's best head of region. Photos in reports since 2026-12-19. A
   its own head; once per 3 h, `botState/rremone-<region>`), for the oldest report owed. `updateRegion` stamps
   `headSince { headId, day }` with a new head (rules: `isHeadSinceChange`, only together with the new head); the
   nightly count keeps it.
+- **People (since 2026-12-26):** the People tab (`PeopleTab.jsx`, pure `src/utils/regionPeople.js`) shows each
+  person to whoever they answer to: the head, deputies and admins get every regional manager (region colours, reports on time,
+  reviews waiting and for how long, regions without a head), opening onto their heads of region; a manager gets their
+  own heads; a head of region only their own numbers, with no verdict. Built only from what's already loaded — reports, `headSeen`, goals,
+  tagged events — so no new data, rules or reads. A new head doesn't answer for weeks due before `headSince`. Who sees whom is
+  UI: the region docs behind it are readable by the whole department (reports themselves aren't).
 - **Photos in a report** (since 2026-12-19, `ReportPhotos.jsx`): up to 6, each its own doc
   `regions/{id}/reports/{week}/photos/p1…p6` (the id *is* the cap — rules allow only `p[1-6]`; `freePhotoSlot`),
   **not** a field on the report (six inline photos would pass the 1 MiB doc limit, and `isReportShape` stays as
